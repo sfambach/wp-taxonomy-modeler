@@ -26,7 +26,20 @@ final class RecordBrowser implements Describes
         public readonly bool $flat,
         /** Stands as a dialog's body, not as a template the page shares (D-866). */
         public readonly bool $inDialog = true,
+        /** Above 0: no records stand here; the script asks the edge for hits under this node and ticks them (D-1587 at D-806). */
+        public readonly int $under = 0,
+        /** The name and form the ticked hits of a search are sent with. */
+        public readonly string $name = '',
+        public readonly string $form = '',
+        /** The field the search is for, as the name of its choice in a row — the edge reads field, row and holder from it for the preset. */
+        public readonly string $for = '',
     ) {
+    }
+
+    /** Several records found by a search under a node instead of a loaded tree — «add several» from the threshold on (D-1587, D-806). */
+    public static function bySearch(int $under, string $name, string $form, string $rootName, string $searchWord, string $for = ''): self
+    {
+        return new self([], [], $rootName, $searchWord, '', true, true, $under, $name, $form, $for);
     }
 
     public function asTemplate(): self
@@ -44,6 +57,10 @@ final class RecordBrowser implements Describes
             'tree_word'   => $this->treeWord,
             'flat'        => $this->flat,
             'in_dialog'   => $this->inDialog,
+            'under'       => $this->under,
+            'name'        => $this->name,
+            'form'        => $this->form,
+            'for'         => $this->for,
         ];
     }
 }

@@ -2006,6 +2006,66 @@ final class NodesScreen
     }
 
     /**
+     * Für welches Feld gesucht wird: `for` ist der Name des Auswahlknopfs, wie die Seite ihn trägt — `…[Halter][Kante][Zeile][Feld]` oder
+     * `…[Satz][Feld]` ([D-1587](../../../docs/NewConcept/90-decision-log.md)).
+     *
+     * ⚠️ *Geprüft, nicht geglaubt: das Feld muss es geben, es muss eine Vorbelegung tragen und auf die Wurzel der Suche zeigen — sonst
+     * gilt keine Vorbelegung und die Suche antwortet wie ohne. Die Sätze dienen nur dem Urteil über die Treffer; ihre Werte verlassen den
+     * Rand nicht.*
+     *
+     * @return array{relation: \Taxmod\Core\Model\Relation, row: int, holder: int}|null
+     */
+    private function searchField(\Taxmod\Core\Model\Node $wurzel): ?array
+    {
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- the callers check the nonce first.
+        $name = isset($_GET['for']) ? sanitize_text_field(wp_unslash($_GET['for'])) : '';
+
+        if (preg_match_all('/\[(\d+)\]/', $name, $treffer) < 2) {
+            return null;
+        }
+
+        $zahlen   = array_map(intval(...), $treffer[1]);
+        $anzahl   = count($zahlen);
+        $relation = (new \Taxmod\WordPress\Persistence\WpdbRelationRepository())->byId($zahlen[$anzahl - 1]);
+
+        if ($relation === null || $relation->toNodeId !== $wurzel->id || ! $this->rendering->shapesOffer($relation)) {
+            return null;
+        }
+
+        return ['relation' => $relation, 'row' => $zahlen[$anzahl - 2], 'holder' => $anzahl >= 4 ? $zahlen[$anzahl - 4] : 0];
+    }
+
+    /**
+     * Die Treffer, wie die Vorbelegung des Feldes sie will: was sie nicht behält, fällt weg; was passt, steht vorn und ist gekennzeichnet.
+     *
+     * @param array{relation: \Taxmod\Core\Model\Relation, row: int, holder: int}|null $feld
+     * @param list<int> $ids
+     * @return array{0: list<int>, 1: array<int, true>}
+     */
+    private function shapedByPreset(?array $feld, array $ids, int $hoechstens): array
+    {
+        if ($feld === null || $ids === []) {
+            return [array_slice($ids, 0, $hoechstens), []];
+        }
+
+        [$behalten, $vorn] = $this->rendering->presetVerdictFor($feld['relation'], $ids, $feld['row'], $feld['holder']);
+
+        if ($behalten !== null) {
+            $ids = array_values(array_filter($ids, static fn (int $id): bool => isset($behalten[$id])));
+        }
+
+        if ($vorn !== null) {
+            // *Stabil: unter gleich Passenden bleibt die Reihenfolge der Suche.*
+            $stelle = array_flip($ids);
+            usort($ids, static fn (int $a, int $b): int => (($vorn[$b] ?? 0) <=> ($vorn[$a] ?? 0)) ?: ($stelle[$a] <=> $stelle[$b]));
+        }
+
+        $ids = array_slice($ids, 0, $hoechstens);
+
+        return [$ids, array_fill_keys(array_intersect($ids, array_keys($vorn ?? [])), true)];
+    }
+
+    /**
      * Sätze unter `Model` suchen und als JSON geben: je Treffer Id und Wort ([D-958](../../../docs/NewConcept/90-decision-log.md), F3a).
      *
      * ⚠️ *In der Reihenfolge von `CD-5`: Fähigkeit, Nonce, prüfen, säubern, dann eine Abfrage. Jedes Suchwort muss treffen — in einem
@@ -2057,7 +2117,10 @@ final class NodesScreen
         }
 
         $records = new \Taxmod\WordPress\Persistence\WpdbRecordRepository();
-        $ids     = $records->recordsMatching(array_keys($knoten), $bedingungen, self::SUCHTREFFER);
+        $feld    = $this->searchField($model);
+        // *Eine Vorbelegung urteilt über die Treffer, also braucht sie mehr als die gezeigten — sonst bliebe nach dem Filtern nichts.*
+        $ids     = $records->recordsMatching(array_keys($knoten), $bedingungen, $feld === null ? self::SUCHTREFFER : self::ASTSAETZE);
+        [$ids, $passend] = $this->shapedByPreset($feld, $ids, self::SUCHTREFFER);
 
         if ($ids === []) {
             wp_send_json_success([]);
@@ -2076,7 +2139,7 @@ final class NodesScreen
 
         foreach ($ids as $id) {
             $ort   = isset($nachSatz[$id], $knoten[$nachSatz[$id]]) ? $knoten[$nachSatz[$id]]->name : '';
-            $aus[] = ['id' => $id, 'word' => (string) ($worte[$id] ?? '#' . $id), 'node' => $ort];
+            $aus[] = ['id' => $id, 'word' => (string) ($worte[$id] ?? '#' . $id), 'node' => $ort, 'match' => isset($passend[$id])];
         }
 
         wp_send_json_success($aus);
@@ -2165,12 +2228,16 @@ final class NodesScreen
             }
         }
 
+        // *Auch im Baum gilt die Vorbelegung des Feldes: gefiltert bleibt gefiltert, Passendes steht vorn (D-1587).*
+        $wurzel = $this->searchRoot();
+        [$ids, $passend] = $this->shapedByPreset($wurzel === null ? null : $this->searchField($wurzel), $ids, self::ASTSAETZE);
+
         $kante = \Taxmod\Core\Model\Relation::attribute(0, $gefragt, $gefragt, \Taxmod\Core\Model\RelationKind::Aggregation, 'branch', 0);
         $worte = $ids === [] ? [] : ($this->rendering->summaryTextsOf([['relation' => $kante, 'records' => $ids]])[0] ?? []);
         $aus   = [];
 
         foreach ($ids as $id) {
-            $aus[] = ['id' => $id, 'word' => (string) ($worte[$id] ?? '#' . $id), 'node' => $ort[$id] ?? 0];
+            $aus[] = ['id' => $id, 'word' => (string) ($worte[$id] ?? '#' . $id), 'node' => $ort[$id] ?? 0, 'match' => isset($passend[$id])];
         }
 
         wp_send_json_success($aus);

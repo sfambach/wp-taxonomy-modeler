@@ -1451,7 +1451,15 @@
 	function unterZiel( wahl ) {
 		var unter = wahl ? wahl.getAttribute( 'data-under' ) : '';
 
-		return unter && /^[0-9]+$/.test( unter ) ? '&under=' + unter : '';
+		if ( ! unter || ! /^[0-9]+$/.test( unter ) ) {
+			return '';
+		}
+
+		// *Für welches Feld: der Name seines Auswahlknopfs — der Rand liest daraus Feld, Zeile und Halter für die Vorbelegung (D-1587).*
+		var knopf = wahl.querySelector( '.taxmod-record-choices input[type="radio"]' );
+		var fuer  = wahl.getAttribute( 'data-for' ) || ( knopf ? knopf.name : '' );
+
+		return '&under=' + unter + ( fuer ? '&for=' + encodeURIComponent( fuer ) : '' );
 	}
 
 	function fernTreffer( feld, wahl ) {
@@ -1486,7 +1494,7 @@
 					var treffer = document.createElement( 'button' );
 
 					treffer.type = 'button';
-					treffer.className = 'taxmod-record-hit';
+					treffer.className = 'taxmod-record-hit' + ( eintrag.match ? ' taxmod-record-match' : '' );
 					treffer.textContent = eintrag.node ? eintrag.word + ' · ' + eintrag.node : eintrag.word;
 					treffer.setAttribute( 'data-taxmod-value', String( eintrag.id ) );
 					treffer.setAttribute( 'data-taxmod-word', eintrag.word );
@@ -2661,6 +2669,103 @@
 		}, 250 );
 	}
 
+	// D-1587 an D-806, sein Wort am 2026-11-26 «Alle ja»: *«Mehrere hinzufügen» trägt ab der Schwelle keinen Satz mehr in der Seite. Das
+	// Suchfeld fragt den Rand nach Treffern unter dem Ziel; ein angehakter Treffer wandert nach oben und bleibt stehen, auch wenn weiter
+	// gesucht wird — abgeschickt werden die Haken mit dem Formular wie bisher.*
+	var vieleWarten = null;
+
+	function vielKnopf( kasten, satz ) {
+		var zeile = document.createElement( 'label' );
+		var haken = document.createElement( 'input' );
+
+		zeile.className = 'taxmod-record-choice' + ( satz.match ? ' taxmod-record-match' : '' );
+		haken.type = 'checkbox';
+		haken.name = kasten.getAttribute( 'data-name' ) || '';
+		haken.value = String( satz.id );
+
+		if ( kasten.getAttribute( 'data-form' ) ) {
+			haken.setAttribute( 'form', kasten.getAttribute( 'data-form' ) );
+		}
+
+		zeile.appendChild( haken );
+		zeile.appendChild( document.createTextNode( ' ' + ( satz.node ? satz.word + ' · ' + satz.node : satz.word ) ) );
+
+		return zeile;
+	}
+
+	document.addEventListener( 'input', function ( ereignis ) {
+		var feld   = ereignis.target instanceof HTMLInputElement && ereignis.target.classList.contains( 'taxmod-record-many-search' ) ? ereignis.target : null;
+		var kasten = feld ? feld.closest( '.taxmod-record-many' ) : null;
+		var worte  = document.getElementById( 'taxmod-words' );
+		var quelle = worte ? worte.getAttribute( 'data-record-search' ) : '';
+
+		if ( ! kasten ) {
+			return;
+		}
+
+		var liste = kasten.querySelector( '.taxmod-record-many-hits' );
+		var text  = feld.value.trim();
+
+		window.clearTimeout( vieleWarten );
+
+		if ( ! quelle || text.length < 2 ) {
+			liste.innerHTML = '';
+
+			return;
+		}
+
+		vieleWarten = window.setTimeout( function () {
+			holen( quelle + unterZiel( kasten ) + '&term=' + encodeURIComponent( text ), function ( saetze ) {
+				if ( feld.value.trim() !== text ) {
+					return;
+				}
+
+				liste.innerHTML = '';
+
+				( saetze || [] ).forEach( function ( satz ) {
+					// *Was schon angehakt oben steht, kommt nicht ein zweites Mal.*
+					if ( /^[0-9]+$/.test( String( satz.id ) ) && ! kasten.querySelector( '.taxmod-record-many-kept input[value="' + satz.id + '"]' ) ) {
+						liste.appendChild( vielKnopf( kasten, satz ) );
+					}
+				} );
+
+				if ( ! liste.firstChild ) {
+					var leer = document.createElement( 'span' );
+
+					leer.className = 'taxmod-record-nohit';
+					leer.textContent = worte.getAttribute( 'data-no-hits' ) || '';
+					liste.appendChild( leer );
+				}
+			} );
+		}, 250 );
+	} );
+
+	// *Ein Klick, kein `change`: hier wird nichts gewählt im Sinn von D-1551 — der Haken wandert nur an seinen Platz; gesagt wird die
+	// Auswahl wie bei jedem Dialog erst mit «OK».*
+	document.addEventListener( 'click', function ( ereignis ) {
+		var haken  = ereignis.target instanceof HTMLInputElement && ereignis.target.type === 'checkbox' ? ereignis.target : null;
+		var kasten = haken ? haken.closest( '.taxmod-record-many' ) : null;
+
+		if ( ! kasten ) {
+			return;
+		}
+
+		var zeile = haken.closest( '.taxmod-record-choice' );
+
+		if ( haken.checked ) {
+			kasten.querySelector( '.taxmod-record-many-kept' ).appendChild( zeile );
+		} else if ( zeile.parentNode ) {
+			zeile.parentNode.removeChild( zeile );
+		}
+	} );
+
+	// *Enter im Suchfeld schickt nicht das Formular des Satzes ab.*
+	document.addEventListener( 'keydown', function ( ereignis ) {
+		if ( ereignis.key === 'Enter' && ereignis.target instanceof HTMLInputElement && ereignis.target.classList.contains( 'taxmod-record-many-search' ) ) {
+			ereignis.preventDefault();
+		}
+	} );
+
 	function saetzeZeichnen( dialog, saetze ) {
 		dialog.removeAttribute( 'data-search-hits' );
 		var liste = dialog.querySelector( '.taxmod-browse-list' );
@@ -2682,7 +2787,7 @@
 			var knopf = document.createElement( 'button' );
 
 			knopf.type = 'button';
-			knopf.className = 'taxmod-record-hit taxmod-browse-record';
+			knopf.className = 'taxmod-record-hit taxmod-browse-record' + ( satz.match ? ' taxmod-record-match' : '' );
 			knopf.textContent = satz.node ? satz.word + ' · ' + satz.node : satz.word;
 			knopf.setAttribute( 'data-taxmod-value', String( satz.id ) );
 			knopf.setAttribute( 'data-taxmod-word', satz.word );
@@ -2804,15 +2909,20 @@
 			baumFuer.dispatchEvent( new CustomEvent( 'taxmod-browse-node', { bubbles: true, detail: { node: parseInt( id, 10 ) } } ) );
 		}
 
-		if ( Object.prototype.hasOwnProperty.call( baumSaetze, id ) ) {
-			saetzeZeichnen( dialog, baumSaetze[ id ] );
+		// *Je Feld gemerkt, nicht je Knoten allein: die Vorbelegung eines Feldes ordnet und filtert die Sätze desselben Knotens anders.*
+		var fuerFeld = unterZiel( baumFuer );
+		var stelle   = id + fuerFeld;
+
+		if ( Object.prototype.hasOwnProperty.call( baumSaetze, stelle ) ) {
+			saetzeZeichnen( dialog, baumSaetze[ stelle ] );
 
 			return;
 		}
 
 		dialog.querySelector( '.taxmod-browse-list' ).textContent = '…';
-		holen( worte.getAttribute( 'data-record-branch' ) + '&node=' + encodeURIComponent( id ), function ( saetze ) {
-			baumSaetze[ id ] = saetze;
+
+		holen( worte.getAttribute( 'data-record-branch' ) + fuerFeld + '&node=' + encodeURIComponent( id ), function ( saetze ) {
+			baumSaetze[ stelle ] = saetze;
 
 			if ( knoten.classList.contains( 'is-active' ) ) {
 				saetzeZeichnen( dialog, saetze );
