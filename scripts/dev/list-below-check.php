@@ -92,7 +92,8 @@ const { chromium } = require('playwright');
     const act = boxes[0].querySelector(':scope > .taxmod-list-record-acts'), first = boxes[0].getBoundingClientRect();
     return { visible: below.clientWidth, below: below.scrollWidth, beside: beside.querySelector('.taxmod-complex-block > .taxmod-table').scrollWidth,
       boxes: boxes.map(b => Math.round(b.getBoundingClientRect().width)), under: boxes[1].getBoundingClientRect().top >= first.bottom - 1,
-      partsBox: Math.round(parts.getBoundingClientRect().width), partsScroll: getComputedStyle(parts).overflowX,
+      partsBox: Math.round(parts.getBoundingClientRect().width), partsScroll: getComputedStyle(parts.parentElement).overflowX, partsLayout: getComputedStyle(parts).tableLayout,
+      em: parseFloat(getComputedStyle(parts).fontSize), blockBox: Math.round(parts.parentElement.getBoundingClientRect().width),
       partsUnderName: parts.getBoundingClientRect().top >= parts.parentElement.querySelector('h4').getBoundingClientRect().bottom - 1,
       actInBox: act.getBoundingClientRect().right <= first.right + 1 && act.getBoundingClientRect().left > first.left + first.width / 2 && act.getBoundingClientRect().top >= first.top - 1 && act.getBoundingClientRect().top < first.top + 60 };
   });
@@ -111,7 +112,9 @@ $visible = (int) ($m['visible'] ?? 0);
 check('set, the side does not scroll sideways at 683 px', $visible > 0 && (int) ($m['below'] ?? 9999) <= $visible, 'needs ' . ($m['below'] ?? '?') . ' px of ' . $visible);
 check('each block is as wide as the side, no wider', ($m['boxes'] ?? []) !== [] && max($m['boxes']) <= $visible && min($m['boxes']) >= $visible - 40, implode(', ', $m['boxes'] ?? []));
 check('the blocks stand one below the other', ($m['under'] ?? false) === true);
-check('a field that is a table stands beneath its name and scrolls within itself', ($m['partsUnderName'] ?? false) === true && (int) ($m['partsBox'] ?? 9999) <= $visible && ($m['partsScroll'] ?? '') === 'auto', 'table box ' . ($m['partsBox'] ?? '?') . ' px');
+check('a field that is a table stands beneath its name, and its block scrolls within itself', ($m['partsUnderName'] ?? false) === true && (int) ($m['blockBox'] ?? 9999) <= $visible && ($m['partsScroll'] ?? '') === 'auto', 'block ' . ($m['blockBox'] ?? '?') . ' px');
+// Live-Check 49: «Positionen» 1327 px and «Anschlüsse» 1075 px at 637 px inside the box, 738 and 546 as cells of the table before.
+check('a table in the box keeps the fixed columns of a table in a cell: eight columns take 42em, not their free width', ($m['partsLayout'] ?? '') === 'fixed' && (float) ($m['em'] ?? 0) > 0 && (int) ($m['partsBox'] ?? 9999) <= max($visible, (int) ceil(42 * $m['em']) + 3), 'table ' . ($m['partsBox'] ?? '?') . ' px');
 check('what the row could do stands at the head of its block, on the right', ($m['actInBox'] ?? false) === true);
 check('not set, the same records as a table need more than twice the side', (int) ($m['beside'] ?? 0) > 2 * $visible, ($m['beside'] ?? '?') . ' px');
 
