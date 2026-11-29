@@ -1354,6 +1354,17 @@ ol.taxmod-switch-cascade .taxmod-list-remove,
     background: #f0f6fc;
 }
 
+/* D-1587 an D-806: «Mehrere hinzufügen» als Suche — die angehakten Treffer stehen oben, abgesetzt von den Treffern der laufenden Suche. */
+.taxmod-record-many .taxmod-record-choice {
+    display: block;
+}
+
+.taxmod-record-many-kept:not(:empty) {
+    border-bottom: 1px solid #c3c4c7;
+    margin-bottom: .4em;
+    padding-bottom: .4em;
+}
+
 .taxmod-record-add {
     margin-left: .3em;
     text-decoration: none;
