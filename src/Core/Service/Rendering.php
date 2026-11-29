@@ -598,6 +598,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         $this->gehaltenAn = [];
         // *Die gemerkten Worte tragen die Werte der Sätze in sich — nach einem Schreiben neu.*
         $this->gemerkteWorte         = [];
+        $this->gewaehlteJeFeld       = [];
         $this->gemerkteAngebotsWorte = [];
     }
 
@@ -5342,6 +5343,14 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
             foreach ($mehrfach[$relation->id] ?? [] as $weiterer) {
                 $satzIds[] = $weiterer;
             }
+
+            // ⚠️ **Eine Zeile liest die gewählten Sätze aller Zeilen ihrer Stückliste, nicht nur den eigenen** (`CD-7`, [D-1587](../../../docs/NewConcept/90-decision-log.md)).
+            // *Gemessen am 2026-11-29 live an «Revisionen»: 307 Abfragen statt 249, bei 17 Fernfeldern. Ohne Angebot — beim Fernfeld und
+            // beim blossen Zeigen — bleibt je Zeile nur ihr gewählter Satz: der Schlüssel unten war je Zeile ein anderer, und die Worte samt
+            // Feldern, Einstellungen und Knoten wurden je Zeile neu gelesen. Mit den Sätzen aller Zeilen ist er einer je Stückliste.*
+            foreach (array_keys($this->gewaehlteJeFeld[$relation->id] ?? []) as $mitgewaehlt) {
+                $satzIds[] = $mitgewaehlt;
+            }
         }
 
         $satzIds = array_values(array_unique($satzIds));
@@ -6098,6 +6107,9 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
      *      what {@see self::summariesOf()} worked out for one offer, kept while this page is drawn — emptied by {@see self::forgetRecords()}
      */
     private array $gemerkteWorte = [];
+
+    /** @var array<int, array<int, true>> je Feld die gewählten Sätze aller Zeilen einer Stückliste — geleert von {@see self::forgetRecords()} */
+    private array $gewaehlteJeFeld = [];
 
     /** @var array<string, array<string, string>> the words {@see self::summaryAnswer()} said for the records of one offer */
     private array $gemerkteAngebotsWorte = [];
@@ -8845,13 +8857,16 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         $vorspalten = [];
 
         // ⚠️ **Die gewählten Sätze aller Zeilen in einem Lesezug** (`CD-7`, [D-1587](../../../docs/NewConcept/90-decision-log.md)). *Sucht der
-        // Wähler einer Zeile, statt sein Angebot zu laden, liest jede Zeile nur noch ihren gewählten Satz — ohne dies einzeln, Zeile für Zeile.*
+        // Wähler einer Zeile, statt sein Angebot zu laden, liest jede Zeile nur noch ihren gewählten Satz — ohne dies einzeln, Zeile für Zeile.
+        // Beim blossen Zeigen ist es dasselbe: auch dort gibt es kein Angebot.*
         $gewaehlte = [];
 
-        foreach ($purpose === Purpose::Edit ? $teile : [] as $teil) {
-            foreach ($teil['werte'] ?? [] as $wert) {
+        foreach ($teile as $teil) {
+            foreach ($teil['werte'] ?? [] as $feldId => $wert) {
                 if ($wert instanceof TypedValue && $wert->referenceSpace === ReferenceSpace::Record && $wert->reference !== null) {
                     $gewaehlte[$wert->reference] = true;
+                    // *Je Feld gemerkt: daran erkennt {@see self::summariesOf()} die Sätze der Nachbarzeilen eines Fernfeldes.*
+                    $this->gewaehlteJeFeld[(int) $feldId][$wert->reference] = true;
                 }
             }
         }
