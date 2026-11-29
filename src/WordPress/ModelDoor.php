@@ -923,6 +923,17 @@ final class ModelDoor
     }
 
     /**
+     * D-1517: where a queued job stands and what the service said about it, or null when there is no such job — the label
+     * module's print dialog waits on it, and without it took every job as lost and printed again in the browser (29.11.).
+     *
+     * @return array{0: \Taxmod\Core\Printing\PrintJobStatus, 1: string}|null
+     */
+    public function printStatus(int $job): ?array
+    {
+        return $job > 0 ? (new Printing\PrintJobs())->statusOf($job) : null;
+    }
+
+    /**
      * D-1291: the words of these fields of these records, as the modeller's screen shows them — a price with its unit — in one
      * run (CD-7). A module shows them as they are and formats no value itself.
      *

@@ -116,6 +116,9 @@ try {
     $pruefe(true, 'D-1294: something that is not a PDF is refused');
 }
 (new \Taxmod\WordPress\Printing\PrintJobs())->finish($jobId, true, 'check');
+// D-1517: the label module's print dialog waits on the job through the door (29.11.: without it every job looked lost).
+$stand = (new \Taxmod\WordPress\ModelDoor())->printStatus($jobId);
+$pruefe(is_array($stand) && $stand[0] === \Taxmod\Core\Printing\PrintJobStatus::Printed && $stand[1] === 'check' && (new \Taxmod\WordPress\ModelDoor())->printStatus(0) === null, 'D-1517: ModelDoor::printStatus answers a job\'s state and message, null for none');
 $wpdb->delete(\Taxmod\WordPress\Printing\PrintJobSchema::table(), ['id' => $jobId]);
 // D-1296: an older job stored without a PDF is drawn by the labels module through «taxmod_print_render»; without an answer it
 // fails with a message and nothing breaks.
