@@ -466,6 +466,7 @@ final class InMemoryRecords implements RecordRepository
                     'empty'     => $werte === [],
                     'not_empty' => $werte !== [],
                     'contains'  => array_filter($werte, static fn ($w): bool => $w->value->text !== null && mb_stripos($w->value->text, $bedingung['values'][0]) !== false) !== [],
+                    \Taxmod\Core\Repository\DateBetween::OP => array_filter($werte, static fn ($w): bool => \Taxmod\Core\Repository\DateBetween::of(...$bedingung['values'])->contains((string) $w->value->rawValue())) !== [],
                     default     => array_filter($werte, static fn ($w): bool => in_array($w->value->rawValue(), $bedingung['values'], true)) !== [],
                 };
 

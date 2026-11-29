@@ -272,6 +272,52 @@ if ($apply === null || $preview === null || $model === 0 || $text === 0) {
     }
 }
 
+// ⚠️ *Live-Check 53, gemessen am 2026-11-29: das Lager-Cockpit las für einen Tag sein ganzes Buch, 214 MB. Ein Fenster aus Tagen liest
+// nur die Sätze darin — mehr Sätze im Knoten, gleich viele Abfragen.*
+echo "\nSätze eines Zeitfensters (Live-Check 53)\n";
+
+$datum = (new \Taxmod\WordPress\Persistence\WpdbNodeRepository())->byImplementations([\Taxmod\Core\Model\Type\DateTimeType::class])[\Taxmod\Core\Model\Type\DateTimeType::class]->id ?? 0;
+
+if ($apply === null || $model === 0 || $datum === 0) {
+    $say(false, 'Gerüst fehlt (apply, Model, Datum)');
+} else {
+    $tage   = static fn (string $kennung, array $days): array => array_map(static fn (int $i, string $day): array => ['op' => 'create_record', 'ref' => $kennung . $i, 'node' => '@buch', 'values' => ['@tag' => $day]], array_keys($days), $days);
+    $fenster = $apply->execute(['changes' => [
+        ['op' => 'create_node', 'ref' => 'buch', 'name' => '__pt Buch', 'parent' => $model],
+        ['op' => 'add_field', 'ref' => 'tag', 'node' => '@buch', 'name' => '__pt Tag', 'target' => $datum, 'kind' => 'composition', 'multiplicity' => '0..1'],
+        ...$tage('d', ['2026-11-27', '2026-11-28 09:15:00', '2026-11-29']),
+    ]]);
+
+    if (is_wp_error($fenster)) {
+        $say(false, 'Gerüst: ' . $fenster->get_error_message());
+    } else {
+        global $wpdb;
+        $door  = new \Taxmod\WordPress\ModelDoor();
+        $buch  = (int) $fenster['refs']['buch'];
+        $feld  = (int) $fenster['refs']['tag'];
+        $liest = static function () use ($door, $buch, $feld, $wpdb): array {
+            wp_cache_flush();
+            $vorher = $wpdb->num_queries;
+            $ids    = $door->recordsDated($buch, $feld, '2026-11-28', '2026-11-28');
+
+            return [$ids, $wpdb->num_queries - $vorher];
+        };
+        [$einer, $wenige] = $liest();
+        $mehr             = $apply->execute(['changes' => array_map(static fn (array $c): array => ['node' => $buch, 'values' => [(string) $feld => $c['values']['@tag']]] + $c, $tage('e', array_fill(0, 12, '2026-10-01')))]);
+        [$noch, $viele]   = is_wp_error($mehr) ? [[], -2] : $liest();
+
+        $say($einer === [(int) $fenster['refs']['d1']] && $noch === $einer, 'recordsDated trifft nur den Satz des Tages, auch mit Uhrzeit');
+        $say($wenige > 0 && $viele > 0 && $viele <= $wenige, "drei Sätze im Knoten oder fünfzehn: nicht mehr Abfragen — {$wenige}, dann {$viele}");
+
+        try {
+            $door->recordsDated($buch, $feld, '2026-11-29', '2026-11-28');
+            $say(false, 'ein Fenster rückwärts wird abgewiesen');
+        } catch (\Taxmod\Core\Exception\ModelDoorRefused) {
+            $say(true, 'ein Fenster rückwärts wird abgewiesen');
+        }
+    }
+}
+
 printf("\n%s\n", $failed === 0 ? 'all green' : sprintf('%d FEHLER', $failed));
 
 exit($failed === 0 ? 0 : 1);
