@@ -247,6 +247,11 @@ final class Surroundings
          */
         public readonly int $searchRoot = 0,
         /**
+         * Ob der Wähler mit Chips aus dem Namen des gewählten Satzes öffnet — wo das Feld sein Angebot formt, die Stücklistenzeile
+         * ([D-1590](../../../docs/NewConcept/90-decision-log.md) Punkt 3, ersetzt die Vorgabe von D-1379).
+         */
+        public readonly bool $offersChips = false,
+        /**
          * Die Worte der Dialogknöpfe «OK» und «Abbrechen», vom Rand (`AR-2`) — jeder Dialog hat sie ([D-804](../../../docs/NewConcept/90-decision-log.md)).
          *
          * @var array{ok?: string, cancel?: string}
@@ -280,6 +285,8 @@ final class Surroundings
         public readonly array $addable = [],
         /** D-1571: the words of «+ Festlegung» — `add` the button, `remove` the ✕, `choose` the choice's empty entry. @var array<string, string> */
         public readonly array $addWords = [],
+        /** What a chooser's dialog chooses, for its title — the field's name; empty is the first offered node (D-1436). */
+        public readonly string $chooses = '',
     ) {
     }
 

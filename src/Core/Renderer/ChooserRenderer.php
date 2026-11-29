@@ -116,14 +116,17 @@ final class ChooserRenderer extends RendererNode
 
         $switch = self::unique('taxmod-dialog-' . $subject->id . '-' . preg_replace('/[^a-z0-9_-]/i', '', $context->fieldName));
 
+        // *Live 29.11.: «Wählen: SMD» at «Bauform» — the subject is the first walked node; the field's name says what is chosen (D-1436).*
+        $what = $context->surroundings->chooses !== '' ? $context->surroundings->chooses : $subject->label();
+
         // ⚠️ *Ein Verweis, dessen Ziel keinen Namen mehr hat, bleibt sichtbar — als Nummer, gekennzeichnet.*
         $current = match (true) {
             $context->surroundings->refersTo !== null => CurrentChoice::named($context->surroundings->refersTo),
             $context->value->reference !== null       => CurrentChoice::dangling($context->value->reference),
-            default                                   => CurrentChoice::nothing($subject->label()),
+            default                                   => CurrentChoice::nothing($what),
         };
 
-        return $this->overlay($switch, $current, $context->surroundings->sections[self::TRIGGER] ?? null, $tree, $context, $subject->label());
+        return $this->overlay($switch, $current, $context->surroundings->sections[self::TRIGGER] ?? null, $tree, $context, $what);
     }
 
     /** Der Dialog — die eine Form aus {@see DialogBox}; der Fuss ist das Bestätigen des Aufrufers, wo er eines gibt. */

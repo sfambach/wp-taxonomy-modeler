@@ -4108,4 +4108,24 @@ final class RenderingTest extends TestCase
 
         self::assertSame([$smd->id => 'SMD'], $this->rendering->offeredFor($feld));
     }
+
+    /** D-1436, live 29.11.: the dialog of a node choice is titled with the field, not with the first node it offers («Wählen: SMD»). */
+    #[Test]
+    public function a_node_choice_dialog_is_titled_with_its_field(): void
+    {
+        $formen = $this->editor->createNode('Bauteil-Bauformen', $this->branchRoot['constants']->id);
+        $smd    = $this->editor->createNode('SMD', $formen->id);
+        $this->editor->createNode('0603', $smd->id);
+        $tht    = $this->editor->createNode('THT', $formen->id);
+        $this->editor->createNode('0204', $tht->id);
+        $feld   = $this->editor->addField($this->thing('Widerstand')->id, $formen->id, 'Bauform', RelationKind::Aggregation);
+        $this->einstellung($feld, 'renderer', TypedValue::ofText(\Taxmod\Core\Renderer\ChooserRenderer::NAME));
+        $this->einstellung($feld, \Taxmod\Core\Renderer\ChooserRenderer::DIALOG, TypedValue::ofBool(true));
+
+        $markup = \Taxmod\WordPress\Draw\Markup::of($this->rendering->withDialogWords('OK', 'Cancel', 'Tree', choose: 'Choose: %s')->fieldsFor([$feld], [], Purpose::Edit, 'v')[0]->result);
+
+        self::assertStringContainsString('Choose: Bauform', $markup);
+        self::assertStringNotContainsString('Choose: SMD', $markup);
+        self::assertStringContainsString('<span class="screen-reader-text">Bauform</span>', $markup, 'the empty choice names the field for a reader');
+    }
 }

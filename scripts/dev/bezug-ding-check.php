@@ -93,6 +93,14 @@ $antwort = $frage(['term' => 'transistorzwerg qx', '_taxmod_nonce' => $nonce]);
 $ids     = array_map(static fn (array $t): int => (int) $t['id'], $antwort['data'] ?? []);
 $pruefe(($antwort['success'] ?? false) && in_array((int) $geruest['refs']['bc'], $ids, true), 'the search finds the record by node name and value together');
 
+// D-1590 (3), his answer 29.11. «1-4 ok»: the chips the chooser opens with — a hit keeps each chip as a whole part of its name, nothing
+// is dropped when nothing fits, and chips alone search without a typed word.
+$bcWort  = (string) (array_column($antwort['data'] ?? [], 'word', 'id')[(int) $geruest['refs']['bc']] ?? '');
+$mitChip = $frage(['term' => '', 'chips' => [$bcWort], '_taxmod_nonce' => $nonce]);
+$ohneTreffer = $frage(['term' => '', 'chips' => [$bcWort, 'zzqqkeinteil'], '_taxmod_nonce' => $nonce]);
+$pruefe($bcWort !== '' && in_array((int) $geruest['refs']['bc'], array_map(static fn (array $t): int => (int) $t['id'], $mitChip['data'] ?? []), true)
+    && ($ohneTreffer['success'] ?? false) && ($ohneTreffer['data'] ?? null) === [], 'D-1590: chips alone search; a hit keeps every chip as a whole part of its name');
+
 $antwort = $frage(['term' => 'zzqqnichtda', '_taxmod_nonce' => $nonce]);
 $pruefe(($antwort['success'] ?? false) && ($antwort['data'] ?? null) === [], 'a word nothing holds finds nothing');
 

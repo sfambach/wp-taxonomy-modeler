@@ -2086,7 +2086,11 @@ final class NodesScreen
         }
 
         $eingabe = isset($_GET['term']) ? sanitize_text_field(wp_unslash($_GET['term'])) : '';
-        $woerter = array_slice(array_values(array_filter(preg_split('/\s+/u', mb_strtolower(trim($eingabe))) ?: [], static fn (string $w): bool => mb_strlen($w) >= 2)), 0, 5);
+        // D-1590 (3): the chips the chooser opens with — each a whole part of a hit's name; their words look the candidates up.
+        $chips   = isset($_GET['chips']) && is_array($_GET['chips'])
+            ? array_slice(array_values(array_filter(array_map(static fn (mixed $chip): string => sanitize_text_field(wp_unslash((string) $chip)), $_GET['chips']), static fn (string $chip): bool => $chip !== '')), 0, 8)
+            : []; // `mixed`: a query value, made a string here
+        $woerter = array_slice([...\Taxmod\Core\Listing\NameChips::words($chips), ...array_values(array_filter(preg_split('/\s+/u', mb_strtolower(trim($eingabe))) ?: [], static fn (string $w): bool => mb_strlen($w) >= 2))], 0, 5);
 
         if ($woerter === []) {
             wp_send_json_success([]);
@@ -2122,8 +2126,9 @@ final class NodesScreen
         $records = new \Taxmod\WordPress\Persistence\WpdbRecordRepository();
         $feld    = $this->searchField($model);
         // *Eine Vorbelegung urteilt über die Treffer, also braucht sie mehr als die gezeigten — sonst bliebe nach dem Filtern nichts.*
-        $ids     = $records->recordsMatching(array_keys($knoten), $bedingungen, $feld === null ? self::SUCHTREFFER : self::ASTSAETZE);
-        [$ids, $passend] = $this->shapedByPreset($feld, $ids, self::SUCHTREFFER);
+        // *Chips urteilen erst über die Namen, also kommen wie bei einer Vorbelegung mehr Kandidaten als gezeigt.*
+        $ids     = $records->recordsMatching(array_keys($knoten), $bedingungen, $feld === null && $chips === [] ? self::SUCHTREFFER : self::ASTSAETZE);
+        [$ids, $passend] = $this->shapedByPreset($feld, $ids, $chips === [] ? self::SUCHTREFFER : self::ASTSAETZE);
 
         if ($ids === []) {
             wp_send_json_success([]);
@@ -2132,6 +2137,15 @@ final class NodesScreen
         // *Das Wort aus der Zusammenfassung über eine gedachte Kante auf `Model` — ohne Feldwahl, also das erste Textfeld je Satz.*
         $kante = \Taxmod\Core\Model\Relation::attribute(0, $model->id, $model->id, \Taxmod\Core\Model\RelationKind::Aggregation, 'search', 0);
         $worte = $this->rendering->summaryTextsOf([['relation' => $kante, 'records' => $ids]])[0] ?? [];
+
+        if ($chips !== []) {
+            $ids = array_slice(array_values(array_filter($ids, static fn (int $id): bool => \Taxmod\Core\Listing\NameChips::keeps((string) ($worte[$id] ?? ''), $chips))), 0, self::SUCHTREFFER);
+
+            if ($ids === []) {
+                wp_send_json_success([]);
+            }
+        }
+
         $nachSatz = [];
 
         foreach ($records->byIds($ids) as $satz) {
