@@ -593,9 +593,21 @@ final class EdgeDrawer implements Drawer
         }
 
         $koepfe = array_map(self::e(...), $t->leadHeads);
+        // ⚠️ **Eine Spalte, in der gesucht wird, sagt das an ihrem Kopf und an ihren Zellen** ([D-1587](../../../docs/NewConcept/90-decision-log.md)).
+        // *Prüftor, Live-Check 42 am 2026-11-29: die Stückliste in einer Zelle hat feste, gleich breite Spalten — acht zu je 66 px, und
+        // die Zelle schnitt den Namen und die Treffer des suchenden Wählers ab. Bei festen Spalten entscheidet der Kopf über die Breite,
+        // also trägt er die Klasse; die Zelle trägt sie, damit die Trefferliste über sie hinausragen darf.*
+        $sucht  = [];
 
         foreach ($spalten as $i) {
             $koepfe[] = self::e($t->columnHeads[$i]['name']) . HintMarkup::icon($t->columnHeads[$i]['hint']);
+
+            foreach ($zeilen as $zeile) {
+                if (str_contains($zeile[1][$i], 'taxmod-record-remote')) {
+                    $sucht[count($koepfe) - 1] = true;
+                    break;
+                }
+            }
         }
 
         if ($t->withActs) {
@@ -608,7 +620,7 @@ final class EdgeDrawer implements Drawer
             $reihe = array_map(static fn (string $m): array => ['taxmod-table-lead', $m], $vorne);
 
             foreach ($spalten as $i) {
-                $reihe[] = ['taxmod-table-cell', $mitte[$i]];
+                $reihe[] = ['taxmod-table-cell' . (isset($sucht[count($reihe)]) ? ' taxmod-table-cell-search' : ''), $mitte[$i]];
             }
 
             if ($t->withActs) {
@@ -637,11 +649,11 @@ final class EdgeDrawer implements Drawer
                 $rumpf .= '<tr class="taxmod-table-row">' . implode('', array_map(static fn (array $z): string => '<td class="' . $z[0] . '">' . $z[1] . '</td>', $zeile)) . '</tr>';
             }
 
-            $innen = (! $t->withHeads ? '' : '<thead><tr>' . implode('', array_map(static fn (string $k): string => '<th class="taxmod-table-head" scope="col">' . $k . '</th>', $koepfe)) . '</tr></thead>')
+            $innen = (! $t->withHeads ? '' : '<thead><tr>' . implode('', array_map(static fn (string $k, int $stelle): string => '<th class="taxmod-table-head' . (isset($sucht[$stelle]) ? ' taxmod-table-head-search' : '') . '" scope="col">' . $k . '</th>', $koepfe, array_keys($koepfe))) . '</tr></thead>')
                 . '<tbody>' . $rumpf . '</tbody>';
         }
 
-        return '<table class="taxmod-table taxmod-table-' . $t->orientation->value . '">' . $innen . '</table>';
+        return '<table class="taxmod-table taxmod-table-' . $t->orientation->value . ($sucht === [] ? '' : ' taxmod-table-searching') . '">' . $innen . '</table>';
     }
 
     /** Whether drawn markup shows anything: text, or a picture. */
