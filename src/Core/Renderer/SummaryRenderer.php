@@ -121,7 +121,8 @@ final class SummaryRenderer extends TypedFieldRenderer
             $gewaehlt === null ? '' : ($context->surroundings->refersTo ?? '#' . $gewaehlt),
             $context->surroundings->href,
             $context->surroundings->dialogWords,
-            under: $context->surroundings->searchRoot
+            under: $context->surroundings->searchRoot,
+            chips: $context->surroundings->offersChips && $gewaehlt !== null ? \Taxmod\Core\Listing\NameChips::of((string) $context->surroundings->refersTo) : []
         );
     }
 
