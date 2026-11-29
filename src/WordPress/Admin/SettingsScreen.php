@@ -167,7 +167,9 @@ final class SettingsScreen
                 // the module does not give is left out with its heading.*
                 // ⚠️ *Das Modul gibt fertiges, selbst escaptes HTML zurück (`CD-8`), wie jeder Renderer.*
                 // ⚠️ *«kannst du die maileinstellungen in allen api modulen ganz oben hin machen ?» (D-1021).*
-                . self::section(__('Mail', 'taxmod'), self::mailPart($reiter[$tab]), $modul)
+                // Live-Check 38: on a module that reads no order mails — the mail module itself — the general line read as if the
+                // whole tab had nothing, above the settings it does have; the part says what it lacks.
+                . self::section(__('Mail', 'taxmod'), self::mailPart($reiter[$tab]), $modul, __('This module reads no order mails.', 'taxmod'))
                 // ⚠️ *Sein Wunsch vom 2026-10-23: «button test connection unter die einlogdaten und die mit einem save button versehen».*
                 . self::section(__('Access', 'taxmod'), $reiter[$tab]['credentials'] === null ? '' : (string) ($reiter[$tab]['credentials'])()
                     // D-1308: «Save» stands once, in the toolbar on top; the same form, so it saves the access data too.
@@ -832,10 +834,10 @@ final class SettingsScreen
     }
 
     /** One part of a module tab under its heading; nothing when the module gives nothing, no heading when there is none. */
-    private static function section(string $heading, string $html, bool $always = false): string
+    private static function section(string $heading, string $html, bool $always = false, string $empty = ''): string
     {
         if ($html === '' && $always) {
-            $html = '<p class="description">' . esc_html__('Nothing to set here for this module.', 'taxmod') . '</p>';
+            $html = '<p class="description">' . esc_html($empty !== '' ? $empty : __('Nothing to set here for this module.', 'taxmod')) . '</p>';
         }
 
         if ($html === '') {
