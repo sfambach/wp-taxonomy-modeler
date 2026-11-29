@@ -968,6 +968,15 @@ final class WpdbRecordRepository implements RecordRepository
                 continue;
             }
 
+            if ($bedingung['op'] === \Taxmod\Core\Repository\DateBetween::OP) {
+                // Live-Check 53: a date field as a date-time, or a text that starts with a day; both days included.
+                $tage   = \Taxmod\Core\Repository\DateBetween::of(...$values);
+                $where .= ' AND ' . $exists . ' AND (DATE(v.value_date) BETWEEN %s AND %s OR LEFT(v.value_text, 10) BETWEEN %s AND %s))';
+                $params = [...$params, ...($feld > 0 ? [$feld] : []), $tage->from, $tage->to, $tage->from, $tage->to];
+
+                continue;
+            }
+
             // *eq / in: the value as the column it can be stored in — text always, a whole number also as number and reference,
             // a decimal as decimal, a day as date.*
             $zahlen = array_values(array_filter($values, static fn (string $v): bool => preg_match('/^-?\d+$/', $v) === 1));

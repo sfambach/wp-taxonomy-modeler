@@ -504,6 +504,24 @@ final class ModelDoor
     }
 
     /**
+     * The records of a node whose date field `$relation` falls on `$from` to `$to` (both included), in two queries however large
+     * the node — Live-Check 53: the stock's period view read its whole book (214 MB) to show one day.
+     *
+     * @return list<int> record ids, ascending
+     * @throws ModelDoorRefused for a day that is not `Y-m-d` or a window that ends before it starts
+     */
+    public function recordsDated(int $node, int $relation, string $from, string $to): array
+    {
+        try {
+            $window = \Taxmod\Core\Repository\DateBetween::of($from, $to);
+        } catch (\InvalidArgumentException $e) {
+            throw ModelDoorRefused::because($e->getMessage());
+        }
+
+        return $node <= 0 || $relation <= 0 ? [] : (new WpdbRecordRepository())->recordsWhere([$node], [$window->on($relation)], PHP_INT_MAX, 0)['ids'];
+    }
+
+    /**
      * The records whose field `$relation` points at one of these records, in one query — the few records of a large node
      * that belong to one thing, instead of the whole node (D-1195).
      *

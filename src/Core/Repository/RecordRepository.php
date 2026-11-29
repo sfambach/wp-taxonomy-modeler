@@ -328,7 +328,8 @@ interface RecordRepository
      * `taxmod/query` ([D-1209](../../../docs/NewConcept/90-decision-log.md)). Zwei Abfragen, gleich wie viele Bedingungen (`CD-7`).
      *
      * ⚠️ *`eq`/`in` vergleichen den gespeicherten Wert (Text, Zahl, Datum oder die Id eines Verweises), `contains` einen Text
-     * ohne Rücksicht auf Gross und Klein; Feld 0 heisst «irgendein Textwert des Satzes».*
+     * ohne Rücksicht auf Gross und Klein; Feld 0 heisst «irgendein Textwert des Satzes». `between` nimmt zwei Tage `Y-m-d` und trifft
+     * ein Datum (oder einen Text, der mit einem Tag beginnt) an einem davon oder dazwischen ({@see DateBetween}).*
      *
      * @param  list<int>                                                  $nodeIds
      * @param  list<array{field: int, op: string, values: list<string>}>  $conditions
