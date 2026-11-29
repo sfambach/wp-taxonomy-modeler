@@ -2733,6 +2733,33 @@ fieldset.taxmod-read-only {
     margin: .6em 1.5em 0 0;
 }
 
+/* D-1594: a reference list set to stand below each other — each record a box as wide as the side, its acts at the head on the right.
+ * A table inside keeps scrolling within itself (the rule above), so the box never widens the page. */
+.taxmod-list-record {
+    margin: .4em 0;
+    padding: .5em .8em;
+    border: 1px solid #c3c4c7;
+    border-radius: 4px;
+    background: #fff;
+    min-width: 0;
+}
+
+.taxmod-list-record::after {
+    content: "";
+    display: block;
+    clear: both;
+}
+
+.taxmod-list-record-acts {
+    float: right;
+    margin-left: .8em;
+}
+
+.taxmod-preview-side .taxmod-list-record .taxmod-node > .taxmod-complex-block:last-child > .taxmod-part-add {
+    float: none;
+    margin: .2em 0 0;
+}
+
 /* *Alles in der Knopfzeile gleich hoch und mittig: Knöpfe und die Auswahl der Art.* */
 .taxmod-part-add .button,
 .taxmod-preview-acts .button,

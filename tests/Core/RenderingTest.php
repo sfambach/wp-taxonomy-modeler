@@ -3856,6 +3856,33 @@ final class RenderingTest extends TestCase
     }
 
     #[Test]
+    public function set_at_the_field_a_list_of_record_references_stands_one_record_below_the_other(): void
+    {
+        // D-1594: «A reference list under the complex renderer can be set, as a setting at the field, to show its records one below
+        // the other instead of as a table … Without the setting the table of D-937 stays.»
+        [$bestellung, $positionen, $artikel, $satz, [$kauf1, $kauf2]] = $this->bestellungMitPositionen();
+        $this->einstellung($bestellung, 'renderer', TypedValue::ofText(ComplexRenderer::NAME));
+        $this->einstellung($positionen, 'renderer', TypedValue::ofText(ComplexRenderer::NAME));
+
+        $rendering  = $this->rendering->withPartActs('Add row', 'Remove this row', 'Add several', 'Insert', 'Unlink');
+        $teile      = $rendering->partsOfRecord($satz, [$positionen]);
+        $bearbeitet = \Taxmod\WordPress\Draw\Markup::of($rendering->nodeAsForm($bestellung, [$positionen], [], Purpose::Edit, 'v[' . $satz . ']', recordParts: $teile, recordId: $satz));
+
+        self::assertStringContainsString('<h4 class="taxmod-complex-heading">Positionen', $bearbeitet, 'dieselbe Überschrift');
+        self::assertSame(2, substr_count($bearbeitet, '<div class="taxmod-list-record">'), 'je verwiesenem Satz ein Block');
+        self::assertStringNotContainsString('<tr class="taxmod-table-row">', $bearbeitet, 'keine Tabellenzeile');
+        self::assertMatchesRegularExpression('/name="v\[' . $satz . '\]\[' . $positionen->id . '\]\[' . $kauf1 . '\]\[' . $artikel->id . '\]"[^>]*value="Widerstand"/', $bearbeitet, 'dieselben Feldnamen wie in der Tabelle');
+        self::assertStringContainsString('name="do[' . $satz . '-' . $positionen->id . '-' . $kauf2 . ']" value="unlink_part"', $bearbeitet, 'der Mülleimer am Block');
+        self::assertStringContainsString('name="do[' . $satz . '-' . $positionen->id . ']" value="add_part"', $bearbeitet, '«Add row» unter den Blöcken');
+
+        $gezeigt = \Taxmod\WordPress\Draw\Markup::of($rendering->nodeAsForm($bestellung, [$positionen], [], Purpose::Display, '', recordParts: $teile, recordId: $satz));
+
+        self::assertSame(2, substr_count($gezeigt, '<div class="taxmod-list-record">'), 'angezeigt dieselben Blöcke');
+        self::assertStringContainsString('Kondensator', $gezeigt);
+        self::assertStringNotContainsString('<input', $gezeigt, 'nur lesend');
+    }
+
+    #[Test]
     public function without_the_complex_renderer_or_with_a_choice_at_the_edge_a_list_of_references_stays_a_chooser(): void
     {
         [$bestellung, $positionen, , $satz] = $this->bestellungMitPositionen();
