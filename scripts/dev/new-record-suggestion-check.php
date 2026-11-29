@@ -75,6 +75,21 @@ function seite(int $nodeId, array $get): string
     return $plugin->screen()->render();
 }
 
+/**
+ * The record's form only: the filter row of the record table below shows the filter's own values, and must not count.
+ */
+function formular(string $markup): string
+{
+    $von = strpos($markup, 'id="taxmod-preview-edit"');
+    $bis = strpos($markup, 'taxmod-records-block');
+
+    if ($von === false) {
+        return '';
+    }
+
+    return $bis === false || $bis < $von ? substr($markup, $von) : substr($markup, $von, $bis - $von);
+}
+
 /** @param array<int, string> $filter the way the record table writes it (D-768) */
 function filterParam(array $filter): string
 {
@@ -105,18 +120,20 @@ $form   = $editor->addField($teile->id, $formen->id, 'bauform', RelationKind::Ag
 $neu    = $data->create($teile->id);
 $filter = filterParam([$name->id => '__ns 10k', $form->id => (string) $smd->id]);
 
-$m = seite($teile->id, ['taxmod_preview_record' => (string) $neu->id, 'taxmod_record_filter' => $filter, 'taxmod_suggest_for' => (string) $neu->id]);
+$voll = seite($teile->id, ['taxmod_preview_record' => (string) $neu->id, 'taxmod_record_filter' => $filter, 'taxmod_suggest_for' => (string) $neu->id]);
+$m    = formular($voll);
+check('the form of the record is found', $m !== '');
 check('the text of the filter stands in the new record', str_contains($m, 'value="__ns 10k"'));
 check('the node of the filter stands chosen, a group too (D-1477)', (bool) preg_match('/<option[^>]*value="' . $smd->id . '"[^>]*selected/', $m));
-check('the form says the values are a suggestion', str_contains($m, 'the values of the filter are suggested'));
+check('the page says the values are a suggestion', str_contains($voll, 'the values of the filter are suggested'));
 check('nothing is stored before Save', $data->valuesOf($neu->id) === []);
 
 $alt = $data->create($teile->id);
-$m   = seite($teile->id, ['taxmod_preview_record' => (string) $alt->id, 'taxmod_record_filter' => $filter, 'taxmod_suggest_for' => (string) $neu->id]);
-check('another record under the same filter is not filled', ! str_contains($m, 'value="__ns 10k"'));
+$m   = formular(seite($teile->id, ['taxmod_preview_record' => (string) $alt->id, 'taxmod_record_filter' => $filter, 'taxmod_suggest_for' => (string) $neu->id]));
+check('another record under the same filter is not filled', $m !== '' && ! str_contains($m, 'value="__ns 10k"'));
 
-$m = seite($teile->id, ['taxmod_preview_record' => (string) $neu->id, 'taxmod_record_filter' => $filter]);
-check('without «New record» the filter suggests nothing', ! str_contains($m, 'value="__ns 10k"'));
+$m = formular(seite($teile->id, ['taxmod_preview_record' => (string) $neu->id, 'taxmod_record_filter' => $filter]));
+check('without «New record» the filter suggests nothing', $m !== '' && ! str_contains($m, 'value="__ns 10k"'));
 
 echo "\n" . ($failed === 0 ? 'all green' : "{$failed} FAILED") . " ({$passed} ok)\n";
 exit($failed === 0 ? 0 : 1);
