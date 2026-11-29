@@ -2415,7 +2415,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                     // ⚠️ *Auch ein Auswahlfeld bietet nur die erlaubten an (D-783): in «Abmessung» stand an der Einheit `choice`, und es bot
                     // die Gruppen «With prefix / Without prefix» statt «m» an — sein Befund: «das auswahlfeld wird nicht richtig gerendert» (D-1140).*
                     ? (($renderer instanceof ChooserRenderer || ($renderer instanceof ChoiceRenderer && isset($allowedChoices[$relation->id]))
-                        ? $this->chooserMarkup($this->gemerkterKnoten($relation->toNodeId), $renderer, $context->settings, $value, $context->fieldName, $formId, $locale, $level, $allowedChoices[$relation->id] ?? null, $relation->multiplicity->requiresOne(), $this->wurzelnAt[$relation->id] ?? [], $editable && ! $relation->multiplicity->requiresOne() && ! $relation->multiplicity->allowsMany())
+                        ? $this->chooserMarkup($this->gemerkterKnoten($relation->toNodeId), $renderer, $context->settings, $value, $context->fieldName, $formId, $locale, $level, $allowedChoices[$relation->id] ?? null, $relation->multiplicity->requiresOne(), $this->wurzelnAt[$relation->id] ?? [], $editable && ! $relation->multiplicity->requiresOne() && ! $relation->multiplicity->allowsMany(), $relation->label())
                         : null) ?? $renderer->render($relation, $context))
                     : $this->chosenAndItsFields($relation, $type, $renderer, $context, $tiefer['result'])),
                 // Carried for the **layout**: R75 puts read-only values first, as context rather
@@ -2794,6 +2794,8 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         string $formId = '',
         /** @var array<string, ResolvedSetting> Die Angaben des Wählers — `dialog`, `display_size`; die Knotenseite gibt {@see ChooserRenderer::asDialog()}. */
         array $settings = [],
+        /** What the dialog chooses, for its title (D-1436) — the field's name. */
+        string $chooses = '',
     ): RenderResult {
         $barred = [];
 
@@ -2820,7 +2822,8 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
             $level,
             $trigger,
             $confirm,
-            $settings
+            $settings,
+            $chooses
         );
     }
 
@@ -2846,6 +2849,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         string $trigger,
         string $confirm,
         array $settings,
+        string $chooses = '',
     ): RenderResult {
         $tree = $this->renderers->byName(TreeRenderer::NAME)->render(
             $subject,
@@ -2883,6 +2887,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                     ],
                     dialogWords: $this->dialogWords,
                     sharedBodies: $this->geteilteKoerper,
+                    chooses: $chooses,
                 ),
             )
         );
@@ -6664,7 +6669,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
      * @param array<string, ResolvedSetting> $settings Die aufgelösten Angaben der Stelle — darunter `dialog` und `display_size` des Wählers.
      */
     /** @param list<int> $wurzeln the roots the choice offers (D-1546); empty is the whole target */
-    private function chooserMarkup(?Node $target, Renderer $renderer, array $settings, TypedValue $value, string $fieldName, string $formId, string $locale, Level $level, ?array $erlaubt = null, bool $required = false, array $wurzeln = [], bool $clearable = false): ?RenderResult
+    private function chooserMarkup(?Node $target, Renderer $renderer, array $settings, TypedValue $value, string $fieldName, string $formId, string $locale, Level $level, ?array $erlaubt = null, bool $required = false, array $wurzeln = [], bool $clearable = false, string $chooses = ''): ?RenderResult
     {
         if ($target === null || ! ($renderer instanceof ChooserRenderer || ($renderer instanceof ChoiceRenderer && $erlaubt !== null))) {
             return null;
@@ -6773,7 +6778,8 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
             '',
             $formId,
             $settings,
-            $wurzeln
+            $wurzeln,
+            $chooses
         );
 
         // ⚠️ *Live 21.11. 16:47, sein Befund an «Bauform»: «bauform kann nicht mehr gelöscht werden». Eine Knotenwahl im Dialog (D-1543) hatte
@@ -9239,6 +9245,8 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         array $settings = [],
         /** @var list<int> Only these roots and what lies under them are offered (D-1546); their ancestors stay as context, unpickable. */
         array $within = [],
+        /** What the dialog chooses, for its title (D-1436) — the field's name. */
+        string $chooses = '',
     ): RenderResult {
         $laeufer = $this->walker();
 
@@ -9269,7 +9277,8 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
             $trigger,
             $confirm,
             $formId,
-            $settings
+            $settings,
+            $chooses
         );
     }
 
