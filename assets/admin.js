@@ -1462,15 +1462,66 @@
 		return '&under=' + unter + ( fuer ? '&for=' + encodeURIComponent( fuer ) : '' );
 	}
 
+	// D-1590 (3): *die Chips, mit denen der Wähler nach dem Leeren öffnet — Teile des Namens des vorigen Satzes, jeder mit × weg.*
+	function chipsVon( wahl ) {
+		try {
+			var chips = JSON.parse( wahl.getAttribute( 'data-chips' ) || '[]' );
+
+			return Array.isArray( chips ) ? chips : [];
+		} catch ( fehler ) {
+			return [];
+		}
+	}
+
+	function chipsZeigen( wahl, feld ) {
+		var chips = chipsVon( wahl );
+		var leiste = wahl.querySelector( '.taxmod-record-chips' );
+
+		if ( ! chips.length ) {
+			if ( leiste ) {
+				leiste.hidden = true;
+			}
+
+			return;
+		}
+
+		if ( ! leiste ) {
+			leiste = document.createElement( 'span' );
+			leiste.className = 'taxmod-record-chips';
+			feld.parentNode.insertBefore( leiste, feld );
+		}
+
+		leiste.innerHTML = '';
+		leiste.hidden = false;
+
+		chips.forEach( function ( chip, stelle ) {
+			var knopf = document.createElement( 'button' );
+
+			knopf.type = 'button';
+			knopf.className = 'button taxmod-record-chip';
+			knopf.textContent = chip + ' \u00d7';
+			knopf.title = chip;
+			knopf.addEventListener( 'click', function () {
+				chips.splice( stelle, 1 );
+				wahl.setAttribute( 'data-chips', JSON.stringify( chips ) );
+				chipsZeigen( wahl, feld );
+				fernTreffer( feld, wahl );
+				feld.focus();
+			} );
+			leiste.appendChild( knopf );
+		} );
+	}
+
 	function fernTreffer( feld, wahl ) {
 		var liste  = wahl.querySelector( '.taxmod-record-hits' );
 		var worte  = document.getElementById( 'taxmod-words' );
 		var quelle = worte ? worte.getAttribute( 'data-record-search' ) : '';
 		var text   = feld.value.trim();
+		var chips  = chipsVon( wahl );
 
 		window.clearTimeout( fernWarten );
 
-		if ( ! liste || ! quelle || text.length < 2 ) {
+		if ( ! liste || ! quelle || ( text.length < 2 && ! chips.length ) ) {
 			if ( liste ) {
 				liste.innerHTML = '';
 				liste.hidden = true;
@@ -1480,11 +1531,15 @@
 		}
 
 		fernWarten = window.setTimeout( function () {
-			fetch( quelle + unterZiel( wahl ) + '&term=' + encodeURIComponent( text ), { credentials: 'same-origin' } ).then( function ( antwort ) {
+			var mitChips = chips.map( function ( chip ) {
+				return '&chips[]=' + encodeURIComponent( chip );
+			} ).join( '' );
+
+			fetch( quelle + unterZiel( wahl ) + '&term=' + encodeURIComponent( text ) + mitChips, { credentials: 'same-origin' } ).then( function ( antwort ) {
 				return antwort.ok ? antwort.json() : Promise.reject( antwort.status );
 			} ).then( function ( antwort ) {
-				// *Inzwischen weitergetippt: diese Antwort gilt nicht mehr.*
-				if ( feld.value.trim() !== text ) {
+				// *Inzwischen weitergetippt oder einen Chip weggenommen: diese Antwort gilt nicht mehr.*
+				if ( feld.value.trim() !== text || JSON.stringify( chipsVon( wahl ) ) !== JSON.stringify( chips ) ) {
 					return;
 				}
 
@@ -1616,7 +1671,7 @@
 			oeffner.hidden = false;
 			// *Gewählt: Wort und Mülleimer, Suche und Baum treten zurück — wie beim Laden einer gesetzten Referenz (D-851, D-1011).*
 			wahl.classList.add( 'taxmod-record-taken' );
-			wahl.querySelectorAll( '.taxmod-record-quick, .taxmod-record-browse' ).forEach( function ( teil ) {
+			wahl.querySelectorAll( '.taxmod-record-quick, .taxmod-record-browse, .taxmod-record-chips' ).forEach( function ( teil ) {
 				teil.hidden = true;
 			} );
 			wahl.querySelectorAll( '.taxmod-record-clear' ).forEach( function ( teil ) {
@@ -2984,6 +3039,12 @@
 		if ( feld ) {
 			feld.hidden = false;
 			feld.focus();
+
+			// D-1590 (3): *geleert, öffnet die Suche mit den Chips des vorigen Satzes und fragt gleich.*
+			if ( wahl.classList.contains( 'taxmod-record-remote' ) && chipsVon( wahl ).length ) {
+				chipsZeigen( wahl, feld );
+				fernTreffer( feld, wahl );
+			}
 		}
 	} );
 

@@ -1312,6 +1312,26 @@ ol.taxmod-switch-cascade .taxmod-list-remove,
     width: 9em;
 }
 
+/* D-1590 (3): the chips the cleared search opens with, each removable; they wrap rather than widen the row. */
+.taxmod-record-chips {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 3px;
+    max-width: 22em;
+}
+
+.taxmod-record-chips[hidden] {
+    display: none;
+}
+
+.taxmod-record-chips .taxmod-record-chip {
+    min-height: 24px;
+    line-height: 22px;
+    padding: 0 7px;
+    border-radius: 12px;
+    font-size: 12px;
+}
+
 /* Prüftor 21.11. (Verbrauch: «Material oder …» abgeschnitten): in a page form the search field takes the chooser's standard
  * width, the same 22em as every opener below; table rows keep the narrow field. */
 .taxmod-form-row .taxmod-record-quick {

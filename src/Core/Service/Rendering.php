@@ -431,6 +431,9 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
      */
     private array $gelesen = [];
 
+    /** @var array<int, bool> field → whether it shapes its offer, asked once ({@see self::formsOffer()}) */
+    private array $formtAngebot = [];
+
     /** @var array<int, list<Node>> Unterbäume, nach der Id ihrer Wurzel. */
     private array $gelesenUnter = [];
 
@@ -2356,6 +2359,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                     recordTree: $saetze['baum'][$relation->id] ?? [],
                     searchesRemotely: isset($saetze['fern'][$relation->id]),
                     searchRoot: (int) ($saetze['fern'][$relation->id] ?? 0),
+                    offersChips: isset($saetze['fern'][$relation->id]) && $this->formsOffer($relation),
                     dialogWords: $this->dialogWords,
                     mediaLibrary: $this->media,
                     sharedBodies: $this->geteilteKoerper,
@@ -6209,6 +6213,14 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
     }
 
     /** Ob eine Vorbelegung das Angebot dieser Kante formt (D-791 Schritt 3) — sie urteilt über die Werte der angebotenen Sätze. */
+    /**
+     * {@see self::shapesOffer()} once per field and request: a parts list asks it for every row (CD-7).
+     */
+    private function formsOffer(Relation $relation): bool
+    {
+        return $this->formtAngebot[$relation->id] ??= $this->shapesOffer($relation);
+    }
+
     public function shapesOffer(Relation $relation): bool
     {
         $ziel = $this->gemerkterKnoten($relation->toNodeId);

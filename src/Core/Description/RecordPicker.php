@@ -25,6 +25,8 @@ final class RecordPicker implements Describes
         public readonly bool $wrap = false,
         public readonly string $opens = '',
         public readonly int $under = 0,
+        /** @var list<string> D-1590 (3): the criteria the search opens with, each removable */
+        public readonly array $chips = [],
     ) {
     }
 
@@ -49,8 +51,9 @@ final class RecordPicker implements Describes
      * @param bool   $wrap  the chosen word breaks into lines instead of ending in «…» (D-1448)
      * @param string $opens the id of a dialog switch the chosen word opens — a module's own view of the record (D-1111, D-1488)
      * @param int    $under the node the edge searches under — 0 is all of `Model` (D-958), otherwise the field's target (D-1587)
+     * @param list<string> $chips D-1590 (3): the criteria the search opens with after the choice is cleared
      */
-    public static function bySearch(string $name, string $form, ?int $chosen, string $word, ?string $href, array $words, bool $wrap = false, string $opens = '', int $under = 0): self
+    public static function bySearch(string $name, string $form, ?int $chosen, string $word, ?string $href, array $words, bool $wrap = false, string $opens = '', int $under = 0, array $chips = []): self
     {
         return new self(
             null,
@@ -66,7 +69,8 @@ final class RecordPicker implements Describes
             (string) ($words['tree'] ?? ''),
             $wrap,
             $opens,
-            $under
+            $under,
+            $chips
         );
     }
 
@@ -87,6 +91,7 @@ final class RecordPicker implements Describes
             'wrap'          => $this->wrap,
             'opens'         => $this->opens,
             'under'         => $this->under,
+            'chips'         => $this->chips,
         ];
     }
 }

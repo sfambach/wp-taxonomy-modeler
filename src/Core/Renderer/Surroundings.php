@@ -247,6 +247,11 @@ final class Surroundings
          */
         public readonly int $searchRoot = 0,
         /**
+         * Ob der Wähler mit Chips aus dem Namen des gewählten Satzes öffnet — wo das Feld sein Angebot formt, die Stücklistenzeile
+         * ([D-1590](../../../docs/NewConcept/90-decision-log.md) Punkt 3, ersetzt die Vorgabe von D-1379).
+         */
+        public readonly bool $offersChips = false,
+        /**
          * Die Worte der Dialogknöpfe «OK» und «Abbrechen», vom Rand (`AR-2`) — jeder Dialog hat sie ([D-804](../../../docs/NewConcept/90-decision-log.md)).
          *
          * @var array{ok?: string, cancel?: string}
