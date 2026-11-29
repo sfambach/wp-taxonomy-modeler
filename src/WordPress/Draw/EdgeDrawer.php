@@ -6,6 +6,7 @@ use Taxmod\Core\Description\ActsForm;
 use Taxmod\Core\Description\AddChosen;
 use Taxmod\Core\Description\ChoicePurpose;
 use Taxmod\Core\Description\ComplexView;
+use Taxmod\Core\Description\ListedRecord;
 use Taxmod\Core\Description\Choosing;
 use Taxmod\Core\Description\Carried;
 use Taxmod\Core\Description\CurrentChoice;
@@ -116,6 +117,7 @@ final class EdgeDrawer implements Drawer
             $piece instanceof FormView   => $piece->lines === [] ? '' : '<div class="taxmod-form">' . implode('', array_map(fn (array $zeile): string => $this->formLine($zeile, $piece->addWords), $piece->lines)) . $this->formAdding($piece) . '</div>',
             $piece instanceof RecordView => $this->record($piece),
             $piece instanceof ComplexView => $this->complex($piece),
+            $piece instanceof ListedRecord => '<div class="taxmod-list-record">' . ($piece->acts === null ? '' : '<div class="taxmod-list-record-acts">' . $this->part($piece->acts) . '</div>') . $this->part($piece->fields) . '</div>',
             $piece instanceof UnfoldingSummary => '<details class="taxmod-complex-link"><summary>' . self::e($piece->words) . '</summary>' . $this->draw($piece->part) . '</details>',
             $piece instanceof TableView  => $this->table($piece),
             $piece instanceof PartCount  => $piece->href === '' ? '<span class="taxmod-part-count">' . $piece->count . '</span>'

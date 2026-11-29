@@ -5200,11 +5200,15 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
      */
     private function listsRecordsAsTable(Relation $relation, ?SimpleType $type, array $resolved): bool
     {
+        // ⚠️ *Und wer dort den Komplex-Renderer wählt, bekommt dieselben Sätze untereinander statt als Tabelle
+        // ([D-1594](../../../docs/NewConcept/90-decision-log.md)) — dieselben Zeilen, nur anders ausgelegt, darum derselbe Weg.*
+        $wahl = $this->rendererChosenAtEdge($relation, $resolved);
+
         return $relation->kind === RelationKind::Aggregation
             && ! $relation->isSetting()
             && $relation->multiplicity->allowsMany()
-            && in_array($this->rendererChosenAtEdge($relation, $resolved), ['', TableRenderer::NAME], true)
-            && $this->drawsAsSummary($relation, $type, $resolved);
+            && in_array($wahl, ['', TableRenderer::NAME, \Taxmod\Core\Renderer\ComplexRenderer::NAME], true)
+            && $this->drawsAsSummary($relation, $type, $wahl === \Taxmod\Core\Renderer\ComplexRenderer::NAME ? [] : $resolved);
     }
 
     /**
