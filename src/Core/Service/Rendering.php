@@ -5232,7 +5232,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         return $this->summariesOf($relations, [], [], Purpose::Display, [], [], $mehrfach, $feldwahl)['mehrfach'] ?? [];
     }
 
-    private function summariesOf(array $relations, array $values, array $resolved, Purpose $purpose, array $types = [], array $ownerValues = [], array $mehrfach = [], array $feldwahl = [], bool $ganzesAngebot = false): array
+    private function summariesOf(array $relations, array $values, array $resolved, Purpose $purpose, array $types = [], array $ownerValues = [], array $mehrfach = [], array $feldwahl = []): array
     {
         // *`mehrfach`: je mehrfachem Verweis alle seine Sätze, damit jeder ein Wort bekommt und nicht nur der erste (D-859).*
         $leer = ['worte' => [], 'angebot' => [], 'baum' => [], 'mehrfach' => [], 'fern' => []];
@@ -5291,25 +5291,23 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         // ⚠️ **Ab {@see self::SUCHEN_AB} Sätzen unter dem Ziel wird gesucht statt geladen** ([D-1587](../../../docs/NewConcept/90-decision-log.md)).
         // *Gemessen am 2026-11-21 live: «Variante von» eines Bauplans 1,8 s für 2 KB Ausgabe — die Zeit lag im Lesen der Werte aller
         // Materialien, nur damit jeder einen Namen hat. Gezählt wird an den schon gelesenen Satzzeilen, ohne Werte; gesucht wird unter dem
-        // Ziel, nicht unter ganz `Model`. Eine Vorbelegung braucht die Werte des ganzen Angebots, also bleibt ein Feld mit ihr eine Liste.*
-        if (! $ganzesAngebot) {
-            foreach ($unterZiel as $zielId => $knotenIds) {
-                $zahl = 0;
+        // Ziel, nicht unter ganz `Model`. Eine Vorbelegung urteilt dann über die Treffer der Suche ({@see self::presetVerdictFor()}).*
+        foreach ($unterZiel as $zielId => $knotenIds) {
+            $zahl = 0;
 
-                foreach ($knotenIds as $knotenId) {
-                    foreach ($saetzeJeKnoten[$knotenId] ?? [] as $satz) {
-                        $zahl += $satz->recordType === RecordType::Settings ? 0 : 1;
-                    }
+            foreach ($knotenIds as $knotenId) {
+                foreach ($saetzeJeKnoten[$knotenId] ?? [] as $satz) {
+                    $zahl += $satz->recordType === RecordType::Settings ? 0 : 1;
                 }
+            }
 
-                if ($zahl < self::SUCHEN_AB) {
-                    continue;
-                }
+            if ($zahl < self::SUCHEN_AB) {
+                continue;
+            }
 
-                foreach ($betroffen as $relation) {
-                    if ($relation->toNodeId === $zielId && ! $this->shapesOffer($relation, $ziele[$zielId] ?? null)) {
-                        $leer['fern'][$relation->id] = $zielId;
-                    }
+            foreach ($betroffen as $relation) {
+                if ($relation->toNodeId === $zielId) {
+                    $leer['fern'][$relation->id] = $zielId;
                 }
             }
         }
@@ -6205,9 +6203,11 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         return $aus;
     }
 
-    /** Ob eine Vorbelegung das Angebot dieser Kante formt (D-791 Schritt 3) — sie urteilt über die Werte aller angebotenen Sätze. */
-    private function shapesOffer(Relation $relation, ?Node $ziel): bool
+    /** Ob eine Vorbelegung das Angebot dieser Kante formt (D-791 Schritt 3) — sie urteilt über die Werte der angebotenen Sätze. */
+    public function shapesOffer(Relation $relation): bool
     {
+        $ziel = $this->gemerkterKnoten($relation->toNodeId);
+
         if ($ziel === null || $this->resolver === null || $this->addons === null) {
             return false;
         }
@@ -6219,6 +6219,41 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         }
 
         return false;
+    }
+
+    /**
+     * Das Urteil der Vorbelegung über die Treffer einer Suche ([D-1587](../../../docs/NewConcept/90-decision-log.md)) — sein Ja am
+     * 2026-11-26 zum Vorschlag: «Die Vorbelegung („passende zuerst“) wirkt in großen Listen nur noch auf die Treffer der Suche».
+     *
+     * ⚠️ *Dieselbe Regel wie beim geladenen Angebot ({@see self::presetFor()}), nur über die gefundenen Sätze: die gespeicherten Werte
+     * der Zeile, dahinter die des haltenden Satzes. Eine neue Zeile hat noch keine — dann zählen die des Halters allein (D-826).
+     * Je zwei Lesezüge, gleich wie viele Treffer (`CD-7`).*
+     *
+     * @param list<int> $treffer
+     * @return array{0: array<int, mixed>|null, 1: array<int, int>|null} was bleibt (null: alles) und was nach vorn gehört (null: nichts)
+     */
+    public function presetVerdictFor(Relation $relation, array $treffer, int $zeile, int $halter): array
+    {
+        if ($treffer === [] || ! $this->shapesOffer($relation)) {
+            return [null, null];
+        }
+
+        [, $werte]       = $this->gemerkteSaetze($treffer);
+        [, $eigeneWerte] = $this->gemerkteSaetze(array_values(array_filter([$zeile, $halter])));
+        $stand           = [$zeile => [], $halter => []];
+        $mehrfach        = [];
+
+        foreach ([$zeile, $halter] as $satz) {
+            foreach ($satz === 0 ? [] : ($eigeneWerte[$satz] ?? []) as $wert) {
+                $stand[$satz][$wert->relationId] ??= $wert->value;
+
+                if ($satz === $zeile && $wert->value->referenceSpace === ReferenceSpace::Record && $wert->value->reference !== null) {
+                    $mehrfach[$wert->relationId][] = $wert->value->reference;
+                }
+            }
+        }
+
+        return $this->presetFor($relation, $this->gemerkterKnoten($relation->toNodeId), $treffer, $werte, $stand[$zeile], $stand[$halter], $mehrfach);
     }
 
     /**
@@ -8988,17 +9023,36 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                 if ($wahlFeld !== null) {
                     // ⚠️ **Die Vorbelegung gilt auch hier** (D-826) — *sein Wort: «2. ja». Eine neue Zeile hat noch keine Werte; der Weg der
                     // Vorbelegung fällt darum auf die Werte des haltenden Satzes zurück, wie bei der Einzelwahl einer leeren Zeile.*
-                    $wahlBaum   = $this->summariesOf([$wahlFeld], [], $this->settingsForUseSites([$wahlFeld]), Purpose::Edit, $this->typesOf([$wahlFeld]), $values, ganzesAngebot: true)['baum'][$wahlFeld->id] ?? [];
+                    // ⚠️ *Ab der Schwelle sucht auch dieser Dialog, statt das Angebot zu laden ([D-1587](../../../docs/NewConcept/90-decision-log.md)) —
+                    // gemessen live am 2026-11-29: das Feld «Revisionen» blieb bei 2,8 s und 1126 KB, weil hier alle Materialien standen.*
+                    $wahlSaetze = $this->summariesOf([$wahlFeld], [], $this->settingsForUseSites([$wahlFeld]), Purpose::Edit, $this->typesOf([$wahlFeld]), $values);
+                    $wahlBaum   = $wahlSaetze['baum'][$wahlFeld->id] ?? [];
                     $schluessel = $halter . '-' . $relation->id;
+                    $oeffner    = new \Taxmod\Core\Description\Sequence(\Taxmod\Core\Description\Icon::named('plus-alt', $this->partActs['many']), new \Taxmod\Core\Description\Words(' ' . $this->partActs['many']));
+                    $schalter   = 'taxmod-multi-dialog-' . preg_replace('/[^a-z0-9_-]/i', '', $formId . $schluessel);
+                    $senden     = new \Taxmod\Core\Renderer\Control('do[' . $schluessel . ']', 'add_parts', $this->partActs['many'], '', true, false, '', $formId, true);
 
-                    if ($wahlBaum !== []) {
+                    if (($wahlSaetze['fern'][$wahlFeld->id] ?? 0) > 0) {
+                        $mehrere = SummaryRenderer::multiDialogBySearch(
+                            (int) $wahlSaetze['fern'][$wahlFeld->id],
+                            (string) ($this->gemerkterKnoten($wahlFeld->toNodeId)?->name ?? ''),
+                            'taxmod_multi[' . $schluessel . '][]',
+                            $formId,
+                            $schalter,
+                            $oeffner,
+                            $senden,
+                            $this->dialogWords,
+                            // *Eine neue Zeile hat noch keine Werte: Zeile 0, der Halter zählt (D-826).*
+                            $fieldPrefix . '[' . $relation->id . '][0][' . $wahlFeld->id . ']'
+                        );
+                    } elseif ($wahlBaum !== []) {
                         $mehrere = SummaryRenderer::multiDialog(
                             $wahlBaum,
                             'taxmod_multi[' . $schluessel . '][]',
                             $formId,
-                            'taxmod-multi-dialog-' . preg_replace('/[^a-z0-9_-]/i', '', $formId . $schluessel),
-                            new \Taxmod\Core\Description\Sequence(\Taxmod\Core\Description\Icon::named('plus-alt', $this->partActs['many']), new \Taxmod\Core\Description\Words(' ' . $this->partActs['many'])),
-                            new \Taxmod\Core\Renderer\Control('do[' . $schluessel . ']', 'add_parts', $this->partActs['many'], '', true, false, '', $formId, true),
+                            $schalter,
+                            $oeffner,
+                            $senden,
                             $this->dialogWords
                         );
                     }

@@ -288,6 +288,25 @@ final class SummaryRenderer extends TypedFieldRenderer
         );
     }
 
+    /**
+     * Dieselbe Mehrfachauswahl ab der Schwelle der Suche ([D-1587](../../../docs/NewConcept/90-decision-log.md) an D-806): der Dialog trägt
+     * keinen Satz; das Skript fragt den Rand nach Treffern unter dem Ziel, und was angehakt ist, bleibt stehen, bis bestätigt wird.
+     *
+     * @param array{ok?: string, cancel?: string, search?: string} $worte
+     */
+    public static function multiDialogBySearch(int $unter, string $zielName, string $name, string $formId, string $schalter, \Taxmod\Core\Description\Describes $oeffner, \Taxmod\Core\Description\Describes $bestaetigen, array $worte, string $fuer = ''): DialogBox
+    {
+        return new DialogBox(
+            $schalter,
+            $oeffner,
+            $oeffner,
+            RecordBrowser::bySearch($unter, $name, $formId, $zielName, (string) ($worte['search'] ?? ''), $fuer),
+            $bestaetigen,
+            'button taxmod-dialog-open taxmod-record-multi-open',
+            cancel: (string) ($worte['cancel'] ?? '')
+        );
+    }
+
     /** @param list<array<string, mixed>> $baum */
     private function dialogAround(RenderContext $context, array $baum, ?int $gewaehlt, Describes $koerper): RecordPicker
     {

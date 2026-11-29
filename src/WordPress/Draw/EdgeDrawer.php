@@ -173,6 +173,16 @@ final class EdgeDrawer implements Drawer
     /** Branches nest as `<details>` by depth, so they open and close without a script; the groups on the right stay flat, marked with their depth. */
     private function recordBrowser(RecordBrowser $b): string
     {
+        // D-1587 at D-806: from the threshold on the dialog holds no record; the script fills the hits and keeps the ticked ones.
+        if ($b->under > 0) {
+            return '<div class="taxmod-record-tree taxmod-record-many" data-under="' . $b->under . '" data-name="' . self::e($b->name) . '"'
+                . ($b->form === '' ? '' : ' data-form="' . self::e($b->form) . '"') . ($b->for === '' ? '' : ' data-for="' . self::e($b->for) . '"') . '>'
+                . '<div class="taxmod-record-tools"><input type="search" class="taxmod-record-many-search" autocomplete="off" aria-label="' . self::e($b->rootName) . '"'
+                . ($b->searchWord === '' ? '' : ' placeholder="' . self::e($b->searchWord) . '"') . '></div>'
+                . '<div class="taxmod-record-list"><div class="taxmod-record-many-kept"></div><div class="taxmod-record-many-hits"></div></div>'
+                . '</div>';
+        }
+
         $werkzeuge = '<div class="taxmod-record-tools">'
             . '<input type="search" class="taxmod-record-search" autocomplete="off" aria-label="' . self::e($b->rootName) . '"'
             . ($b->searchWord === '' ? '' : ' placeholder="' . self::e($b->searchWord) . '"') . '>'

@@ -197,6 +197,51 @@ if (is_wp_error($rest)) {
 
     $fremd = $frage(['term' => 'qx77', 'under' => '1', '_taxmod_nonce' => $nonce]);
     $pruefe(! ($fremd['success'] ?? false), 'a root outside Model answers nothing');
+
+    // ⚠️ *Sein Ja galt dem Vorschlag, und der sagt: «Die Vorbelegung („passende zuerst“) wirkt in großen Listen nur noch auf die Treffer der
+    // Suche». Ein Feld mit Vorbelegung sucht also ebenfalls; der Rand urteilt über die Treffer. Und «Mehrere hinzufügen» (D-806) trägt ab
+    // der Schwelle keinen Satz in der Seite — gemessen live am 2026-11-29: das Feld «Revisionen» blieb sonst bei 2,8 s und 1126 KB.*
+    $mehr = $apply->execute(['changes' => [
+        ['op' => 'add_field', 'ref' => 'hname', 'node' => $lager['refs']['halter'], 'target' => $text->id, 'name' => '__bd Gesucht', 'multiplicity' => '0..1'],
+        ['op' => 'set_values', 'record' => $lager['refs']['satz'], 'values' => ['@hname' => 'Fach QX77']],
+        ['op' => 'create_record', 'ref' => 'anderer', 'node' => $lager['refs']['unter']],
+        ['op' => 'set_values', 'record' => '@anderer', 'values' => [(string) $lager['refs']['lname'] => 'Fach QX78']],
+        ['op' => 'set_addons', 'node' => $lager['refs']['lager'], 'field' => $lager['refs']['wahl'], 'addons' => [['name' => 'preset', 'fields' => ['source_field' => '@hname', 'offered_field' => (string) $lager['refs']['lname'], 'mode' => 'sort']]]],
+        ['op' => 'create_node', 'ref' => 'zeile', 'name' => '__bd Position', 'parent' => $model],
+        ['op' => 'add_field', 'ref' => 'teil', 'node' => '@zeile', 'target' => $lager['refs']['lager'], 'name' => '__bd Teil', 'kind' => 'aggregation', 'multiplicity' => '0..1'],
+        ['op' => 'add_field', 'ref' => 'liste', 'node' => $lager['refs']['halter'], 'target' => '@zeile', 'name' => '__bd Positionen', 'kind' => 'composition', 'multiplicity' => '0..*'],
+        ['op' => 'set_addons', 'node' => '@zeile', 'field' => '@liste', 'addons' => [['name' => 'pick_rows', 'fields' => ['pick_field' => '@teil']]]],
+    ]]);
+
+    if (is_wp_error($mehr)) {
+        $pruefe(false, 'sandbox preset and pick_rows — ' . $mehr->get_error_message());
+    } else {
+        $mit = $seite();
+        $pruefe(str_contains($mit, $fern), 'a field with a preset searches too');
+        $pruefe(str_contains($mit, 'class="taxmod-record-tree taxmod-record-many" data-under="' . $unter . '" data-name="taxmod_multi[') && $dialoge($mit) === 0,
+            '«add several» holds no record in the page: a search under the target, no loaded tree');
+
+        $reihe = static fn (?array $a): array => array_map(static fn (array $t): array => [(int) $t['id'], (bool) ($t['match'] ?? false)], $a['data'] ?? []);
+        $beide = [[(int) $mehr['refs']['anderer'], false], [(int) $lager['refs']['gewaehlt'], false]];
+        $ohne  = $reihe($frage(['term' => 'fach qx7', 'under' => $unter, '_taxmod_nonce' => $nonce]));
+        sort($ohne);
+        sort($beide);
+        $pruefe($ohne === $beide, 'the search without a field: both records, none marked');
+
+        $vorn = $reihe($frage(['term' => 'fach qx7', 'under' => $unter, 'for' => $feld, '_taxmod_nonce' => $nonce]));
+        $pruefe($vorn === [[(int) $lager['refs']['gewaehlt'], true], [(int) $mehr['refs']['anderer'], false]], 'the search for the field: the preset puts the matching hit first and marks it');
+
+        $ast = $reihe($frageAn(NodesScreen::RECORD_BRANCH_ACTION, ['node' => (string) $lager['refs']['unter'], 'under' => $unter, 'for' => $feld, '_ajax_nonce' => $astNonce]));
+        $pruefe(($ast[0] ?? null) === [(int) $lager['refs']['gewaehlt'], true], 'the tree for the field: the matching record stands first');
+
+        $filter = $apply->execute(['changes' => [['op' => 'set_addons', 'node' => $lager['refs']['lager'], 'field' => $lager['refs']['wahl'], 'addons' => [['name' => 'preset', 'fields' => ['source_field' => (string) $mehr['refs']['hname'], 'offered_field' => (string) $lager['refs']['lname'], 'mode' => 'filter']]]]]]);
+        $nur    = is_wp_error($filter) ? [] : $reihe($frage(['term' => 'fach qx7', 'under' => $unter, 'for' => $feld, '_taxmod_nonce' => $nonce]));
+        $pruefe(array_column($nur, 0) === [(int) $lager['refs']['gewaehlt']], 'a filtering preset leaves only the matching hit');
+
+        $fremd = $reihe($frage(['term' => 'fach qx7', 'under' => $unter, 'for' => 'taxmod_value[1][' . (int) $lager['refs']['lname'] . ']', '_taxmod_nonce' => $nonce]));
+        sort($fremd);
+        $pruefe($fremd === $beide, 'a field that does not point at the root shapes nothing');
+    }
 }
 
 exit($fehler === 0 ? 0 : 1);
