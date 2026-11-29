@@ -285,6 +285,8 @@ final class Surroundings
         public readonly array $addable = [],
         /** D-1571: the words of «+ Festlegung» — `add` the button, `remove` the ✕, `choose` the choice's empty entry. @var array<string, string> */
         public readonly array $addWords = [],
+        /** What a chooser's dialog chooses, for its title — the field's name; empty is the first offered node (D-1436). */
+        public readonly string $chooses = '',
     ) {
     }
 

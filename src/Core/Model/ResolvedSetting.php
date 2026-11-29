@@ -31,6 +31,14 @@ final class ResolvedSetting
         public readonly bool $automatic = false,
         /** Der geerbte Wert, der hier nicht zulässig war — damit die Tafel sagen kann, **warum** gewählt wurde. */
         public readonly string $insteadOf = '',
+        /**
+         * Ob an der gefragten Kante eine eigene Zeile dasselbe nennt wie das geerbte Glied — der Haken «override»
+         * ([D-798](../../../docs/NewConcept/90-decision-log.md): «dann ist „dasselbe wie geerbt“ eine bewusste eigene Zeile»).
+         *
+         * ⚠️ *Der Wert und sein Besitzer bleiben die des Knotens (dasselbe Objekt); nur wer wissen muss, ob die Stelle es **selbst
+         * gesagt** hat, liest dies ([D-1594](../../../docs/NewConcept/90-decision-log.md)).*
+         */
+        public readonly bool $heldAtEdge = false,
     ) {
     }
 

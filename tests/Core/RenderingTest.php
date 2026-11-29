@@ -3856,6 +3856,61 @@ final class RenderingTest extends TestCase
     }
 
     #[Test]
+    public function set_at_the_field_a_list_of_record_references_stands_one_record_below_the_other(): void
+    {
+        // D-1594: «A reference list under the complex renderer can be set, as a setting at the field, to show its records one below
+        // the other instead of as a table … Without the setting the table of D-937 stays.»
+        [$bestellung, $positionen, $artikel, $satz, [$kauf1, $kauf2]] = $this->bestellungMitPositionen();
+        $this->einstellung($bestellung, 'renderer', TypedValue::ofText(ComplexRenderer::NAME));
+        $this->einstellung($positionen, 'renderer', TypedValue::ofText(ComplexRenderer::NAME));
+
+        $rendering  = $this->rendering->withPartActs('Add row', 'Remove this row', 'Add several', 'Insert', 'Unlink');
+        $teile      = $rendering->partsOfRecord($satz, [$positionen]);
+        $bearbeitet = \Taxmod\WordPress\Draw\Markup::of($rendering->nodeAsForm($bestellung, [$positionen], [], Purpose::Edit, 'v[' . $satz . ']', recordParts: $teile, recordId: $satz));
+
+        self::assertStringContainsString('<h4 class="taxmod-complex-heading">Positionen', $bearbeitet, 'dieselbe Überschrift');
+        self::assertSame(2, substr_count($bearbeitet, '<div class="taxmod-list-record">'), 'je verwiesenem Satz ein Block');
+        self::assertStringNotContainsString('<tr class="taxmod-table-row">', $bearbeitet, 'keine Tabellenzeile');
+        self::assertMatchesRegularExpression('/name="v\[' . $satz . '\]\[' . $positionen->id . '\]\[' . $kauf1 . '\]\[' . $artikel->id . '\]"[^>]*value="Widerstand"/', $bearbeitet, 'dieselben Feldnamen wie in der Tabelle');
+        self::assertStringContainsString('name="do[' . $satz . '-' . $positionen->id . '-' . $kauf2 . ']" value="unlink_part"', $bearbeitet, 'der Mülleimer am Block');
+        self::assertStringContainsString('name="do[' . $satz . '-' . $positionen->id . ']" value="add_part"', $bearbeitet, '«Add row» unter den Blöcken');
+
+        $gezeigt = \Taxmod\WordPress\Draw\Markup::of($rendering->nodeAsForm($bestellung, [$positionen], [], Purpose::Display, '', recordParts: $teile, recordId: $satz));
+
+        self::assertSame(2, substr_count($gezeigt, '<div class="taxmod-list-record">'), 'angezeigt dieselben Blöcke');
+        self::assertStringContainsString('Kondensator', $gezeigt);
+        self::assertStringNotContainsString('<input', $gezeigt, 'nur lesend');
+    }
+
+    #[Test]
+    public function a_list_whose_target_is_drawn_complex_itself_stands_below_each_other_once_the_field_holds_that_choice(): void
+    {
+        // Measured live 2026-11-29 at «Revisionen»: the target had the complex renderer already, so the act wrote an edge row naming the
+        // node's object (D-798: «dasselbe Objekt, kein neues») — and the table stayed, because that row resolves as the node's member.
+        [$bestellung, $positionen, , $satz] = $this->bestellungMitPositionen();
+        $kaeufe = $this->nodes->byId($positionen->toNodeId);
+        $this->einstellung($bestellung, 'renderer', TypedValue::ofText(ComplexRenderer::NAME));
+        $this->einstellung($kaeufe, 'renderer', TypedValue::ofText(ComplexRenderer::NAME));
+
+        $zeichne = function () use ($bestellung, $positionen, $satz): string {
+            $rendering = $this->rendering->withPartActs('Add row', 'Remove this row', 'Add several', 'Insert', 'Unlink');
+
+            return \Taxmod\WordPress\Draw\Markup::of($rendering->nodeAsForm($bestellung, [$positionen], [], Purpose::Edit, 'v[' . $satz . ']', recordParts: $rendering->partsOfRecord($satz, [$positionen]), recordId: $satz));
+        };
+
+        self::assertSame(2, substr_count($zeichne(), '<tr class="taxmod-table-row">'), 'der Renderer des Ziels allein macht keine Blöcke: ohne Wahl am Feld die Tabelle (D-937)');
+
+        (new SettingsEditor($this->settings, $this->nodes, $this->resolver, ShippedRenderers::registry(), ShippedConverters::registry()))
+            ->put($kaeufe, 'renderer', ComplexRenderer::NAME, $positionen, true);
+        $this->neuZeichnen();
+
+        $gehalten = $zeichne();
+
+        self::assertSame(2, substr_count($gehalten, '<div class="taxmod-list-record">'), 'am Feld festgehalten: je Satz ein Block');
+        self::assertStringNotContainsString('<tr class="taxmod-table-row">', $gehalten);
+    }
+
+    #[Test]
     public function without_the_complex_renderer_or_with_a_choice_at_the_edge_a_list_of_references_stays_a_chooser(): void
     {
         [$bestellung, $positionen, , $satz] = $this->bestellungMitPositionen();
@@ -4107,5 +4162,25 @@ final class RenderingTest extends TestCase
         $this->neuZeichnen();
 
         self::assertSame([$smd->id => 'SMD'], $this->rendering->offeredFor($feld));
+    }
+
+    /** D-1436, live 29.11.: the dialog of a node choice is titled with the field, not with the first node it offers («Wählen: SMD»). */
+    #[Test]
+    public function a_node_choice_dialog_is_titled_with_its_field(): void
+    {
+        $formen = $this->editor->createNode('Bauteil-Bauformen', $this->branchRoot['constants']->id);
+        $smd    = $this->editor->createNode('SMD', $formen->id);
+        $this->editor->createNode('0603', $smd->id);
+        $tht    = $this->editor->createNode('THT', $formen->id);
+        $this->editor->createNode('0204', $tht->id);
+        $feld   = $this->editor->addField($this->thing('Widerstand')->id, $formen->id, 'Bauform', RelationKind::Aggregation);
+        $this->einstellung($feld, 'renderer', TypedValue::ofText(\Taxmod\Core\Renderer\ChooserRenderer::NAME));
+        $this->einstellung($feld, \Taxmod\Core\Renderer\ChooserRenderer::DIALOG, TypedValue::ofBool(true));
+
+        $markup = \Taxmod\WordPress\Draw\Markup::of($this->rendering->withDialogWords('OK', 'Cancel', 'Tree', choose: 'Choose: %s')->fieldsFor([$feld], [], Purpose::Edit, 'v')[0]->result);
+
+        self::assertStringContainsString('Choose: Bauform', $markup);
+        self::assertStringNotContainsString('Choose: SMD', $markup);
+        self::assertStringContainsString('<span class="screen-reader-text">Bauform</span>', $markup, 'the empty choice names the field for a reader');
     }
 }

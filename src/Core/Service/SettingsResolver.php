@@ -590,7 +590,10 @@ final class SettingsResolver
         $name = $this->nameOf($objekt->klasse) ?? Contracts::shortName($objekt->klasse);
 
         if ($name !== null) {
-            $aus[$erklaert->name] = new ResolvedSetting($erklaert->name, TypedValue::ofText($name), $this->ownerOf($erstes, $node, $edge), $edge === null ? $erstes->relationId === null : $erstes->relationId !== null);
+            // D-798, D-1594: an edge row naming the inherited object is the node's member in the list, but the edge said it too.
+            $gehalten = $erstes->relationId === null && array_filter($anKante, fn (SettingsValue $row): bool => $row->aktiv && $this->identityOf($row) === $this->identityOf($erstes)) !== [];
+
+            $aus[$erklaert->name] = new ResolvedSetting($erklaert->name, TypedValue::ofText($name), $this->ownerOf($erstes, $node, $edge), $edge === null ? $erstes->relationId === null : $erstes->relationId !== null, heldAtEdge: $gehalten);
         }
 
         // ⚠️ *Die Attribute des Objekts, mit der Vorgabe seiner Klasse — und an der Kante

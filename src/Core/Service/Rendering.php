@@ -598,6 +598,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         $this->gehaltenAn = [];
         // *Die gemerkten Worte tragen die Werte der Sätze in sich — nach einem Schreiben neu.*
         $this->gemerkteWorte         = [];
+        $this->gewaehlteJeFeld       = [];
         $this->gemerkteAngebotsWorte = [];
     }
 
@@ -2419,7 +2420,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                     // ⚠️ *Auch ein Auswahlfeld bietet nur die erlaubten an (D-783): in «Abmessung» stand an der Einheit `choice`, und es bot
                     // die Gruppen «With prefix / Without prefix» statt «m» an — sein Befund: «das auswahlfeld wird nicht richtig gerendert» (D-1140).*
                     ? (($renderer instanceof ChooserRenderer || ($renderer instanceof ChoiceRenderer && isset($allowedChoices[$relation->id]))
-                        ? $this->chooserMarkup($this->gemerkterKnoten($relation->toNodeId), $renderer, $context->settings, $value, $context->fieldName, $formId, $locale, $level, $allowedChoices[$relation->id] ?? null, $relation->multiplicity->requiresOne(), $this->wurzelnAt[$relation->id] ?? [], $editable && ! $relation->multiplicity->requiresOne() && ! $relation->multiplicity->allowsMany())
+                        ? $this->chooserMarkup($this->gemerkterKnoten($relation->toNodeId), $renderer, $context->settings, $value, $context->fieldName, $formId, $locale, $level, $allowedChoices[$relation->id] ?? null, $relation->multiplicity->requiresOne(), $this->wurzelnAt[$relation->id] ?? [], $editable && ! $relation->multiplicity->requiresOne() && ! $relation->multiplicity->allowsMany(), $relation->label())
                         : null) ?? $renderer->render($relation, $context))
                     : $this->chosenAndItsFields($relation, $type, $renderer, $context, $tiefer['result'])),
                 // Carried for the **layout**: R75 puts read-only values first, as context rather
@@ -2798,6 +2799,8 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         string $formId = '',
         /** @var array<string, ResolvedSetting> Die Angaben des Wählers — `dialog`, `display_size`; die Knotenseite gibt {@see ChooserRenderer::asDialog()}. */
         array $settings = [],
+        /** What the dialog chooses, for its title (D-1436) — the field's name. */
+        string $chooses = '',
     ): RenderResult {
         $barred = [];
 
@@ -2824,7 +2827,8 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
             $level,
             $trigger,
             $confirm,
-            $settings
+            $settings,
+            $chooses
         );
     }
 
@@ -2850,6 +2854,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         string $trigger,
         string $confirm,
         array $settings,
+        string $chooses = '',
     ): RenderResult {
         $tree = $this->renderers->byName(TreeRenderer::NAME)->render(
             $subject,
@@ -2887,6 +2892,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                     ],
                     dialogWords: $this->dialogWords,
                     sharedBodies: $this->geteilteKoerper,
+                    chooses: $chooses,
                 ),
             )
         );
@@ -5164,6 +5170,19 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
     }
 
     /**
+     * Ob die Kante den Komplex-Renderer festhält, den ihr Ziel schon hat — die Einstellung «untereinander» an einer Verweisliste,
+     * deren Ziel selbst so gezeichnet wird ([D-1594](../../../docs/NewConcept/90-decision-log.md), D-798).
+     *
+     * @param array<string, ResolvedSetting> $resolved
+     */
+    private function holdsComplexAtEdge(array $resolved): bool
+    {
+        $wahl = $resolved['renderer'] ?? null;
+
+        return $wahl instanceof ResolvedSetting && $wahl->heldAtEdge && ($wahl->value->text ?? '') === \Taxmod\Core\Renderer\ComplexRenderer::NAME;
+    }
+
+    /**
      * Der Renderer, der **an dieser Kante** gewählt ist — leer, wo dort nichts gewählt ist (D-786).
      *
      * @param array<string, ResolvedSetting> $resolved
@@ -5194,11 +5213,21 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
      */
     private function listsRecordsAsTable(Relation $relation, ?SimpleType $type, array $resolved): bool
     {
+        // ⚠️ *Und wer dort den Komplex-Renderer wählt, bekommt dieselben Sätze untereinander statt als Tabelle
+        // ([D-1594](../../../docs/NewConcept/90-decision-log.md)) — dieselben Zeilen, nur anders ausgelegt, darum derselbe Weg.*
+        $wahl = $this->rendererChosenAtEdge($relation, $resolved);
+
+        // ⚠️ *Auch wo das Ziel selbst schon den Komplex-Renderer hat und die Kante ihn nur festhält (D-798): gemessen live am 2026-11-29
+        // an «Revisionen» — der Akt war gesetzt, die Zeile der Kante nannte das Objekt des Knotens, und die Tabelle blieb.*
+        if ($wahl === '' && $this->holdsComplexAtEdge($resolved)) {
+            $wahl = \Taxmod\Core\Renderer\ComplexRenderer::NAME;
+        }
+
         return $relation->kind === RelationKind::Aggregation
             && ! $relation->isSetting()
             && $relation->multiplicity->allowsMany()
-            && in_array($this->rendererChosenAtEdge($relation, $resolved), ['', TableRenderer::NAME], true)
-            && $this->drawsAsSummary($relation, $type, $resolved);
+            && in_array($wahl, ['', TableRenderer::NAME, \Taxmod\Core\Renderer\ComplexRenderer::NAME], true)
+            && $this->drawsAsSummary($relation, $type, $wahl === \Taxmod\Core\Renderer\ComplexRenderer::NAME ? [] : $resolved);
     }
 
     /**
@@ -5336,6 +5365,14 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
 
             foreach ($mehrfach[$relation->id] ?? [] as $weiterer) {
                 $satzIds[] = $weiterer;
+            }
+
+            // ⚠️ **Eine Zeile liest die gewählten Sätze aller Zeilen ihrer Stückliste, nicht nur den eigenen** (`CD-7`, [D-1587](../../../docs/NewConcept/90-decision-log.md)).
+            // *Gemessen am 2026-11-29 live an «Revisionen»: 307 Abfragen statt 249, bei 17 Fernfeldern. Ohne Angebot — beim Fernfeld und
+            // beim blossen Zeigen — bleibt je Zeile nur ihr gewählter Satz: der Schlüssel unten war je Zeile ein anderer, und die Worte samt
+            // Feldern, Einstellungen und Knoten wurden je Zeile neu gelesen. Mit den Sätzen aller Zeilen ist er einer je Stückliste.*
+            foreach (array_keys($this->gewaehlteJeFeld[$relation->id] ?? []) as $mitgewaehlt) {
+                $satzIds[] = $mitgewaehlt;
             }
         }
 
@@ -6094,6 +6131,9 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
      */
     private array $gemerkteWorte = [];
 
+    /** @var array<int, array<int, true>> je Feld die gewählten Sätze aller Zeilen einer Stückliste — geleert von {@see self::forgetRecords()} */
+    private array $gewaehlteJeFeld = [];
+
     /** @var array<string, array<string, string>> the words {@see self::summaryAnswer()} said for the records of one offer */
     private array $gemerkteAngebotsWorte = [];
 
@@ -6676,7 +6716,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
      * @param array<string, ResolvedSetting> $settings Die aufgelösten Angaben der Stelle — darunter `dialog` und `display_size` des Wählers.
      */
     /** @param list<int> $wurzeln the roots the choice offers (D-1546); empty is the whole target */
-    private function chooserMarkup(?Node $target, Renderer $renderer, array $settings, TypedValue $value, string $fieldName, string $formId, string $locale, Level $level, ?array $erlaubt = null, bool $required = false, array $wurzeln = [], bool $clearable = false): ?RenderResult
+    private function chooserMarkup(?Node $target, Renderer $renderer, array $settings, TypedValue $value, string $fieldName, string $formId, string $locale, Level $level, ?array $erlaubt = null, bool $required = false, array $wurzeln = [], bool $clearable = false, string $chooses = ''): ?RenderResult
     {
         if ($target === null || ! ($renderer instanceof ChooserRenderer || ($renderer instanceof ChoiceRenderer && $erlaubt !== null))) {
             return null;
@@ -6785,7 +6825,8 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
             '',
             $formId,
             $settings,
-            $wurzeln
+            $wurzeln,
+            $chooses
         );
 
         // ⚠️ *Live 21.11. 16:47, sein Befund an «Bauform»: «bauform kann nicht mehr gelöscht werden». Eine Knotenwahl im Dialog (D-1543) hatte
@@ -8839,13 +8880,16 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         $vorspalten = [];
 
         // ⚠️ **Die gewählten Sätze aller Zeilen in einem Lesezug** (`CD-7`, [D-1587](../../../docs/NewConcept/90-decision-log.md)). *Sucht der
-        // Wähler einer Zeile, statt sein Angebot zu laden, liest jede Zeile nur noch ihren gewählten Satz — ohne dies einzeln, Zeile für Zeile.*
+        // Wähler einer Zeile, statt sein Angebot zu laden, liest jede Zeile nur noch ihren gewählten Satz — ohne dies einzeln, Zeile für Zeile.
+        // Beim blossen Zeigen ist es dasselbe: auch dort gibt es kein Angebot.*
         $gewaehlte = [];
 
-        foreach ($purpose === Purpose::Edit ? $teile : [] as $teil) {
-            foreach ($teil['werte'] ?? [] as $wert) {
+        foreach ($teile as $teil) {
+            foreach ($teil['werte'] ?? [] as $feldId => $wert) {
                 if ($wert instanceof TypedValue && $wert->referenceSpace === ReferenceSpace::Record && $wert->reference !== null) {
                     $gewaehlte[$wert->reference] = true;
+                    // *Je Feld gemerkt: daran erkennt {@see self::summariesOf()} die Sätze der Nachbarzeilen eines Fernfeldes.*
+                    $this->gewaehlteJeFeld[(int) $feldId][$wert->reference] = true;
                 }
             }
         }
@@ -8972,7 +9016,8 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
             : ($relation->multiplicity->allowsMany()
                 // ⚠️ *Mehrere Teile sind Zeilen: ohne Wahl **an der Stelle** zeichnet die Tabelle — ein Formular zeigte nur den ersten (D-758, D-759).
                 // Die Wahl am Zielknoten zählt hier nicht: `form` an `Part List Item` liess an einer neuen Liste nur die erste Position stehen (D-914).*
-                ? ($this->containerChosenAt($this->chosenHereOnly($useSiteSettings), $ziel, $purpose) ?? $this->renderers->byName(TableRenderer::NAME))
+                // *An einer Verweisliste zählt auch der festgehaltene Komplex-Renderer des Ziels (D-1594) — sonst bliebe sie eine Tabelle.*
+                ? ($this->containerChosenAt($verweisliste && $this->holdsComplexAtEdge($useSiteSettings) ? $useSiteSettings : $this->chosenHereOnly($useSiteSettings), $ziel, $purpose) ?? $this->renderers->byName(TableRenderer::NAME))
                 : ($this->containerChosenAt($useSiteSettings, $ziel, $purpose) ?? $this->containerFor($ziel, $purpose)));
 
         // ⚠️ **Zeilen hinzufügen und entfernen** (D-758, sein Wort: *«bei höherer Multiplizität Datensätze hinzufügen und entfernen»*).
@@ -9251,6 +9296,8 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         array $settings = [],
         /** @var list<int> Only these roots and what lies under them are offered (D-1546); their ancestors stay as context, unpickable. */
         array $within = [],
+        /** What the dialog chooses, for its title (D-1436) — the field's name. */
+        string $chooses = '',
     ): RenderResult {
         $laeufer = $this->walker();
 
@@ -9281,7 +9328,8 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
             $trigger,
             $confirm,
             $formId,
-            $settings
+            $settings,
+            $chooses
         );
     }
 

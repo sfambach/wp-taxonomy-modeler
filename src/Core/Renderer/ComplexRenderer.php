@@ -3,6 +3,7 @@
 namespace Taxmod\Core\Renderer;
 
 use Taxmod\Core\Description\ComplexView;
+use Taxmod\Core\Description\ListedRecord;
 use Taxmod\Core\Description\ShownValue;
 use Taxmod\Core\Description\UnfoldingSummary;
 use Taxmod\Core\Description\ValueKind;
@@ -97,7 +98,12 @@ final class ComplexRenderer extends RendererNode
             $bloecke[] = [
                 'heading' => $part->relation->name,
                 'hint'    => $part->hint,
-                'body'    => [...$this->table($subject, $context, $part->rows, $part->rowActs, $used, $part->siteSettings), ...($part->after === null ? [] : [$part->after])],
+                'body'    => [
+                    ...($this->listsBelowEachOther($part)
+                        ? $this->records($subject, $context, $part->rows, $part->rowActs, $used)
+                        : $this->table($subject, $context, $part->rows, $part->rowActs, $used, $part->siteSettings)),
+                    ...($part->after === null ? [] : [$part->after]),
+                ],
             ];
         }
 
@@ -143,6 +149,39 @@ final class ComplexRenderer extends RendererNode
         $used   = [...$used, ...$result->usedRelations];
 
         return [$result->piece()];
+    }
+
+    /**
+     * Ob die Sätze dieser Verweisliste untereinander stehen statt als Tabelle ([D-1594](../../../docs/NewConcept/90-decision-log.md)):
+     * *«A reference list under the complex renderer can be set, as a setting at the field, to show its records one below the other
+     * instead of as a table»*. Die Einstellung ist die Wahl dieses Renderers an der Stelle — der Abstieg nennt ihn als Behälter des Teils.
+     *
+     * ⚠️ *Nur an einer Aggregation: der Beschluss nennt die Verweisliste; ob dasselbe für mehrere eigene Teile gilt, sagt er nicht (`PR-4`).*
+     */
+    private function listsBelowEachOther(RenderedField $part): bool
+    {
+        return $part->rendererName === self::NAME && $part->relation->kind === \Taxmod\Core\Model\RelationKind::Aggregation;
+    }
+
+    /**
+     * Je Satz ein Block, ausgelegt wie der Knoten selbst: einfache Felder als Formular, Tabellen unter ihrem Namen (D-1594).
+     *
+     * @param list<list<RenderedField>>                        $rows
+     * @param list<\Taxmod\Core\Description\Describes|null> $rowActs
+     * @param list<string>                                     $used
+     * @return list<\Taxmod\Core\Description\Describes>
+     */
+    private function records(Renderable $subject, RenderContext $context, array $rows, array $rowActs, array &$used): array
+    {
+        $bloecke = [];
+
+        foreach (array_values($rows) as $i => $row) {
+            $result    = $this->render($subject, $this->with($context, new Surroundings(parts: $row, formId: $context->surroundings->formId)));
+            $used      = [...$used, ...$result->usedRelations];
+            $bloecke[] = new ListedRecord($result->piece(), $rowActs[$i] ?? null);
+        }
+
+        return $bloecke;
     }
 
     /**
