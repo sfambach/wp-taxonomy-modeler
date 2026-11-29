@@ -228,6 +228,47 @@ if ($apply === null || $preview === null || $model === 0 || $text === 0) {
         $rufe = $gehoert[(int) $geruest['refs']['as2']] ?? [];
         $say(! is_wp_error($wahl) && $rufe !== [] && array_filter($rufe, static fn (array $r): bool => $r !== [(int) $geruest['refs']['teil'], (int) $geruest['refs']['a2']]) === [],
             'die Seite eines gewählten Satzes: der Filter bekommt Zielknoten und eigenen Knoten des Satzes — ' . count($rufe) . ' Rufe');
+
+        // ⚠️ *`CD-7`, gemessen am 2026-11-29 live an «Revisionen» ([D-1587](../../docs/NewConcept/90-decision-log.md)): 307 Abfragen statt 249
+        // bei 17 Fernfeldern. Ohne Angebot — beim Fernfeld und beim blossen Zeigen — las jede Zeile einer Stückliste die Worte ihres
+        // gewählten Satzes für sich: Felder, Einstellungen und Knoten je Zeile neu. Jede Zeile hier wählt einen Satz eines **anderen**
+        // Knotens, sonst verdeckte das Gedächtnis gleicher Abfragen den Fehler. Die Sätze unter dem Ziel liegen über der Schwelle.*
+        $schwelle = \Taxmod\Core\Service\Rendering::SUCHEN_AB;
+        $liste    = $apply->execute(['changes' => [
+            ['op' => 'create_node', 'ref' => 'zeile', 'name' => '__pt Zeile', 'parent' => $model],
+            ['op' => 'add_field', 'ref' => 'zwahl', 'node' => '@zeile', 'name' => '__pt Zeilenwahl', 'target' => (int) $geruest['refs']['teil'], 'kind' => 'aggregation', 'multiplicity' => '0..1'],
+            ['op' => 'create_node', 'ref' => 'kopf', 'name' => '__pt Kopf', 'parent' => $model],
+            ['op' => 'add_field', 'ref' => 'liste', 'node' => '@kopf', 'name' => '__pt Liste', 'target' => '@zeile', 'kind' => 'composition', 'multiplicity' => '0..*'],
+            ['op' => 'create_record', 'ref' => 'kopfsatz', 'node' => '@kopf'],
+            ...array_map(static fn (int $i): array => ['op' => 'create_record', 'node' => (int) $geruest['refs']['teil']], range(1, $schwelle - 10)),
+        ]]);
+        $zeilen   = static fn (array $saetze): array => array_combine(
+            array_map(static fn (int $satz): string => 'neu' . $satz, $saetze),
+            array_map(static fn (int $satz): array => [(string) $liste['refs']['zwahl'] => $satz], $saetze),
+        );
+        $setze    = static fn (array $refs): mixed => $apply->execute(['changes' => [[
+            'op'     => 'set_values',
+            'record' => (int) $liste['refs']['kopfsatz'],
+            'values' => [(string) $liste['refs']['liste'] => $zeilen(array_map(static fn (string $ref): int => (int) $refs[$ref], array_values(array_filter(array_keys($refs), static fn (string $ref): bool => preg_match('/^[ab]s\d+$/', $ref) === 1))))],
+        ]]]);
+        $fragt    = static function () use ($preview, $liste): array {
+            wp_cache_flush();
+            $answer = $preview->execute(['node' => (int) $liste['refs']['kopf'], 'record' => (int) $liste['refs']['kopfsatz']]);
+
+            return is_array($answer) ? [(int) $answer['total_queries'], (int) $answer['mb']] : [-1, 0];
+        };
+
+        if (is_wp_error($liste)) {
+            $say(false, 'Stückliste: ' . $liste->get_error_message());
+        } else {
+            $erste          = $setze($geruest['refs']);
+            [$dreiZeilen]   = $fragt();
+            $weitere        = is_wp_error($mehr) ? $mehr : $setze($mehr['refs']);
+            [$fuenfzehn]    = is_wp_error($weitere) ? [-2] : $fragt();
+
+            $say(! is_wp_error($erste) && $dreiZeilen > 0 && $fuenfzehn > 0 && $fuenfzehn <= $dreiZeilen,
+                "eine Stückliste mit Fernfeld, drei Zeilen oder fünfzehn: nicht mehr Abfragen — {$dreiZeilen}, dann {$fuenfzehn}");
+        }
     }
 }
 
