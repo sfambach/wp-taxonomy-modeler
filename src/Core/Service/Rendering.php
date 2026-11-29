@@ -5170,6 +5170,19 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
     }
 
     /**
+     * Ob die Kante den Komplex-Renderer festhält, den ihr Ziel schon hat — die Einstellung «untereinander» an einer Verweisliste,
+     * deren Ziel selbst so gezeichnet wird ([D-1594](../../../docs/NewConcept/90-decision-log.md), D-798).
+     *
+     * @param array<string, ResolvedSetting> $resolved
+     */
+    private function holdsComplexAtEdge(array $resolved): bool
+    {
+        $wahl = $resolved['renderer'] ?? null;
+
+        return $wahl instanceof ResolvedSetting && $wahl->heldAtEdge && ($wahl->value->text ?? '') === \Taxmod\Core\Renderer\ComplexRenderer::NAME;
+    }
+
+    /**
      * Der Renderer, der **an dieser Kante** gewählt ist — leer, wo dort nichts gewählt ist (D-786).
      *
      * @param array<string, ResolvedSetting> $resolved
@@ -5203,6 +5216,12 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         // ⚠️ *Und wer dort den Komplex-Renderer wählt, bekommt dieselben Sätze untereinander statt als Tabelle
         // ([D-1594](../../../docs/NewConcept/90-decision-log.md)) — dieselben Zeilen, nur anders ausgelegt, darum derselbe Weg.*
         $wahl = $this->rendererChosenAtEdge($relation, $resolved);
+
+        // ⚠️ *Auch wo das Ziel selbst schon den Komplex-Renderer hat und die Kante ihn nur festhält (D-798): gemessen live am 2026-11-29
+        // an «Revisionen» — der Akt war gesetzt, die Zeile der Kante nannte das Objekt des Knotens, und die Tabelle blieb.*
+        if ($wahl === '' && $this->holdsComplexAtEdge($resolved)) {
+            $wahl = \Taxmod\Core\Renderer\ComplexRenderer::NAME;
+        }
 
         return $relation->kind === RelationKind::Aggregation
             && ! $relation->isSetting()
@@ -8997,7 +9016,8 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
             : ($relation->multiplicity->allowsMany()
                 // ⚠️ *Mehrere Teile sind Zeilen: ohne Wahl **an der Stelle** zeichnet die Tabelle — ein Formular zeigte nur den ersten (D-758, D-759).
                 // Die Wahl am Zielknoten zählt hier nicht: `form` an `Part List Item` liess an einer neuen Liste nur die erste Position stehen (D-914).*
-                ? ($this->containerChosenAt($this->chosenHereOnly($useSiteSettings), $ziel, $purpose) ?? $this->renderers->byName(TableRenderer::NAME))
+                // *An einer Verweisliste zählt auch der festgehaltene Komplex-Renderer des Ziels (D-1594) — sonst bliebe sie eine Tabelle.*
+                ? ($this->containerChosenAt($verweisliste && $this->holdsComplexAtEdge($useSiteSettings) ? $useSiteSettings : $this->chosenHereOnly($useSiteSettings), $ziel, $purpose) ?? $this->renderers->byName(TableRenderer::NAME))
                 : ($this->containerChosenAt($useSiteSettings, $ziel, $purpose) ?? $this->containerFor($ziel, $purpose)));
 
         // ⚠️ **Zeilen hinzufügen und entfernen** (D-758, sein Wort: *«bei höherer Multiplizität Datensätze hinzufügen und entfernen»*).

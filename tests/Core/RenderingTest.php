@@ -3883,6 +3883,34 @@ final class RenderingTest extends TestCase
     }
 
     #[Test]
+    public function a_list_whose_target_is_drawn_complex_itself_stands_below_each_other_once_the_field_holds_that_choice(): void
+    {
+        // Measured live 2026-11-29 at «Revisionen»: the target had the complex renderer already, so the act wrote an edge row naming the
+        // node's object (D-798: «dasselbe Objekt, kein neues») — and the table stayed, because that row resolves as the node's member.
+        [$bestellung, $positionen, , $satz] = $this->bestellungMitPositionen();
+        $kaeufe = $this->nodes->byId($positionen->toNodeId);
+        $this->einstellung($bestellung, 'renderer', TypedValue::ofText(ComplexRenderer::NAME));
+        $this->einstellung($kaeufe, 'renderer', TypedValue::ofText(ComplexRenderer::NAME));
+
+        $zeichne = function () use ($bestellung, $positionen, $satz): string {
+            $rendering = $this->rendering->withPartActs('Add row', 'Remove this row', 'Add several', 'Insert', 'Unlink');
+
+            return \Taxmod\WordPress\Draw\Markup::of($rendering->nodeAsForm($bestellung, [$positionen], [], Purpose::Edit, 'v[' . $satz . ']', recordParts: $rendering->partsOfRecord($satz, [$positionen]), recordId: $satz));
+        };
+
+        self::assertSame(2, substr_count($zeichne(), '<tr class="taxmod-table-row">'), 'der Renderer des Ziels allein macht keine Blöcke: ohne Wahl am Feld die Tabelle (D-937)');
+
+        (new SettingsEditor($this->settings, $this->nodes, $this->resolver, ShippedRenderers::registry(), ShippedConverters::registry()))
+            ->put($kaeufe, 'renderer', ComplexRenderer::NAME, $positionen, true);
+        $this->neuZeichnen();
+
+        $gehalten = $zeichne();
+
+        self::assertSame(2, substr_count($gehalten, '<div class="taxmod-list-record">'), 'am Feld festgehalten: je Satz ein Block');
+        self::assertStringNotContainsString('<tr class="taxmod-table-row">', $gehalten);
+    }
+
+    #[Test]
     public function without_the_complex_renderer_or_with_a_choice_at_the_edge_a_list_of_references_stays_a_chooser(): void
     {
         [$bestellung, $positionen, , $satz] = $this->bestellungMitPositionen();
