@@ -653,7 +653,10 @@ final class EdgeDrawer implements Drawer
                 . '<tbody>' . $rumpf . '</tbody>';
         }
 
-        return '<table class="taxmod-table taxmod-table-' . $t->orientation->value . ($sucht === [] ? '' : ' taxmod-table-searching') . '">' . $innen . '</table>';
+        // *Die Zahl der Spalten für die Mindestbreite einer Tabelle in einer Zelle — nur so breit wie nötig (Live-Check 44, zu D-1587).*
+        $mass = $t->orientation->isVertical() ? '' : ' style="--taxmod-columns:' . count($koepfe) . ($sucht === [] ? '' : ';--taxmod-search-columns:' . count($sucht)) . '"';
+
+        return '<table class="taxmod-table taxmod-table-' . $t->orientation->value . ($sucht === [] ? '' : ' taxmod-table-searching') . '"' . $mass . '>' . $innen . '</table>';
     }
 
     /** Whether drawn markup shows anything: text, or a picture. */

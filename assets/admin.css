@@ -1096,6 +1096,10 @@ ol.taxmod-switch-cascade {
     /* ⚠️ Nicht schmaler als ihr Inhalt braucht — sonst quetscht die feste Spaltenbreite die Positionen auf Seitenbreite zusammen
      * (sein Befund: «records are shrinked to size of the page»); der Satzblock scrollt dann waagerecht. */
     min-width: 42em;
+    /* Prüftor 29.11. (Live-Check 44): die Tabelle «Revisionen» war 4337 px breit — jede Tabelle in einer Zelle verlangte ihre 42em, auch
+     * eine mit zwei Spalten, und die Spalten der äusseren Tabelle zählen das zusammen. Die Zeichnung nennt die Zahl der Spalten: je Spalte
+     * 7em, höchstens die 42em von bisher; ohne Angabe bleibt es bei 42em. */
+    min-width: min(42em, calc(var(--taxmod-columns, 6) * 7em));
     table-layout: fixed;
 }
 
@@ -1114,20 +1118,29 @@ ol.taxmod-switch-cascade {
 }
 
 /* Der Wähler füllt seine Spalte und bleibt in ihr: das Wort nimmt, was die Knöpfe übrig lassen, statt seiner festen 22em. */
-.taxmod-table td .taxmod-table td.taxmod-table-cell-search > .taxmod-record-pick {
+.taxmod-table td .taxmod-table td.taxmod-table-cell-search .taxmod-record-pick {
     display: flex;
     max-width: 100%;
 }
 
-.taxmod-table td .taxmod-table td.taxmod-table-cell-search > .taxmod-record-pick > .taxmod-record-dialog-open,
-.taxmod-table td .taxmod-table td.taxmod-table-cell-search > .taxmod-record-pick > .taxmod-record-quick {
+.taxmod-table td .taxmod-table td.taxmod-table-cell-search .taxmod-record-pick > .taxmod-record-dialog-open,
+.taxmod-table td .taxmod-table td.taxmod-table-cell-search .taxmod-record-pick > .taxmod-record-quick {
     flex: 1 1 auto;
     width: auto;
+    min-width: 0;
     max-width: none;
 }
 
+/* Prüftor 29.11. (Live-Check 44): 9 von 17 Namen endeten mit «…». Das Wort hat die Zelle abzüglich der Knöpfe; ein längerer Name
+ * bricht um, statt abgeschnitten zu werden (wie D-1448) — die Zeilen einer Stückliste sind ohnehin höher als eine Textzeile. */
+.taxmod-table td .taxmod-table td.taxmod-table-cell-search .taxmod-record-pick > .taxmod-record-dialog-open {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+/* Die Spalte des Wählers nimmt 20em: die Tabelle wächst um so viel, dass die anderen Spalten so breit bleiben wie ohne ihn. */
 .taxmod-table td .taxmod-table.taxmod-table-searching {
-    min-width: 60em;
+    min-width: calc(min(42em, calc(var(--taxmod-columns, 6) * 7em)) + var(--taxmod-search-columns, 1) * (20em - min(42em, calc(var(--taxmod-columns, 6) * 7em)) / var(--taxmod-columns, 6)));
 }
 
 .taxmod-table td .taxmod-table td.taxmod-table-cell-search {
