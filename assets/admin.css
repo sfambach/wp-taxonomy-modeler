@@ -1091,7 +1091,7 @@ ol.taxmod-switch-cascade {
     vertical-align: top;
 }
 
-.taxmod-table td .taxmod-table {
+:is(.taxmod-table td, .taxmod-list-record) .taxmod-table {
     width: 100%;
     /* ⚠️ Nicht schmaler als ihr Inhalt braucht — sonst quetscht die feste Spaltenbreite die Positionen auf Seitenbreite zusammen
      * (sein Befund: «records are shrinked to size of the page»); der Satzblock scrollt dann waagerecht. */
@@ -1103,8 +1103,8 @@ ol.taxmod-switch-cascade {
     table-layout: fixed;
 }
 
-.taxmod-table td .taxmod-table th,
-.taxmod-table td .taxmod-table td {
+:is(.taxmod-table td, .taxmod-list-record) .taxmod-table th,
+:is(.taxmod-table td, .taxmod-list-record) .taxmod-table td {
     overflow: hidden;
     text-overflow: ellipsis;
     text-align: left;
@@ -1113,18 +1113,18 @@ ol.taxmod-switch-cascade {
 /* Prüftor 29.11. (Live-Check 42, D-1587): acht feste Spalten zu je 66 px, «Part» abgeschnitten. Bei festen Spalten entscheidet der Kopf:
  * die Spalte eines suchenden Wählers bekommt ihre Breite dort, die Tabelle wächst um sie, statt sie den anderen Spalten zu nehmen, und
  * die Zelle schneidet nicht ab — sonst verschwände die Trefferliste in ihr. */
-.taxmod-table td .taxmod-table th.taxmod-table-head-search {
+:is(.taxmod-table td, .taxmod-list-record) .taxmod-table th.taxmod-table-head-search {
     width: 20em;
 }
 
 /* Der Wähler füllt seine Spalte und bleibt in ihr: das Wort nimmt, was die Knöpfe übrig lassen, statt seiner festen 22em. */
-.taxmod-table td .taxmod-table td.taxmod-table-cell-search .taxmod-record-pick {
+:is(.taxmod-table td, .taxmod-list-record) .taxmod-table td.taxmod-table-cell-search .taxmod-record-pick {
     display: flex;
     max-width: 100%;
 }
 
-.taxmod-table td .taxmod-table td.taxmod-table-cell-search .taxmod-record-pick > .taxmod-record-dialog-open,
-.taxmod-table td .taxmod-table td.taxmod-table-cell-search .taxmod-record-pick > .taxmod-record-quick {
+:is(.taxmod-table td, .taxmod-list-record) .taxmod-table td.taxmod-table-cell-search .taxmod-record-pick > .taxmod-record-dialog-open,
+:is(.taxmod-table td, .taxmod-list-record) .taxmod-table td.taxmod-table-cell-search .taxmod-record-pick > .taxmod-record-quick {
     flex: 1 1 auto;
     width: auto;
     min-width: 0;
@@ -1133,22 +1133,22 @@ ol.taxmod-switch-cascade {
 
 /* Prüftor 29.11. (Live-Check 44): 9 von 17 Namen endeten mit «…». Das Wort hat die Zelle abzüglich der Knöpfe; ein längerer Name
  * bricht um, statt abgeschnitten zu werden (wie D-1448) — die Zeilen einer Stückliste sind ohnehin höher als eine Textzeile. */
-.taxmod-table td .taxmod-table td.taxmod-table-cell-search .taxmod-record-pick > .taxmod-record-dialog-open {
+:is(.taxmod-table td, .taxmod-list-record) .taxmod-table td.taxmod-table-cell-search .taxmod-record-pick > .taxmod-record-dialog-open {
     white-space: normal;
     overflow-wrap: anywhere;
 }
 
 /* Die Spalte des Wählers nimmt 20em: die Tabelle wächst um so viel, dass die anderen Spalten so breit bleiben wie ohne ihn. */
-.taxmod-table td .taxmod-table.taxmod-table-searching {
+:is(.taxmod-table td, .taxmod-list-record) .taxmod-table.taxmod-table-searching {
     min-width: calc(min(42em, calc(var(--taxmod-columns, 6) * 7em)) + var(--taxmod-search-columns, 1) * (20em - min(42em, calc(var(--taxmod-columns, 6) * 7em)) / var(--taxmod-columns, 6)));
 }
 
-.taxmod-table td .taxmod-table td.taxmod-table-cell-search {
+:is(.taxmod-table td, .taxmod-list-record) .taxmod-table td.taxmod-table-cell-search {
     overflow: visible;
 }
 
 /* ⚠️ Der Kopf schneidet nicht ab — sonst verschwände der Erklärkasten des Fragezeichens in der Zelle (D-809). */
-.taxmod-table td .taxmod-table th {
+:is(.taxmod-table td, .taxmod-list-record) .taxmod-table th {
     overflow: visible;
 }
 
@@ -2753,6 +2753,19 @@ fieldset.taxmod-read-only {
 .taxmod-list-record-acts {
     float: right;
     margin-left: .8em;
+}
+
+/* Prüftor 29.11. (Live-Check 49): im Kasten massen «Positionen» 1327 px und «Anschlüsse» 1075 px bei 637 px, in der Zelle der Tabelle
+ * vorher 738 und 546 — dort galten feste Spalten nach Spaltenzahl (oben), im Kasten die freie Breite. Dieselben Regeln gelten jetzt im
+ * Kasten; gerollt wird dann am Block, weil eine Tabelle, die selbst rollt, keine festen Spalten halten kann. */
+.taxmod-list-record .taxmod-complex-block {
+    max-width: 100%;
+    overflow-x: auto;
+}
+
+.taxmod-list-record .taxmod-complex-block > .taxmod-table {
+    display: table;
+    overflow: visible;
 }
 
 .taxmod-preview-side .taxmod-list-record .taxmod-node > .taxmod-complex-block:last-child > .taxmod-part-add {
