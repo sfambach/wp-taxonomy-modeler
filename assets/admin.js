@@ -2740,7 +2740,9 @@
 		}, 250 );
 	} );
 
-	document.addEventListener( 'change', function ( ereignis ) {
+	// *Ein Klick, kein `change`: hier wird nichts gewählt im Sinn von D-1551 — der Haken wandert nur an seinen Platz; gesagt wird die
+	// Auswahl wie bei jedem Dialog erst mit «OK».*
+	document.addEventListener( 'click', function ( ereignis ) {
 		var haken  = ereignis.target instanceof HTMLInputElement && ereignis.target.type === 'checkbox' ? ereignis.target : null;
 		var kasten = haken ? haken.closest( '.taxmod-record-many' ) : null;
 
