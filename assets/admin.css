@@ -2569,6 +2569,14 @@ fieldset.taxmod-read-only {
     flex: 0 1 22em;
 }
 
+/* Prüftor 29.11. (Live-Check 40, D-1587): in der Stückliste war die Spalte «Part» rund 55 px breit, Name und Suchfeld abgeschnitten
+ * («Arduino Un») — die Regel oben lässt den Öffner im Formularfeld bis auf nichts schrumpfen, und eine volle Tabelle drückt ihn
+ * zusammen. Ein Wähler, der sucht, behält in einer Tabellenzelle eine Mindestbreite für sein Wort und sein Suchfeld. */
+.taxmod-table-cell .taxmod-record-remote .taxmod-record-dialog-open,
+.taxmod-table-cell .taxmod-record-remote .taxmod-record-quick {
+    min-width: 12em;
+}
+
 .taxmod-form-field .taxmod-ref-rows {
     max-width: 100%;
     border-collapse: collapse;

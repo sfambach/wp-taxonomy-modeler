@@ -1462,6 +1462,29 @@
 		return '&under=' + unter + ( fuer ? '&for=' + encodeURIComponent( fuer ) : '' );
 	}
 
+	// ⚠️ *Prüftor 29.11. (Live-Check 40): die erste Anfrage der Suche kam mit 503 zurück, die nächste mit 200 — der Server war kurz nicht
+	// da, die Suche selbst ist begrenzt (LIMIT, D-958). Ein Lesen ändert nichts, also darf es einmal wiederholt werden: bei einem
+	// Serverfehler (5xx) oder ohne Antwort, nach anderthalb Sekunden. Ein 403 oder 404 ist eine Antwort und bleibt eine.*
+	function lesenMitWiederholung( adresse, nochmal ) {
+		var spaeter = function () {
+			return new Promise( function ( weiter ) {
+				window.setTimeout( weiter, 1500 );
+			} ).then( function () {
+				return lesenMitWiederholung( adresse, false );
+			} );
+		};
+
+		return fetch( adresse, { credentials: 'same-origin' } ).then( function ( antwort ) {
+			if ( antwort.ok ) {
+				return antwort.json();
+			}
+
+			return nochmal && antwort.status >= 500 ? spaeter() : Promise.reject( antwort.status );
+		}, function ( fehler ) {
+			return nochmal ? spaeter() : Promise.reject( fehler );
+		} );
+	}
+
 	function fernTreffer( feld, wahl ) {
 		var liste  = wahl.querySelector( '.taxmod-record-hits' );
 		var worte  = document.getElementById( 'taxmod-words' );
@@ -1480,9 +1503,7 @@
 		}
 
 		fernWarten = window.setTimeout( function () {
-			fetch( quelle + unterZiel( wahl ) + '&term=' + encodeURIComponent( text ), { credentials: 'same-origin' } ).then( function ( antwort ) {
-				return antwort.ok ? antwort.json() : Promise.reject( antwort.status );
-			} ).then( function ( antwort ) {
+			lesenMitWiederholung( quelle + unterZiel( wahl ) + '&term=' + encodeURIComponent( text ), true ).then( function ( antwort ) {
 				// *Inzwischen weitergetippt: diese Antwort gilt nicht mehr.*
 				if ( feld.value.trim() !== text ) {
 					return;
@@ -2562,9 +2583,7 @@
 	}
 
 	function holen( adresse, danach ) {
-		fetch( adresse, { credentials: 'same-origin' } ).then( function ( antwort ) {
-			return antwort.ok ? antwort.json() : Promise.reject( antwort.status );
-		} ).then( function ( antwort ) {
+		lesenMitWiederholung( adresse, true ).then( function ( antwort ) {
 			danach( antwort && antwort.success ? antwort.data : [] );
 		} ).catch( function () {
 			danach( null );

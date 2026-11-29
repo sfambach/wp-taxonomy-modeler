@@ -198,6 +198,12 @@ if (is_wp_error($rest)) {
     $fremd = $frage(['term' => 'qx77', 'under' => '1', '_taxmod_nonce' => $nonce]);
     $pruefe(! ($fremd['success'] ?? false), 'a root outside Model answers nothing');
 
+    // *Prüftor 29.11., Live-Check 40: die Spalte «Part» war rund 55 px breit, und die erste Suchanfrage kam mit 503 zurück.*
+    $skript = (string) file_get_contents(dirname(__DIR__, 2) . '/assets/admin.js');
+    $stil   = (string) file_get_contents(dirname(__DIR__, 2) . '/assets/admin.css');
+    $pruefe(preg_match('/\.taxmod-table-cell \.taxmod-record-remote \.taxmod-record-dialog-open,\s*\.taxmod-table-cell \.taxmod-record-remote \.taxmod-record-quick \{\s*min-width: \d+em;/', $stil) === 1, 'in a table cell the searching picker keeps a minimum width for its word and its search field');
+    $pruefe(substr_count($skript, 'lesenMitWiederholung( ') >= 3 && str_contains($skript, "lesenMitWiederholung( quelle + unterZiel( wahl ) + '&term='") && str_contains($skript, 'antwort.status >= 500 ? spaeter()'), 'the search and the tree read once more after a server error, never after a refusal');
+
     // ⚠️ *Sein Ja galt dem Vorschlag, und der sagt: «Die Vorbelegung („passende zuerst“) wirkt in großen Listen nur noch auf die Treffer der
     // Suche». Ein Feld mit Vorbelegung sucht also ebenfalls; der Rand urteilt über die Treffer. Und «Mehrere hinzufügen» (D-806) trägt ab
     // der Schwelle keinen Satz in der Seite — gemessen live am 2026-11-29: das Feld «Revisionen» blieb sonst bei 2,8 s und 1126 KB.*
