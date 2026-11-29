@@ -232,6 +232,9 @@ final class NodesScreen
     /** Der Satz, den die Vorschau zeigt und bearbeitet — gewählt in der Tabelle darunter ([D-785](../../../docs/NewConcept/90-decision-log.md)). */
     private const PREVIEW_RECORD = 'taxmod_preview_record';
 
+    /** D-1590 (2): the record just made with «New record» under a filter — its form shows the filter's values as a suggestion. */
+    private const SUGGEST_FOR = 'taxmod_suggest_for';
+
     /** Where a record edited on a module's page goes back to after an act (D-1025). */
     private const RETURN_TO = 'taxmod_return';
 
@@ -3832,6 +3835,22 @@ final class NodesScreen
             $held[$value->relationId] = $value->value;
         }
 
+        $vorschlag = $gezeigt !== null && absint($this->circumstance(self::SUGGEST_FOR) ?? 0) === $chosen->id
+            ? array_diff_key($this->filterSuggestion($selected), $held)
+            : [];
+
+        if ($vorschlag !== []) {
+            return [
+                'held'   => $held + $vorschlag,
+                'record' => $chosen->id,
+                'says'   => sprintf(
+                    /* translators: %d: the record's id. */
+                    __('New record #%d — the values of the filter are suggested; change them here and save.', 'taxmod'),
+                    $chosen->id
+                ),
+            ];
+        }
+
         return [
             'held' => $held,
             // ⚠️ *Der Satz selbst, damit die Vorschau seine Teile laden kann (D-577, D-743).*
@@ -3860,6 +3879,27 @@ final class NodesScreen
                 )),
         ];
     }
+    /**
+     * D-1590 (2): what the record filter of this node says, as values — the suggestion for a record made under it. Read the way
+     * the filter reads it ({@see self::recordFilter()}), so a field not of this node is not believed (`CD-5`).
+     *
+     * @return array<int, TypedValue> relation id ⇒ value
+     */
+    private function filterSuggestion(Node $selected): array
+    {
+        $felder  = array_values(array_filter($this->editor->fieldsOf($selected->id), static fn (Relation $r): bool => ! $r->isSetting()));
+        $zeichen = $this->recordFilter($felder);
+        $werte   = $this->rendering->valuesFrom($felder, $zeichen);
+
+        foreach ($zeichen as $kante => $eins) {
+            if (! isset($werte[$kante]) && ctype_digit($eins)) {
+                $werte[$kante] = TypedValue::ofRecordReference((int) $eins);
+            }
+        }
+
+        return $werte;
+    }
+
     /**
      * `Used by` — the attributes of other nodes that are typed by this one.
      *
@@ -9425,6 +9465,11 @@ final class NodesScreen
         // ⚠️ *Ein neuer Satz öffnet sich in der Vorschau, dort wird er ausgefüllt; ein gelöschter verlässt sie (D-785).*
         if (in_array($do, ['add_record', 'duplicate_record', 'add_variant'], true) && isset($outcome) && $outcome instanceof NodeRecord) {
             $extra[self::PREVIEW_RECORD] = (string) $outcome->id;
+        }
+
+        // D-1590 (2): «New record» under a filter takes the filter's values into the new record's form, as a suggestion.
+        if ($do === 'add_record' && isset($outcome) && $outcome instanceof NodeRecord && $this->circumstance(self::RECORD_FILTER) !== null) {
+            $extra[self::SUGGEST_FOR] = (string) $outcome->id;
         }
 
         if ($do === 'delete_record') {
