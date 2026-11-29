@@ -94,7 +94,7 @@ add_filter(SettingsScreen::TABS_FILTER, static fn (array $tabs): array => $tabs 
 ]);
 $_GET['tab'] = 'ctbare';
 $karg = (new SettingsScreen())->render();
-$pruefe(preg_match('#<h2>Mail</h2>.*<h2>Access</h2>.*<h2>Fetching</h2>.*<h2>Settings</h2>.*<h2>Maintenance</h2>#s', $karg) === 1 && substr_count($karg, 'Nothing to set here for this module.') === 4 && str_contains($karg, 'name="' . \Taxmod\WordPress\Import\AutoTake::MODULE_FIELD . '" value="1" checked'), 'every module tab has the same five parts, Mail first (D-1021), an empty one says so; «Settings» always carries the automatic-taking flag (D-1066)');
+$pruefe(preg_match('#<h2>Mail</h2>.*<h2>Access</h2>.*<h2>Fetching</h2>.*<h2>Settings</h2>.*<h2>Maintenance</h2>#s', $karg) === 1 && substr_count($karg, 'Nothing to set here for this module.') === 3 && preg_match('#<h2>Mail</h2><p class="description">This module reads no order mails\.</p>#', $karg) === 1 && str_contains($karg, 'name="' . \Taxmod\WordPress\Import\AutoTake::MODULE_FIELD . '" value="1" checked'), 'every module tab has the same five parts, Mail first (D-1021), an empty one says so — «Mail» that the module reads no order mails (Live-Check 38); «Settings» always carries the automatic-taking flag (D-1066)');
 // ⚠️ *D-1007: «Mail modul implementation (vielleicht noch welche mails )» — the part «Mail» names what the module's reader reads.*
 $leser = new class implements \Taxmod\Core\Import\Mail\OrderMailParser {
     public function key(): string { return '__ct_shop'; }

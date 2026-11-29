@@ -436,6 +436,7 @@ return [
         'Nothing to preview here.'                                                       => 'Hier gibt es keine Vorschau.',
         'Nothing to review.'                                                             => 'Nichts zu prüfen.',
         'Nothing to set here for this module.'                                           => 'Für dieses Modul gibt es hier nichts einzustellen.',
+        'This module reads no order mails.' => 'Dieses Modul liest keine Bestellmails.',
         'Nothing to take: the order is in the model already, or there is no order to add this to.' => 'Nichts zu übernehmen: Die Bestellung ist schon im Modell, oder es gibt keine Bestellung, zu der dies gehört.',
         'Nothing to tidy up here.'                                                       => 'Hier gibt es nichts aufzuräumen.',
         'Nothing was chosen — pick a node in the dialog first, then «Move here».'        => 'Nichts gewählt — zuerst im Dialog einen Knoten wählen, dann «Hierher verschieben».',
