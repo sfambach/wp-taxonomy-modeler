@@ -1106,6 +1106,34 @@ ol.taxmod-switch-cascade {
     text-align: left;
 }
 
+/* Prüftor 29.11. (Live-Check 42, D-1587): acht feste Spalten zu je 66 px, «Part» abgeschnitten. Bei festen Spalten entscheidet der Kopf:
+ * die Spalte eines suchenden Wählers bekommt ihre Breite dort, die Tabelle wächst um sie, statt sie den anderen Spalten zu nehmen, und
+ * die Zelle schneidet nicht ab — sonst verschwände die Trefferliste in ihr. */
+.taxmod-table td .taxmod-table th.taxmod-table-head-search {
+    width: 20em;
+}
+
+/* Der Wähler füllt seine Spalte und bleibt in ihr: das Wort nimmt, was die Knöpfe übrig lassen, statt seiner festen 22em. */
+.taxmod-table td .taxmod-table td.taxmod-table-cell-search > .taxmod-record-pick {
+    display: flex;
+    max-width: 100%;
+}
+
+.taxmod-table td .taxmod-table td.taxmod-table-cell-search > .taxmod-record-pick > .taxmod-record-dialog-open,
+.taxmod-table td .taxmod-table td.taxmod-table-cell-search > .taxmod-record-pick > .taxmod-record-quick {
+    flex: 1 1 auto;
+    width: auto;
+    max-width: none;
+}
+
+.taxmod-table td .taxmod-table.taxmod-table-searching {
+    min-width: 60em;
+}
+
+.taxmod-table td .taxmod-table td.taxmod-table-cell-search {
+    overflow: visible;
+}
+
 /* ⚠️ Der Kopf schneidet nicht ab — sonst verschwände der Erklärkasten des Fragezeichens in der Zelle (D-809). */
 .taxmod-table td .taxmod-table th {
     overflow: visible;
