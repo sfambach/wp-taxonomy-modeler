@@ -1271,7 +1271,7 @@
 			vorlage.removeAttribute( 'data-taxmod-src' );
 		} ).catch( function () {
 			// *Abgelaufen oder nicht erreichbar: die Seite neu laden bringt die Liste wieder.*
-			var worte = document.getElementById( 'taxmod-words' );
+			var worte = worteTraeger();
 
 			window.alert( worte ? worte.getAttribute( 'data-reload-list' ) : '' );
 		} ).then( function () {
@@ -1448,6 +1448,11 @@
 	var fernWarten = null;
 
 	// D-1587: *ein Feld mit sehr vielen Sätzen unter seinem Ziel sucht nur dort — der Wähler nennt den Knoten, der Rand prüft ihn.*
+	// *Der Träger der Adressen und Worte (D-958): «#taxmod-words» der Seite, sonst der eines Modulformulars (RecordPick::words, D-1587).*
+	function worteTraeger() {
+		return document.getElementById( 'taxmod-words' ) || document.querySelector( '.taxmod-pick-words[data-record-search]' );
+	}
+
 	function unterZiel( wahl ) {
 		var unter = wahl ? wahl.getAttribute( 'data-under' ) : '';
 
@@ -1537,7 +1542,7 @@
 
 	function fernTreffer( feld, wahl ) {
 		var liste  = wahl.querySelector( '.taxmod-record-hits' );
-		var worte  = document.getElementById( 'taxmod-words' );
+		var worte  = worteTraeger();
 		var quelle = worte ? worte.getAttribute( 'data-record-search' ) : '';
 		var text   = feld.value.trim();
 		var chips  = chipsVon( wahl );
@@ -2298,7 +2303,7 @@
 				}
 			} )
 			.catch( function () {
-				var worte = document.getElementById( 'taxmod-words' );
+				var worte = worteTraeger();
 
 				meldung( worte ? worte.getAttribute( 'data-save-failed' ) || '' : '', false );
 			} )
@@ -2599,7 +2604,7 @@
 			return vorhanden;
 		}
 
-		var worte  = document.getElementById( 'taxmod-words' );
+		var worte  = worteTraeger();
 		var dialog = document.createElement( 'div' );
 
 		dialog.className = 'taxmod-browse';
@@ -2713,7 +2718,7 @@
 	var baumWarten = null;
 
 	function saetzeSuchen( dialog, feld ) {
-		var worte  = document.getElementById( 'taxmod-words' );
+		var worte  = worteTraeger();
 		var quelle = worte ? worte.getAttribute( 'data-record-search' ) : '';
 		var text   = feld.value.trim();
 
@@ -2770,7 +2775,7 @@
 	document.addEventListener( 'input', function ( ereignis ) {
 		var feld   = ereignis.target instanceof HTMLInputElement && ereignis.target.classList.contains( 'taxmod-record-many-search' ) ? ereignis.target : null;
 		var kasten = feld ? feld.closest( '.taxmod-record-many' ) : null;
-		var worte  = document.getElementById( 'taxmod-words' );
+		var worte  = worteTraeger();
 		var quelle = worte ? worte.getAttribute( 'data-record-search' ) : '';
 
 		if ( ! kasten ) {
@@ -2843,7 +2848,7 @@
 	function saetzeZeichnen( dialog, saetze ) {
 		dialog.removeAttribute( 'data-search-hits' );
 		var liste = dialog.querySelector( '.taxmod-browse-list' );
-		var worte = document.getElementById( 'taxmod-words' );
+		var worte = worteTraeger();
 
 		liste.innerHTML = '';
 
@@ -2871,7 +2876,7 @@
 
 	document.addEventListener( 'click', function ( ereignis ) {
 		var knopf = ereignis.target instanceof Element ? ereignis.target.closest( '.taxmod-record-browse' ) : null;
-		var worte = document.getElementById( 'taxmod-words' );
+		var worte = worteTraeger();
 
 		if ( ! knopf || ! worte || ! worte.getAttribute( 'data-record-nodes' ) ) {
 			return;
@@ -2976,7 +2981,7 @@
 		}
 
 		var id    = knoten.getAttribute( 'data-node' );
-		var worte = document.getElementById( 'taxmod-words' );
+		var worte = worteTraeger();
 
 		// D-1087: *ein Modul erfährt, welchen Ast er geöffnet hat — das Lager schlägt ihn für «Neues Material» vor.*
 		if ( baumFuer ) {
@@ -3348,7 +3353,7 @@
 	function neuAnlegen( platz, name ) {
 		var baum    = platz ? platz.closest( '.taxmod-record-tree' ) : null;
 		// *Die Adresse steht am Wortträger der Seite oder, in einem Modul, an einem eigenen (D-1182).*
-		var worte   = document.querySelector( '[data-record-create]' ) || document.getElementById( 'taxmod-words' );
+		var worte   = document.querySelector( '[data-record-create]' ) || worteTraeger();
 		var adresse = worte ? worte.getAttribute( 'data-record-create' ) || '' : '';
 
 		name = name.trim();

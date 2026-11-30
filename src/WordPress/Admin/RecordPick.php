@@ -73,12 +73,8 @@ final class RecordPick
         wp_enqueue_style('taxmod-admin', plugins_url('assets/admin.css', $base), ['dashicons', 'buttons'], \Taxmod\WordPress\Plugin::VERSION);
         wp_enqueue_script('taxmod-admin', plugins_url('assets/admin.js', $base), [], \Taxmod\WordPress\Plugin::VERSION, true);
 
-        // *Kein zweites `#taxmod-words`: ein Modul hat oft schon eines für seine eigene Suche; das Skript sucht die Adresse an jedem Träger.*
-        return '<span hidden class="taxmod-pick-words" data-record-create="' . esc_url(add_query_arg([
-            'action'      => NodesScreen::RECORD_CREATE_ACTION,
-            '_ajax_nonce' => wp_create_nonce(NodesScreen::RECORD_CREATE_ACTION),
-        ], admin_url('admin-post.php'))) . '"'
-            . ' data-reload-list="' . esc_attr__('This list is no longer available. Please reload the page.', 'taxmod') . '"'
-            . ' data-save-failed="' . esc_attr__('Not saved — the connection failed. Your input is still here.', 'taxmod') . '"></span>';
+        // *Kein zweites `#taxmod-words`: ein Modul hat oft schon eines für seine eigene Suche; das Skript nimmt diesen Träger nur, wo keines steht.*
+        // D-1587: ein Feld ab 500 Sätzen sucht über die Adressen hier — ohne sie blieb «Material zuordnen» im Verkauf stumm (Stefan 30.11.).
+        return '<span hidden class="taxmod-pick-words"' . NodesScreen::wordAttributes() . '></span>';
     }
 }
