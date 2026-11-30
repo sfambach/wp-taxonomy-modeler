@@ -17,8 +17,9 @@ $red  = 0;
 foreach ([
     'the default width is not «as wide as its buttons»'     => str_contains($page, "public const ACTIONS_WIDTH = '';"),
     'table() does not take the width with that default'       => preg_match('/function table\([^)]*string \$actionsWidth = self::ACTIONS_WIDTH\)/', $page) === 1,
-    'the actions head does not draw the width it was given'  => str_contains($page, "style=\"width:' . esc_attr(\$actionsWidth === '' ? '1%' : \$actionsWidth) . ';text-align:right\""),
-    'the buttons of a row may break onto two lines'          => str_contains($page, "td:last-child{white-space:nowrap}"),
+    'the actions head does not draw the width it was given'  => str_contains($page, "'width:' . esc_attr(\$actionsWidth) . ';'"),
+    'the actions push the list past its box'                 => str_contains($page, "td:last-child{white-space:normal}"),
+    'a button breaks inside itself'                          => str_contains($page, "td:last-child .button{white-space:nowrap"),
     'a fixed width is left in the actions head'             => ! str_contains($page, 'style="width:21em;text-align:right"'),
 ] as $what => $green) {
     if (! $green) {

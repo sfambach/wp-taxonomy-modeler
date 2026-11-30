@@ -34,7 +34,8 @@ foreach ([
     // Live-Check 13: a clipped switch (`position:absolute`) without a frame widened the whole page past the list's scroll box.
     'a chooser gives its switch no frame'                    => str_contains($css, ".taxmod-chooser {\n    display: inline-block;\n    max-width: 100%;\n    /* Live-Check 13") && str_contains($css, "    position: relative;\n}"),
     'a toggle gives its input no frame'                      => str_contains($css, "    cursor: pointer;\n    position: relative;\n}"),
-    'a long word in a cell widens the table past its box'     => str_contains($page, ".taxmod-list > tbody > tr > td{hyphens:auto;overflow-wrap:anywhere}"),
+    // D-1606 (Live-Check 30.11.) replaced Live-Check 17's `anywhere`: a name breaks at its syllables, not inside a letter run.
+    'a name in a cell breaks inside a letter run'             => str_contains($page, ".taxmod-list > tbody > tr > td{hyphens:auto;overflow-wrap:break-word}"),
     // Live-Check 65: below 782 px WordPress' list rules showed every closed details panel and the hidden filter row.
     'a hidden list row shows below the phone break'          => str_contains($page, ".taxmod-list>thead>tr[hidden],.taxmod-list>tbody>tr[hidden]{display:none!important}"),
     // Stefan 30.11.: sticky action cells of later rows lay over an open dialog's shade, their buttons could be pressed.

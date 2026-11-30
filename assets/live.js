@@ -463,7 +463,10 @@
 
 		form.setAttribute( 'aria-busy', 'true' );
 
+		var answered = false;
+
 		return window.fetch( target.toString(), init ).then( function ( answer ) {
+			answered = true;
 			form.removeAttribute( 'aria-busy' );
 
 			var type = answer.headers.get( 'Content-Type' ) || '';
@@ -482,6 +485,14 @@
 			return answer.text().then( function ( html ) {
 				place( html, answer.url );
 			} );
+		} ).catch( function ( error ) {
+			// *Live-Check 69: «Reservieren» and «Reservierung aufheben» went out twice — the act had arrived, only putting its answer
+			// in place failed, and the fallback below sent the form again. Said here, so the next check names what failed.*
+			if ( answered ) {
+				window.console && window.console.error && window.console.error( 'taxmod live act: answer not placed', error );
+			}
+
+			throw { answered: answered, error: error };
 		} );
 	}
 
@@ -627,8 +638,16 @@
 
 		act( form, submitter ).then( function () {
 			unlock( form, true );
-		} ).catch( function () {
+		} ).catch( function ( failure ) {
 			unlock( form, false );
+
+			// *D-1434: one click acts once. The server has acted — showing its result is a page load, never the same form again.*
+			if ( failure && failure.answered ) {
+				window.location.reload();
+
+				return;
+			}
+
 			form.setAttribute( 'data-taxmod-reload', '' );
 
 			if ( submitter && form.requestSubmit ) {

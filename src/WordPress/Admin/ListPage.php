@@ -31,7 +31,7 @@ use Taxmod\WordPress\Plugin;
 final class ListPage
 {
     /**
-     * The actions column's width where a list names none: as wide as its buttons (D-1606, his screenshot 2026-11-30 «Aufträge»:
+     * The actions column's width where a list names none: as its buttons ask, on one line where there is room (D-1606, his screenshot 2026-11-30 «Aufträge»:
      * 21em for «Abschließen» and a bin left a gap the names lacked). A list may still name a width of its own.
      */
     public const ACTIONS_WIDTH = '';
@@ -1426,7 +1426,7 @@ final class ListPage
                 . $words($column[0]) . '</span><span class="sorting-indicators"><span class="sorting-indicator asc" aria-hidden="true"></span><span class="sorting-indicator desc" aria-hidden="true"></span></span></a></th>';
         }
 
-        $head .= '<th scope="col" class="manage-column" style="width:' . esc_attr($actionsWidth === '' ? '1%' : $actionsWidth) . ';text-align:right">' . esc_html__('Actions', 'taxmod') . '</th></tr>';
+        $head .= '<th scope="col" class="manage-column" style="' . ($actionsWidth === '' ? '' : 'width:' . esc_attr($actionsWidth) . ';') . 'text-align:right">' . esc_html__('Actions', 'taxmod') . '</th></tr>';
 
         // Live-Check 7 (21.11.2026): beside the navigation a list has 706 px. A secondary column gives way below NARROW — by its
         // place in the row, so the head, the filter row and every row lose the same cell; the details row spans them all.
@@ -1444,7 +1444,7 @@ final class ListPage
                 $ranked .= ($ranked === '' ? '' : ',') . "#{$table}>thead>tr>{$cell},#{$table}>tbody>tr:not(.taxmod-list-details)>{$cell},#{$table}>tfoot>tr>{$cell}";
             }
 
-            // D-1606: a short value stays on one line — «9/9», «in Test», a date never break; the head breaks instead.
+            // D-1606: a short value never breaks inside itself — «9/9», a date —, only at its spaces; the head breaks too.
             if (($column[1] ?? '') === self::FIT) {
                 $table = $table === '' ? 'taxmod-list-' . ++self::$ranked : $table;
                 $fit  .= ($fit === '' ? '' : ',') . "#{$table}>tbody>tr:not(.taxmod-list-details)>td{$cell}";
@@ -1453,7 +1453,7 @@ final class ListPage
         }
 
         $ranked = ($ranked === '' ? '' : ":has(>#{$table}){container-type:inline-size}@container (max-width:" . self::NARROW . "){{$ranked}{display:none}}")
-            . ($fit === '' ? '' : "{$fit}{overflow-wrap:normal;white-space:nowrap}{$fitHead}{overflow-wrap:normal}");
+            . ($fit === '' ? '' : "{$fit},{$fitHead}{overflow-wrap:normal}");
 
         // D-1227: every list sorts, groups and filters by the same head, drawn by one script over the rows drawn here.
         wp_enqueue_script(Plugin::LIST_HEAD_SCRIPT);
@@ -1465,13 +1465,15 @@ final class ListPage
             . '.taxmod-list tr:target > *{background:#fff8c5}'
             // Live-Check 7: a long head word («Mindestbestand») breaks at its syllables instead of widening a narrow column.
             . '.taxmod-list > thead th, .taxmod-list > tfoot th{hyphens:auto;overflow-wrap:break-word}'
-            // Live-Check 17: one long word per column («Bestandsposten», «150x150x50») set the table's least width past its box (833 in 706 px);
-            // `anywhere` lets a word give way in that least width, where `break-word` only breaks once the width is already fixed.
-            . '.taxmod-list > tbody > tr > td{hyphens:auto;overflow-wrap:anywhere}'
+            // D-1606 (Live-Check 30.11.: «Atar/i/260/0», Projekt 46 px): a name breaks at its syllables, never inside a letter run —
+            // `anywhere` (Live-Check 17) let the columns of text shrink to a letter while short values and buttons took the room.
+            . '.taxmod-list > tbody > tr > td{hyphens:auto;overflow-wrap:break-word}'
             // D-1606: the widths follow what the columns hold — the browser measures them (inside the Logistik frame since
-            // Lager's LogisticsShell, now in every list). The actions keep their buttons on one line.
+            // Lager's LogisticsShell, now in every list). The actions stand on one line where there is room and break between
+            // their buttons where there is not (Live-Check 30.11.: 395 px of buttons pushed «Alle» 195 px past its box).
             . '.wp-list-table.taxmod-list{table-layout:auto}'
-            . '.taxmod-list > tbody > tr:not(.taxmod-list-details):not(.no-items) > td:last-child{white-space:nowrap}'
+            . '.taxmod-list > tbody > tr:not(.taxmod-list-details):not(.no-items) > td:last-child{white-space:normal}'
+            . '.taxmod-list > tbody > tr > td:last-child .button{white-space:nowrap;margin-bottom:2px}'
             . '.taxmod-list-under{display:block;font-weight:400;color:#50575e}'
             . self::detailsStyle() . $ranked . '</style>' . self::detailsScript()
             . '<table' . ($table === '' ? '' : ' id="' . $table . '"') . ' class="wp-list-table widefat fixed striped table-view-list taxmod-list"' . ($complete ? ' data-taxmod-complete' : '') . '><thead>' . $head . $filterRow . '</thead><tbody>' . $rows . '</tbody>'
@@ -1640,6 +1642,8 @@ final class ListPage
          * said «Abbrechen», and the one that cancelled the order held the focus.*
          */
         string $back = '',
+        /** Stefan 2026-11-30 20:11 «das ist auch kein Tooltip dabei bei den beiden Buttons»: what the action does, on its opener. */
+        string $tooltip = '',
     ): string {
         $submit = '<button type="submit" class="button' . ($back === '' ? ' button-primary' : '') . '" name="' . esc_attr($submitName) . '" value="' . esc_attr($submitValue) . '"'
             . ($form === '' ? '' : ' form="' . esc_attr($form) . '"') . '>' . esc_html($submitLabel) . '</button>';
@@ -1658,7 +1662,7 @@ final class ListPage
             $icon === '' ? 'button taxmod-dialog-open' : 'button taxmod-square taxmod-dialog-open',
             '',
             $back === '' ? __('Cancel', 'taxmod') : '',
-            openerTitle: $icon === '' ? '' : $opener,
+            openerTitle: $tooltip !== '' ? $tooltip : ($icon === '' ? '' : $opener),
             wide: $wide,
         );
     }
@@ -1711,10 +1715,10 @@ final class ListPage
         // His word 2026-11-05: «die aufklapp logik soll es nicht mehr geben sondern man klickt auf das item und bekommt eine
         // teilview des listeneintrags» — a row without details has no toggle; its link opens the entry's own view.
         if ($details === '') {
-            return $html . '<td style="text-align:right;white-space:nowrap">' . $buttons . '</td></tr>';
+            return $html . '<td style="text-align:right">' . $buttons . '</td></tr>';
         }
 
-        return $html . '<td style="text-align:right;white-space:nowrap">'
+        return $html . '<td style="text-align:right">'
             . '<button type="button" class="button taxmod-square taxmod-list-toggle" aria-expanded="' . ($expanded ? 'true' : 'false') . '" title="' . esc_attr__('Details', 'taxmod') . '" aria-label="' . esc_attr__('Details', 'taxmod') . '" onclick="taxmodListShow(this)">'
             // ⚠️ *His words: 2026-10-25 «als richtigen Button aber ruhig mit diesen Pfeil nach unten», 2026-10-28 «Der Pfeil im Button
             // ist immer noch komisch. Kannst du nicht irgendwie ein Icon nehmen?» — so the button is the icon alone; it turns when open.*
