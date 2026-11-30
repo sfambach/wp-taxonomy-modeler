@@ -30,7 +30,7 @@ final class WriteLock
      * once, so the fourth was refused with 409 though nothing was wrong. A double booking is stopped by the one-time mark
      * ({@see \Taxmod\WordPress\Admin\OnceMark}), not by refusing to wait.*
      */
-    public const WAIT_SECONDS = 30;
+    public const WAIT_SECONDS = 10;
 
     /**
      * @template T
