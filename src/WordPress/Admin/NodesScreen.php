@@ -1885,30 +1885,7 @@ final class NodesScreen
         // Satzdialoge, einmal je gleichem Körper (D-866) — zuletzt, weil erst jetzt alle gezeichnet sind.*
         // ⚠️ *Das Wort für den Fall, dass eine nachgeladene Liste abgelaufen ist (D-898) — übersetzt hier, gelesen vom Skript.*
         // ⚠️ *Wohin der Wähler über «jeden Satz unter Model» fragt (D-958) — Adresse samt Nonce einmal je Seite, nicht je Feld.*
-        $worte = '<span hidden id="taxmod-words" data-reload-list="' . esc_attr__('This list is no longer available. Please reload the page.', 'taxmod') . '"'
-            . ' data-record-search="' . esc_url(add_query_arg([
-                'action'        => self::RECORD_SEARCH_ACTION,
-                '_taxmod_nonce' => wp_create_nonce(self::RECORD_SEARCH_ACTION),
-            ], admin_url('admin-post.php'))) . '"'
-            // ⚠️ *Und woher der Baum daneben seine Knoten und die Sätze eines Knotens holt (D-1011) — beides erst, wenn er aufgeht.*
-            . ' data-record-nodes="' . esc_url(add_query_arg([
-                'action'      => self::RECORD_NODES_ACTION,
-                '_ajax_nonce' => wp_create_nonce(self::RECORD_NODES_ACTION),
-            ], admin_url('admin-post.php'))) . '"'
-            . ' data-record-branch="' . esc_url(add_query_arg([
-                'action'      => self::RECORD_BRANCH_ACTION,
-                '_ajax_nonce' => wp_create_nonce(self::RECORD_BRANCH_ACTION),
-            ], admin_url('admin-post.php'))) . '"'
-            // ⚠️ *Und wohin ein neuer Satz aus dem Dialog geht (D-1171).*
-            . ' data-record-create="' . esc_url(add_query_arg([
-                'action'      => self::RECORD_CREATE_ACTION,
-                '_ajax_nonce' => wp_create_nonce(self::RECORD_CREATE_ACTION),
-            ], admin_url('admin-post.php'))) . '"'
-            . ' data-browse-title="' . esc_attr__('Choose from the tree', 'taxmod') . '"'
-            . ' data-browse-filter="' . esc_attr__('Search the tree …', 'taxmod') . '"'
-            . ' data-no-hits="' . esc_attr__('Nothing found.', 'taxmod') . '"'
-            // ⚠️ *Was das Speichern im Hintergrund sagt, wenn keine Antwort kommt (D-1089).*
-            . ' data-save-failed="' . esc_attr__('Not saved — the connection failed. Your input is still here.', 'taxmod') . '"></span>';
+        $worte = '<span hidden id="taxmod-words"' . self::wordAttributes() . '></span>';
 
         $html .= $picker . ($nurBaum ? '' : $times->measure(__('Record dialogs', 'taxmod'), fn (): string => \Taxmod\WordPress\Draw\SharedTemplates::of($this->rendering->sharedRecordBodies(), new \Taxmod\WordPress\Draw\EdgeDrawer(), $this->grosseKoerperAuslagern(...)))) . $worte;
 
@@ -1968,6 +1945,39 @@ final class NodesScreen
         echo $koerper; // phpcs:ignore WordPress.Security.EscapeOutput — gezeichnet und escaped beim Zeichnen der Seite
 
         exit;
+    }
+
+    /**
+     * The addresses and words the record choosers' script reads from its carrier (D-958, D-1011, D-1171) — once per page. The
+     * model page carries them on `#taxmod-words`; a module's form on {@see RecordPick::words()}, because a field with 500 records
+     * or more searches instead of loading (D-1587) and found no address on a module page.
+     */
+    public static function wordAttributes(): string
+    {
+        return ' data-reload-list="' . esc_attr__('This list is no longer available. Please reload the page.', 'taxmod') . '"'
+            . ' data-record-search="' . esc_url(add_query_arg([
+                'action'        => self::RECORD_SEARCH_ACTION,
+                '_taxmod_nonce' => wp_create_nonce(self::RECORD_SEARCH_ACTION),
+            ], admin_url('admin-post.php'))) . '"'
+            // ⚠️ *Und woher der Baum daneben seine Knoten und die Sätze eines Knotens holt (D-1011) — beides erst, wenn er aufgeht.*
+            . ' data-record-nodes="' . esc_url(add_query_arg([
+                'action'      => self::RECORD_NODES_ACTION,
+                '_ajax_nonce' => wp_create_nonce(self::RECORD_NODES_ACTION),
+            ], admin_url('admin-post.php'))) . '"'
+            . ' data-record-branch="' . esc_url(add_query_arg([
+                'action'      => self::RECORD_BRANCH_ACTION,
+                '_ajax_nonce' => wp_create_nonce(self::RECORD_BRANCH_ACTION),
+            ], admin_url('admin-post.php'))) . '"'
+            // ⚠️ *Und wohin ein neuer Satz aus dem Dialog geht (D-1171).*
+            . ' data-record-create="' . esc_url(add_query_arg([
+                'action'      => self::RECORD_CREATE_ACTION,
+                '_ajax_nonce' => wp_create_nonce(self::RECORD_CREATE_ACTION),
+            ], admin_url('admin-post.php'))) . '"'
+            . ' data-browse-title="' . esc_attr__('Choose from the tree', 'taxmod') . '"'
+            . ' data-browse-filter="' . esc_attr__('Search the tree …', 'taxmod') . '"'
+            . ' data-no-hits="' . esc_attr__('Nothing found.', 'taxmod') . '"'
+            // ⚠️ *Was das Speichern im Hintergrund sagt, wenn keine Antwort kommt (D-1089).*
+            . ' data-save-failed="' . esc_attr__('Not saved — the connection failed. Your input is still here.', 'taxmod') . '"';
     }
 
     /** Der Akt, unter dem der Wähler über «jeden Satz unter Model» seine Treffer holt ([D-958](../../../docs/NewConcept/90-decision-log.md), F3a). */
