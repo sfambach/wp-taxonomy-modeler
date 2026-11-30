@@ -2149,7 +2149,20 @@ final class NodesScreen
         $kante = \Taxmod\Core\Model\Relation::attribute(0, $model->id, $model->id, \Taxmod\Core\Model\RelationKind::Aggregation, 'search', 0);
         $worte = $this->rendering->summaryTextsOf([['relation' => $kante, 'records' => $ids]])[0] ?? [];
         // *Vorbelegte Treffer bleiben vorn (D-1587), dahinter die übrigen nach ihrem Wort; gezeigt werden höchstens SUCHTREFFER.*
-        $gereiht = \Taxmod\Core\Listing\SearchRank::ordered($ids, $worte, $woerter);
+        $nachSatz = [];
+
+        foreach ($records->byIds($ids) as $satz) {
+            $nachSatz[$satz->id] = $satz->nodeId;
+        }
+
+        // *Live-Check 64: «1×8 polig · Stiftleiste» trifft über seinen Knoten — der Ort zählt beim Reihen mit, wie er in der Liste steht.*
+        $orte    = [];
+
+        foreach ($ids as $id) {
+            $orte[$id] = isset($nachSatz[$id], $knoten[$nachSatz[$id]]) ? $knoten[$nachSatz[$id]]->name : '';
+        }
+
+        $gereiht = \Taxmod\Core\Listing\SearchRank::ordered($ids, $worte, $woerter, $orte);
         $vorn    = array_values(array_filter($gereiht, static fn (int $id): bool => isset($passend[$id])));
         $rest    = array_values(array_filter($gereiht, static fn (int $id): bool => ! isset($passend[$id])));
         $ids     = array_slice([...$vorn, ...$rest], 0, $chips === [] ? self::SUCHTREFFER : self::ASTSAETZE);
@@ -2162,17 +2175,10 @@ final class NodesScreen
             }
         }
 
-        $nachSatz = [];
-
-        foreach ($records->byIds($ids) as $satz) {
-            $nachSatz[$satz->id] = $satz->nodeId;
-        }
-
         $aus = [];
 
         foreach ($ids as $id) {
-            $ort   = isset($nachSatz[$id], $knoten[$nachSatz[$id]]) ? $knoten[$nachSatz[$id]]->name : '';
-            $aus[] = ['id' => $id, 'word' => (string) ($worte[$id] ?? '#' . $id), 'node' => $ort, 'match' => isset($passend[$id])];
+            $aus[] = ['id' => $id, 'word' => (string) ($worte[$id] ?? '#' . $id), 'node' => $orte[$id] ?? '', 'match' => isset($passend[$id])];
         }
 
         wp_send_json_success($aus);

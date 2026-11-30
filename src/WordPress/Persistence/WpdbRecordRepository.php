@@ -924,7 +924,17 @@ final class WpdbRecordRepository implements RecordRepository
             $params  = [...$params, ...$mehr];
         }
 
-        $sql     .= ' ORDER BY r.id DESC LIMIT %d';
+        // *Live-Check 64: Sätze unter einem Knoten, dessen Name trifft, zuerst — sonst verdrängten neuere Treffer im Text (Mainboards mit
+        // «Stiftleiste» in der Beschreibung) die Stiftleisten selbst aus den gelesenen Kandidaten.*
+        $namen = array_values(array_unique(array_filter(array_map('intval', array_merge(...array_map(static fn (array $b): array => $b['nodes'], $conditions))))));
+
+        if ($namen !== []) {
+            $sql   .= ' ORDER BY CASE WHEN r.node_id IN (' . implode(',', array_fill(0, count($namen), '%d')) . ') THEN 0 ELSE 1 END, r.id DESC LIMIT %d';
+            $params = [...$params, ...$namen];
+        } else {
+            $sql .= ' ORDER BY r.id DESC LIMIT %d';
+        }
+
         $params[] = $limit;
 
         return array_map(intval(...), Query::column('Saetze unter Model suchen', $wpdb->prepare($sql, ...$params)) ?: []);

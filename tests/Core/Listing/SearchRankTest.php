@@ -27,4 +27,15 @@ final class SearchRankTest extends TestCase
 
         self::assertSame([2, 1, 3], SearchRank::ordered([1, 2, 3], $words, ['isa', 'blaster']));
     }
+
+    /** Live-Check 64 with the live words: the pin headers name their package only, «Stiftleiste» is their node. */
+    public function testNodeNameCountsAsShownBesideTheWord(): void
+    {
+        $words  = [33550 => 'ECS · P5HX-B', 39354 => 'US-100', 49525 => 'PS/2-Modul', 51307 => '1×40 polig · 2,54 mm', 51169 => '2×40 polig · 1,27 mm', 33488 => 'FIC · VT-502'];
+        $places = [33550 => 'Mainboards', 39354 => 'Ultraschall', 49525 => 'Module', 51307 => 'Stiftleiste', 51169 => 'Stiftleiste', 33488 => 'Mainboards'];
+
+        $ordered = SearchRank::ordered([33550, 39354, 49525, 51307, 51169, 33488], $words, ['stiftleiste'], $places);
+
+        self::assertSame([51307, 51169], array_slice($ordered, 0, 2));
+    }
 }
