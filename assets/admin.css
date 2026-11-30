@@ -1776,6 +1776,13 @@ ol.taxmod-switch-cascade .taxmod-list-remove,
     display: block;
 }
 
+/* Stefan 30.11.: in a list whose action column sticks to the right, the sticky cells of later rows lay over the shade of a
+ * dialog opened in an earlier row, and their buttons could be pressed. A sticky cell is a stacking frame of its own; the cell
+ * holding the open dialog is lifted above every other. */
+:is(td, th):has(.taxmod-dialog-switch:checked) {
+    z-index: 100000;
+}
+
 /* Above everything, including the admin menu, so it cannot open behind it. */
 /* ⚠️ Ein Klick daneben schliesst nicht mehr (D-804) — die Fläche sieht darum auch nicht mehr klickbar aus. */
 .taxmod-dialog-shade {

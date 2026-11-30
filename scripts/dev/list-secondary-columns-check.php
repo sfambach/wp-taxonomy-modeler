@@ -37,6 +37,8 @@ foreach ([
     'a long word in a cell widens the table past its box'     => str_contains($page, ".taxmod-list > tbody > tr > td{hyphens:auto;overflow-wrap:anywhere}"),
     // Live-Check 65: below 782 px WordPress' list rules showed every closed details panel and the hidden filter row.
     'a hidden list row shows below the phone break'          => str_contains($page, ".taxmod-list>thead>tr[hidden],.taxmod-list>tbody>tr[hidden]{display:none!important}"),
+    // Stefan 30.11.: sticky action cells of later rows lay over an open dialog's shade, their buttons could be pressed.
+    'a cell with an open dialog stays below later sticky cells' => str_contains($css, ":is(td, th):has(.taxmod-dialog-switch:checked) {\n    z-index: 100000;"),
 ] as $what => $green) {
     if (! $green) {
         echo "FAIL {$what}\n";
