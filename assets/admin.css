@@ -1884,6 +1884,15 @@ ol.taxmod-switch-cascade .taxmod-list-remove,
     min-width: 0;
 }
 
+/* Live-Check 63b (30.11.): im Dialog schneidet das Panel (overflow: clip) eine schwebende Trefferliste ab — nur zwei Zeilen
+ * waren zu sehen. Hier steht sie im Fluss unter dem Suchfeld, und der Dialog wächst mit ihr. */
+.taxmod-dialog-panel .taxmod-record-pick > .taxmod-record-hits {
+    position: static;
+    flex: 1 0 100%;
+    min-width: 0;
+    box-shadow: none;
+}
+
 .taxmod-dialog-panel .taxmod-pick > label.taxmod-dialog-open,
 .taxmod-dialog-panel .taxmod-pick > label.taxmod-record-dialog-open {
     flex: 1 1 0;
