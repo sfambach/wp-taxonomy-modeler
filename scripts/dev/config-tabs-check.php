@@ -84,6 +84,10 @@ $pruefe(preg_match('/name="' . preg_quote(SettingsScreen::FORGET, '/') . '"[^>]*
 $vorherTakt = get_option(\Taxmod\WordPress\Import\FetchInterval::OPTION, null);
 \Taxmod\WordPress\Import\FetchInterval::save('__ct_src', 'daily');
 $pruefe(\Taxmod\WordPress\Import\FetchInterval::of($abruf) === DAY_IN_SECONDS, 'the chosen interval wins over the module\'s own');
+\Taxmod\WordPress\Import\FetchInterval::save('__ct_src', 'fiveminutes');
+$pruefe(\Taxmod\WordPress\Import\FetchInterval::of($abruf) === 5 * MINUTE_IN_SECONDS && str_contains(\Taxmod\WordPress\Import\FetchInterval::field($abruf), 'value="fiveminutes" selected'), 'every 5 minutes can be chosen and is drawn as chosen');
+$takt = wp_get_schedules()[\Taxmod\WordPress\Import\FetchInterval::TICK_SCHEDULE] ?? [];
+$pruefe(($takt['interval'] ?? 0) === 5 * MINUTE_IN_SECONDS, 'the schedule beats every five minutes, so a five-minute source is asked in time');
 \Taxmod\WordPress\Import\FetchInterval::save('__ct_src', '');
 $pruefe(\Taxmod\WordPress\Import\FetchInterval::of($abruf) === 6 * HOUR_IN_SECONDS, 'without a choice the module\'s own interval counts');
 $vorherTakt === null ? delete_option(\Taxmod\WordPress\Import\FetchInterval::OPTION) : update_option(\Taxmod\WordPress\Import\FetchInterval::OPTION, $vorherTakt, false);
