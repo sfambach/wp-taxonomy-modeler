@@ -33,7 +33,7 @@ final class OnceMark
     private const RUNNING = '';
 
     /** How long a second request waits for the first one still running, in tenths of a second — as long as a booking waits for the lock ({@see \Taxmod\WordPress\Persistence\WriteLock::WAIT_SECONDS}). */
-    private const WAIT_TENTHS = 300;
+    private const WAIT_TENTHS = 100;
 
     private const KEEP_SECONDS = 2 * DAY_IN_SECONDS;
 
