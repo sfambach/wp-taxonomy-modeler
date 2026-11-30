@@ -1,7 +1,7 @@
 <?php declare(strict_types=1);
 
 /**
- * Column widths of a list follow what the columns hold (D-XXXX, Stefan 2026-11-30 on «Fertigung › Aufträge»: «9 von 9 … könnte
+ * Column widths of a list follow what the columns hold (D-1606, Stefan 2026-11-30 on «Fertigung › Aufträge»: «9 von 9 … könnte
  * eigentlich umbrechen … da, wo du viel Text hast, die ist genauso schmal»): the browser measures the columns, a column of short
  * values marked `ListPage::FIT` is as narrow as its values with its head breaking, and a second name stands beneath the first
  * in one cell (`ListPage::named`).

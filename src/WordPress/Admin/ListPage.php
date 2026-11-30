@@ -31,13 +31,13 @@ use Taxmod\WordPress\Plugin;
 final class ListPage
 {
     /**
-     * The actions column's width where a list names none: as wide as its buttons (D-XXXX, his screenshot 2026-11-30 «Aufträge»:
+     * The actions column's width where a list names none: as wide as its buttons (D-1606, his screenshot 2026-11-30 «Aufträge»:
      * 21em for «Abschließen» and a bin left a gap the names lacked). A list may still name a width of its own.
      */
     public const ACTIONS_WIDTH = '';
 
     /**
-     * D-XXXX (Stefan 2026-11-30 «9 von 9 … könnte eigentlich umbrechen … da, wo du viel Text hast, die ist genauso schmal»): the
+     * D-1606 (Stefan 2026-11-30 «9 von 9 … könnte eigentlich umbrechen … da, wo du viel Text hast, die ist genauso schmal»): the
      * width of a column of short values — a count, «9/9», a status, a date. It is as narrow as its values, its head breaks at
      * its syllables, and the room goes to the columns of text, which share it by how much they hold.
      */
@@ -1379,7 +1379,7 @@ final class ListPage
     }
 
     /**
-     * D-XXXX (Stefan 2026-11-30 «der Name für den Bauplan … mach den doch einfach unter Fertigungsauftrag»): a row's name with
+     * D-1606 (Stefan 2026-11-30 «der Name für den Bauplan … mach den doch einfach unter Fertigungsauftrag»): a row's name with
      * what it belongs to beneath it, in one cell — the column that would have held the second name gives its room to the first.
      *
      * @param string $name  finished markup of the name (a link, strong)
@@ -1398,14 +1398,14 @@ final class ListPage
      * @param string $filterRow from {@see self::filterRow()}, under the heads
      * @param bool   $complete  every row of the answer stands in `$rows` (no further page): the head may narrow and sort them on
      *                          the page without asking the server (D-1462)
-     * @param string $actionsWidth CSS width of the actions column; empty: as wide as its buttons (D-XXXX), so the names get
+     * @param string $actionsWidth CSS width of the actions column; empty: as wide as its buttons (D-1606), so the names get
      *                          the room (his screenshots 2026-11-21 17:14 «boar eh was für ne anzeige» and 2026-11-30).
      */
     public static function table(array $columns, string $rows, string $filterRow = '', bool $complete = false, string $actionsWidth = self::ACTIONS_WIDTH): string
     {
         $head = '<tr><td class="manage-column column-cb check-column"><input type="checkbox" aria-label="' . esc_attr__('Select all', 'taxmod') . '"></td>';
 
-        // D-XXXX: a head breaks after a slash too («Bestückt/» · «Fertig»), so a narrow column is not held wide by its head.
+        // D-1606: a head breaks after a slash too («Bestückt/» · «Fertig»), so a narrow column is not held wide by its head.
         $words = static fn (string $label): string => str_replace('/', '/<wbr>', esc_html($label));
 
         foreach ($columns as $column) {
@@ -1444,7 +1444,7 @@ final class ListPage
                 $ranked .= ($ranked === '' ? '' : ',') . "#{$table}>thead>tr>{$cell},#{$table}>tbody>tr:not(.taxmod-list-details)>{$cell},#{$table}>tfoot>tr>{$cell}";
             }
 
-            // D-XXXX: a short value stays on one line — «9/9», «in Test», a date never break; the head breaks instead.
+            // D-1606: a short value stays on one line — «9/9», «in Test», a date never break; the head breaks instead.
             if (($column[1] ?? '') === self::FIT) {
                 $table = $table === '' ? 'taxmod-list-' . ++self::$ranked : $table;
                 $fit  .= ($fit === '' ? '' : ',') . "#{$table}>tbody>tr:not(.taxmod-list-details)>td{$cell}";
@@ -1468,7 +1468,7 @@ final class ListPage
             // Live-Check 17: one long word per column («Bestandsposten», «150x150x50») set the table's least width past its box (833 in 706 px);
             // `anywhere` lets a word give way in that least width, where `break-word` only breaks once the width is already fixed.
             . '.taxmod-list > tbody > tr > td{hyphens:auto;overflow-wrap:anywhere}'
-            // D-XXXX: the widths follow what the columns hold — the browser measures them (inside the Logistik frame since
+            // D-1606: the widths follow what the columns hold — the browser measures them (inside the Logistik frame since
             // Lager's LogisticsShell, now in every list). The actions keep their buttons on one line.
             . '.wp-list-table.taxmod-list{table-layout:auto}'
             . '.taxmod-list > tbody > tr:not(.taxmod-list-details):not(.no-items) > td:last-child{white-space:nowrap}'

@@ -2,7 +2,7 @@
 
 /**
  * The actions column of a list (his screenshot 2026-11-21 17:14): a list may name its own width. Where it names none the column
- * is as wide as its buttons (D-XXXX, his screenshot 2026-11-30 «Aufträge»: until then it kept 21em, and the gap beside
+ * is as wide as its buttons (D-1606, his screenshot 2026-11-30 «Aufträge»: until then it kept 21em, and the gap beside
  * «Abschließen» was the room the names lacked).
  *
  *     php scripts/dev/list-actions-width-check.php
