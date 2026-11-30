@@ -1453,7 +1453,8 @@ final class ListPage
         }
 
         $ranked = ($ranked === '' ? '' : ":has(>#{$table}){container-type:inline-size}@container (max-width:" . self::NARROW . "){{$ranked}{display:none}}")
-            . ($fit === '' ? '' : "{$fit},{$fitHead}{overflow-wrap:normal}");
+            // Live-Check 30.11. (2): a value of a short column is not hyphenated («Be-reit-stel-lung», «No-vem-ber»); its head is.
+            . ($fit === '' ? '' : "{$fit}{overflow-wrap:normal;hyphens:manual}{$fitHead}{overflow-wrap:normal}");
 
         // D-1227: every list sorts, groups and filters by the same head, drawn by one script over the rows drawn here.
         wp_enqueue_script(Plugin::LIST_HEAD_SCRIPT);
