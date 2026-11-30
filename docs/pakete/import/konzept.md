@@ -158,6 +158,11 @@ interface EnrichingSource extends ImportSource   // JLC: ergänzt Vorschläge an
 
 - Ein Cron-Hook für alle; **Intervall je Quelle** im Reiter (aus, stündlich, 2× täglich, täglich; Standard täglich), dazu Knopf
   «Jetzt abrufen» je Quelle und «Alle abrufen» auf der Prüfseite. Sperre gegen doppelte Läufe, Zeitgrenze je Lauf (Strato).
+- **Alle 5 Minuten** ist wählbar (Stefan 30.11.: *«würde das gerne auf 5 minuten stellen»*, *«das reicht mir wenn jemand die
+  seite aufruft und 5 min abgelaufen sind»*): der Cron-Hook schlägt alle 5 Minuten (WP-Cron, beim nächsten Seitenaufruf,
+  per Loopback vom Seitenaufbau entkoppelt) und fragt jede Quelle, ob sie fällig ist. Rückstand und automatisches Übernehmen
+  bleiben stündlich; nach einem Abruf dazwischen wird sofort übernommen. Ein Lauf, der den vorigen noch laufen findet, geht
+  wieder (benannte Sperre, `GET_LOCK` ohne Warten).
 - **Reiter je Quelle** ([D-945](../../NewConcept/90-decision-log.md)) mit gemeinsamem Kopf: aktiv, Zugangsdaten (Tresor),
   «Verbindung testen», Intervall, letzter Lauf + Fehler. Darunter, was nur die Quelle braucht. Gebaut als feste Ordnung
   Zugangsdaten → Abruftakt (vom Modeller gezeichnet) → übrige Einstellungen ([D-981](../../NewConcept/90-decision-log.md)).

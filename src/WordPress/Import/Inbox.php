@@ -41,6 +41,7 @@ final class Inbox
     private const BACKLOG_OPTION = 'taxmod_import_backlog_';
     private const BACKLOG_ERROR_OPTION = 'taxmod_import_backlog_error_';
     private const LAST_RUN_OPTION = 'taxmod_import_last_run';
+    private const HOURLY_OPTION = 'taxmod_import_hourly_at';
     /** What the hourly run gives the backlog; the source cuts its own slices shorter. */
     public const BACKLOG_STRETCH_SECONDS = 15;
 
@@ -167,9 +168,25 @@ final class Inbox
     }
 
     /** The scheduled run: every fetching source whose interval has passed. */
-    public function runDue(): void
+    /** @return int how many sources were due and ran */
+    public function runDue(): int
     {
-        $this->runAll(true);
+        $ran = 0;
+        $this->runAll(true, $ran);
+
+        return $ran;
+    }
+
+    /** True once an hour, and then remembered: the pace of the backlog and the automatic take within the five-minute beat. */
+    public static function hourPassed(): bool
+    {
+        if (time() - (int) get_option(self::HOURLY_OPTION, 0) < HOUR_IN_SECONDS) {
+            return false;
+        }
+
+        update_option(self::HOURLY_OPTION, time(), false);
+
+        return true;
     }
 
     /**
@@ -179,7 +196,7 @@ final class Inbox
      *
      * @return int how many proposals were filed
      */
-    public function runAll(bool $dueOnly = false): int
+    public function runAll(bool $dueOnly = false, int &$ran = 0): int
     {
         $last = self::lastRuns();
         $ordering = array_values(array_filter(array_map(
@@ -200,6 +217,8 @@ final class Inbox
             if ($dueOnly && ($interval <= 0 || time() - (int) ($last[$key]['at'] ?? 0) < $interval)) {
                 continue;
             }
+
+            $ran++;
 
             try {
                 $filed += $this->run($source);

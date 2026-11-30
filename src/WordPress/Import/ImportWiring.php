@@ -2,12 +2,15 @@
 
 namespace Taxmod\WordPress\Import;
 
+use Taxmod\Core\Exception\ConcurrentChange;
 use Taxmod\WordPress\Admin\ListPage;
+use Taxmod\WordPress\Persistence\WriteLock;
 use Taxmod\WordPress\Plugin;
 
 /**
- * Hooks the import inbox into WordPress: its table, the «Inbox» page, the «Import» tab, the hourly schedule that runs
- * each fetching source when its own interval has passed (D-952, D-953).
+ * Hooks the import inbox into WordPress: its table, the «Inbox» page, the «Import» tab, the schedule that asks every five
+ * minutes which fetching source is due and runs it (D-952, D-953). One run at a time: a run that finds the last one still
+ * going leaves (konzept §3.7 «Sperre gegen doppelte Läufe»).
  *
  * @see docs/pakete/import/konzept.md §3.7
  */
@@ -18,19 +21,38 @@ final class ImportWiring
         register_activation_hook($file, InboxSchema::upgrade(...));
         register_deactivation_hook($file, static fn () => wp_clear_scheduled_hook(Inbox::SCHEDULE_HOOK));
 
+        add_filter('cron_schedules', FetchInterval::withTick(...));
         add_action('admin_init', InboxSchema::upgrade(...));
         add_action('admin_init', static function (): void {
-            if (! wp_next_scheduled(Inbox::SCHEDULE_HOOK)) {
-                wp_schedule_event(time() + 300, 'hourly', Inbox::SCHEDULE_HOOK);
+            // An installation from before the five-minute beat still has the hourly event; it is replaced once.
+            if (wp_get_schedule(Inbox::SCHEDULE_HOOK) !== FetchInterval::TICK_SCHEDULE) {
+                wp_clear_scheduled_hook(Inbox::SCHEDULE_HOOK);
+                wp_schedule_event(time() + FetchInterval::TICK_SECONDS, FetchInterval::TICK_SCHEDULE, Inbox::SCHEDULE_HOOK);
             }
         });
         add_action(Inbox::SCHEDULE_HOOK, static function (): void {
-            InboxSchema::upgrade();
-            $inbox = new Inbox();
-            $inbox->runDue();
-            // Before the take, so an order the backlog offers is taken in the same run (D-1421).
-            $inbox->sortBacklogs(Inbox::BACKLOG_STRETCH_SECONDS);
-            AutoTake::run();
+            try {
+                WriteLock::around('import_fetch', static function (): void {
+                    InboxSchema::upgrade();
+                    $inbox = new Inbox();
+                    $ran = $inbox->runDue();
+
+                    // The backlog and the automatic take keep their hourly pace; a fetch in between is taken at once.
+                    if (! Inbox::hourPassed()) {
+                        if ($ran > 0) {
+                            AutoTake::run();
+                        }
+
+                        return;
+                    }
+
+                    // Before the take, so an order the backlog offers is taken in the same run (D-1421).
+                    $inbox->sortBacklogs(Inbox::BACKLOG_STRETCH_SECONDS);
+                    AutoTake::run();
+                }, 0);
+            } catch (ConcurrentChange) {
+                // The previous run is still fetching; the next beat asks again.
+            }
         });
 
         // Priority 1: the shared «Import» tab stands before the tabs of the modules that feed it.

@@ -14,9 +14,12 @@ final class FetchInterval
 {
     public const OPTION = 'taxmod_import_intervals';
     public const FIELD = 'taxmod_fetch_interval';
+    /** The shortest interval offered, and so the beat of the schedule that asks every source whether it is due. */
+    public const TICK_SECONDS = 5 * MINUTE_IN_SECONDS;
+    public const TICK_SCHEDULE = 'taxmod_five_minutes';
 
     /** '' leaves the module's own interval. */
-    private const SECONDS = ['' => 0, 'off' => 0, 'hourly' => HOUR_IN_SECONDS, 'fourtimesdaily' => 6 * HOUR_IN_SECONDS, 'twicedaily' => 12 * HOUR_IN_SECONDS, 'daily' => DAY_IN_SECONDS];
+    private const SECONDS = ['' => 0, 'off' => 0, 'fiveminutes' => self::TICK_SECONDS, 'hourly' => HOUR_IN_SECONDS, 'fourtimesdaily' => 6 * HOUR_IN_SECONDS, 'twicedaily' => 12 * HOUR_IN_SECONDS, 'daily' => DAY_IN_SECONDS];
 
     /** A module that says 0 is not ready (no credentials) and stays off whatever he chose. */
     public static function of(FetchingSource $source): int
@@ -65,6 +68,7 @@ final class FetchInterval
         return [
             ''               => __('as the module says', 'taxmod'),
             'off'            => __('off (only by hand)', 'taxmod'),
+            'fiveminutes'    => __('every 5 minutes', 'taxmod'),
             'hourly'         => __('hourly', 'taxmod'),
             'fourtimesdaily' => __('4× daily', 'taxmod'),
             'twicedaily'     => __('2× daily', 'taxmod'),
@@ -78,14 +82,28 @@ final class FetchInterval
         $labels = self::labels();
 
         $now = self::of($source);
-        $state = $now > 0
+        $state = match (true) {
+            $now <= 0 => __('now off', 'taxmod'),
+            /* translators: %d: minutes */
+            $now < HOUR_IN_SECONDS => sprintf(__('now every %d min', 'taxmod'), intdiv($now, MINUTE_IN_SECONDS)),
             /* translators: %s: hours */
-            ? sprintf(__('now every %s h', 'taxmod'), rtrim(rtrim(number_format($now / HOUR_IN_SECONDS, 1, '.', ''), '0'), '.'))
-            : __('now off', 'taxmod');
+            default => sprintf(__('now every %s h', 'taxmod'), rtrim(rtrim(number_format($now / HOUR_IN_SECONDS, 1, '.', ''), '0'), '.')),
+        };
 
         return '<table class="form-table taxmod-fetch-interval" role="presentation"><tbody><tr><th scope="row"><label for="taxmod-fetch-interval">'
             . esc_html__('Fetch interval', 'taxmod') . '</label></th><td>' . \Taxmod\WordPress\Draw\SelectMarkup::of(self::FIELD, $labels, (string) self::chosen($source->key()), false, '', ['id' => 'taxmod-fetch-interval']) . ' '
             . '<span class="description">' . esc_html($state . ' · ' . __('«Fetch all» on the inbox page fetches now.', 'taxmod')) . '</span></td></tr></tbody></table>';
+    }
+
+    /**
+     * The schedule's beat as a WordPress recurrence, for the `cron_schedules` filter.
+     *
+     * @param  array<string, array{interval: int, display: string}> $schedules
+     * @return array<string, array{interval: int, display: string}>
+     */
+    public static function withTick(array $schedules): array
+    {
+        return $schedules + [self::TICK_SCHEDULE => ['interval' => self::TICK_SECONDS, 'display' => __('every 5 minutes', 'taxmod')]];
     }
 
     private static function chosen(string $sourceKey): string
