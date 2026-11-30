@@ -2137,8 +2137,9 @@ final class NodesScreen
         $feld    = $this->searchField($model);
         // *Eine Vorbelegung urteilt über die Treffer, also braucht sie mehr als die gezeigten — sonst bliebe nach dem Filtern nichts.*
         // *Chips urteilen erst über die Namen, also kommen wie bei einer Vorbelegung mehr Kandidaten als gezeigt.*
-        $ids     = $records->recordsMatching(array_keys($knoten), $bedingungen, $feld === null && $chips === [] ? self::SUCHTREFFER : self::ASTSAETZE);
-        [$ids, $passend] = $this->shapedByPreset($feld, $ids, $chips === [] ? self::SUCHTREFFER : self::ASTSAETZE);
+        // *Live-Check 63b: die Treffer kamen in der Reihenfolge der Datenbank — es werden mehr gelesen und nach ihrem Wort gereiht (SearchRank).*
+        $ids     = $records->recordsMatching(array_keys($knoten), $bedingungen, self::ASTSAETZE);
+        [$ids, $passend] = $this->shapedByPreset($feld, $ids, self::ASTSAETZE);
 
         if ($ids === []) {
             wp_send_json_success([]);
@@ -2147,6 +2148,11 @@ final class NodesScreen
         // *Das Wort aus der Zusammenfassung über eine gedachte Kante auf `Model` — ohne Feldwahl, also das erste Textfeld je Satz.*
         $kante = \Taxmod\Core\Model\Relation::attribute(0, $model->id, $model->id, \Taxmod\Core\Model\RelationKind::Aggregation, 'search', 0);
         $worte = $this->rendering->summaryTextsOf([['relation' => $kante, 'records' => $ids]])[0] ?? [];
+        // *Vorbelegte Treffer bleiben vorn (D-1587), dahinter die übrigen nach ihrem Wort; gezeigt werden höchstens SUCHTREFFER.*
+        $gereiht = \Taxmod\Core\Listing\SearchRank::ordered($ids, $worte, $woerter);
+        $vorn    = array_values(array_filter($gereiht, static fn (int $id): bool => isset($passend[$id])));
+        $rest    = array_values(array_filter($gereiht, static fn (int $id): bool => ! isset($passend[$id])));
+        $ids     = array_slice([...$vorn, ...$rest], 0, $chips === [] ? self::SUCHTREFFER : self::ASTSAETZE);
 
         if ($chips !== []) {
             $ids = array_slice(array_values(array_filter($ids, static fn (int $id): bool => \Taxmod\Core\Listing\NameChips::keeps((string) ($worte[$id] ?? ''), $chips))), 0, self::SUCHTREFFER);
