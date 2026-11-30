@@ -1595,6 +1595,8 @@ final class ListPage
          * said «Abbrechen», and the one that cancelled the order held the focus.*
          */
         string $back = '',
+        /** Stefan 2026-11-30 20:11 «das ist auch kein Tooltip dabei bei den beiden Buttons»: what the action does, on its opener. */
+        string $tooltip = '',
     ): string {
         $submit = '<button type="submit" class="button' . ($back === '' ? ' button-primary' : '') . '" name="' . esc_attr($submitName) . '" value="' . esc_attr($submitValue) . '"'
             . ($form === '' ? '' : ' form="' . esc_attr($form) . '"') . '>' . esc_html($submitLabel) . '</button>';
@@ -1613,7 +1615,7 @@ final class ListPage
             $icon === '' ? 'button taxmod-dialog-open' : 'button taxmod-square taxmod-dialog-open',
             '',
             $back === '' ? __('Cancel', 'taxmod') : '',
-            openerTitle: $icon === '' ? '' : $opener,
+            openerTitle: $tooltip !== '' ? $tooltip : ($icon === '' ? '' : $opener),
             wide: $wide,
         );
     }

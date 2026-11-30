@@ -52,6 +52,8 @@ $say(! str_contains($mit, DialogMarkup::UNTITLED) && str_contains($mit, 'taxmod-
 $say(str_contains($wahl, '>Choose: Lagerort</span>') && str_contains($wahl, 'taxmod-dialog-current"><span class="taxmod-chooser-current">—'), 'ein Wähler: Titel in der Leiste, die Wahl darunter');
 $weit = \Taxmod\WordPress\Admin\ListPage::dialogAction('dt-d', 'Ersatz', 'Ersatz wählen: Sicherung', '', 'do', 'x', 'OK', wide: true);
 $say(str_contains($weit, 'taxmod-dialog ' . DialogMarkup::WIDE) && ! str_contains($mit, DialogMarkup::WIDE), 'ein breiter Dialog trägt die eine breite Grösse, ein gewöhnlicher nicht (D-1539)');
+$tipp = \Taxmod\WordPress\Admin\ListPage::dialogAction('dt-e', 'Gebinde leer räumen', 'Gebinde leer räumen: Auftrag', '', 'do', 'x', 'OK', tooltip: 'Bucht alles zurück');
+$say(str_contains($tipp, 'taxmod-dialog-open" for="dt-e" title="Bucht alles zurück"') && ! str_contains($weit, ' title="'), 'ein Öffner mit Tooltip trägt ihn, einer ohne keinen (Stefan 30.11.)');
 
 echo "\n== Modeller-Seiten ==\n";
 $plugin = (new ReflectionClass(\Taxmod\WordPress\Plugin::class))->newInstanceWithoutConstructor();
