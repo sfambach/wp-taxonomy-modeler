@@ -20,7 +20,7 @@ $red    = 0;
 foreach ([
     'a column cannot be secondary'                           => str_contains($column, 'public readonly bool $secondary = false,'),
     'the heads mark a secondary column despite a choice'     => str_contains($page, '$column->secondary && ! $view->chose()'),
-    'a secondary column does not give way by its place'      => str_contains($page, "\$cell   = ':nth-child(' . (\$at + 2) . ')';"),
+    'a secondary column does not give way by its place'      => preg_match("/\\\$cell\\s+= ':nth-child\\(' \\. \\(\\\$at \\+ 2\\) \\. '\\)';/", $page) === 1,
     'the details row loses a cell with the columns'          => str_contains($page, '>tbody>tr:not(.taxmod-list-details)>'),
     'the width is not asked of the list\'s own container'    => str_contains($page, '{container-type:inline-size}@container (max-width:'),
     'a rule type cannot name its secondary fields'           => str_contains($rules, "\$this->types[\$type]['secondary']"),
