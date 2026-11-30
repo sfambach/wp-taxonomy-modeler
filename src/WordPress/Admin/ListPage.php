@@ -30,8 +30,18 @@ use Taxmod\WordPress\Plugin;
  */
 final class ListPage
 {
-    /** The actions column's width where a list names none; every list keeps it unless it says otherwise. */
-    public const ACTIONS_WIDTH = '21em';
+    /**
+     * The actions column's width where a list names none: as wide as its buttons (D-1606, his screenshot 2026-11-30 «Aufträge»:
+     * 21em for «Abschließen» and a bin left a gap the names lacked). A list may still name a width of its own.
+     */
+    public const ACTIONS_WIDTH = '';
+
+    /**
+     * D-1606 (Stefan 2026-11-30 «9 von 9 … könnte eigentlich umbrechen … da, wo du viel Text hast, die ist genauso schmal»): the
+     * width of a column of short values — a count, «9/9», a status, a date. It is as narrow as its values, its head breaks at
+     * its syllables, and the room goes to the columns of text, which share it by how much they hold.
+     */
+    public const FIT = 'fit';
 
     /** Below this width of its container a list leaves its secondary columns out (Live-Check 7: 706 px beside the navigation). */
     public const NARROW = '800px';
@@ -1369,51 +1379,81 @@ final class ListPage
     }
 
     /**
+     * D-1606 (Stefan 2026-11-30 «der Name für den Bauplan … mach den doch einfach unter Fertigungsauftrag»): a row's name with
+     * what it belongs to beneath it, in one cell — the column that would have held the second name gives its room to the first.
+     *
+     * @param string $name  finished markup of the name (a link, strong)
+     * @param string $under plain text, escaped here; empty draws the name alone
+     */
+    public static function named(string $name, string $under): string
+    {
+        return $under === '' ? $name : $name . '<span class="taxmod-list-under">' . esc_html($under) . '</span>';
+    }
+
+    /**
      * The table: a checkbox column first, the given columns, the actions column last. A column with a sort address is
      * sortable; its state says whether the list is sorted by it now.
      *
-     * @param list<array{0: string, 1?: string|null, 2?: string, 3?: ''|'asc'|'desc', 4?: bool}> $columns label, CSS width, sort address, state, secondary (gives way when narrow)
+     * @param list<array{0: string, 1?: string|null, 2?: string, 3?: ''|'asc'|'desc', 4?: bool}> $columns label, CSS width or {@see self::FIT}, sort address, state, secondary (gives way when narrow)
      * @param string $filterRow from {@see self::filterRow()}, under the heads
      * @param bool   $complete  every row of the answer stands in `$rows` (no further page): the head may narrow and sort them on
      *                          the page without asking the server (D-1462)
-     * @param string $actionsWidth CSS width of the actions column; a list with few buttons per row gives the names the room
-     *                          (his screenshot 2026-11-21 17:14 «boar eh was für ne anzeige»). The rows come as a finished
-     *                          string, so the width is the caller's word, not counted here.
+     * @param string $actionsWidth CSS width of the actions column; empty: as wide as its buttons (D-1606), so the names get
+     *                          the room (his screenshots 2026-11-21 17:14 «boar eh was für ne anzeige» and 2026-11-30).
      */
     public static function table(array $columns, string $rows, string $filterRow = '', bool $complete = false, string $actionsWidth = self::ACTIONS_WIDTH): string
     {
         $head = '<tr><td class="manage-column column-cb check-column"><input type="checkbox" aria-label="' . esc_attr__('Select all', 'taxmod') . '"></td>';
 
+        // D-1606: a head breaks after a slash too («Bestückt/» · «Fertig»), so a narrow column is not held wide by its head.
+        $words = static fn (string $label): string => str_replace('/', '/<wbr>', esc_html($label));
+
         foreach ($columns as $column) {
-            $width = isset($column[1]) && $column[1] !== '' ? ' style="width:' . esc_attr($column[1]) . '"' : '';
+            $width = match ($column[1] ?? '') {
+                ''       => '',
+                self::FIT => ' style="width:1%"',
+                default  => ' style="width:' . esc_attr((string) $column[1]) . '"',
+            };
 
             if (! isset($column[2]) || $column[2] === '') {
-                $head .= '<th scope="col" class="manage-column"' . $width . '>' . esc_html($column[0]) . '</th>';
+                $head .= '<th scope="col" class="manage-column"' . $width . '>' . $words($column[0]) . '</th>';
 
                 continue;
             }
 
             $state = $column[3] ?? '';
             $head .= '<th scope="col" class="manage-column ' . ($state === '' ? 'sortable desc' : 'sorted ' . $state) . '"' . $width . '><a href="' . esc_url($column[2]) . '"><span>'
-                . esc_html($column[0]) . '</span><span class="sorting-indicators"><span class="sorting-indicator asc" aria-hidden="true"></span><span class="sorting-indicator desc" aria-hidden="true"></span></span></a></th>';
+                . $words($column[0]) . '</span><span class="sorting-indicators"><span class="sorting-indicator asc" aria-hidden="true"></span><span class="sorting-indicator desc" aria-hidden="true"></span></span></a></th>';
         }
 
-        $head .= '<th scope="col" class="manage-column" style="width:' . esc_attr($actionsWidth === '' ? self::ACTIONS_WIDTH : $actionsWidth) . ';text-align:right">' . esc_html__('Actions', 'taxmod') . '</th></tr>';
+        $head .= '<th scope="col" class="manage-column" style="width:' . esc_attr($actionsWidth === '' ? '1%' : $actionsWidth) . ';text-align:right">' . esc_html__('Actions', 'taxmod') . '</th></tr>';
 
         // Live-Check 7 (21.11.2026): beside the navigation a list has 706 px. A secondary column gives way below NARROW — by its
         // place in the row, so the head, the filter row and every row lose the same cell; the details row spans them all.
         $ranked = '';
         $table  = '';
 
+        $fit    = '';
+        $fitHead = '';
+
         foreach (array_values($columns) as $at => $column) {
+            $cell = ':nth-child(' . ($at + 2) . ')';
+
             if (($column[4] ?? false) === true) {
                 $table  = $table === '' ? 'taxmod-list-' . ++self::$ranked : $table;
-                $cell   = ':nth-child(' . ($at + 2) . ')';
                 $ranked .= ($ranked === '' ? '' : ',') . "#{$table}>thead>tr>{$cell},#{$table}>tbody>tr:not(.taxmod-list-details)>{$cell},#{$table}>tfoot>tr>{$cell}";
+            }
+
+            // D-1606: a short value stays on one line — «9/9», «in Test», a date never break; the head breaks instead.
+            if (($column[1] ?? '') === self::FIT) {
+                $table = $table === '' ? 'taxmod-list-' . ++self::$ranked : $table;
+                $fit  .= ($fit === '' ? '' : ',') . "#{$table}>tbody>tr:not(.taxmod-list-details)>td{$cell}";
+                $fitHead .= ($fitHead === '' ? '' : ',') . "#{$table}>thead>tr>th{$cell},#{$table}>tfoot>tr>th{$cell}";
             }
         }
 
-        $ranked = $ranked === '' ? '' : ":has(>#{$table}){container-type:inline-size}@container (max-width:" . self::NARROW . "){{$ranked}{display:none}}";
+        $ranked = ($ranked === '' ? '' : ":has(>#{$table}){container-type:inline-size}@container (max-width:" . self::NARROW . "){{$ranked}{display:none}}")
+            . ($fit === '' ? '' : "{$fit}{overflow-wrap:normal;white-space:nowrap}{$fitHead}{overflow-wrap:normal}");
 
         // D-1227: every list sorts, groups and filters by the same head, drawn by one script over the rows drawn here.
         wp_enqueue_script(Plugin::LIST_HEAD_SCRIPT);
@@ -1428,6 +1468,11 @@ final class ListPage
             // Live-Check 17: one long word per column («Bestandsposten», «150x150x50») set the table's least width past its box (833 in 706 px);
             // `anywhere` lets a word give way in that least width, where `break-word` only breaks once the width is already fixed.
             . '.taxmod-list > tbody > tr > td{hyphens:auto;overflow-wrap:anywhere}'
+            // D-1606: the widths follow what the columns hold — the browser measures them (inside the Logistik frame since
+            // Lager's LogisticsShell, now in every list). The actions keep their buttons on one line.
+            . '.wp-list-table.taxmod-list{table-layout:auto}'
+            . '.taxmod-list > tbody > tr:not(.taxmod-list-details):not(.no-items) > td:last-child{white-space:nowrap}'
+            . '.taxmod-list-under{display:block;font-weight:400;color:#50575e}'
             . self::detailsStyle() . $ranked . '</style>' . self::detailsScript()
             . '<table' . ($table === '' ? '' : ' id="' . $table . '"') . ' class="wp-list-table widefat fixed striped table-view-list taxmod-list"' . ($complete ? ' data-taxmod-complete' : '') . '><thead>' . $head . $filterRow . '</thead><tbody>' . $rows . '</tbody>'
             // His screenshot 2026-11-19 05:47: on a table with no rows the foot reads as the head twice; it repeats the head only below rows.

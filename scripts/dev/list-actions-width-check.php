@@ -1,8 +1,9 @@
 <?php declare(strict_types=1);
 
 /**
- * The actions column of a list (his screenshot 2026-11-21 17:14): a list may name its own width, and where it names none the
- * column keeps 21em — so the lists that never asked look as they did.
+ * The actions column of a list (his screenshot 2026-11-21 17:14): a list may name its own width. Where it names none the column
+ * is as wide as its buttons (D-1606, his screenshot 2026-11-30 «Aufträge»: until then it kept 21em, and the gap beside
+ * «Abschließen» was the room the names lacked).
  *
  *     php scripts/dev/list-actions-width-check.php
  *
@@ -14,9 +15,10 @@ $page = (string) file_get_contents($root . '/src/WordPress/Admin/ListPage.php');
 $red  = 0;
 
 foreach ([
-    'the default width is no longer 21em'                    => str_contains($page, "public const ACTIONS_WIDTH = '21em';"),
+    'the default width is not «as wide as its buttons»'     => str_contains($page, "public const ACTIONS_WIDTH = '';"),
     'table() does not take the width with that default'       => preg_match('/function table\([^)]*string \$actionsWidth = self::ACTIONS_WIDTH\)/', $page) === 1,
-    'the actions head does not draw the width it was given'  => str_contains($page, "style=\"width:' . esc_attr(\$actionsWidth === '' ? self::ACTIONS_WIDTH : \$actionsWidth) . ';text-align:right\""),
+    'the actions head does not draw the width it was given'  => str_contains($page, "style=\"width:' . esc_attr(\$actionsWidth === '' ? '1%' : \$actionsWidth) . ';text-align:right\""),
+    'the buttons of a row may break onto two lines'          => str_contains($page, "td:last-child{white-space:nowrap}"),
     'a fixed width is left in the actions head'             => ! str_contains($page, 'style="width:21em;text-align:right"'),
 ] as $what => $green) {
     if (! $green) {
