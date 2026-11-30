@@ -2689,8 +2689,18 @@
 			return false;
 		} );
 
+		// *Stefan 30.11. «das ist keine Baumansicht mehr»: «16 elektrolyt» stand als Ganzes in keiner Gruppe, der Baum wurde leer. Eine
+		// Gruppe zeigt sich, wenn eines der Wörter mit Buchstaben in ihr steht; Zahlen und Werte findet die Suche rechts.*
+		var woerter = wort.split( /\s+/ ).filter( function ( teil ) {
+			return /\p{L}/u.test( teil );
+		} );
+
 		reihen.forEach( function ( reihe, i ) {
-			if ( reihe.textContent.toLowerCase().indexOf( wort ) === -1 ) {
+			var name = reihe.textContent.toLowerCase();
+
+			if ( ! woerter.some( function ( teil ) {
+				return name.indexOf( teil ) !== -1;
+			} ) ) {
 				return;
 			}
 
