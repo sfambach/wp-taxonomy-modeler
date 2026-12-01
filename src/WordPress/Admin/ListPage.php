@@ -49,6 +49,9 @@ final class ListPage
     /** Numbers the lists of one page that leave columns out, for their own id. */
     private static int $ranked = 0;
 
+    /** Whether this page already carries the loader of lazy details. */
+    private static bool $loaderSent = false;
+
     /** The primary «Zurück» of a dialog whose action is risky; admin.js closes the dialog with it as «Abbrechen» does. */
     public const DIALOG_BACK = 'taxmod-dialog-back';
 
@@ -288,14 +291,19 @@ final class ListPage
     }
 
     /**
-     * The details of a row, drawn when the row is opened (D-1147): a placeholder the page fills from admin-ajax. The module
+     * The details of a row, drawn when the row is opened (D-1147), or a folded section of {@see self::record()}, drawn on its first
+     * opening: a placeholder the page fills from admin-ajax. The module
      * answers {@see self::DETAILS_FILTER} for `$source`, checks its own capability, and returns the HTML.
      *
      * @param array<string, string|int> $args what the module needs to draw this row's details again
      */
     public static function lazyDetails(string $source, array $args): string
     {
-        return '<div class="taxmod-list-lazy" data-url="' . esc_url(admin_url('admin-ajax.php')) . '" data-source="' . esc_attr(sanitize_key($source)) . '"'
+        // A section of a record page may have no list that brings the loader; the loader guards itself against a second copy.
+        $loader = self::$loaderSent ? '' : self::detailsScript();
+        self::$loaderSent = true;
+
+        return $loader . '<div class="taxmod-list-lazy" data-url="' . esc_url(admin_url('admin-ajax.php')) . '" data-source="' . esc_attr(sanitize_key($source)) . '"'
             . ' data-args="' . esc_attr((string) wp_json_encode(array_map('strval', $args))) . '" data-nonce="' . esc_attr(wp_create_nonce(self::DETAILS_ACTION)) . '">'
             . '<span class="spinner is-active" aria-hidden="true"></span> <span class="description">' . esc_html__('Loading …', 'taxmod') . '</span></div>';
     }
@@ -1834,7 +1842,10 @@ final class ListPage
             . 'window.taxmodListShow=function(b,show){var row=b.closest("tr"),d=row.nextElementSibling;if(!d||!d.classList.contains("taxmod-list-details")){return}'
             . 'if(show===undefined){show=d.hidden}d.hidden=!show;b.setAttribute("aria-expanded",String(show));row.classList.toggle("taxmod-list-open",show);'
             . 'if(show){d.querySelectorAll(".taxmod-list-lazy").forEach(load)}};'
-            . 'function start(){document.querySelectorAll(".taxmod-list-toggle[aria-expanded=true]").forEach(function(b){taxmodListShow(b,true)})}'
+            // A folded section (<details>, ListPage::record) loads what it holds on its first opening; load() marks it, so once only.
+            . 'document.addEventListener("toggle",function(e){var t=e.target;if(t instanceof HTMLDetailsElement&&t.open){t.querySelectorAll(".taxmod-list-lazy").forEach(load)}},true);'
+            . 'function start(){document.querySelectorAll(".taxmod-list-toggle[aria-expanded=true]").forEach(function(b){taxmodListShow(b,true)});'
+            . 'document.querySelectorAll("details[open] .taxmod-list-lazy").forEach(load)}'
             . 'document.readyState==="loading"?document.addEventListener("DOMContentLoaded",start):setTimeout(start)})();</script>';
     }
 }
