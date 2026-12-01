@@ -2640,7 +2640,7 @@
 			+ '<span class="taxmod-browse-chips" hidden></span>'
 			+ '<span class="taxmod-browse-field"><span class="dashicons dashicons-search" aria-hidden="true"></span><input type="search" class="taxmod-browse-filter" autocomplete="off"></span>'
 			+ '<div class="taxmod-browse-columns"><div class="taxmod-browse-nodes"></div><div class="taxmod-browse-list"></div></div>'
-			+ '<div class="taxmod-browse-foot" hidden><span class="taxmod-browse-taken"></span><button type="button" class="button button-primary taxmod-browse-ok"></button></div></div>';
+			+ '<div class="taxmod-browse-foot" hidden><button type="button" class="button button-primary taxmod-browse-ok"></button></div></div>';
 		dialog.querySelector( '.taxmod-browse-title' ).textContent = worte ? ( worte.getAttribute( 'data-browse-title' ) || '' ) : '';
 		dialog.querySelector( '.taxmod-browse-filter' ).placeholder = worte ? ( worte.getAttribute( 'data-browse-filter' ) || '' ) : '';
 		dialog.querySelector( '.taxmod-browse-filter' ).addEventListener( 'input', function () {
@@ -2911,9 +2911,50 @@
 		dialog.setAttribute( 'aria-busy', 'true' );
 	}
 
+	// *Übernommen wird die markierte Wahl: ein Bestand sagt dem Einsatz Material und Ort, dann sein «OK» (D-1619); ein Satz wird gewählt
+	// wie ein Treffer der Suche — derselbe Weg, also dasselbe Ergebnis (D-958).*
+	function baumUebernehmen( dialog ) {
+		var fuer    = baumFuer;
+		var bestand = dialog.querySelector( '.taxmod-browse-stock.is-taken' );
+		var satz    = dialog.querySelector( '.taxmod-browse-record.is-taken' );
+
+		if ( ! fuer || ( ! bestand && ! satz ) ) {
+			return;
+		}
+
+		baumZu();
+
+		if ( bestand ) {
+			fuer.dispatchEvent( new CustomEvent( 'taxmod-record-stock', { bubbles: true, detail: {
+				thing: parseInt( bestand.getAttribute( 'data-thing' ), 10 ),
+				place: parseInt( bestand.getAttribute( 'data-place' ), 10 ),
+				word: bestand.getAttribute( 'data-word' ) || '',
+				path: bestand.getAttribute( 'data-path' ) || ''
+			} } ) );
+
+			if ( fuer.getAttribute( 'data-browse-ok' ) ) {
+				fuer.dispatchEvent( new CustomEvent( 'taxmod-browse-ok', { bubbles: true } ) );
+			}
+
+			return;
+		}
+
+		var liste = fuer.querySelector( '.taxmod-record-hits' );
+		var hit   = satz.cloneNode( true );
+
+		hit.classList.remove( 'is-taken' );
+
+		if ( liste ) {
+			liste.appendChild( hit );
+			trefferNehmen( hit );
+			hit.remove();
+		}
+	}
+
 	function saetzeZeichnen( dialog, saetze ) {
 		dialog.removeAttribute( 'aria-busy' );
 		dialog.removeAttribute( 'data-search-hits' );
+		baumGewaehlt( dialog, null );
 		var liste = dialog.querySelector( '.taxmod-browse-list' );
 		var worte = worteTraeger();
 
@@ -3001,15 +3042,30 @@
 		} );
 	}
 
-	// D-1619: *ein Einsatz, der mit «OK» bestätigt (z. B. «Übernehmen»), zeigt unten den Knopf; sonst wählt ein Klick und schliesst.*
+	// Stefan 01.12. 18:53 «Ich brauche einen Button, ich selektiere das und dann wird Übernehmen freigeschaltet, wenn was selektiert
+	// ist.»: *ein Klick markiert nur; übernommen wird mit dem Knopf unten — dem Wort des Einsatzes (z. B. «Ins Gebinde umbuchen»),
+	// sonst dem der Seite. Keine Zeile mit der Wahl daneben: die Wahl steht markiert in der Liste.*
 	function baumFuss( dialog ) {
-		var fuss = dialog.querySelector( '.taxmod-browse-foot' );
-		var ok   = baumFuer ? baumFuer.getAttribute( 'data-browse-ok' ) : '';
+		var fuss  = dialog.querySelector( '.taxmod-browse-foot' );
+		var worte = worteTraeger();
+		var ok    = ( baumFuer && baumFuer.getAttribute( 'data-browse-ok' ) ) || ( worte && ( worte.getAttribute( 'data-take' ) || worte.getAttribute( 'data-ok' ) ) ) || '\u2713';
 
-		fuss.hidden = ! ok;
-		fuss.querySelector( '.taxmod-browse-ok' ).textContent = ok || '';
-		fuss.querySelector( '.taxmod-browse-ok' ).disabled = true;
-		fuss.querySelector( '.taxmod-browse-taken' ).textContent = '';
+		fuss.hidden = false;
+		fuss.querySelector( '.taxmod-browse-ok' ).textContent = ok;
+		baumGewaehlt( dialog, null );
+	}
+
+	// *Die Wahl im Dialog: höchstens ein Satz oder ein Bestand ist markiert; der Knopf ist nur mit einer Wahl frei.*
+	function baumGewaehlt( dialog, element ) {
+		dialog.querySelectorAll( '.taxmod-browse-record.is-taken, .taxmod-browse-stock.is-taken' ).forEach( function ( alt ) {
+			alt.classList.remove( 'is-taken' );
+		} );
+
+		if ( element ) {
+			element.classList.add( 'is-taken' );
+		}
+
+		dialog.querySelector( '.taxmod-browse-ok' ).disabled = ! element;
 	}
 
 	document.addEventListener( 'click', function ( ereignis ) {
@@ -3101,26 +3157,7 @@
 		var bestand = ziel.closest( '.taxmod-browse-stock' );
 
 		if ( bestand && baumFuer ) {
-			// D-1619: *ein Bestand ist gewählt: der Einsatz erfährt Material und Ort; mit «OK» bestätigt erst der Knopf unten.*
-			dialog.querySelectorAll( '.taxmod-browse-stock.is-taken' ).forEach( function ( alt ) {
-				alt.classList.remove( 'is-taken' );
-			} );
-			bestand.classList.add( 'is-taken' );
-			baumFuer.dispatchEvent( new CustomEvent( 'taxmod-record-stock', { bubbles: true, detail: {
-				thing: parseInt( bestand.getAttribute( 'data-thing' ), 10 ),
-				place: parseInt( bestand.getAttribute( 'data-place' ), 10 ),
-				word: bestand.getAttribute( 'data-word' ) || '',
-				path: bestand.getAttribute( 'data-path' ) || ''
-			} } ) );
-
-			if ( baumFuer.getAttribute( 'data-browse-ok' ) ) {
-				var fuss = dialog.querySelector( '.taxmod-browse-foot' );
-
-				fuss.querySelector( '.taxmod-browse-taken' ).textContent = ( bestand.getAttribute( 'data-word' ) || '' ) + ' · ' + ( bestand.getAttribute( 'data-path' ) || '' );
-				fuss.querySelector( '.taxmod-browse-ok' ).disabled = false;
-			} else {
-				baumZu();
-			}
+			baumGewaehlt( dialog, bestand );
 
 			return;
 		}
@@ -3132,10 +3169,7 @@
 		}
 
 		if ( ziel.closest( '.taxmod-browse-ok' ) && baumFuer ) {
-			var fuer = baumFuer;
-
-			baumZu();
-			fuer.dispatchEvent( new CustomEvent( 'taxmod-browse-ok', { bubbles: true } ) );
+			baumUebernehmen( dialog );
 
 			return;
 		}
@@ -3148,17 +3182,7 @@
 		}
 
 		if ( satz && baumFuer ) {
-			// *Gewählt wird wie ein Treffer der Suche — derselbe Weg, also dasselbe Ergebnis (D-958).*
-			var liste = baumFuer.querySelector( '.taxmod-record-hits' );
-			var hit   = satz.cloneNode( true );
-
-			if ( liste ) {
-				liste.appendChild( hit );
-				trefferNehmen( hit );
-				hit.remove();
-			}
-
-			baumZu();
+			baumGewaehlt( dialog, satz );
 
 			return;
 		}
@@ -3307,7 +3331,6 @@
 		// *Das Wort des Wählers, sonst das der Seite; ohne beide ein Zeichen, kein Wort (AR-2).*
 		fuss.querySelector( '.taxmod-browse-ok' ).textContent = ( ok && ok.textContent.trim() ) || ( worte && worte.getAttribute( 'data-ok' ) ) || '\u2713';
 		fuss.querySelector( '.taxmod-browse-ok' ).disabled = ! dialog.querySelector( '.taxmod-browse-node.is-active' );
-		fuss.querySelector( '.taxmod-browse-taken' ).textContent = '';
 		dialog.querySelector( '.taxmod-browse-filter' ).focus();
 	}
 
@@ -3368,7 +3391,6 @@
 			alt.classList.remove( 'is-active' );
 		} );
 		knoten.classList.add( 'is-active' );
-		dialog.querySelector( '.taxmod-browse-taken' ).textContent = knoten.textContent.replace( /^[\u25b8\s]+/, '' );
 		dialog.querySelector( '.taxmod-browse-ok' ).disabled = false;
 	}
 

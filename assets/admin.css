@@ -3002,9 +3002,9 @@ fieldset.taxmod-read-only {
     border-top: 1px solid #dcdcde;
 }
 
-.taxmod-browse-taken {
-    flex: 1;
-    font-weight: 600;
+.taxmod-browse-record.is-taken {
+    background: #2271b1;
+    color: #fff;
 }
 
 .taxmod-browse-close {
