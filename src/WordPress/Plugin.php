@@ -50,7 +50,7 @@ use Taxmod\WordPress\Persistence\WpdbRelationRepository;
  */
 final class Plugin
 {
-    public const VERSION     = '0.2.272';
+    public const VERSION     = '0.2.273';
 
     /** `apply_filters(RECORD_EDITOR_FILTER, '', $recordId, $returnTo, $toolbar, $roots)`: the record's edit form for a module's page (D-1025); `$toolbar` = the module's own button groups (escaped HTML), placed after «Save» in the one toolbar (D-1308); `$roots` = relation id → the roots its choice offers, from the module's structure setting (D-1546). */
     public const RECORD_EDITOR_FILTER = 'taxmod_record_editor';
@@ -214,6 +214,8 @@ final class Plugin
 
         // ⚠️ *Der Eingang der Import-Module (D-952, D-953): Tabelle, Seite «Inbox», Reiter «Import», Takt.*
         ImportWiring::boot($file);
+        // D-1623: what wakes the scheduled jobs — page views, a server cron, or both.
+        \Taxmod\WordPress\Scheduling\CronClock::boot();
 
         // D-1296, D-1439: labels are drawn by the labels module only; the modeller keeps the print jobs, the service and the tab.
         \Taxmod\WordPress\Printing\PrintTab::boot();

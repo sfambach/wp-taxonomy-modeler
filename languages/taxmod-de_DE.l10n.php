@@ -6,6 +6,18 @@ return [
     'language'           => 'de_DE',
     'plural-forms'       => 'nplurals=2; plural=(n != 1);',
     'messages'           => [
+        // D-1623: the clock of the scheduled jobs.
+        'Clock of the scheduled jobs' => 'Taktgeber der geplanten Aufgaben',
+        'WordPress (page views)' => 'WordPress (Seitenaufrufe)',
+        'Server cron + WordPress' => 'Server-Cron + WordPress',
+        'Server cron only' => 'Nur Server-Cron',
+        '«Server cron only» needs a server cron that calls at least every 5 minutes. The clock was not changed.' => '«Nur Server-Cron» braucht einen Server-Cron, der mindestens alle 5 Minuten aufruft. Der Taktgeber wurde nicht geändert.',
+        'No server cron has called yet.' => 'Bisher hat noch kein Server-Cron aufgerufen.',
+        'Last server beat: %1$s ago · measured interval: %2$s.' => 'Letzter Server-Takt: vor %1$s · gemessener Abstand: %2$s.',
+        'The server cron has missed more than three beats, so WordPress runs the scheduled jobs on page views again.' => 'Der Server-Cron hat mehr als drei Takte ausgelassen, darum startet WordPress die geplanten Aufgaben wieder bei Seitenaufrufen.',
+        'Change the clock' => 'Taktgeber ändern',
+        'A server cron (for instance at the hosting provider) calls this command:' => 'Ein Server-Cron (z. B. beim Hoster) ruft diesen Befehl auf:',
+        '«Server cron + WordPress» keeps the page views as a safety net. «Server cron only» needs a call at least every 5 minutes and falls back to the page views when more than three calls are missing.' => '«Server-Cron + WordPress» behält die Seitenaufrufe als Sicherheitsnetz. «Nur Server-Cron» braucht mindestens alle 5 Minuten einen Aufruf und fällt auf die Seitenaufrufe zurück, wenn mehr als drei Aufrufe fehlen.',
         // D-1612: the duration field and its stopwatch.
         '1:30 or 90 min' => '1:30 oder 90 min',
         'Start the time' => 'Zeit starten',
