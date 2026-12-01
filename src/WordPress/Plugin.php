@@ -50,7 +50,7 @@ use Taxmod\WordPress\Persistence\WpdbRelationRepository;
  */
 final class Plugin
 {
-    public const VERSION     = '0.2.267';
+    public const VERSION     = '0.2.268';
 
     /** `apply_filters(RECORD_EDITOR_FILTER, '', $recordId, $returnTo, $toolbar, $roots)`: the record's edit form for a module's page (D-1025); `$toolbar` = the module's own button groups (escaped HTML), placed after «Save» in the one toolbar (D-1308); `$roots` = relation id → the roots its choice offers, from the module's structure setting (D-1546). */
     public const RECORD_EDITOR_FILTER = 'taxmod_record_editor';
@@ -137,6 +137,9 @@ final class Plugin
 
     /** D-1227: the script handle of the one table head (sort, group, filter) that `ListPage::table()` enqueues. */
     public const LIST_HEAD_SCRIPT = 'taxmod-list-head';
+
+    /** D-1612: the shown time of a running stopwatch runs on in the page ({@see Admin\ListPage::duration()}). */
+    public const STOPWATCH_SCRIPT = 'taxmod-stopwatch';
 
     /** The script of `ListPage::sideTree()`: expand and collapse all, and the open branches kept per user. */
     public const SIDE_TREE_SCRIPT = 'taxmod-side-tree';
@@ -968,6 +971,14 @@ final class Plugin
             plugins_url('assets/side-tree.js', WP_PLUGIN_DIR . '/' . basename(dirname($this->file)) . '/' . basename($this->file)),
             [self::TREE_SHOW_SCRIPT],
             (string) (@filemtime($this->path('assets/side-tree.js')) ?: self::VERSION),
+            true
+        );
+
+        wp_register_script(
+            self::STOPWATCH_SCRIPT,
+            plugins_url('assets/stopwatch.js', WP_PLUGIN_DIR . '/' . basename(dirname($this->file)) . '/' . basename($this->file)),
+            [],
+            (string) (@filemtime($this->path('assets/stopwatch.js')) ?: self::VERSION),
             true
         );
 

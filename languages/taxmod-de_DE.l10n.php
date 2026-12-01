@@ -6,6 +6,11 @@ return [
     'language'           => 'de_DE',
     'plural-forms'       => 'nplurals=2; plural=(n != 1);',
     'messages'           => [
+        // D-1612: the duration field and its stopwatch.
+        '1:30 or 90 min' => '1:30 oder 90 min',
+        'Start the time' => 'Zeit starten',
+        'Stop the time' => 'Zeit anhalten',
+        'Running, counted when stopped' => 'Läuft, gezählt beim Anhalten',
         // D-1610: the tree in two sizes, the tree acts a host allows, and the data view of a node.
         'This page does not allow this.' => 'Diese Seite erlaubt das nicht.',
         'Data' => 'Daten',
