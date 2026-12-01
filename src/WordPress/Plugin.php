@@ -50,7 +50,7 @@ use Taxmod\WordPress\Persistence\WpdbRelationRepository;
  */
 final class Plugin
 {
-    public const VERSION     = '0.2.268';
+    public const VERSION     = '0.2.269';
 
     /** `apply_filters(RECORD_EDITOR_FILTER, '', $recordId, $returnTo, $toolbar, $roots)`: the record's edit form for a module's page (D-1025); `$toolbar` = the module's own button groups (escaped HTML), placed after «Save» in the one toolbar (D-1308); `$roots` = relation id → the roots its choice offers, from the module's structure setting (D-1546). */
     public const RECORD_EDITOR_FILTER = 'taxmod_record_editor';
@@ -417,6 +417,8 @@ final class Plugin
 
         // D-1488: the chooser's words in German where the site speaks it — the plugin's own translations (AR-2: through the text domain).
         add_action('init', static fn () => load_plugin_textdomain('taxmod', false, dirname(plugin_basename($plugin->file)) . '/languages'), 1);
+        // D-1614: the tree's fold arrow is an icon only, so it carries its name as a tooltip.
+        add_action('init', static fn () => Draw\EdgeDrawer::foldWord(__('Expand/collapse', 'taxmod')), 2);
 
         // ⚠️ **Ein Satz aus dem Modell im Beitrag** ([D-912](../../docs/NewConcept/90-decision-log.md)).
         add_action('init', static fn () => (new RecordBlock($plugin->screen(...), $plugin->file))->register());

@@ -1557,6 +1557,12 @@ final class ListPage
             . '<span class="screen-reader-text">' . esc_html($label) . '</span>';
     }
 
+    /** {@see self::icon()} inside an element that carries the tooltip itself (D-1614): only the name for screen readers. */
+    public static function untitledIcon(string $icon, string $label): string
+    {
+        return \Taxmod\Core\Renderer\IconMarkup::dashicon($icon) . '<span class="screen-reader-text">' . esc_html($label) . '</span>';
+    }
+
     /** A button that is a link, drawn as its icon. */
     /**
      * D-1316: the back link of a page — ← as the first group of the toolbar (D-1308), on every page that is not a top list.
@@ -1603,12 +1609,12 @@ final class ListPage
     public static function back(string $url, string $label = ''): string
     {
         return \Taxmod\WordPress\Draw\IconMarkup::lifted('<a class="button taxmod-icon-button taxmod-back" href="' . esc_url($url) . '" title="' . esc_attr($label === '' ? __('Back', 'taxmod') : $label) . '">'
-            . self::icon('arrow-left-alt', $label === '' ? __('Back', 'taxmod') : $label) . '</a>');
+            . self::untitledIcon('arrow-left-alt', $label === '' ? __('Back', 'taxmod') : $label) . '</a>');
     }
 
     public static function iconLink(string $icon, string $label, string $url): string
     {
-        return \Taxmod\WordPress\Draw\IconMarkup::lifted('<a class="button taxmod-square" href="' . esc_url($url) . '" title="' . esc_attr($label) . '">' . self::icon($icon, $label) . '</a>');
+        return \Taxmod\WordPress\Draw\IconMarkup::lifted('<a class="button taxmod-square" href="' . esc_url($url) . '" title="' . esc_attr($label) . '">' . self::untitledIcon($icon, $label) . '</a>');
     }
 
     /**
@@ -1648,7 +1654,7 @@ final class ListPage
                 . ($name === '' ? '' : ' name="' . esc_attr($name) . '" value="' . esc_attr($value) . '"')
                 . ($form === '' ? '' : ' form="' . esc_attr($form) . '"')
                 // A row's own button that sends the shared form to another address, e.g. naming its row (Fertigung 0.0.93).
-                . ($formAction === '' ? '' : ' formaction="' . esc_url($formAction) . '"') . '>' . self::icon($icon, $label) . '</button>');
+                . ($formAction === '' ? '' : ' formaction="' . esc_url($formAction) . '"') . '>' . self::untitledIcon($icon, $label) . '</button>');
     }
 
     /** @param array<string, string> $attributes */
@@ -1702,7 +1708,8 @@ final class ListPage
 
         return DialogMarkup::of(
             $switch,
-            $icon === '' ? esc_html($opener) : self::icon($icon, $opener),
+            $icon === '' ? esc_html($opener) : self::untitledIcon($icon, $opener),
+            // Live-Check 79 (D-1614): a title on the icon inside would cover the opener's longer one.
             esc_html($title),
             '<span class="taxmod-dialog-body" style="display:block;padding:.75em 1em;white-space:normal;text-align:left">' . $body . '</span>',
             $submit,
@@ -1841,7 +1848,7 @@ final class ListPage
             // to 5.5em and its box never below them, the search down to 9em.
             . '.tablenav.taxmod-list-bar{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;height:auto;margin:6px 0;padding:0}'
             . '.tablenav.taxmod-list-bar>*,.tablenav.taxmod-list-bar>.actions,.tablenav.taxmod-list-bar>.bulkactions,.tablenav.taxmod-list-bar>.tablenav-pages{float:none;margin:0;padding:0;display:flex;align-items:center;gap:4px;flex:none;overflow:visible}'
-            . '.tablenav.taxmod-list-bar>.taxmod-list-choices,.tablenav.taxmod-list-bar>.bulkactions{flex:0 1 auto;min-width:min-content}.wp-core-ui .tablenav.taxmod-list-bar :is(.taxmod-list-choices,.bulkactions) select{flex:1 1 10em;width:0;min-width:5.5em;max-width:10em}.wp-core-ui .tablenav.taxmod-list-bar .actions select{flex:0 1 auto;min-width:5.5em}.tablenav.taxmod-list-bar>.tablenav-pages{flex:0 1 auto;white-space:normal;line-height:1.2;min-width:4.5em;text-align:right}.taxmod-list-bar>br.clear{display:none}.wp-core-ui .tablenav.taxmod-list-bar select{max-width:10em}.wp-core-ui .tablenav.taxmod-list-bar .bulkactions select{max-width:8.5em}.tablenav.taxmod-list-bar .displaying-num{margin:0}.taxmod-list-bar .taxmod-list-fold .button{padding:0 4px}'
+            . '.tablenav.taxmod-list-bar>.taxmod-list-choices{flex:0 1 auto;min-width:0}.tablenav.taxmod-list-bar>.bulkactions{flex:none}.wp-core-ui .tablenav.taxmod-list-bar :is(.taxmod-list-choices,.bulkactions) select{flex:0 1 auto;width:auto;min-width:5.5em;max-width:12em}.wp-core-ui .tablenav.taxmod-list-bar .bulkactions select{flex:none;max-width:none}.wp-core-ui .tablenav.taxmod-list-bar .actions select{flex:0 1 auto;min-width:5.5em}.tablenav.taxmod-list-bar>.tablenav-pages{flex:0 1 auto;white-space:normal;line-height:1.2;min-width:4.5em;text-align:right}.taxmod-list-bar>br.clear{display:none}.tablenav.taxmod-list-bar .displaying-num{margin:0}.taxmod-list-bar .taxmod-list-fold .button{padding:0 4px}'
             . '.taxmod-list-bar>form[method="get"]{flex:1 1 9em;min-width:9em;justify-content:flex-end}.taxmod-list-bar .search-box{float:none;margin:0;display:flex;width:100%;max-width:18em;position:static}'
             . '.taxmod-list-bar>p.search-box{flex:1 1 9em;min-width:9em;max-width:none;justify-content:flex-end}.taxmod-list-bar>p.search-box input{max-width:18em}'
             . '.taxmod-list-bar .search-box input[type="search"]{width:100%;min-width:0;margin:0}'

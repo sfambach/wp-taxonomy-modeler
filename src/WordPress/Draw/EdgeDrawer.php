@@ -81,6 +81,14 @@ final class EdgeDrawer implements Drawer
     /** How far one level of a tree indents, in em. */
     private const TREE_STEP = 1.4;
 
+    /** D-1614: the fold arrow's tooltip, in the site's language — handed in at the edge, since the drawer translates nothing. */
+    private static string $foldWord = '';
+
+    public static function foldWord(string $word): void
+    {
+        self::$foldWord = $word;
+    }
+
     public function draw(Describes $piece): string
     {
         return match (true) {
@@ -879,11 +887,12 @@ final class EdgeDrawer implements Drawer
     private static function fold(TreeLine $line): string
     {
         $zeichen = $line->collapsed ? '&#9656;' : '&#9662;';
+        $name    = self::$foldWord === '' ? '' : ' title="' . self::e(self::$foldWord) . '" aria-label="' . self::e(self::$foldWord) . '"';
 
         return match ($line->fold) {
             null    => '<span class="taxmod-tree-fold-box"></span>',
-            '#'     => '<a href="#" class="taxmod-tree-fold taxmod-tree-fold-box" data-fold="' . ($line->collapsed ? 'zu' : 'auf') . '">' . $zeichen . '</a>',
-            default => '<a href="' . self::e($line->fold) . '" class="taxmod-tree-fold-box">' . $zeichen . '</a>',
+            '#'     => '<a href="#" class="taxmod-tree-fold taxmod-tree-fold-box" data-fold="' . ($line->collapsed ? 'zu' : 'auf') . '"' . $name . '>' . $zeichen . '</a>',
+            default => '<a href="' . self::e($line->fold) . '" class="taxmod-tree-fold-box"' . $name . '>' . $zeichen . '</a>',
         };
     }
 
