@@ -1475,6 +1475,13 @@
 		return '&under=' + unter + ( fuer ? '&for=' + encodeURIComponent( fuer ) : '' );
 	}
 
+	// D-1619: *ein Einsatz kann seine eigene Suche mitbringen (z. B. nur Bestand), sonst die der Seite.*
+	function sucheVon( wahl ) {
+		var worte = worteTraeger();
+
+		return ( wahl && wahl.getAttribute( 'data-record-search' ) ) || ( worte ? worte.getAttribute( 'data-record-search' ) || '' : '' );
+	}
+
 	// D-1590 (3): *die Chips, mit denen der Wähler nach dem Leeren öffnet — Teile des Namens des vorigen Satzes, jeder mit × weg.*
 	function chipsVon( wahl ) {
 		try {
@@ -1551,7 +1558,7 @@
 	function fernTreffer( feld, wahl ) {
 		var liste  = wahl.querySelector( '.taxmod-record-hits' );
 		var worte  = worteTraeger();
-		var quelle = worte ? worte.getAttribute( 'data-record-search' ) : '';
+		var quelle = sucheVon( wahl );
 		var text   = feld.value.trim();
 		var chips  = chipsVon( wahl );
 
@@ -1600,7 +1607,18 @@
 
 				liste.hidden = false;
 			} ).catch( function () {
-				liste.hidden = true;
+				// *Stefan 01.12.: eine abgelehnte Anfrage sagt, dass sie scheiterte, statt still zu verschwinden.*
+				liste.innerHTML = '';
+
+				if ( worte && worte.getAttribute( 'data-failed' ) ) {
+					var fehl = document.createElement( 'span' );
+
+					fehl.className = 'taxmod-record-nohit';
+					fehl.textContent = worte.getAttribute( 'data-failed' );
+					liste.appendChild( fehl );
+				}
+
+				liste.hidden = ! liste.firstChild;
 			} );
 		}, 250 );
 	}
@@ -2619,8 +2637,10 @@
 		dialog.hidden = true;
 		dialog.innerHTML = '<div class="taxmod-browse-shade"></div><div class="taxmod-browse-panel" role="dialog" aria-modal="true">'
 			+ '<div class="taxmod-browse-head"><span class="taxmod-browse-title"></span><button type="button" class="taxmod-browse-close" aria-label="×">&times;</button></div>'
-			+ '<input type="search" class="taxmod-browse-filter" autocomplete="off">'
-			+ '<div class="taxmod-browse-columns"><div class="taxmod-browse-nodes"></div><div class="taxmod-browse-list"></div></div></div>';
+			+ '<span class="taxmod-browse-chips" hidden></span>'
+			+ '<span class="taxmod-browse-field"><span class="dashicons dashicons-search" aria-hidden="true"></span><input type="search" class="taxmod-browse-filter" autocomplete="off"></span>'
+			+ '<div class="taxmod-browse-columns"><div class="taxmod-browse-nodes"></div><div class="taxmod-browse-list"></div></div>'
+			+ '<div class="taxmod-browse-foot" hidden><span class="taxmod-browse-taken"></span><button type="button" class="button button-primary taxmod-browse-ok"></button></div></div>';
 		dialog.querySelector( '.taxmod-browse-title' ).textContent = worte ? ( worte.getAttribute( 'data-browse-title' ) || '' ) : '';
 		dialog.querySelector( '.taxmod-browse-filter' ).placeholder = worte ? ( worte.getAttribute( 'data-browse-filter' ) || '' ) : '';
 		dialog.querySelector( '.taxmod-browse-filter' ).addEventListener( 'input', function () {
@@ -2736,13 +2756,13 @@
 	var baumWarten = null;
 
 	function saetzeSuchen( dialog, feld ) {
-		var worte  = worteTraeger();
-		var quelle = worte ? worte.getAttribute( 'data-record-search' ) : '';
+		var quelle = sucheVon( baumFuer );
 		var text   = feld.value.trim();
+		var chips  = baumFuer ? chipsVon( baumFuer ) : [];
 
 		window.clearTimeout( baumWarten );
 
-		if ( ! quelle || text.length < 2 ) {
+		if ( ! quelle || ( text.length < 2 && ! chips.length ) ) {
 			// *Nur eigene Suchtreffer weg — die Sätze einer angeklickten Gruppe bleiben stehen.*
 			if ( dialog.getAttribute( 'data-search-hits' ) === '1' ) {
 				dialog.querySelector( '.taxmod-browse-list' ).innerHTML = '';
@@ -2754,8 +2774,10 @@
 
 		baumWarten = window.setTimeout( function () {
 			dialog.querySelector( '.taxmod-browse-list' ).textContent = '…';
-			holen( quelle + unterZiel( baumFuer ) + '&term=' + encodeURIComponent( text ), function ( saetze ) {
-				if ( feld.value.trim() !== text ) {
+			holen( quelle + unterZiel( baumFuer ) + '&term=' + encodeURIComponent( text ) + chips.map( function ( chip ) {
+				return '&chips[]=' + encodeURIComponent( chip );
+			} ).join( '' ), function ( saetze ) {
+				if ( feld.value.trim() !== text || ! baumFuer || JSON.stringify( chipsVon( baumFuer ) ) !== JSON.stringify( chips ) ) {
 					return;
 				}
 
@@ -2890,8 +2912,78 @@
 			knopf.textContent = satz.node ? satz.word + ' · ' + satz.node : satz.word;
 			knopf.setAttribute( 'data-taxmod-value', String( satz.id ) );
 			knopf.setAttribute( 'data-taxmod-word', satz.word );
+
+			if ( satz.quantity !== undefined && satz.quantity !== null ) {
+				var menge = document.createElement( 'span' );
+
+				menge.className = 'taxmod-browse-quantity';
+				menge.textContent = satz.quantity + ( satz.unit ? ' ' + satz.unit : '' );
+				knopf.appendChild( menge );
+			}
+
 			liste.appendChild( knopf );
+
+			// D-1619: *ein Treffer mit Beständen zeigt sie darunter — ein Bestand ist Material + Ort (D-1602), gewählt wird er.*
+			if ( Array.isArray( satz.places ) ) {
+				var orte = document.createElement( 'span' );
+
+				orte.className = 'taxmod-browse-stocks';
+				satz.places.forEach( function ( ort ) {
+					var b = document.createElement( 'button' );
+
+					b.type = 'button';
+					b.className = 'taxmod-browse-stock';
+					b.setAttribute( 'data-thing', String( satz.id ) );
+					b.setAttribute( 'data-place', String( ort.place ) );
+					b.setAttribute( 'data-word', satz.word );
+					b.setAttribute( 'data-path', ort.path || '' );
+					b.textContent = ( ort.path || '#' + ort.place ) + ' · ' + ort.quantity + ( ort.unit ? ' ' + ort.unit : '' );
+					orte.appendChild( b );
+				} );
+
+				if ( ! satz.places.length && worte && worte.getAttribute( 'data-no-place' ) ) {
+					orte.textContent = worte.getAttribute( 'data-no-place' );
+				}
+
+				liste.appendChild( orte );
+			}
 		} );
+	}
+
+	// D-1619: *die Chips des Einsatzes stehen über dem Suchfeld des Baums, jeder mit × weg; dann sucht der Baum neu.*
+	function baumChips( dialog ) {
+		var leiste = dialog.querySelector( '.taxmod-browse-chips' );
+		var chips  = baumFuer ? chipsVon( baumFuer ) : [];
+
+		leiste.innerHTML = '';
+		leiste.hidden = ! chips.length;
+
+		chips.forEach( function ( chip, stelle ) {
+			var knopf = document.createElement( 'button' );
+
+			knopf.type = 'button';
+			knopf.className = 'button taxmod-record-chip';
+			knopf.textContent = chip + ' \u00d7';
+			knopf.title = chip;
+			knopf.addEventListener( 'click', function () {
+				chips.splice( stelle, 1 );
+				baumFuer.setAttribute( 'data-chips', JSON.stringify( chips ) );
+				baumChips( dialog );
+				saetzeSuchen( dialog, dialog.querySelector( '.taxmod-browse-filter' ) );
+			} );
+			leiste.appendChild( knopf );
+		} );
+	}
+
+	// D-1619: *ein Einsatz, der mit «OK» bestätigt (z. B. «Übernehmen»), zeigt unten den Knopf; sonst wählt ein Klick und schliesst.*
+	function baumFuss( dialog ) {
+		var fuss = dialog.querySelector( '.taxmod-browse-foot' );
+		var ok   = baumFuer ? baumFuer.getAttribute( 'data-browse-ok' ) : '';
+
+		fuss.hidden = ! ok;
+		fuss.querySelector( '.taxmod-browse-ok' ).textContent = ok || '';
+		fuss.querySelector( '.taxmod-browse-ok' ).disabled = true;
+		fuss.querySelector( '.taxmod-browse-taken' ).textContent = '';
 	}
 
 	document.addEventListener( 'click', function ( ereignis ) {
@@ -2903,13 +2995,25 @@
 		}
 
 		ereignis.preventDefault();
+		var vorher = baumFuer;
 		baumFuer = knopf.closest( '.taxmod-record-pick' );
 
 		var dialog = baumDialog();
 
 		dialog.hidden = false;
+		dialog.querySelector( '.taxmod-browse-title' ).textContent = ( baumFuer && baumFuer.getAttribute( 'data-browse-title' ) ) || worte.getAttribute( 'data-browse-title' ) || '';
+		baumChips( dialog );
+		baumFuss( dialog );
+		dialog.querySelector( '.taxmod-browse-filter' ).focus();
 
 		var wurzel = unterZiel( baumFuer );
+
+		// *Mit Chips sucht der Baum sofort — der Einsatz bringt seine Kriterien mit (D-1590 (3)).*
+		if ( chipsVon( baumFuer ).length || ( vorher !== baumFuer && baumFuer.hasAttribute( 'data-record-search' ) ) ) {
+			dialog.querySelector( '.taxmod-browse-list' ).innerHTML = '';
+			dialog.querySelector( '.taxmod-browse-filter' ).value = '';
+			saetzeSuchen( dialog, dialog.querySelector( '.taxmod-browse-filter' ) );
+		}
 
 		if ( baumWurzel === wurzel ) {
 			return;
@@ -2917,9 +3021,12 @@
 
 		// *Ein anderes Feld sucht woanders: Knoten, Sätze und Filter des vorigen gehören nicht hierher.*
 		baumWurzel = wurzel;
-		dialog.querySelector( '.taxmod-browse-list' ).innerHTML = '';
-		dialog.querySelector( '.taxmod-browse-filter' ).value = '';
-		dialog.removeAttribute( 'data-search-hits' );
+
+		if ( ! chipsVon( baumFuer ).length ) {
+			dialog.querySelector( '.taxmod-browse-list' ).innerHTML = '';
+			dialog.querySelector( '.taxmod-browse-filter' ).value = '';
+			dialog.removeAttribute( 'data-search-hits' );
+		}
 
 		if ( Object.prototype.hasOwnProperty.call( baumKnoten, wurzel ) ) {
 			knotenZeichnen( dialog, baumKnoten[ wurzel ] );
@@ -2961,7 +3068,48 @@
 			return;
 		}
 
+		var bestand = ziel.closest( '.taxmod-browse-stock' );
+
+		if ( bestand && baumFuer ) {
+			// D-1619: *ein Bestand ist gewählt: der Einsatz erfährt Material und Ort; mit «OK» bestätigt erst der Knopf unten.*
+			dialog.querySelectorAll( '.taxmod-browse-stock.is-taken' ).forEach( function ( alt ) {
+				alt.classList.remove( 'is-taken' );
+			} );
+			bestand.classList.add( 'is-taken' );
+			baumFuer.dispatchEvent( new CustomEvent( 'taxmod-record-stock', { bubbles: true, detail: {
+				thing: parseInt( bestand.getAttribute( 'data-thing' ), 10 ),
+				place: parseInt( bestand.getAttribute( 'data-place' ), 10 ),
+				word: bestand.getAttribute( 'data-word' ) || '',
+				path: bestand.getAttribute( 'data-path' ) || ''
+			} } ) );
+
+			if ( baumFuer.getAttribute( 'data-browse-ok' ) ) {
+				var fuss = dialog.querySelector( '.taxmod-browse-foot' );
+
+				fuss.querySelector( '.taxmod-browse-taken' ).textContent = ( bestand.getAttribute( 'data-word' ) || '' ) + ' · ' + ( bestand.getAttribute( 'data-path' ) || '' );
+				fuss.querySelector( '.taxmod-browse-ok' ).disabled = false;
+			} else {
+				baumZu();
+			}
+
+			return;
+		}
+
+		if ( ziel.closest( '.taxmod-browse-ok' ) && baumFuer ) {
+			var fuer = baumFuer;
+
+			baumZu();
+			fuer.dispatchEvent( new CustomEvent( 'taxmod-browse-ok', { bubbles: true } ) );
+
+			return;
+		}
+
 		var satz = ziel.closest( '.taxmod-browse-record' );
+
+		// *Wo nur ein Bestand gewählt werden kann, wählt der Klick auf das Material nichts — die Orte darunter wählen.*
+		if ( satz && baumFuer && baumFuer.getAttribute( 'data-choose' ) === 'stock' ) {
+			return;
+		}
 
 		if ( satz && baumFuer ) {
 			// *Gewählt wird wie ein Treffer der Suche — derselbe Weg, also dasselbe Ergebnis (D-958).*
@@ -3019,7 +3167,9 @@
 
 		// *Je Feld gemerkt, nicht je Knoten allein: die Vorbelegung eines Feldes ordnet und filtert die Sätze desselben Knotens anders.*
 		var fuerFeld = unterZiel( baumFuer );
-		var stelle   = id + fuerFeld;
+		// D-1619: *ein Einsatz kann den Ast mit eigener Adresse lesen (z. B. Bestand mit Orten); gemerkt je Adresse.*
+		var ast      = ( baumFuer && baumFuer.getAttribute( 'data-record-branch' ) ) || worte.getAttribute( 'data-record-branch' );
+		var stelle   = id + fuerFeld + ( baumFuer && baumFuer.getAttribute( 'data-record-branch' ) ? '|' + ast : '' );
 
 		if ( Object.prototype.hasOwnProperty.call( baumSaetze, stelle ) ) {
 			saetzeZeichnen( dialog, baumSaetze[ stelle ] );
@@ -3029,7 +3179,7 @@
 
 		dialog.querySelector( '.taxmod-browse-list' ).textContent = '…';
 
-		holen( worte.getAttribute( 'data-record-branch' ) + fuerFeld + '&node=' + encodeURIComponent( id ), function ( saetze ) {
+		holen( ast + fuerFeld + '&node=' + encodeURIComponent( id ), function ( saetze ) {
 			if ( saetze !== null ) {
 				baumSaetze[ stelle ] = saetze;
 			}
