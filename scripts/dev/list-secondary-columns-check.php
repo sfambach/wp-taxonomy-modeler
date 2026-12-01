@@ -29,10 +29,10 @@ foreach ([
     'a long head word does not break at its syllables'       => str_contains($page, '{hyphens:auto;overflow-wrap:break-word}'),
     'the rules list keeps the 21em actions column'           => str_contains($rules, ", '', false, self::ACTIONS_WIDTH)]]"),
     // Live-Check 7: the choices in the bar shrank to 2 px and their selects overlapped.
-    'the choices box shrinks below its selects'              => str_contains($page, '.tablenav.taxmod-list-bar>.taxmod-list-choices,.tablenav.taxmod-list-bar>.bulkactions{flex:0 1 auto;min-width:min-content}'),
+    // Prüftor 01.12. (Grenzlauf #348): the choices give way beside the Logistik navigation; the bulk actions keep their words.
+    'the choices give way, the bulk actions do not'          => str_contains($page, '.tablenav.taxmod-list-bar>.taxmod-list-choices{flex:0 1 auto;min-width:0}.tablenav.taxmod-list-bar>.bulkactions{flex:none}'),
     // Live-Check 79 (D-1606): «Mehrfa…» — a select in the bar is as wide as its words, never cut.
-    'a select in the bar is as wide as its words'            => str_contains($page, ':is(.taxmod-list-choices,.bulkactions) select{flex:none;width:auto;min-width:0;max-width:none}')
-        && ! str_contains($page, 'bulkactions select{max-width:'),
+    'a select in the bar is as wide as its words'            => str_contains($page, ':is(.taxmod-list-choices,.bulkactions) select{flex:0 1 auto;width:auto;min-width:5.5em;max-width:12em}.wp-core-ui .tablenav.taxmod-list-bar .bulkactions select{flex:none;max-width:none}'),
     // Live-Check 13: a clipped switch (`position:absolute`) without a frame widened the whole page past the list's scroll box.
     'a chooser gives its switch no frame'                    => str_contains($css, ".taxmod-chooser {\n    display: inline-block;\n    max-width: 100%;\n    /* Live-Check 13") && str_contains($css, "    position: relative;\n}"),
     'a toggle gives its input no frame'                      => str_contains($css, "    cursor: pointer;\n    position: relative;\n}"),
