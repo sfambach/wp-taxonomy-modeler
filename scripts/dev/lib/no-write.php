@@ -42,6 +42,9 @@
  * Klammer selbst. *Wer sie nicht bekommt, sagt es und geht mit einem eigenen Rückgabewert, statt
  * minutenlang stumm zu warten: ein Wächter, der hängt, sieht aus wie einer, der hängt.*
  *
+ * ⚠️ **Ein implizites Commit (DDL, `COMMIT`, ein zweites `START TRANSACTION`, `LOCK TABLES`) macht den Lauf rot.**
+ * *Die Klammer schreibt jede solche Anweisung mit und meldet sie am Ende, statt still durchzulaufen (Prüftor 2026-12-01).*
+ *
  * @see tests/README.md
  */
 
@@ -83,7 +86,31 @@ if (! defined('TAXMOD_NO_WRITE')) {
     $taxmodKlammerDb->query('SET SESSION autocommit = 0');
     $taxmodKlammerDb->query('START TRANSACTION');
 
-    register_shutdown_function(static function () use ($taxmodKlammerDb): void {
+    // ⚠️ *Prüftor 2026-12-01: auf einem frischen Prüf-WP legte die REST-Einrichtung einer Seite eine Tabelle an — ein
+    // `CREATE TABLE` **bestätigt** in MySQL alles Bisherige, und 30 Felder blieben liegen, während der Lauf grün meldete.*
+    // **Was die Klammer still schliessen würde, wird hier mitgeschrieben, und der Lauf endet rot.** Temporäre Tabellen
+    // schliessen nichts und bleiben erlaubt.
+    $taxmodKlammerBruch = [];
+    add_filter('query', static function (string $sql) use (&$taxmodKlammerBruch): string {
+        if (preg_match('/^\s*(?:CREATE\s+(?!TEMPORARY\b)|ALTER\s|DROP\s+(?!TEMPORARY\b)|RENAME\s|TRUNCATE\s|COMMIT\b|BEGIN\b|START\s+TRANSACTION\b|LOCK\s+TABLES?\b|UNLOCK\s+TABLES?\b|SET\s+(?:SESSION\s+)?autocommit\s*=\s*(?:1|ON)\b)/i', $sql) === 1) {
+            $taxmodKlammerBruch[] = substr(preg_replace('/\s+/', ' ', trim($sql)), 0, 100);
+        }
+
+        return $sql;
+    }, PHP_INT_MAX);
+
+    register_shutdown_function(static function () use ($taxmodKlammerDb, &$taxmodKlammerBruch): void {
         $taxmodKlammerDb->query('ROLLBACK');
+
+        if ($taxmodKlammerBruch !== []) {
+            fwrite(
+                STDERR,
+                "no-write.php: ROT — die Klammer wurde still geschlossen, was davor geschrieben war, bleibt im Bestand:\n  "
+                . implode("\n  ", array_unique($taxmodKlammerBruch))
+                . "\nDiese Anweisung gehört vor die Klammer.\n"
+            );
+
+            exit(1);
+        }
     });
 }

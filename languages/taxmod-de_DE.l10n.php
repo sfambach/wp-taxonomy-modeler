@@ -438,6 +438,7 @@ return [
         'Nothing can be entered here, because this node has no fields. A node records values for its fields — under «Fields» that is what a person enters, under «Settings» what the author set.' => 'Hier kann nichts eingegeben werden, weil dieser Knoten keine Felder hat. Ein Knoten speichert Werte zu seinen Feldern — unter «Felder» gibt eine Person sie ein, unter «Einstellungen» setzt sie der Autor.',
         'Nothing chosen yet'                                                             => 'Noch nichts gewählt',
         'Nothing found.'                                                                 => 'Nichts gefunden.',
+        'Search failed: the server did not answer. Please try again.'                    => 'Suche fehlgeschlagen: Der Server hat nicht geantwortet. Bitte erneut versuchen.',
         'Nothing here can be chosen.'                                                    => 'Hier kann nichts gewählt werden.',
         'Nothing here yet.'                                                              => 'Hier ist noch nichts.',
         'Nothing in the field — no example was kept.'                                    => 'Nichts im Feld — kein Beispiel behalten.',

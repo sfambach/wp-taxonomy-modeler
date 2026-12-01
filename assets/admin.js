@@ -2753,6 +2753,7 @@
 		}
 
 		baumWarten = window.setTimeout( function () {
+			dialog.querySelector( '.taxmod-browse-list' ).textContent = '…';
 			holen( quelle + unterZiel( baumFuer ) + '&term=' + encodeURIComponent( text ), function ( saetze ) {
 				if ( feld.value.trim() !== text ) {
 					return;
@@ -2874,7 +2875,8 @@
 			var leer = document.createElement( 'span' );
 
 			leer.className = 'taxmod-record-nohit';
-			leer.textContent = worte ? ( worte.getAttribute( 'data-no-hits' ) || '' ) : '';
+			// *Stefan 01.12. 08:32: a request the server refused read «Nichts gefunden» — a failure now says it failed.*
+			leer.textContent = worte ? ( ( saetze === null && worte.getAttribute( 'data-failed' ) ) || worte.getAttribute( 'data-no-hits' ) || '' ) : '';
 			liste.appendChild( leer );
 
 			return;
@@ -2930,8 +2932,17 @@
 		holen( worte.getAttribute( 'data-record-nodes' ) + wurzel, function ( reihen ) {
 			baumKnoten[ wurzel ] = reihen || [];
 
+			if ( reihen === null ) {
+				// *A refused request is not remembered as an empty tree; the next opening asks again.*
+				delete baumKnoten[ wurzel ];
+			}
+
 			if ( baumWurzel === wurzel ) {
-				knotenZeichnen( dialog, baumKnoten[ wurzel ] );
+				knotenZeichnen( dialog, reihen || [] );
+
+				if ( reihen === null && worte.getAttribute( 'data-failed' ) ) {
+					dialog.querySelector( '.taxmod-browse-nodes' ).textContent = worte.getAttribute( 'data-failed' );
+				}
 			}
 		} );
 	} );
@@ -3019,7 +3030,9 @@
 		dialog.querySelector( '.taxmod-browse-list' ).textContent = '…';
 
 		holen( worte.getAttribute( 'data-record-branch' ) + fuerFeld + '&node=' + encodeURIComponent( id ), function ( saetze ) {
-			baumSaetze[ stelle ] = saetze;
+			if ( saetze !== null ) {
+				baumSaetze[ stelle ] = saetze;
+			}
 
 			if ( knoten.classList.contains( 'is-active' ) ) {
 				saetzeZeichnen( dialog, saetze );
