@@ -22,7 +22,7 @@ return [
         '1:30:00 or 90 min' => '1:30:00 oder 90 min',
         'Add time' => 'Zeit hinzufügen',
         'Total time' => 'Gesamtzeit',
-        'All recorded: %s' => 'Insgesamt erfasst: %s',
+        '(open: %s)' => '(noch nicht abgerechnet: %s)',
         'This site has no time entries yet.' => 'Diese Website hat noch keine Zeiteinträge.',
         'The time may not run here now.' => 'Die Zeit darf hier gerade nicht laufen.',
         'This field has no stopwatch.' => 'Dieses Feld hat keine Stoppuhr.',

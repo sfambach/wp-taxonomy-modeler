@@ -1421,7 +1421,7 @@ final class ListPage
 
     /**
      * D-1629, Stefan 2026-12-01 14:57 «je nach Status wird ein Feld freigeschaltet, also Bauzeit, Testzeit, und dann … Gesamtzeit»: the
-     * block «Zeiten» of a record — one row per kind with what is still open, ▶/⏸ only in the row of the step the record stands in, a
+     * block «Zeiten» of a record — one row per kind with all that was recorded (what a settlement has not taken yet beside it), ▶/⏸ only in the row of the step the record stands in, a
      * typed time adds to that step, the total last. ▶/⏸ and «add» are events (taxmod/v1/timelog); the answer is this block again.
      *
      * @param array<string, string> $kinds step key => its word, in the module's order; kinds found in the log are added by their key
@@ -1436,20 +1436,24 @@ final class ListPage
         $running = $log->runningOf($person);
         $rows    = '';
 
-        foreach (array_keys($open + $kinds) as $kind) {
-            if ($kind === '' || ($kind !== $step && ! isset($kinds[$kind]) && ($open[$kind] ?? 0.0) <= 0.0)) {
+        foreach (array_keys($all + $kinds) as $kind) {
+            if ($kind === '' || ($kind !== $step && ! isset($kinds[$kind]) && ($all[$kind] ?? 0.0) <= 0.0)) {
                 continue;
             }
 
-            $shown = $clock->shown($open[$kind] ?? 0.0);
+            // Stefan 01.12. 17:45 «löscht alle Zeiten»: the row shows all that was recorded, a settlement (Abschluss) takes nothing away
+            // from it; what a next settlement would still take stands beside it only where the two differ.
+            $shown = $clock->shown($all[$kind] ?? 0.0);
             $here  = $kind === $step;
             $runs  = $here && $running !== null;
-            $cell  = $runs ? '<span data-taxmod-stopwatch="' . esc_attr((string) round($open[$kind] ?? 0.0)) . '">' . esc_html($shown) . '</span>' : esc_html($shown);
+            $cell  = $runs ? '<span data-taxmod-stopwatch="' . esc_attr((string) round($all[$kind] ?? 0.0)) . '">' . esc_html($shown) . '</span>' : esc_html($shown);
+            $cell .= abs(($all[$kind] ?? 0.0) - ($open[$kind] ?? 0.0)) >= 1.0
+                /* translators: %s: the time not yet settled, h:mm:ss */
+                ? ' <span class="description">' . esc_html(sprintf(__('(open: %s)', 'taxmod'), $clock->shown($open[$kind] ?? 0.0))) . '</span>' : '';
             $button = $here ? ' ' . \Taxmod\WordPress\Draw\ControlMarkup::button($runs
                 ? new \Taxmod\Core\Renderer\Control('timelog', 'stop', __('Stop the time', 'taxmod'), __('Stop the time', 'taxmod'), true, false, 'controls-pause')
                 : new \Taxmod\Core\Renderer\Control('timelog', 'start', __('Start the time', 'taxmod'), __('Start the time', 'taxmod'), true, false, 'controls-play')) : '';
-            $rows .= '<tr' . ($here ? ' class="taxmod-timelog-current"' : '') . '><th scope="row">' . esc_html($kinds[$kind] ?? $kind) . '</th><td title="'
-                . esc_attr(sprintf(__('All recorded: %s', 'taxmod'), $clock->shown($all[$kind] ?? 0.0))) . '">' . $cell . $button . '</td></tr>';
+            $rows .= '<tr' . ($here ? ' class="taxmod-timelog-current"' : '') . '><th scope="row">' . esc_html($kinds[$kind] ?? $kind) . '</th><td>' . $cell . $button . '</td></tr>';
         }
 
         $add = $step === '' ? '' : '<tr><th scope="row"><label for="taxmod-timelog-' . $record . '">' . esc_html__('Add time', 'taxmod') . '</label></th><td>'
@@ -1458,8 +1462,7 @@ final class ListPage
 
         return '<div class="taxmod-timelog" data-taxmod-timelog-url="' . esc_url(\Taxmod\WordPress\TimeLogRest::url()) . '" data-taxmod-timelog-nonce="' . esc_attr(wp_create_nonce('wp_rest'))
             . '" data-taxmod-timelog-record="' . esc_attr((string) $record) . '"><table class="taxmod-timelog-table"><tbody>' . $rows . $add
-            . '<tr class="taxmod-timelog-total"><th scope="row">' . esc_html__('Total time', 'taxmod') . '</th><td title="' . esc_attr(sprintf(__('All recorded: %s', 'taxmod'), $clock->shown($all['']))) . '">'
-            . esc_html($clock->shown($open[''])) . '</td></tr></tbody></table><span class="taxmod-duration-error" role="alert"></span></div>';
+            . '<tr class="taxmod-timelog-total"><th scope="row">' . esc_html__('Total time', 'taxmod') . '</th><td>' . esc_html($clock->shown($all[''])) . '</td></tr></tbody></table><span class="taxmod-duration-error" role="alert"></span></div>';
     }
 
     /**

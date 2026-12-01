@@ -137,7 +137,7 @@ add_filter(TimeLogRest::KINDS_FILTER, $kinds, 10, 2);
 $block = TimeLogRest::block($q);
 check('a row per kind, the total last', str_contains($block, '>Bauzeit<') && str_contains($block, '>Testzeit<') && str_contains($block, 'taxmod-timelog-total'), $block);
 check('▶ only in the row of the current step', substr_count($block, 'name="timelog" value="start"') === 1 && (bool) preg_match('/taxmod-timelog-current"><th scope="row">Testzeit/', $block), $block);
-check('the open time as a clock', str_contains($block, '0:01:00'), $block);
+check('the time as a clock', str_contains($block, '0:01:00'), $block);
 $event = static function (int $at, string $action, string $typed = ''): WP_REST_Response|WP_Error {
     $request = new WP_REST_Request('POST', '/' . StopwatchRest::ROUTES . TimeLogRest::ROUTE);
     $request->set_body_params(['record' => $at, 'action' => $action, 'typed' => $typed]);
@@ -151,6 +151,20 @@ $stopped = $event($q, 'stop');
 check('⏸ as an event answers the block with ▶', $stopped instanceof WP_REST_Response && str_contains($stopped->get_data()['html'], 'value="start"'));
 $added = $event($q, 'add', '1:30:00');
 check('a typed 1:30:00 adds 5400 s to the step', $added instanceof WP_REST_Response && abs(($times->logsOf([$q])[$q]->totals('2026-12-01 12:00:00')['test'] ?? 0) - 5460) < 120, json_encode($times->logsOf([$q])[$q]->totals('2026-12-01 12:00:00')));
+// Stefan 01.12. 17:45 «Zeit hinzufügen löscht alle Zeiten»: after an Abschluss the block showed only what was still open — 0:00:00.
+$settled = ModelDoor::inAct(static function () use ($door, $times, $node, $q): array {
+    $door->write([['op' => 'create_record', 'node' => $node]]);
+
+    return $times->settle($q);
+});
+$all   = $times->logsOf([$q])[$q]->totals(gmdate('Y-m-d H:i:s'))['test'] ?? 0.0;
+$after = TimeLogRest::block($q);
+$clock = (new \Taxmod\Core\Service\Duration([\Taxmod\Core\Service\Duration::SECONDS => 1.0]))->shown($all);
+check('after a settlement the row still shows all that was recorded', $all > 0 && str_contains($after, '>' . $clock . '<') && str_contains($after, 'taxmod-timelog-total"><th scope="row">Total time</th><td>' . $clock), $after);
+check('… with the part not yet settled beside it', str_contains($after, '(open: 0:00:00)'), $after);
+$more = $event($q, 'add', '0:10:00');
+check('a typed time adds to what is shown', $more instanceof WP_REST_Response && str_contains($more->get_data()['html'], '>' . (new \Taxmod\Core\Service\Duration([\Taxmod\Core\Service\Duration::SECONDS => 1.0]))->shown($all + 600) . '<'), json_encode($more instanceof WP_REST_Response ? $more->get_data() : $more));
+$door->undo((int) $settled['act']);
 $wrong = $event($q, 'add', 'zwei Stunden');
 check('what it does not understand is refused with 400', $wrong instanceof WP_Error && ($wrong->get_error_data()['status'] ?? 0) === 400);
 $step = '';
