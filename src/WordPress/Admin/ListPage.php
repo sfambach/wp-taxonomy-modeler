@@ -1375,14 +1375,15 @@ final class ListPage
     }
 
     /**
-     * D-1612: the one field for a duration — a box a person types a time into («1:30», «90 min», «1,5 h»), shown as hours and
-     * minutes, and where the field has a stopwatch its ▶/⏸ beside it. The time runs on in the page while it runs; the server
-     * counts at ⏸, never the browser. The caller posts `$stopwatch['name']` with its start or stop value and calls
-     * {@see \Taxmod\WordPress\ModelDoor::startStopwatch()} or {@see \Taxmod\WordPress\ModelDoor::stopStopwatch()}.
+     * D-1612: the one field for a duration — a box a person types a time into («1:30:00», «90 min», «1,5 h»), shown as a clock
+     * «h:mm:ss», and where the field has a stopwatch its ▶/⏸ beside it. ▶/⏸ are an event to the server ({@see
+     * \Taxmod\WordPress\StopwatchRest}, Stefan 2026-12-01 «sollte das nicht einfach ein Event sein»): it saves a time typed in
+     * the box, takes the moment and answers the new state, and the page shows it without loading again. The server counts, the
+     * page only lets the running time tick. Without the script the button posts `$stopwatch['name']` with its start or stop value.
      *
      * @param array<string, float> $units symbol → factor, {@see \Taxmod\WordPress\ModelDoor::durationUnits()}
-     * @param array{since: ?string, name: string, start: string, stop: string, now: string, form?: string}|null $stopwatch null: the
-     *        field has none; `form`: the form ▶/⏸ posts, when it is not the box's
+     * @param array{since: ?string, name: string, start: string, stop: string, now: string, record: int, field: int, form?: string}|null $stopwatch
+     *        null: the field has none; `form`: the form ▶/⏸ post without the script, when it is not the box's
      * @param array<string, mixed> $options as {@see self::field()}: id, form, required
      */
     public static function duration(string $name, float $seconds, array $units, ?array $stopwatch = null, array $options = []): string
@@ -1392,7 +1393,7 @@ final class ListPage
         $shown    = $seconds + ($running ? max(0, (int) strtotime($stopwatch['now'] . ' UTC') - (int) strtotime((string) $stopwatch['since'] . ' UTC')) : 0);
         // The box holds what is stored; a running stretch is shown beside it, else a save while it runs would count it twice.
         $box      = self::field(\Taxmod\Core\Description\InputKind::Line, $name, $duration->shown($seconds), $options + [
-            'size' => 8, 'placeholder' => __('1:30 or 90 min', 'taxmod'),
+            'size' => 8, 'placeholder' => __('1:30:00 or 90 min', 'taxmod'),
         ]);
 
         if ($stopwatch === null) {
@@ -1406,11 +1407,16 @@ final class ListPage
             ? new \Taxmod\Core\Renderer\Control($stopwatch['name'], $stopwatch['stop'], __('Stop the time', 'taxmod'), __('Stop the time', 'taxmod'), true, false, 'controls-pause', $form)
             : new \Taxmod\Core\Renderer\Control($stopwatch['name'], $stopwatch['start'], __('Start the time', 'taxmod'), __('Start the time', 'taxmod'), true, false, 'controls-play', $form));
 
-        $clock = $running ? ' <span class="taxmod-stopwatch-running" title="' . esc_attr__('Running, counted when stopped', 'taxmod') . '" data-taxmod-stopwatch="'
-            . esc_attr((string) round($shown)) . '" data-taxmod-stopwatch-minute="' . esc_attr((string) ($units[\Taxmod\Core\Service\Duration::MINUTES] ?? 60)) . '">'
-            . esc_html($duration->shown($shown)) . '</span>' : '';
+        // The running time is always there, hidden while stopped, so the page can show it after an answer without drawing it.
+        $clock = ' <span class="taxmod-stopwatch-running" title="' . esc_attr__('Running, counted when stopped', 'taxmod') . '"'
+            . ($running ? ' data-taxmod-stopwatch="' . esc_attr((string) round($shown)) . '"' : ' hidden') . '>' . esc_html($duration->shown($shown)) . '</span>';
+        $event = ' data-taxmod-stopwatch-url="' . esc_url(\Taxmod\WordPress\StopwatchRest::url()) . '" data-taxmod-stopwatch-nonce="' . esc_attr(wp_create_nonce('wp_rest'))
+            . '" data-taxmod-stopwatch-record="' . esc_attr((string) $stopwatch['record']) . '" data-taxmod-stopwatch-field="' . esc_attr((string) $stopwatch['field'])
+            . '" data-taxmod-stopwatch-runs="' . ($running ? '1' : '0') . '" data-taxmod-stopwatch-words="' . esc_attr((string) wp_json_encode([
+                'start' => __('Start the time', 'taxmod'), 'stop' => __('Stop the time', 'taxmod'), 'startValue' => $stopwatch['start'], 'stopValue' => $stopwatch['stop'],
+            ])) . '"';
 
-        return '<span class="taxmod-duration">' . $box . ' ' . $button . $clock . '</span>';
+        return '<span class="taxmod-duration"' . $event . '>' . $box . ' ' . $button . $clock . '<span class="taxmod-duration-error" role="alert"></span></span>';
     }
 
     /**

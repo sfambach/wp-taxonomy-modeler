@@ -9,22 +9,27 @@ use Taxmod\Core\Addon\CalculationStep;
  * The target nodes of every edge a calculation step reads through (`via`, D-1393) — what a save asks before it looks for the
  * records that read the saved one (D-1627).
  *
- * ⚠️ *Kept within the request until the next write ({@see Query::writes()}), never in an option: an option written inside a
- * rolled-back transaction would stay in WordPress' option cache — the same reason the confidential plan is kept per request only
- * (D-1514). A step set in this request is seen by the next save.*
+ * ⚠️ *Kept for the request and dropped only when a statement writes the settings tables (where a calculation step lives) or a
+ * transaction is rolled back — not at every write: a save of five fields writes several times and would read it again each time
+ * (Prüftor 01.12., save-record-reads-check). Never in an option: an option written inside a rolled-back transaction would stay in
+ * WordPress' option cache — the same reason the confidential plan is kept per request only (D-1514).*
  *
  * @see docs/NewConcept/90-decision-log.md D-1627
  */
 final class CalculationViaTargets
 {
-    /** @var array{0: int, 1: list<int>}|null the write stamp the targets were read at, and the targets */
+    /** @var list<int>|null */
     private static ?array $targets = null;
+
+    private static bool $watching = false;
 
     /** @return list<int> */
     public static function nodeIds(): array
     {
-        if (self::$targets !== null && self::$targets[0] === Query::writes()) {
-            return self::$targets[1];
+        self::watchSettingsWrites();
+
+        if (self::$targets !== null) {
+            return self::$targets;
         }
 
         global $wpdb;
@@ -40,9 +45,32 @@ final class CalculationViaTargets
             CalculationStep::class
         ));
 
-        $targets       = array_map(static fn (array $row): int => (int) $row['to_node_id'], $rows ?: []);
-        self::$targets = [Query::writes(), $targets];
+        return self::$targets = array_map(static fn (array $row): int => (int) $row['to_node_id'], $rows ?: []);
+    }
 
-        return $targets;
+    /**
+     * Drops the targets when a statement writes a settings table — a calculation step set, changed, removed or restored by an
+     * undo — or when a transaction is rolled back.
+     */
+    private static function watchSettingsWrites(): void
+    {
+        if (self::$watching || ! function_exists('add_filter')) {
+            return;
+        }
+
+        self::$watching = true;
+        $tables         = [Schema::table('settings_value'), Schema::table('settings_object')];
+
+        add_filter('query', static function (string $sql) use ($tables): string {
+            if (self::$targets === null || preg_match('/^\s*(SELECT|WITH|SHOW|EXPLAIN|DESCRIBE)\b/i', $sql) === 1) {
+                return $sql;
+            }
+
+            if (preg_match('/^\s*ROLLBACK\b/i', $sql) === 1 || str_contains($sql, $tables[0]) || str_contains($sql, $tables[1])) {
+                self::$targets = null;
+            }
+
+            return $sql;
+        });
     }
 }
