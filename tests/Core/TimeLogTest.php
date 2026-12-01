@@ -35,5 +35,6 @@ final class TimeLogTest extends TestCase
         self::assertSame(60.0, $log->totals('2026-12-01 10:00:00', true)['']);
         self::assertSame(660.0, $log->totals('2026-12-01 10:00:00')['']);
         self::assertSame([2], $log->unsettled());
+        self::assertSame([], $log->unsettled('test'));
     }
 }

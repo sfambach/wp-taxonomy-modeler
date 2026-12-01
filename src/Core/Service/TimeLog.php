@@ -56,10 +56,10 @@ final class TimeLog
         return $out;
     }
 
-    /** @return list<int> the entries no settlement has taken yet */
-    public function unsettled(): array
+    /** @return list<int> the entries no settlement has taken yet, of one kind when named */
+    public function unsettled(?string $kind = null): array
     {
-        return array_values(array_map(static fn (array $e): int => $e['id'], array_filter($this->entries, static fn (array $e): bool => $e['settled'] === 0)));
+        return array_values(array_map(static fn (array $e): int => $e['id'], array_filter($this->entries, static fn (array $e): bool => $e['settled'] === 0 && ($kind === null || $e['kind'] === $kind))));
     }
 
     public static function between(string $from, string $to): float
