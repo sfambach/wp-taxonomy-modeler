@@ -3038,6 +3038,19 @@ fieldset.taxmod-read-only {
     flex: 1;
 }
 
+.taxmod-browse-busy {
+    display: flex;
+    align-items: center;
+    gap: .4em;
+    padding: .5em .8em;
+    color: #50575e;
+}
+
+.taxmod-browse-busy .spinner {
+    float: none;
+    margin: 0;
+}
+
 .taxmod-browse-node {
     text-align: left;
     background: none;

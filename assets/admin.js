@@ -2767,6 +2767,8 @@
 		window.clearTimeout( baumWarten );
 
 		if ( ! quelle || ( text.length < 2 && ! chips.length ) ) {
+			dialog.removeAttribute( 'aria-busy' );
+
 			// *Nur eigene Suchtreffer weg — die Sätze einer angeklickten Gruppe bleiben stehen.*
 			if ( dialog.getAttribute( 'data-search-hits' ) === '1' ) {
 				dialog.querySelector( '.taxmod-browse-list' ).innerHTML = '';
@@ -2776,8 +2778,11 @@
 			return;
 		}
 
+		// Stefan 01.12. 18:51 «Ich brauche irgendeine Rückmeldung, wenn er lädt … dass er noch sucht. Dann ist es okay, dass er länger
+		// braucht.»: *die Anzeige steht sofort, nicht erst nach der Wartezeit — auch wenn ein Chip weggenommen wird.*
+		baumSucht( dialog );
+
 		baumWarten = window.setTimeout( function () {
-			dialog.querySelector( '.taxmod-browse-list' ).textContent = '…';
 			holen( quelle + unterZiel( baumFuer ) + '&term=' + encodeURIComponent( text ) + chips.map( function ( chip ) {
 				return '&chips[]=' + encodeURIComponent( chip );
 			} ).join( '' ), function ( saetze ) {
@@ -2890,7 +2895,24 @@
 		}
 	} );
 
+	// *Was der Dialog zeigt, solange er sucht: das Rad von WordPress und das Wort der Seite; ohne Wort bleibt das Rad allein.*
+	function baumSucht( dialog ) {
+		var liste = dialog.querySelector( '.taxmod-browse-list' );
+		var worte = worteTraeger();
+		var zeile = document.createElement( 'span' );
+		var rad   = document.createElement( 'span' );
+
+		zeile.className = 'taxmod-browse-busy';
+		rad.className = 'spinner is-active';
+		zeile.appendChild( rad );
+		zeile.appendChild( document.createTextNode( ( worte && worte.getAttribute( 'data-searching' ) ) || '' ) );
+		liste.innerHTML = '';
+		liste.appendChild( zeile );
+		dialog.setAttribute( 'aria-busy', 'true' );
+	}
+
 	function saetzeZeichnen( dialog, saetze ) {
+		dialog.removeAttribute( 'aria-busy' );
 		dialog.removeAttribute( 'data-search-hits' );
 		var liste = dialog.querySelector( '.taxmod-browse-list' );
 		var worte = worteTraeger();
@@ -3191,7 +3213,7 @@
 			return;
 		}
 
-		dialog.querySelector( '.taxmod-browse-list' ).textContent = '…';
+		baumSucht( dialog );
 
 		holen( ast + fuerFeld + '&node=' + encodeURIComponent( id ), function ( saetze ) {
 			if ( saetze !== null ) {

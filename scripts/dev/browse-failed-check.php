@@ -33,6 +33,9 @@ foreach ([
     'a node choice opens a dialog of its own'     => str_contains($script, 'function knotenWahlOeffnen( wahl )') && str_contains($script, "dialog.setAttribute( 'data-mode', 'node' );")
         && str_contains($script, "wahl.closest( '.taxmod-shared-pick' )") && str_contains($script, "radio.dispatchEvent( new Event( 'change', { bubbles: true } ) );"),
     'the node choice searches records'            => str_contains($script, "if ( dialog.getAttribute( 'data-mode' ) !== 'node' ) {\n\t\t\t\tsaetzeSuchen( dialog, this );"),
+    // Stefan 01.12. 18:51 «Ich brauche irgendeine Rückmeldung, wenn er lädt»: the dialog shows at once that it searches, also when a chip goes.
+    'the tree dialog searches without a sign'     => str_contains($script, 'function baumSucht( dialog )') && substr_count($script, 'baumSucht( dialog );') === 2
+        && str_contains($script, "dialog.setAttribute( 'aria-busy', 'true' );") && str_contains($screen, ' data-searching="'),
 ] as $what => $green) {
     if (! $green) {
         echo "FAIL {$what}\n";
