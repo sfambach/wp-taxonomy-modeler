@@ -16,8 +16,29 @@ use Taxmod\Core\Privacy\FieldCipher;
  */
 final class FieldSealRows
 {
+    /** @var list<int>|null the via targets of this request — kept like FieldSeal keeps the confidential plan, per request only */
+    private static ?array $via = null;
+
     /**
-     * In one statement: the edges with an active «Vertraulich» (D-1514) and what nodes say for an edge (D-1578).
+     * The target nodes of every edge a calculation step reads through (D-1627, `via` of D-1393) — read in the same statement as
+     * the confidential edges, which every save asks anyway, so a save costs no statement more (Prüftor 01.12.,
+     * save-record-reads-check). Once per request like the confidential plan, never in an option: an option written inside a
+     * rolled-back transaction would stay in WordPress' option cache.
+     *
+     * @return list<int>
+     */
+    public static function calculationViaTargets(): array
+    {
+        if (self::$via === null) {
+            self::confidentialPlan();
+        }
+
+        return self::$via ?? [];
+    }
+
+    /**
+     * In one statement: the edges with an active «Vertraulich» (D-1514), what nodes say for an edge (D-1578) and the targets of
+     * the edges a calculation step reads through (D-1627, rows with node_id -1).
      *
      * @return array{edges: array<int, true>, overrides: array<int, array<int, bool>>}
      */
@@ -34,25 +55,39 @@ final class FieldSealRows
              SELECT s.node_id, s.relation_id, w.value_int AS said FROM ' . Schema::table('node_records') . ' s
              JOIN ' . Schema::table('relation_records') . ' w ON w.node_record_id = s.id
              JOIN ' . Schema::table('relations_named') . ' k ON k.id = w.relation_id
-             WHERE s.record_type = %s AND s.relation_id > 0 AND k.from_node_id = %d AND k.name = %s AND k.kind = %s AND w.value_int IS NOT NULL',
+             WHERE s.record_type = %s AND s.relation_id > 0 AND k.from_node_id = %d AND k.name = %s AND k.kind = %s AND w.value_int IS NOT NULL
+             UNION ALL
+             SELECT -1 AS node_id, r.to_node_id AS relation_id, 1 AS said FROM ' . Schema::table('settings_value') . ' v
+             JOIN ' . Schema::table('settings_object') . ' o ON o.id = v.wert_settings_object_id
+             JOIN ' . Schema::table('settings_value') . ' i ON i.settings_object_id = o.id AND i.attribut = %s
+             JOIN ' . Schema::table('relations') . ' r ON r.id = COALESCE(i.wert_kante_id, i.wert_int)
+             WHERE v.attribut = %s AND v.aktiv = 1 AND o.klasse = %s',
             AddonRegistry::ATTRIBUTE,
             ConfidentialAddon::class,
             RecordType::Settings->value,
             $root,
             Confidentiality::SETTING,
-            'setting'
+            'setting',
+            'via',
+            AddonRegistry::ATTRIBUTE,
+            \Taxmod\Core\Addon\CalculationStep::class
         ));
 
         $edges     = [];
         $overrides = [];
+        $via       = [];
 
         foreach ($rows ?: [] as $row) {
-            if ((int) $row['node_id'] === 0) {
+            if ((int) $row['node_id'] === -1) {
+                $via[(int) $row['relation_id']] = true;
+            } elseif ((int) $row['node_id'] === 0) {
                 $edges[(int) $row['relation_id']] = true;
             } else {
                 $overrides[(int) $row['relation_id']][(int) $row['node_id']] = (int) $row['said'] !== 0;
             }
         }
+
+        self::$via = array_keys($via);
 
         return ['edges' => $edges, 'overrides' => $overrides];
     }

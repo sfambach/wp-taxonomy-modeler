@@ -60,6 +60,14 @@ final class CalculationWriter
         private readonly DataEntry $data,
         /** Die versteckte Kante `kurs` am Einheitenwert ([D-966](../../../docs/NewConcept/90-decision-log.md)) — sie ist keine Zahl, mit der gerechnet wird. */
         private readonly ?int $rateFieldId = null,
+        /**
+         * Die Zielknoten aller Kanten, über die ein Rechenschritt liest ([D-1627](../../../docs/NewConcept/90-decision-log.md)) — an der
+         * Kante in derselben Anweisung gelesen wie «Vertraulich», damit ein Speichern keine Abfrage mehr stellt (Prüftor 01.12.,
+         * save-record-reads-check). Ohne ihn fragt der Schreiber den Auflöser.
+         *
+         * @var (\Closure(): list<int>)|null
+         */
+        private readonly ?\Closure $viaTargets = null,
     ) {
     }
 
@@ -157,8 +165,12 @@ final class CalculationWriter
     {
         $ziele = [];
 
-        foreach ($this->resolver->calculationViaRelations() as $kante) {
-            $ziele[$kante->toNodeId] = true;
+        if ($this->viaTargets !== null) {
+            $ziele = array_fill_keys(($this->viaTargets)(), true);
+        } else {
+            foreach ($this->resolver->calculationViaRelations() as $kante) {
+                $ziele[$kante->toNodeId] = true;
+            }
         }
 
         if ($ziele === [] || $recordIds === []) {
