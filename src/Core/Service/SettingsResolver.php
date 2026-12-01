@@ -304,6 +304,28 @@ final class SettingsResolver
         return [];
     }
 
+    /** D-1612: the field that holds since when the stopwatch of this duration runs — only at the field itself, null without one. */
+    public function stopwatchSinceOf(Node $element, Relation $edge): ?int
+    {
+        $declared = $element->klasse === UnitValue::class ? Contracts::of($element->klasse)->attribute(UnitValue::STOPPUHR_SEIT) : null;
+
+        if ($declared === null) {
+            return null;
+        }
+
+        $this->preload([$element]);
+
+        foreach ($this->rowsFor($this->rows[$element->id] ?? [], $declared, $edge->id) as $row) {
+            $field = (int) ($row->value->reference ?? $row->value->rawValue());
+
+            if ($field > 0) {
+                return (int) $field;
+            }
+        }
+
+        return null;
+    }
+
     /**
      * The prefix preselected for a data element: its own (or the use site's), else the nearest unit-value ancestor's — the same
      * walk as {@see self::allowedUnitsOf()}, so a child of «Länge» keeps «milli».

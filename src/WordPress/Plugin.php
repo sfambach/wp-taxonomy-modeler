@@ -138,6 +138,9 @@ final class Plugin
     /** D-1227: the script handle of the one table head (sort, group, filter) that `ListPage::table()` enqueues. */
     public const LIST_HEAD_SCRIPT = 'taxmod-list-head';
 
+    /** D-1612: the shown time of a running stopwatch runs on in the page ({@see Admin\ListPage::duration()}). */
+    public const STOPWATCH_SCRIPT = 'taxmod-stopwatch';
+
     /** The script of `ListPage::sideTree()`: expand and collapse all, and the open branches kept per user. */
     public const SIDE_TREE_SCRIPT = 'taxmod-side-tree';
 
@@ -968,6 +971,14 @@ final class Plugin
             plugins_url('assets/side-tree.js', WP_PLUGIN_DIR . '/' . basename(dirname($this->file)) . '/' . basename($this->file)),
             [self::TREE_SHOW_SCRIPT],
             (string) (@filemtime($this->path('assets/side-tree.js')) ?: self::VERSION),
+            true
+        );
+
+        wp_register_script(
+            self::STOPWATCH_SCRIPT,
+            plugins_url('assets/stopwatch.js', WP_PLUGIN_DIR . '/' . basename(dirname($this->file)) . '/' . basename($this->file)),
+            [],
+            (string) (@filemtime($this->path('assets/stopwatch.js')) ?: self::VERSION),
             true
         );
 
