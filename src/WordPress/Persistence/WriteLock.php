@@ -26,9 +26,9 @@ final class WriteLock
     /**
      * How long a booking waits for the one before it; far above the time a booking takes.
      *
-     * ⚠️ *30, not 10 (Prüftor 2026-11-30 on the Verbucher): a test confirmation in Fertigung measured 7–17 s per click with five at
-     * once, so the fourth was refused with 409 though nothing was wrong. A double booking is stopped by the one-time mark
-     * ({@see \Taxmod\WordPress\Admin\OnceMark}), not by refusing to wait.*
+     * ⚠️ *10 s (Prüftor 2026-12-01 on the Verbucher, D-1605): 30 s was live for a short while on 2026-11-30 and is back to 10 until a
+     * new measurement asks for more. A double booking is stopped by the one-time mark ({@see \Taxmod\WordPress\Admin\OnceMark}),
+     * not by how long a booking waits.*
      */
     public const WAIT_SECONDS = 10;
 
