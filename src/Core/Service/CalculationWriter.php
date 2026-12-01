@@ -44,6 +44,9 @@ final class CalculationWriter
     /** Zehntausendstel, wie der Import Beträge schreibt ({@see \Taxmod\Core\Import\Money}). */
     private const SCALE = 10000;
 
+    /** Wie viele Verweis-Stufen ein Lauf weiterrechnet (Kauf → Posten → …), [D-1627](../../../docs/NewConcept/90-decision-log.md). */
+    private const VERWEIS_STUFEN = 3;
+
     public function __construct(
         private readonly RecordRepository $records,
         private readonly RelationRepository $relations,
@@ -98,11 +101,105 @@ final class CalculationWriter
      */
     public function refresh(array $recordIds): int
     {
-        $betroffen = $this->mitBesitzern($recordIds);
+        $gesehen = [];
+
+        return $this->refreshStufe($recordIds, 0, $gesehen);
+    }
+
+    /**
+     * Eine Stufe: die Sätze selbst, dann die Sätze, deren Rechenschritt über einen Verweis auf sie liest ([D-1627](../../../docs/NewConcept/90-decision-log.md)).
+     *
+     * ```mermaid
+     * flowchart LR
+     *   K["Kauf geändert"] --> E["Einstandspreis gerechnet"]
+     *   E --> V["Verweiser mit Schritt via «Kauf»"]
+     *   V --> P["Posten: Wert je Stück neu"]
+     *   P --> W["deren Verweiser, bis VERWEIS_STUFEN"]
+     * ```
+     *
+     * @param list<int>        $recordIds
+     * @param array<int, true> $gesehen   Sätze, die in diesem Lauf schon gerechnet wurden — ein Kreis endet hier.
+     */
+    private function refreshStufe(array $recordIds, int $stufe, array &$gesehen): int
+    {
+        $betroffen = array_values(array_filter($this->mitBesitzern($recordIds), static fn (int $id): bool => ! isset($gesehen[$id])));
 
         if ($betroffen === []) {
             return 0;
         }
+
+        foreach ($betroffen as $id) {
+            $gesehen[$id] = true;
+        }
+
+        $geaendert = $this->rechneSaetze($betroffen);
+
+        if ($stufe + 1 >= self::VERWEIS_STUFEN) {
+            return $geaendert;
+        }
+
+        $verweiser = array_values(array_filter($this->verweiserMitVia($betroffen), static fn (int $id): bool => ! isset($gesehen[$id])));
+
+        return $verweiser === [] ? $geaendert : $geaendert + $this->refreshStufe($verweiser, $stufe + 1, $gesehen);
+    }
+
+    /**
+     * Die Sätze, die auf einen dieser Sätze zeigen, und zwar über genau die Kante, über die ein Rechenschritt an ihrem Knoten liest.
+     *
+     * ⚠️ *Vorher (D-1393) rechnete ein solcher Satz erst bei seinem nächsten eigenen Schreiben nach — ein später im Kauf nachgetragener
+     * Preis kam am Posten nie an (Stefan 01.12.).*
+     *
+     * @param  list<int> $recordIds
+     * @return list<int>
+     */
+    private function verweiserMitVia(array $recordIds): array
+    {
+        $kantenJeSatz = [];
+
+        foreach ($this->records->referrersOfMany($recordIds) as $zeilen) {
+            foreach ($zeilen as $zeile) {
+                $kantenJeSatz[$zeile->recordId][$zeile->relationId] = true;
+            }
+        }
+
+        if ($kantenJeSatz === []) {
+            return [];
+        }
+
+        $viaJeKnoten = [];
+        $aus         = [];
+
+        foreach ($this->records->byIds(array_keys($kantenJeSatz)) as $satz) {
+            if (! array_key_exists($satz->nodeId, $viaJeKnoten)) {
+                $knoten = $this->nodes->find($satz->nodeId);
+                $via    = [];
+
+                foreach ($knoten === null ? [] : $this->formelnAn($knoten) as ['steps' => $schritte]) {
+                    foreach ($schritte as $schritt) {
+                        if (isset($schritt[2])) {
+                            $via[$schritt[2]] = true;
+                        }
+                    }
+                }
+
+                $viaJeKnoten[$satz->nodeId] = $via;
+            }
+
+            if (array_intersect_key($kantenJeSatz[$satz->id] ?? [], $viaJeKnoten[$satz->nodeId]) !== []) {
+                $aus[] = $satz->id;
+            }
+        }
+
+        return $aus;
+    }
+
+    /**
+     * Die gerechneten Felder genau dieser Sätze neu schreiben.
+     *
+     * @param list<int> $betroffen
+     */
+    private function rechneSaetze(array $betroffen): int
+    {
 
         $knotenJeSatz = [];
 
