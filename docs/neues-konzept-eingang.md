@@ -1478,3 +1478,10 @@ Anlass: [INF-073](#inf-073--bestand-und-fertigung-vom-wareneingang-über-die-pla
 
 - Aus [D-1582](NewConcept/90-decision-log.md): der Bezug einer Reservierung ist Produktion › Projekt › Auftrag, daneben Verkauf/Kunde.
 - Offen: hängt eine Reservierung für einen Kunden, zu dem es noch keinen Verkauf gibt, am Kunden oder an einem (offenen) Verkauf? Nicht entschieden, nicht gebaut.
+
+## INF-152 · Gerechnete Felder über viele Sätze nachrechnen, ohne Zeitüberschreitung (2026-12-01)
+
+- **Anlass:** D-1627 live. Der dry_run von `set_addons` auf «Wert je Stück» am Bestandsposten (rund 3 400 Sätze) brach nach 60 s ab, danach kam «Lock wait timeout» (Prüftor 01.12.). Gelesen wird als Menge, teuer ist das Schreiben eines neuen Teils je Satz.
+- **Beschluss dazu:** [D-1022](NewConcept/90-decision-log.md): «nach jedem Schreiben neu», `set_addons` rechnet alle Sätze in einem Akt. [D-1623](NewConcept/90-decision-log.md) Taktgeber.
+- **Offen:** Ab welcher Menge wird in Stapeln über den Taktgeber gerechnet, und wie sieht dann das Undo aus (ein Akt über mehrere Takte)? Ein Wächter mit Zeit- oder Anweisungsdecke für `set_addons` gehört dazu.
+- **Nicht entschieden. Nicht bauen.** Für D-1627 umgangen: das bestehende Feld wird das gerechnete, geschrieben werden nur geänderte Sätze.

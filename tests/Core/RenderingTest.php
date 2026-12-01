@@ -4146,6 +4146,48 @@ final class RenderingTest extends TestCase
         self::assertNull($this->wertIn((int) $this->wertIn($daneben, $stueck->id)?->reference, $wert->id), 'a reference no step reads through changes nothing');
     }
 
+    /** D-1629: a backward step sums the records pointing here — per kind with `where`/`equals`, all without — and follows a changed entry. */
+    #[Test]
+    public function a_backward_step_sums_the_pointing_records_and_follows_their_change(): void
+    {
+        $dezimal  = $this->type('Decimal');
+        $auftrag  = $this->thing('Auftrag');
+        $bauzeit  = $this->editor->addField($auftrag->id, $dezimal->id, 'Bauzeit');
+        $gesamt   = $this->editor->addField($auftrag->id, $dezimal->id, 'Gesamtzeit');
+        $eintrag  = $this->thing('Zeiteintrag');
+        $objekt   = $this->editor->addField($eintrag->id, $auftrag->id, 'Objekt', RelationKind::Aggregation);
+        $art      = $this->editor->addField($eintrag->id, $this->type('Text')->id, 'Art');
+        $dauer    = $this->editor->addField($eintrag->id, $dezimal->id, 'Dauer');
+        [$rechner, $daten, $einsteller] = $this->rechenwerk();
+
+        $einsteller->putAddons($this->nodes->byId($bauzeit->toNodeId), [
+            ['name' => 'calculate', 'fields' => ['operation' => 'plus', 'field' => (string) $dauer->id, 'from' => (string) $objekt->id, 'where' => (string) $art->id, 'equals' => 'build']],
+        ], $bauzeit);
+        $einsteller->putAddons($this->nodes->byId($gesamt->toNodeId), [
+            ['name' => 'calculate', 'fields' => ['operation' => 'plus', 'field' => (string) $dauer->id, 'from' => (string) $objekt->id]],
+        ], $gesamt);
+
+        $order = $daten->create($auftrag->id)->id;
+        $eintraege = [];
+
+        foreach ([['build', '60'], ['test', '30'], ['build', '15']] as [$wasArt, $wieLang]) {
+            $id = $daten->create($eintrag->id)->id;
+            $daten->put($id, $objekt->id, TypedValue::ofRecordReference($order));
+            $daten->put($id, $art->id, TypedValue::ofText($wasArt));
+            $daten->put($id, $dauer->id, TypedValue::ofDecimal($wieLang));
+            $eintraege[] = $id;
+        }
+
+        $rechner->refresh([$order]);
+        self::assertSame('75', $this->wertIn($order, $bauzeit->id)?->decimal, 'only the entries of kind build');
+        self::assertSame('105', $this->wertIn($order, $gesamt->id)?->decimal, 'all entries');
+
+        $daten->put($eintraege[1], $dauer->id, TypedValue::ofDecimal('45'));
+        $rechner->refresh([$eintraege[1]]);
+        self::assertSame('120', $this->wertIn($order, $gesamt->id)?->decimal, 'a changed entry reckons its target again');
+        self::assertSame('75', $this->wertIn($order, $bauzeit->id)?->decimal);
+    }
+
     /**
      * D-1627 / D-1621: since the field catalogue every amount field has its own element below the unit value — a step from the
      * purchase's «Einstandspreis» (its element) into the lot's «Wert je Stück» (another element) is still one kind of amount.

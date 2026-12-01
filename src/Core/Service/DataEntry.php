@@ -254,6 +254,32 @@ final class DataEntry
         }
     }
 
+    /**
+     * Run `$was` as part of the follow-up: what it writes does not wake the follow-up again.
+     *
+     * ⚠️ *D-1633 (for D-1627), measured 01.12. on 3 000 lots: `set_addons` recalculated every lot, and each derived write woke the follow-up for
+     * its own record again — 144 106 statements and 105 s for one act, the live server stopped at 60 s. The recalculation is the
+     * follow-up; its writes are not new changes to follow.*
+     *
+     * @template T
+     * @param  \Closure(): T $was
+     * @return T
+     */
+    public function asFollowUp(\Closure $was): mixed
+    {
+        if ($this->imNachlauf) {
+            return $was();
+        }
+
+        $this->imNachlauf = true;
+
+        try {
+            return $was();
+        } finally {
+            $this->imNachlauf = false;
+        }
+    }
+
     /** Ein Satz wurde angefasst — der Nachlauf bekommt ihn, einmal und ohne sich selbst zu wecken. */
     private function angefasst(int $recordId): void
     {
@@ -1910,6 +1936,20 @@ final class DataEntry
         $besitzt  = $this->besitzendeKanten(array_values(array_unique(array_map(static fn (RelationRecord $z): int => $z->relationId, $verweise))));
         $halter   = array_values(array_filter($verweise, static fn (RelationRecord $z): bool => $besitzt[$z->relationId] ?? false));
 
+        // D-1629: what the record points at may sum it (a backward calculation step) — read before it goes, reckoned again in the same
+        // act, so the sum falls at once and an undo brings both back.
+        $verwiesen = [];
+
+        foreach ($this->records->valuesOfMany([$satz->id, ...$teile]) as $zeilen) {
+            foreach ($zeilen as $zeile) {
+                if ($zeile->value->referenceSpace === \Taxmod\Core\Model\ReferenceSpace::Record && $zeile->value->reference !== null) {
+                    $verwiesen[$zeile->value->reference] = true;
+                }
+            }
+        }
+
+        $verwiesen = array_values(array_diff(array_keys($verwiesen), [$satz->id, ...$teile]));
+
         $this->changelog?->beginAct();
 
         try {
@@ -1922,6 +1962,8 @@ final class DataEntry
             foreach ($teile as $teil) {
                 $this->satzEntfernen($teil);
             }
+
+            $this->rewriteDerivedOf($verwiesen);
         } finally {
             $this->changelog?->endAct();
         }
