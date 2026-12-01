@@ -1979,6 +1979,7 @@ final class NodesScreen
             ], admin_url('admin-post.php'))) . '"'
             . ' data-browse-title="' . esc_attr__('Choose from the tree', 'taxmod') . '"'
             . ' data-browse-filter="' . esc_attr__('Search the tree …', 'taxmod') . '"'
+            . ' data-node-filter="' . esc_attr__('Search the tree …', 'taxmod') . '"'
             . ' data-no-hits="' . esc_attr__('Nothing found.', 'taxmod') . '"'
             . ' data-ok="' . esc_attr__('OK', 'taxmod') . '"'
             . ' data-failed="' . esc_attr__('Search failed: the server did not answer. Please try again.', 'taxmod') . '"'
