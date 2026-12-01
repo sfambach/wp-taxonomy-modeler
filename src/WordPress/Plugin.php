@@ -386,12 +386,12 @@ final class Plugin
             . (current_user_can(Rights::VIEW) ? $plugin->chooserScreen()->moduleTemplates() : ''));
 
         // An upgrade must not depend on somebody remembering to deactivate and activate
-        // again (`CD-6`). One option read per admin request, and the work happens only when
+        // again (`CD-6`). One option read per request, and the work happens only when
         // the stored version is behind.
-        add_action('admin_init', $plugin->ensureUpToDate(...));
-        // D-1629: a REST call — the «Zeiten» event, an ability — may be the first request after a release; the shipped nodes it needs
-        // must stand then too, not only after somebody opened wp-admin. The same one option read.
-        add_action('rest_api_init', $plugin->ensureUpToDate(...), 1);
+        // ⚠️ *D-1629, Prüftor 01.12.: on `init`, not `admin_init` — a REST call, an ability or a page with a block may be the first request
+        // after a release, and the shipped nodes must stand before anything is read or buffered (record-block-check: an upgrade between
+        // two renders made the second one miss its buffer). After the text domain (priority 1), before the blocks draw.*
+        add_action('init', $plugin->ensureUpToDate(...), 5);
         // D-1585: the administrator holds every taxmod right; a filter and not stored capabilities, so a new right needs no migration.
         add_filter('user_has_cap', [Rights::class, 'grant']);
         // D-1585 step 2: one full-screen frame for every taxmod page, and the taxmod user who never leaves it.

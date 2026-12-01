@@ -52,11 +52,23 @@ echo "== 1. The shipped node ==\n";
 check('«Zeiteintrag» is laid with its seven fields', TimeEntries::exists(), json_encode(TimeEntryScaffold::fieldIds()));
 check('a second run lays nothing', $plugin->timeEntryScaffold()->import() === []);
 
-// Prüftor 01.12.: after a release the node must stand without anybody opening wp-admin — the first REST call brings the site up to date.
+// Prüftor 01.12.: after a release the node must stand without anybody opening wp-admin — every request brings the site up to date on
+// `init`, before anything reads or buffers. The plugin's own callback is run, as WordPress would on the first request.
+$upgrade = null;
+
+foreach ($GLOBALS['wp_filter']['init']->callbacks ?? [] as $callbacks) {
+    foreach ($callbacks as ['function' => $callback]) {
+        if ($callback instanceof Closure && (new ReflectionFunction($callback))->getName() === 'ensureUpToDate') {
+            $upgrade = $callback;
+        }
+    }
+}
+
+check('the upgrade hangs on init', $upgrade !== null);
 delete_option(Plugin::UP_TO_DATE_OPTION);
 delete_option(TimeEntryScaffold::OPTION);
-do_action('rest_api_init');
-check('a REST request after a release runs the upgrade, the time entry scaffold included',
+$upgrade === null ?: $upgrade();
+check('the first request after a release runs the upgrade, the time entry scaffold included',
     get_option(Plugin::UP_TO_DATE_OPTION) === Plugin::VERSION && (int) get_option(TimeEntryScaffold::OPTION) >= TimeEntryScaffold::VERSION && TimeEntries::exists(),
     json_encode([get_option(Plugin::UP_TO_DATE_OPTION), get_option(TimeEntryScaffold::OPTION)]));
 
