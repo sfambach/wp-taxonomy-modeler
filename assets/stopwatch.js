@@ -1,18 +1,98 @@
-/* D-1612: the shown time of a running stopwatch runs on while the page is open. Only shown — the server counts at «Stop». */
+/* D-1612: a duration field with its stopwatch. ▶/⏸ are an event to the server (Stefan 2026-12-01 «sollte das nicht einfach ein
+   Event sein, das geschickt wird») — it saves a typed time, takes the moment and answers the new state; the page shows it without
+   loading again. The running time ticks here as a clock «1:30:05»; only the server counts. */
 (function () {
-    var loaded = Date.now();
+    var started = {};
+
+    function two(number) {
+        return String(number).padStart(2, '0');
+    }
+
+    function clock(seconds) {
+        seconds = Math.max(0, Math.floor(seconds));
+
+        return Math.floor(seconds / 3600) + ':' + two(Math.floor(seconds % 3600 / 60)) + ':' + two(seconds % 60);
+    }
 
     function tick() {
         document.querySelectorAll('[data-taxmod-stopwatch]').forEach(function (shown) {
-            var perMinute = Number(shown.getAttribute('data-taxmod-stopwatch-minute')) || 60;
-            var minutes = Math.floor((Number(shown.getAttribute('data-taxmod-stopwatch')) + (Date.now() - loaded) / 1000) / perMinute);
+            var key = shown.getAttribute('data-taxmod-stopwatch-key') || '';
 
-            shown.textContent = Math.floor(minutes / 60) + ':' + String(minutes % 60).padStart(2, '0') + ' h';
+            if (!started[key]) {
+                key = String(Math.random());
+                shown.setAttribute('data-taxmod-stopwatch-key', key);
+                started[key] = Date.now();
+            }
+
+            shown.textContent = clock(Number(shown.getAttribute('data-taxmod-stopwatch')) + (Date.now() - started[key]) / 1000);
         });
     }
 
-    setInterval(tick, 15000);
-    document.addEventListener('taxmod:replaced', function () {
-        loaded = Date.now();
+    function show(field, answer) {
+        var words = JSON.parse(field.getAttribute('data-taxmod-stopwatch-words') || '{}');
+        var box = field.querySelector('input');
+        var button = field.querySelector('button');
+        var icon = button.querySelector('.dashicons');
+        var running = field.querySelector('.taxmod-stopwatch-running');
+
+        box.value = answer.shown;
+        field.setAttribute('data-taxmod-stopwatch-runs', answer.running ? '1' : '0');
+        button.value = answer.running ? words.stopValue : words.startValue;
+        button.title = answer.running ? words.stop : words.start;
+        button.setAttribute('aria-label', button.title);
+        icon.classList.toggle('dashicons-controls-play', !answer.running);
+        icon.classList.toggle('dashicons-controls-pause', answer.running);
+        running.hidden = !answer.running;
+        running.removeAttribute('data-taxmod-stopwatch-key');
+
+        if (answer.running) {
+            running.setAttribute('data-taxmod-stopwatch', String(answer.total));
+        } else {
+            running.removeAttribute('data-taxmod-stopwatch');
+        }
+
+        running.textContent = clock(answer.total);
+    }
+
+    document.addEventListener('click', function (event) {
+        var button = event.target.closest('.taxmod-duration[data-taxmod-stopwatch-url] button');
+
+        if (!button) {
+            return;
+        }
+
+        var field = button.closest('.taxmod-duration');
+        var error = field.querySelector('.taxmod-duration-error');
+
+        event.preventDefault();
+        button.disabled = true;
+        error.textContent = '';
+
+        fetch(field.getAttribute('data-taxmod-stopwatch-url'), {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {'Content-Type': 'application/json', 'X-WP-Nonce': field.getAttribute('data-taxmod-stopwatch-nonce')},
+            body: JSON.stringify({
+                record: Number(field.getAttribute('data-taxmod-stopwatch-record')),
+                field: Number(field.getAttribute('data-taxmod-stopwatch-field')),
+                start: field.getAttribute('data-taxmod-stopwatch-runs') !== '1',
+                typed: field.querySelector('input').value
+            })
+        }).then(function (response) {
+            return response.json().then(function (answer) {
+                if (!response.ok) {
+                    throw new Error(answer.message || response.statusText);
+                }
+
+                show(field, answer);
+            });
+        }).catch(function (failure) {
+            error.textContent = ' ' + failure.message;
+        }).then(function () {
+            button.disabled = false;
+        });
     });
+
+    setInterval(tick, 1000);
+    tick();
 })();
