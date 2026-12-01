@@ -14,8 +14,12 @@ $wordpress = $argv[1] ?? getenv('WP_ROOT') ?: 'C:/Devel/Wordpress';
 define('WP_USE_THEMES', false);
 
 require rtrim($wordpress, '/') . '/wp-load.php';
-require __DIR__ . '/lib/no-write.php';
 require __DIR__ . '/../../vendor/autoload.php';
+
+// ⚠️ *Prüftor 2026-12-01: die Kurstabelle wird vor der Klammer angelegt — ein `CREATE TABLE` darin bestätigt sie still.*
+\Taxmod\WordPress\Currency\RateSchema::upgrade();
+
+require __DIR__ . '/lib/no-write.php';
 
 use Taxmod\Core\Model\Multiplicity;
 use Taxmod\WordPress\Currency\EcbRates;
@@ -65,7 +69,6 @@ if ($vorher !== null) {
 
 echo "\nDie Kurstabelle\n";
 
-RateSchema::upgrade();
 $wpdb->query($wpdb->prepare('DELETE FROM ' . RateSchema::table() . ' WHERE currency = %s', 'XTS'));
 $wpdb->insert(RateSchema::table(), ['currency' => 'XTS', 'day' => '2026-09-18', 'quote' => '1.1634', 'fetched_at' => '2026-09-18 16:00:00']);
 $wpdb->insert(RateSchema::table(), ['currency' => 'XTS', 'day' => '2026-09-21', 'quote' => '1.17', 'fetched_at' => '2026-09-21 16:00:00']);
