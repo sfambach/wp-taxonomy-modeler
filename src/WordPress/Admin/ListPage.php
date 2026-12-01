@@ -1367,6 +1367,45 @@ final class ListPage
     }
 
     /**
+     * D-1612: the one field for a duration — a box a person types a time into («1:30», «90 min», «1,5 h»), shown as hours and
+     * minutes, and where the field has a stopwatch its ▶/⏸ beside it. The time runs on in the page while it runs; the server
+     * counts at ⏸, never the browser. The caller posts `$stopwatch['name']` with its start or stop value and calls
+     * {@see \Taxmod\WordPress\ModelDoor::startStopwatch()} or {@see \Taxmod\WordPress\ModelDoor::stopStopwatch()}.
+     *
+     * @param array<string, float> $units symbol → factor, {@see \Taxmod\WordPress\ModelDoor::durationUnits()}
+     * @param array{since: ?string, name: string, start: string, stop: string, now: string, form?: string}|null $stopwatch null: the
+     *        field has none; `form`: the form ▶/⏸ posts, when it is not the box's
+     * @param array<string, mixed> $options as {@see self::field()}: id, form, required
+     */
+    public static function duration(string $name, float $seconds, array $units, ?array $stopwatch = null, array $options = []): string
+    {
+        $duration = new \Taxmod\Core\Service\Duration($units);
+        $running  = $stopwatch !== null && $stopwatch['since'] !== null;
+        $shown    = $seconds + ($running ? max(0, (int) strtotime($stopwatch['now'] . ' UTC') - (int) strtotime((string) $stopwatch['since'] . ' UTC')) : 0);
+        // The box holds what is stored; a running stretch is shown beside it, else a save while it runs would count it twice.
+        $box      = self::field(\Taxmod\Core\Description\InputKind::Line, $name, $duration->shown($seconds), $options + [
+            'size' => 8, 'placeholder' => __('1:30 or 90 min', 'taxmod'),
+        ]);
+
+        if ($stopwatch === null) {
+            return '<span class="taxmod-duration">' . $box . '</span>';
+        }
+
+        wp_enqueue_script(\Taxmod\WordPress\Plugin::STOPWATCH_SCRIPT);
+
+        $form   = (string) ($stopwatch['form'] ?? $options['form'] ?? '');
+        $button = \Taxmod\WordPress\Draw\ControlMarkup::button($running
+            ? new \Taxmod\Core\Renderer\Control($stopwatch['name'], $stopwatch['stop'], __('Stop the time', 'taxmod'), __('Stop the time', 'taxmod'), true, false, 'controls-pause', $form)
+            : new \Taxmod\Core\Renderer\Control($stopwatch['name'], $stopwatch['start'], __('Start the time', 'taxmod'), __('Start the time', 'taxmod'), true, false, 'controls-play', $form));
+
+        $clock = $running ? ' <span class="taxmod-stopwatch-running" title="' . esc_attr__('Running, counted when stopped', 'taxmod') . '" data-taxmod-stopwatch="'
+            . esc_attr((string) round($shown)) . '" data-taxmod-stopwatch-minute="' . esc_attr((string) ($units[\Taxmod\Core\Service\Duration::MINUTES] ?? 60)) . '">'
+            . esc_html($duration->shown($shown)) . '</span>' : '';
+
+        return '<span class="taxmod-duration">' . $box . ' ' . $button . $clock . '</span>';
+    }
+
+    /**
      * D-1500 (D-1436: «Menge immer als Zahl + Einheit, Einheit auch bei nur Stück»): the one field for a quantity — a decimal box
      * and its unit beside it. The unit is the model's word for it, handed in by the caller; this never guesses one.
      *

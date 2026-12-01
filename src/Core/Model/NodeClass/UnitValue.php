@@ -40,6 +40,16 @@ final class UnitValue implements NodeClass
 
     public const VORGABE_PRAEFIX = 'vorgabe_praefix';
 
+    /**
+     * D-1612: the field of the same node that holds since when a stopwatch runs for this duration — set at the field (the use
+     * site), never at the data element, which knows no node. Set: the duration shows ▶/⏸; empty: no stopwatch. *His word
+     * 2026-12-01: «starten und dann die Zeit läuft und stoppen und dann hat er das in dem Feld».*
+     */
+    #[Attribut(refersTo: 'relation')]
+    public ?int $stoppuhr_seit = null;
+
+    public const STOPPUHR_SEIT = 'stoppuhr_seit';
+
     // ⚠️ *Sein Wort zum Displaynamen «20 Zeichen · 4 Zeichen» ([D-1189](../../../../docs/NewConcept/90-decision-log.md)): «4x20 würde mir
     // reichen». Zwei Zahlen sind sonst ein Bereich «4 … 20»; ein Knoten wie «Raster» sagt hier «×».*
     #[Attribut]
