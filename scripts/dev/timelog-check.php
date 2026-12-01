@@ -26,7 +26,9 @@ use Taxmod\Core\Model\Branch;
 use Taxmod\WordPress\ModelDoor;
 use Taxmod\WordPress\Persistence\TimeEntryScaffold;
 use Taxmod\WordPress\Plugin;
+use Taxmod\WordPress\StopwatchRest;
 use Taxmod\WordPress\TimeEntries;
+use Taxmod\WordPress\TimeLogRest;
 
 $bad = 0;
 
@@ -99,6 +101,32 @@ $door->undo((int) $act);
 check('the undo of the settlement opens them again', $times->logsOf([$r])[$r]->totals('2026-12-01 12:00:00', true)[''] === 3300.0);
 $door->undo((int) $stop);
 check('the undo of ⏸ lets it run again', $times->logsOf([$r])[$r]->runningOf($me) !== null);
+
+echo "\n== 6. The block «Zeiten» and its event ==\n";
+$kinds = static fn (mixed $given, mixed $record): mixed => in_array((int) $record, [$r, $q], true) ? ['bau' => 'Bauzeit', 'test' => 'Testzeit'] : $given;
+add_filter(TimeLogRest::KINDS_FILTER, $kinds, 10, 2);
+$block = TimeLogRest::block($q);
+check('a row per kind, the total last', str_contains($block, '>Bauzeit<') && str_contains($block, '>Testzeit<') && str_contains($block, 'taxmod-timelog-total'), $block);
+check('▶ only in the row of the current step', substr_count($block, 'name="timelog" value="start"') === 1 && (bool) preg_match('/taxmod-timelog-current"><th scope="row">Testzeit/', $block), $block);
+check('the open time as a clock', str_contains($block, '0:01:00'), $block);
+$event = static function (int $at, string $action, string $typed = ''): WP_REST_Response|WP_Error {
+    $request = new WP_REST_Request('POST', '/' . StopwatchRest::ROUTES . TimeLogRest::ROUTE);
+    $request->set_body_params(['record' => $at, 'action' => $action, 'typed' => $typed]);
+    $answer = rest_do_request($request);
+
+    return $answer->is_error() ? $answer->as_error() : $answer;
+};
+$started = $event($q, 'start');
+check('▶ as an event answers the block with ⏸', $started instanceof WP_REST_Response && str_contains($started->get_data()['html'], 'value="stop"'), json_encode($started instanceof WP_REST_Response ? $started->get_data() : $started));
+$stopped = $event($q, 'stop');
+check('⏸ as an event answers the block with ▶', $stopped instanceof WP_REST_Response && str_contains($stopped->get_data()['html'], 'value="start"'));
+$added = $event($q, 'add', '1:30:00');
+check('a typed 1:30:00 adds 5400 s to the step', $added instanceof WP_REST_Response && abs(($times->logsOf([$q])[$q]->totals('2026-12-01 12:00:00')['test'] ?? 0) - 5460) < 120, json_encode($times->logsOf([$q])[$q]->totals('2026-12-01 12:00:00')));
+$wrong = $event($q, 'add', 'zwei Stunden');
+check('what it does not understand is refused with 400', $wrong instanceof WP_Error && ($wrong->get_error_data()['status'] ?? 0) === 400);
+$step = '';
+$none = $event($q, 'start');
+check('without a step nothing may start (409)', $none instanceof WP_Error && ($none->get_error_data()['status'] ?? 0) === 409);
 
 echo $bad === 0 ? "\nAll checks passed.\n" : "\n$bad check(s) FAILED.\n";
 exit($bad === 0 ? 0 : 1);

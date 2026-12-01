@@ -93,6 +93,45 @@
         });
     });
 
+    /* D-1629: the block «Zeiten» — ▶, ⏸ and «add» are events too; the answer is the block drawn again, so there is one drawing. */
+    document.addEventListener('click', function (event) {
+        var button = event.target.closest('.taxmod-timelog[data-taxmod-timelog-url] button[name="timelog"]');
+
+        if (!button) {
+            return;
+        }
+
+        var block = button.closest('.taxmod-timelog');
+        var error = block.querySelector('.taxmod-duration-error');
+        var typed = block.querySelector('input[type="text"]');
+
+        event.preventDefault();
+        button.disabled = true;
+        error.textContent = '';
+
+        fetch(block.getAttribute('data-taxmod-timelog-url'), {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {'Content-Type': 'application/json', 'X-WP-Nonce': block.getAttribute('data-taxmod-timelog-nonce')},
+            body: JSON.stringify({
+                record: Number(block.getAttribute('data-taxmod-timelog-record')),
+                action: button.value,
+                typed: typed ? typed.value : ''
+            })
+        }).then(function (response) {
+            return response.json().then(function (answer) {
+                if (!response.ok) {
+                    throw new Error(answer.message || response.statusText);
+                }
+
+                block.outerHTML = answer.html;
+            });
+        }).catch(function (failure) {
+            error.textContent = ' ' + failure.message;
+            button.disabled = false;
+        });
+    });
+
     setInterval(tick, 1000);
     tick();
 })();

@@ -435,6 +435,7 @@ final class Plugin
         add_action('rest_api_init', static fn () => (new RecordBlock($plugin->screen(...), $plugin->file))->registerRoutes());
         // D-1612: ▶/⏸ of a duration field are an event to the server, not a new page.
         add_action('rest_api_init', static fn () => (new StopwatchRest())->registerRoutes());
+        add_action('rest_api_init', static fn () => (new TimeLogRest())->registerRoutes());
     }
 
     /**
