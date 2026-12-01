@@ -40,8 +40,12 @@ wp_set_current_user(1);
  * ⚠️ **61 → 62 seit D-1514 (2026-11-21), sichtbar und mit Grund:** ein Speichern liest einmal je Anfrage, an welchen
  * Kanten «Vertraulich» gewählt ist, damit kein vertrauliches Feld im Klartext landet. Ein Merken über die Anfrage hinaus
  * (Option) wurde verworfen, weil ein zurückgerollter Akt es veralten lässt.
+ *
+ * ⚠️ **62 → 63 seit D-1627 (2026-12-01), sichtbar und mit Grund, Freigabe Prüftor 01.12.:** ein Speichern liest einmal, an welchen
+ * Knoten ein Rechenschritt über einen Verweis liest (`CalculationViaTargets`), damit ein geänderter Kauf seine Posten nachrechnet.
+ * In der Vertraulich-Abfrage mitzulaufen wurde verworfen: eine Abfrage täte zwei fremde Dinge (CD-9).
  */
-const SAVE_RECORD_CEILINGS = ['repeats' => 0, 'statements' => 62];
+const SAVE_RECORD_CEILINGS = ['repeats' => 0, 'statements' => 63];
 
 final class SaveRecordReadsStop extends RuntimeException
 {
