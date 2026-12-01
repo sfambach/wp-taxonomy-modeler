@@ -160,8 +160,8 @@ $settled = ModelDoor::inAct(static function () use ($door, $times, $node, $q): a
 $all   = $times->logsOf([$q])[$q]->totals(gmdate('Y-m-d H:i:s'))['test'] ?? 0.0;
 $after = TimeLogRest::block($q);
 $clock = (new \Taxmod\Core\Service\Duration([\Taxmod\Core\Service\Duration::SECONDS => 1.0]))->shown($all);
-check('after a settlement the row still shows all that was recorded', $all > 0 && str_contains($after, '>' . $clock . '<') && str_contains($after, 'taxmod-timelog-total"><th scope="row">Total time</th><td>' . $clock), $after);
-check('… with the part not yet settled beside it', str_contains($after, '(open: 0:00:00)'), $after);
+check('after a settlement the row still shows all that was recorded', $all > 0 && str_contains($after, '>' . $clock . '<') && str_contains($after, 'taxmod-timelog-total"><th scope="row">' . esc_html__('Total time', 'taxmod') . '</th><td>' . $clock), $after);
+check('… with the part not yet settled beside it', str_contains($after, esc_html(sprintf(__('(open: %s)', 'taxmod'), '0:00:00'))), $after);
 $more = $event($q, 'add', '0:10:00');
 check('a typed time adds to what is shown', $more instanceof WP_REST_Response && str_contains($more->get_data()['html'], '>' . (new \Taxmod\Core\Service\Duration([\Taxmod\Core\Service\Duration::SECONDS => 1.0]))->shown($all + 600) . '<'), json_encode($more instanceof WP_REST_Response ? $more->get_data() : $more));
 $door->undo((int) $settled['act']);
