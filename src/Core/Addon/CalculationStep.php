@@ -6,7 +6,8 @@ use Taxmod\Core\Model\NodeClass\Attribut;
 use Taxmod\Core\Model\NodeClass\FieldSource;
 
 /**
- * Ein Rechenschritt an einem Feld: das Feld wird aus anderen Feldern desselben Satzes gerechnet statt eingegeben
+ * Ein Rechenschritt an einem Feld: das Feld wird aus anderen Feldern desselben Satzes gerechnet statt eingegeben — oder, rückwärts
+ * (D-1629), als Summe über die Sätze, die auf ihn zeigen
  * ([D-1022](../../../docs/NewConcept/90-decision-log.md)).
  *
  * ⚠️ *Sein Wort: «Lieferkosten und Steuern anteilig als Feld … und daraus dann den Einstandspreis berechnest». Mehrere Schritte an
@@ -38,6 +39,20 @@ final class CalculationStep implements Addon
      */
     #[Attribut(refersTo: 'relation', fieldsFrom: FieldSource::Owner)]
     public ?int $via = null;
+
+    /**
+     * D-1629 (Stefan 2026-12-01 «Gesamtzeit, das errechnet wird aus den Zeiten»): backwards — an edge of another node that points at
+     * this record; the step then sums `field` over every record pointing here through it (the time entries of an order). Empty: no.
+     */
+    #[Attribut(refersTo: 'relation')]
+    public ?int $from = null;
+
+    /** D-1629: with `from`, only the pointing records whose field `where` holds `equals` (the kind «build»). Empty: all. */
+    #[Attribut(refersTo: 'relation')]
+    public ?int $where = null;
+
+    #[Attribut]
+    public string $equals = '';
 
     public function name(): string
     {

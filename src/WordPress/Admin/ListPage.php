@@ -1420,6 +1420,49 @@ final class ListPage
     }
 
     /**
+     * D-1629, Stefan 2026-12-01 14:57 «je nach Status wird ein Feld freigeschaltet, also Bauzeit, Testzeit, und dann … Gesamtzeit»: the
+     * block «Zeiten» of a record — one row per kind with what is still open, ▶/⏸ only in the row of the step the record stands in, a
+     * typed time adds to that step, the total last. ▶/⏸ and «add» are events (taxmod/v1/timelog); the answer is this block again.
+     *
+     * @param array<string, string> $kinds step key => its word, in the module's order; kinds found in the log are added by their key
+     */
+    public static function timeLog(int $record, array $kinds, \Taxmod\Core\Service\TimeLog $log, string $step, int $person, string $now): string
+    {
+        wp_enqueue_script(\Taxmod\WordPress\Plugin::STOPWATCH_SCRIPT);
+
+        $clock   = new \Taxmod\Core\Service\Duration([\Taxmod\Core\Service\Duration::SECONDS => 1.0]);
+        $open    = $log->totals($now, true);
+        $all     = $log->totals($now);
+        $running = $log->runningOf($person);
+        $rows    = '';
+
+        foreach (array_keys($open + $kinds) as $kind) {
+            if ($kind === '' || ($kind !== $step && ! isset($kinds[$kind]) && ($open[$kind] ?? 0.0) <= 0.0)) {
+                continue;
+            }
+
+            $shown = $clock->shown($open[$kind] ?? 0.0);
+            $here  = $kind === $step;
+            $runs  = $here && $running !== null;
+            $cell  = $runs ? '<span data-taxmod-stopwatch="' . esc_attr((string) round($open[$kind] ?? 0.0)) . '">' . esc_html($shown) . '</span>' : esc_html($shown);
+            $button = $here ? ' ' . \Taxmod\WordPress\Draw\ControlMarkup::button($runs
+                ? new \Taxmod\Core\Renderer\Control('timelog', 'stop', __('Stop the time', 'taxmod'), __('Stop the time', 'taxmod'), true, false, 'controls-pause')
+                : new \Taxmod\Core\Renderer\Control('timelog', 'start', __('Start the time', 'taxmod'), __('Start the time', 'taxmod'), true, false, 'controls-play')) : '';
+            $rows .= '<tr' . ($here ? ' class="taxmod-timelog-current"' : '') . '><th scope="row">' . esc_html($kinds[$kind] ?? $kind) . '</th><td title="'
+                . esc_attr(sprintf(__('All recorded: %s', 'taxmod'), $clock->shown($all[$kind] ?? 0.0))) . '">' . $cell . $button . '</td></tr>';
+        }
+
+        $add = $step === '' ? '' : '<tr><th scope="row"><label for="taxmod-timelog-' . $record . '">' . esc_html__('Add time', 'taxmod') . '</label></th><td>'
+            . '<input type="text" id="taxmod-timelog-' . $record . '" size="8" placeholder="' . esc_attr__('1:30:00 or 90 min', 'taxmod') . '"> '
+            . \Taxmod\WordPress\Draw\ControlMarkup::button(new \Taxmod\Core\Renderer\Control('timelog', 'add', __('Add time', 'taxmod'), __('Add time', 'taxmod'), true, false, 'plus-alt2')) . '</td></tr>';
+
+        return '<div class="taxmod-timelog" data-taxmod-timelog-url="' . esc_url(\Taxmod\WordPress\TimeLogRest::url()) . '" data-taxmod-timelog-nonce="' . esc_attr(wp_create_nonce('wp_rest'))
+            . '" data-taxmod-timelog-record="' . esc_attr((string) $record) . '"><table class="taxmod-timelog-table"><tbody>' . $rows . $add
+            . '<tr class="taxmod-timelog-total"><th scope="row">' . esc_html__('Total time', 'taxmod') . '</th><td title="' . esc_attr(sprintf(__('All recorded: %s', 'taxmod'), $clock->shown($all['']))) . '">'
+            . esc_html($clock->shown($open[''])) . '</td></tr></tbody></table><span class="taxmod-duration-error" role="alert"></span></div>';
+    }
+
+    /**
      * D-1500 (D-1436: «Menge immer als Zahl + Einheit, Einheit auch bei nur Stück»): the one field for a quantity — a decimal box
      * and its unit beside it. The unit is the model's word for it, handed in by the caller; this never guesses one.
      *
