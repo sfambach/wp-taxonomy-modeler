@@ -3,35 +3,35 @@
 namespace Taxmod\WordPress;
 
 /**
- * The one table of rights and the roles that carry them (D-1585): each right is a `taxmod_*` capability, a module adds
- * its own through {@see self::FILTER}, and every handler checks its concrete right — the same one its menu entry or
- * action names, so a person sees only what they may do (D-1586).
+ * The one table of rights and the roles that carry them (D-1585): each right is a `taxmod_*` capability. The modeller
+ * holds only the rights of the data — see, write, shape, configure; a process right and the role that carries it belong
+ * to its module, which adds them through {@see self::FILTER} and {@see self::ROLES_FILTER} (D-1632). Every handler
+ * checks its concrete right — the same one its menu entry or action names, so a person sees only what they may do (D-1586).
  *
  * ```mermaid
  * flowchart LR
- *   T["Rights::table() + taxmod_rights"] --> R["shipped roles (ensureRoles)"]
- *   T --> A["administrator: all but app_only (user_has_cap)"]
- *   R --> C["current_user_can(Rights::X)"]
+ *   T["Rights::table() + taxmod_rights"] --> A["administrator: all but app_only (user_has_cap)"]
+ *   O["Rights::roles() + taxmod_user_roles"] --> R["roles (ensureRoles)"]
+ *   R --> C["current_user_can(right)"]
  *   A --> C
  * ```
  *
- * @see docs/NewConcept/90-decision-log.md D-1585, D-1586
+ * @see docs/NewConcept/90-decision-log.md D-1585, D-1586, D-1632
+ * @see docs/pakete/rechte/umzug.md
  */
 final class Rights
 {
     /** `apply_filters(FILTER, [])`: a module's own rights, capability => label (D-1585). */
     public const FILTER = 'taxmod_rights';
 
+    /** `apply_filters(ROLES_FILTER, [])`: a module's own roles, slug => ['name' => words, 'rights' => list] (D-1632). */
+    public const ROLES_FILTER = 'taxmod_user_roles';
+
     /** See taxmod, choose and print — printing is no right of its own, it belongs here (his word 23.11.: «Drucken ist eine Cloud-Funktion»). */
     public const VIEW = 'taxmod_view';
     public const WRITE_DATA = 'taxmod_write_data';
     public const MODEL = 'taxmod_model';
     public const CONFIGURE = 'taxmod_configure';
-    public const STOCK_BOOK = 'taxmod_stock_book';
-    public const PURCHASE = 'taxmod_purchase';
-    public const MANUFACTURE = 'taxmod_manufacture';
-    public const SHIP = 'taxmod_ship';
-    public const SELL = 'taxmod_sell';
 
     /** The taxmod user: lands in taxmod in full screen, never in wp-admin. Given per person, never to the administrator by itself. */
     public const APP_ONLY = 'taxmod_app_only';
@@ -55,11 +55,6 @@ final class Rights
             self::WRITE_DATA  => __('Create and change records', 'taxmod'),
             self::MODEL       => __('Shape the model: nodes and fields', 'taxmod'),
             self::CONFIGURE   => __('Configuration, cleanup and backup', 'taxmod'),
-            self::STOCK_BOOK  => __('Book stock', 'taxmod'),
-            self::PURCHASE    => __('Purchasing and goods arrival', 'taxmod'),
-            self::MANUFACTURE => __('Manufacturing', 'taxmod'),
-            self::SHIP        => __('Shipping', 'taxmod'),
-            self::SELL        => __('Sales', 'taxmod'),
             self::APP_ONLY    => __('Only taxmod, in full screen', 'taxmod'),
         ];
     }
@@ -89,21 +84,31 @@ final class Rights
     }
 
     /**
-     * The shipped roles (D-1585, table of `taxmod-benutzer/rollen-vorschlag.md`); several roles add up.
+     * The roles: the modeller's own and what the modules add (D-1585, D-1632); several roles add up. A module's role is
+     * taken only with a `taxmod_` slug the modeller does not ship and `taxmod_` rights — never «only taxmod». A right of
+     * another module may stand in it although that module is off: the role «shipping and sales» spans two modules.
      *
      * @return array<string, array{name: string, rights: list<string>}>
      */
     public static function roles(): array
     {
-        return [
-            'taxmod_stock'       => ['name' => __('Taxmod: Stock', 'taxmod'), 'rights' => [self::VIEW, self::WRITE_DATA, self::STOCK_BOOK]],
-            'taxmod_purchase'    => ['name' => __('Taxmod: Purchasing', 'taxmod'), 'rights' => [self::VIEW, self::WRITE_DATA, self::PURCHASE]],
-            'taxmod_manufacture' => ['name' => __('Taxmod: Manufacturing', 'taxmod'), 'rights' => [self::VIEW, self::WRITE_DATA, self::MANUFACTURE]],
-            'taxmod_sales'       => ['name' => __('Taxmod: Shipping and sales', 'taxmod'), 'rights' => [self::VIEW, self::WRITE_DATA, self::SELL, self::SHIP]],
+        $roles = [
             'taxmod_read_only'   => ['name' => __('Taxmod: Read only', 'taxmod'), 'rights' => [self::VIEW]],
             // D-936: the machine user (auto_einkauf); reading came with writing before, so it keeps it.
             self::DATA_WRITER_ROLE => ['name' => __('Taxonomy Modeller: write records', 'taxmod'), 'rights' => [self::VIEW, self::WRITE_DATA]],
         ];
+        $added = apply_filters(self::ROLES_FILTER, []);
+
+        foreach (is_array($added) ? $added : [] as $slug => $role) {
+            $rights = is_array($role) && is_array($role['rights'] ?? null) ? array_values($role['rights']) : [];
+            $valid  = $rights !== [] && array_filter($rights, static fn (mixed $right): bool => ! is_string($right) || ! str_starts_with($right, 'taxmod_') || $right === self::APP_ONLY) === [];
+
+            if (is_string($slug) && str_starts_with($slug, 'taxmod_') && ! isset($roles[$slug]) && $valid && is_string($role['name'] ?? null)) {
+                $roles[$slug] = ['name' => $role['name'], 'rights' => $rights];
+            }
+        }
+
+        return $roles;
     }
 
     /** Whether this person is the administrator, who holds every right and is never a taxmod user (D-1585). */
@@ -134,8 +139,10 @@ final class Rights
     }
 
     /**
-     * The shipped roles stand exactly as the table says, once per change of the table: missing roles are added, a role's
-     * `taxmod_*` capabilities follow the table, anything else it carries stays. No role is ever removed (D-1585 gate, point 4).
+     * The roles stand exactly as {@see self::roles()} says, once per change of it: missing roles are added, a role's
+     * `taxmod_*` capabilities follow it, anything else it carries stays. No role is ever removed (D-1585 gate, point 4) —
+     * a role whose module is switched off keeps what it had. Asked on `admin_init`, so a module's new role stands without
+     * a modeller release; unchanged it costs one stored option.
      */
     public static function ensureRoles(): void
     {

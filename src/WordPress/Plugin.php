@@ -51,7 +51,7 @@ use Taxmod\WordPress\Persistence\WpdbRelationRepository;
  */
 final class Plugin
 {
-    public const VERSION     = '0.2.281';
+    public const VERSION     = '0.2.282';
 
     /** `apply_filters(RECORD_EDITOR_FILTER, '', $recordId, $returnTo, $toolbar, $roots)`: the record's edit form for a module's page (D-1025); `$toolbar` = the module's own button groups (escaped HTML), placed after «Save» in the one toolbar (D-1308); `$roots` = relation id → the roots its choice offers, from the module's structure setting (D-1546). */
     public const RECORD_EDITOR_FILTER = 'taxmod_record_editor';
@@ -394,6 +394,8 @@ final class Plugin
         add_action('init', $plugin->ensureUpToDate(...), 5);
         // D-1585: the administrator holds every taxmod right; a filter and not stored capabilities, so a new right needs no migration.
         add_filter('user_has_cap', [Rights::class, 'grant']);
+        // D-1632: the roles follow the modeller and the modules; a module's role needs no modeller release. One stored option when nothing changed.
+        add_action('admin_init', [Rights::class, 'ensureRoles']);
         // D-1585 step 2: one full-screen frame for every taxmod page, and the taxmod user who never leaves it.
         add_action('admin_menu', [\Taxmod\WordPress\Admin\FullScreen::class, 'capture'], PHP_INT_MAX);
         add_action('admin_head', static fn () => print \Taxmod\WordPress\Admin\FullScreen::style());
@@ -603,9 +605,7 @@ final class Plugin
 
     private function bringUpToDate(): void
     {
-        // Once per release, not on every `init` (D-1187): the role is stored with the site, and the default language was put
-        // back on its texts once (0.1.37); both compiled their whole class on every request.
-        Rights::ensureRoles();
+        // Once per release, not on every `init` (D-1187): the default language was put back on its texts once (0.1.37).
         SettingsScreen::repairNeutralLocale();
 
         $before = (int) get_option(Schema::VERSION_OPTION, 0);

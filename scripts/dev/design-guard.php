@@ -104,7 +104,7 @@ function bareDies(string $c): int
  * their decision until they move.
  */
 /** The module pages whose action buttons are moving out of the modeller's record bar now (D-1632, owner: Fertigung/JLCPCB thread). */
-const PROCESS_KNOWN = '#/src/(Core|WordPress)/Import/|/src/WordPress/Rights\.php$|/src/WordPress/Printing/ScannerTab\.php$#'; // D-952 Eingang, D-1585 Rechte, LabelPrefix
+const PROCESS_KNOWN = '#/src/(Core|WordPress)/Import/|/src/WordPress/Printing/ScannerTab\.php$#'; // D-952 Eingang, LabelPrefix — the rights of D-1585 moved to the modules (D-1632)
 
 function processWords(string $c): int
 {
