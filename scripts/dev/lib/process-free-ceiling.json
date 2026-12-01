@@ -1,0 +1,23 @@
+{
+    "Core/Event/OrderReported.php": 1,
+    "Core/Import/ChangeListBuilder.php": 27,
+    "Core/Import/DutyTable.php": 5,
+    "Core/Import/OrderComparison.php": 4,
+    "Core/Import/OrderProposal.php": 4,
+    "Core/Import/ProposalGroup.php": 1,
+    "Core/Import/TargetModel.php": 9,
+    "WordPress/Admin/FullScreen.php": 1,
+    "WordPress/Import/AutoTake.php": 1,
+    "WordPress/Import/Documents.php": 2,
+    "WordPress/Import/ImportTab.php": 11,
+    "WordPress/Import/ImportWiring.php": 1,
+    "WordPress/Import/Inbox.php": 1,
+    "WordPress/Import/InboxScreen.php": 16,
+    "WordPress/Import/ModelGateway.php": 12,
+    "WordPress/Import/Targets.php": 7,
+    "WordPress/ModelAbilities.php": 2,
+    "WordPress/Printing/PrintJobsScreen.php": 3,
+    "WordPress/Printing/PrintTab.php": 2,
+    "WordPress/Printing/ScannerTab.php": 4,
+    "WordPress/Rights.php": 23
+}

@@ -6,7 +6,7 @@ steht in der Datei, auf die verwiesen wird, und nur dort wird sie geändert.
 
 ⚠️ **Warum es dieses Verzeichnis gibt.** *Der Eigentümer konnte den Regelsatz nicht übergeben:
 «hätte ein Problem den aktuellen Regelsatz zu übergeben, da er Chaos enthält». Gemessen war das
-Chaos nicht Altlast — **307 Regeln in 17 Räumen, die meisten davon lebendig zitiert** —,
+Chaos nicht Altlast — **308 Regeln in 17 Räumen, die meisten davon lebendig zitiert** —,
 sondern **Streuung**: sie stehen in 15 verschiedenen Dateien, und **keine Stelle listete sie auf.**
 Vor einer Aufgabe konnte niemand wissen, welche Regeln für sie gelten.*
 
@@ -17,7 +17,7 @@ Vor einer Aufgabe konnte niemand wissen, welche Regeln für sie gelten.*
 |---|---|---|
 | **PR** | Prozess — wie gearbeitet wird | 10 |
 | **CD** | Code — wie geschrieben wird | 12 |
-| **AR** | Architektur — was gebaut wird (braucht je eine Entscheidung) | 2 |
+| **AR** | Architektur — was gebaut wird (braucht je eine Entscheidung) | 3 |
 | **DC** | Dokumentation im Code | 5 |
 | **V** | Vision und Umfang | 9 |
 | **C** | Modellkern | 111 |
@@ -32,7 +32,7 @@ Vor einer Aufgabe konnte niemand wissen, welche Regeln für sie gelten.*
 | **S** | Speicher | 1 |
 | **Q** | Aus der Altlast übernommene Frage | 1 |
 | **O** | *ohne Namen — dieser Raum ist nirgends erklärt* | 3 |
-| | **Summe** | **307** |
+| | **Summe** | **308** |
 
 Bei **8** Regeln liess sich keine Definitionszeile erkennen, nur eine Erwähnung — dort steht die Regel
 vermutlich im Fliesstext und sollte eine eigene Zeile bekommen.
@@ -64,7 +64,7 @@ vermutlich im Fliesstext und sollte eine eigene Zeile bekommen.
 | **CD4** | Type everything that can be typed: properties, parameters, returns. mixed needs a reason in a comment. | [CLAUDE.md:65](../../CLAUDE.md) | 1 |
 | **CD5** | At the boundary, in this order, every time: capability check → nonce → validate → sanitize → act → escape on output. No exceptions, not even for ad… | [CLAUDE.md:66](../../CLAUDE.md) | 39 |
 | **CD6** | Custom tables: $wpdb->prefix . 'taxmod_<name>', created via dbDelta() on activation, guarded by a stored schema version option so upgrades are dete… | [CLAUDE.md:67](../../CLAUDE.md) | 22 |
-| **CD7** | No N+1. No SQL inside a loop, no recursive function that queries per level. Tree traversal is solved once, in one place, and every caller uses it. | [CLAUDE.md:68](../../CLAUDE.md) | 249 |
+| **CD7** | No N+1. No SQL inside a loop, no recursive function that queries per level. Tree traversal is solved once, in one place, and every caller uses it. | [CLAUDE.md:68](../../CLAUDE.md) | 254 |
 | **CD8** | Presentation code returns strings. No echo inside renderers, loops, shortcodes or hooks. Use ob_start() / ob_get_clean() only when a third-party AP… | [CLAUDE.md:69](../../CLAUDE.md) | 16 |
 | **CD9** | Names say what the thing is. Rename when the word lies. No abbreviations that need a lookup, and no data / info / manager / helper as a whole name. | [CLAUDE.md:70](../../CLAUDE.md) | 29 |
 | **CD10** | Errors: exceptions inside the core, translated to WP_Error at the boundary. Never a bare false to signal failure. Never silence an exception withou… | [CLAUDE.md:71](../../CLAUDE.md) | 9 |
@@ -76,17 +76,18 @@ vermutlich im Fliesstext und sollte eine eigene Zeile bekommen.
 | Regel | Was sie sagt | Steht in | Zitiert |
 |---|---|---|---|
 | **AR1** | The model is stored in tables owned by this plugin, not in WordPress posts, postmeta, terms or CPTs. Measured 2026-09-01: wp_insert_post, get_post_… | [CLAUDE.md:94](../../CLAUDE.md) | 23 |
-| **AR2** | Nothing user-visible is hard-coded. Software strings go through the WordPress text domain; the names of user-created nodes are labels stored in the… | [CLAUDE.md:95](../../CLAUDE.md) | 102 |
+| **AR2** | Nothing user-visible is hard-coded. Software strings go through the WordPress text domain; the names of user-created nodes are labels stored in the… | [CLAUDE.md:95](../../CLAUDE.md) | 103 |
+| **AR3** | The modeller holds no process. Model, renderer and generic building blocks only; flows, states, bookings, a module's trade words and a platform's n… | [CLAUDE.md:96](../../CLAUDE.md) | 2 |
 
 ## DC — Dokumentation im Code
 
 | Regel | Was sie sagt | Steht in | Zitiert |
 |---|---|---|---|
-| **DC1** | Comments explain why, not what. If a comment restates the code, delete one of them — usually the comment. | [CLAUDE.md:111](../../CLAUDE.md) | **nie** |
-| **DC2** | Every class and interface gets a short docblock: one sentence of purpose, plus the concept document it implements (@see docs/NewConcept/10-domain-c… | [CLAUDE.md:112](../../CLAUDE.md) | **nie** |
-| **DC3** | @param / @return only where the type declaration cannot say it — array shapes, generics, units, ranges. Never as an echo of the signature. | [CLAUDE.md:113](../../CLAUDE.md) | **nie** |
-| **DC4** | For a flow that is genuinely hard to see from one file — a registry lookup, a resolution walk, a graph traversal — put a small mermaid diagram in t… | [CLAUDE.md:114](../../CLAUDE.md) | 1 |
-| **DC5** | Each top-level source folder has a README.md: what lives here, what it must not depend on, where its concept document is. Short. This is the docume… | [CLAUDE.md:115](../../CLAUDE.md) | **nie** |
+| **DC1** | Comments explain why, not what. If a comment restates the code, delete one of them — usually the comment. | [CLAUDE.md:112](../../CLAUDE.md) | **nie** |
+| **DC2** | Every class and interface gets a short docblock: one sentence of purpose, plus the concept document it implements (@see docs/NewConcept/10-domain-c… | [CLAUDE.md:113](../../CLAUDE.md) | **nie** |
+| **DC3** | @param / @return only where the type declaration cannot say it — array shapes, generics, units, ranges. Never as an echo of the signature. | [CLAUDE.md:114](../../CLAUDE.md) | **nie** |
+| **DC4** | For a flow that is genuinely hard to see from one file — a registry lookup, a resolution walk, a graph traversal — put a small mermaid diagram in t… | [CLAUDE.md:115](../../CLAUDE.md) | 1 |
+| **DC5** | Each top-level source folder has a README.md: what lives here, what it must not depend on, where its concept document is. Short. This is the docume… | [CLAUDE.md:116](../../CLAUDE.md) | **nie** |
 
 ## V — Vision und Umfang
 
