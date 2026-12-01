@@ -265,6 +265,7 @@ return [
         'Everything you have modelled. A node set to «hide» is left out unless you ask for it.' => 'Alles, was Sie modelliert haben. Ein Knoten auf «ausblenden» fehlt, außer Sie fragen danach.',
         'Example'                                                                        => 'Beispiel',
         'Expand all'                                                                     => 'Alle aufklappen',
+        'Expand/collapse'                                                                => 'Aufklappen/Zuklappen',
         'Expected on %1$s %2$s'                                                          => 'Erwartet am %1$s %2$s',
         'Extra functions for this place, each with its own fields: a preset that filters or sorts the offered records by comparing a field here with a field on them, «Add several» for lines chosen in a dialog, and checks that run before a value is saved. Order them with the arrows.' => 'Zusatzfunktionen für diese Stelle, jede mit eigenen Feldern: eine Vorgabe, die die angebotenen Sätze filtert oder sortiert, indem sie ein Feld hier mit einem Feld dort vergleicht, «Mehrere hinzufügen» für Zeilen aus einem Dialog, und Prüfungen vor dem Speichern eines Werts. Mit den Pfeilen ordnen.',
         'Failed'                                                                         => 'Fehlgeschlagen',
