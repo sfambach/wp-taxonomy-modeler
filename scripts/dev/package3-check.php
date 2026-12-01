@@ -30,10 +30,9 @@ require $root . '/wp-load.php';
 // alles zurück, auch nach einem Abbruch. Siehe `lib/no-write.php` und `tests/README.md`.
 require dirname(__DIR__, 2) . '/vendor/autoload.php';
 
-// ⚠️ *Prüftor 2026-12-01: das Schema wird vor der Klammer angelegt — `dbDelta` schickt auch auf einer fertigen Datenbank
+// ⚠️ *Prüftor 2026-12-01: das Schema wird vor der Klammer auf die Fassung gehoben — `dbDelta` schickt
 // `ALTER TABLE` (und die Saat ein `AUTO_INCREMENT`), und jede DDL bestätigt die Klammer still.*
-\Taxmod\WordPress\Persistence\Schema::install();
-update_option(\Taxmod\WordPress\Persistence\Schema::VERSION_OPTION, \Taxmod\WordPress\Persistence\Schema::VERSION, true);
+\Taxmod\WordPress\Persistence\Schema::ensureCurrent();
 
 require __DIR__ . '/lib/no-write.php';
 
