@@ -16,12 +16,21 @@ use Taxmod\Core\Exception\NotADuration;
  *
  * ⚠️ *A bare number is minutes, as the completion of a build order already reads it («Minuten, z. B. 12 oder 7,5»).*
  *
+ * ⚠️ *The clock «1:30:05» is a notation of seconds, not a unit (Stefan 2026-12-01 14:53: «wie ne Uhr … stunden minuten sekunden,
+ * … schwer für den Benutzer, das immer in Sekunden umrechnen zu müssen»): it is read and shown wherever the base unit is the second,
+ * whether or not the model has units for minutes and hours. «90 min», «1,5 h» still go through those units.*
+ *
  * @see docs/NewConcept/90-decision-log.md D-1612
  */
 final class Duration
 {
     public const HOURS   = 'h';
     public const MINUTES = 'min';
+    public const SECONDS = 's';
+
+    /** Seconds in a minute and an hour — the clock's notation, not a unit conversion. */
+    private const MINUTE = 60.0;
+    private const HOUR   = 3600.0;
 
     /** @param array<string, float> $factors unit symbol → factor to the base unit, e.g. ['s' => 1, 'min' => 60, 'h' => 3600] */
     public function __construct(private readonly array $factors)
@@ -38,12 +47,11 @@ final class Duration
         }
 
         if (preg_match('/^(\d+):([0-5]?\d)(?::([0-5]?\d))?(?:\s*h)?$/u', $text, $clock) === 1) {
-            return (float) $clock[1] * $this->factor(self::HOURS, $typed) + (float) $clock[2] * $this->factor(self::MINUTES, $typed)
-                + (isset($clock[3]) ? (float) $clock[3] * $this->baseOf($typed) : 0.0);
+            return ((float) $clock[1] * self::HOUR + (float) $clock[2] * self::MINUTE + (float) ($clock[3] ?? 0)) * $this->second($typed);
         }
 
         if (preg_match('/^\d+(?:\.\d+)?$/', $text) === 1) {
-            return (float) $text * $this->factor(self::MINUTES, $typed);
+            return (float) $text * self::MINUTE * $this->second($typed);
         }
 
         if (preg_match_all('/(\d+(?:\.\d+)?)\s*([^\d\s.]+)/u', $text, $terms, PREG_SET_ORDER) === 0
@@ -60,17 +68,16 @@ final class Duration
         return $total;
     }
 
-    /** «1:05 h» where the field knows hours and minutes; otherwise the number in the base unit. */
+    /** «1:05:30» — hours, minutes, seconds; where the field has no second, the number in its base unit. */
     public function shown(float $base): string
     {
-        if (! isset($this->factors[self::HOURS], $this->factors[self::MINUTES])) {
+        if (! $this->hasSecond()) {
             return KeyValues::normal(number_format(max(0.0, $base), 2, '.', '')) . ' ' . (array_search(1.0, $this->factors, true) ?: '');
         }
 
-        $minutes = (int) floor(max(0.0, $base) / $this->factors[self::MINUTES]);
-        $perHour = (int) round($this->factors[self::HOURS] / $this->factors[self::MINUTES]);
+        $seconds = (int) floor(max(0.0, $base));
 
-        return sprintf('%d:%02d h', intdiv($minutes, $perHour), $minutes % $perHour);
+        return sprintf('%d:%02d:%02d', intdiv($seconds, (int) self::HOUR), intdiv($seconds % (int) self::HOUR, (int) self::MINUTE), $seconds % (int) self::MINUTE);
     }
 
     private static function bare(string $text): string
@@ -83,8 +90,14 @@ final class Duration
         return $this->factors[$symbol] ?? throw NotADuration::typed($typed);
     }
 
-    private function baseOf(string $typed): float
+    /** The base unit is the second: the clock is its notation. */
+    private function hasSecond(): bool
     {
-        return in_array(1.0, $this->factors, true) ? 1.0 : throw NotADuration::typed($typed);
+        return ($this->factors[self::SECONDS] ?? null) === 1.0;
+    }
+
+    private function second(string $typed): float
+    {
+        return $this->hasSecond() ? 1.0 : throw NotADuration::typed($typed);
     }
 }

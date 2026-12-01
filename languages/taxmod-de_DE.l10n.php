@@ -19,7 +19,10 @@ return [
         'A server cron (for instance at the hosting provider) calls this command:' => 'Ein Server-Cron (z. B. beim Hoster) ruft diesen Befehl auf:',
         '«Server cron + WordPress» keeps the page views as a safety net. «Server cron only» needs a call at least every 5 minutes and falls back to the page views when more than three calls are missing.' => '«Server-Cron + WordPress» behält die Seitenaufrufe als Sicherheitsnetz. «Nur Server-Cron» braucht mindestens alle 5 Minuten einen Aufruf und fällt auf die Seitenaufrufe zurück, wenn mehr als drei Aufrufe fehlen.',
         // D-1612: the duration field and its stopwatch.
-        '1:30 or 90 min' => '1:30 oder 90 min',
+        '1:30:00 or 90 min' => '1:30:00 oder 90 min',
+        'This field has no stopwatch.' => 'Dieses Feld hat keine Stoppuhr.',
+        'The stopwatch may not run here now.' => 'Die Stoppuhr darf hier gerade nicht laufen.',
+        '«%s» is not a time this field understands. Examples: 1:30:00, 90 min, 1,5 h.' => '«%s» ist keine Zeit, die das Feld versteht. Beispiele: 1:30:00, 90 min, 1,5 h.',
         'Start the time' => 'Zeit starten',
         'Stop the time' => 'Zeit anhalten',
         'Running, counted when stopped' => 'Läuft, gezählt beim Anhalten',

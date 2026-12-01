@@ -1,7 +1,8 @@
 <?php declare(strict_types=1);
 /**
  * A duration field with its stopwatch (D-1612): start → stop adds the stretch and empties the partner, the undo brings both back, a
- * second start keeps the first moment, a typed time is read in the field's units or refused, and a field without a partner draws no button.
+ * second start keeps the first moment, a typed time is read in the field's units or refused, a field without a partner draws no button, and ▶/⏸ as an event answer
+ * the new state without a page.
  *
  *     php scripts/dev/stopwatch-check.php [path/to/wordpress]
  *
@@ -29,6 +30,7 @@ use Taxmod\WordPress\ModelDoor;
 use Taxmod\WordPress\Persistence\UnitScaffold;
 use Taxmod\WordPress\Persistence\WpdbNodeRepository;
 use Taxmod\WordPress\Plugin;
+use Taxmod\WordPress\StopwatchRest;
 
 $bad = 0;
 
@@ -123,15 +125,46 @@ check('the undo of a start empties the partner', $door->stopwatchesOf([$other], 
 
 echo "\n== 4. Drawn ==\n";
 $units = $door->durationUnits($f);
-$with  = ListPage::duration('zeit', 5400.0, $units, ['since' => null, 'name' => 'do', 'start' => 'go', 'stop' => 'halt', 'now' => '2026-12-01 08:00:00']);
-$runs  = ListPage::duration('zeit', 5400.0, $units, ['since' => '2026-12-01 08:00:00', 'name' => 'do', 'start' => 'go', 'stop' => 'halt', 'now' => '2026-12-01 08:30:00']);
+$watch = ['since' => null, 'name' => 'do', 'start' => 'go', 'stop' => 'halt', 'now' => '2026-12-01 08:00:00', 'record' => $record, 'field' => $f];
+$with  = ListPage::duration('zeit', 5400.0, $units, $watch);
+$runs  = ListPage::duration('zeit', 5400.0, $units, ['since' => '2026-12-01 08:00:00', 'now' => '2026-12-01 08:30:00'] + $watch);
 $plain = ListPage::duration('zeit', 5400.0, $units);
-check('the box shows hours and minutes', str_contains($plain, 'value="1:30 h"'), $plain);
+check('the box shows a clock h:mm:ss (Stefan 14:53)', str_contains($plain, 'value="1:30:00"'), $plain);
 check('with a partner: ▶', str_contains($with, 'value="go"') && ! str_contains($with, 'value="halt"'), $with);
-check('running: ⏸ and the running time beside the stored one', str_contains($runs, 'value="halt"') && str_contains($runs, 'data-taxmod-stopwatch="7200"') && str_contains($runs, 'value="1:30 h"'), $runs);
-check('a field without a partner draws no button', ! str_contains($plain, '<button'), $plain);
-$other = ListPage::duration('zeit', 0.0, $units, ['since' => null, 'name' => 'do', 'start' => 'go', 'stop' => 'halt', 'now' => '2026-12-01 08:00:00', 'form' => 'elsewhere'], ['form' => 'head']);
+check('stopped: the running time is there, hidden', (bool) preg_match('/taxmod-stopwatch-running"[^>]* hidden>/', $with), $with);
+check('running: ⏸ and the running time beside the stored one', str_contains($runs, 'value="halt"') && str_contains($runs, 'data-taxmod-stopwatch="7200"') && str_contains($runs, 'value="1:30:00"') && str_contains($runs, '>2:00:00<'), $runs);
+check('the field carries its event address (Stefan 14:54)', str_contains($with, 'data-taxmod-stopwatch-url="') && str_contains($with, 'data-taxmod-stopwatch-record="' . $record . '"') && str_contains($with, 'data-taxmod-stopwatch-field="' . $f . '"'), $with);
+check('a field without a partner draws no button and no event', ! str_contains($plain, '<button') && ! str_contains($plain, 'data-taxmod-stopwatch-url'), $plain);
+$other = ListPage::duration('zeit', 0.0, $units, ['form' => 'elsewhere'] + $watch, ['form' => 'head']);
 check('▶ posts its own form, the box the head', str_contains($other, 'form="elsewhere"') && str_contains($other, 'form="head"'), $other);
+
+echo "\n== 5. The event ==\n";
+$event = static function (int $at, bool $start, string $typed = '') use ($f): WP_REST_Response|WP_Error {
+    $request = new WP_REST_Request('POST', '/' . StopwatchRest::ROUTES . StopwatchRest::ROUTE);
+    $request->set_body_params(['record' => $at, 'field' => $f, 'start' => $start, 'typed' => $typed]);
+
+    $answer = rest_do_request($request);
+
+    return $answer->is_error() ? $answer->as_error() : $answer;
+};
+$fresh   = (int) $r['q'];
+$started = $event($fresh, true, '0:10:00');
+$data    = $started instanceof WP_REST_Response ? $started->get_data() : [];
+check('▶ with a typed time: saved first, then running', ($data['running'] ?? false) === true && abs(($data['seconds'] ?? -1) - 600) < 1e-6 && count($data['acts'] ?? []) === 2, json_encode($data ?: $started));
+$stopped = $event($fresh, false);
+$data    = $stopped instanceof WP_REST_Response ? $stopped->get_data() : [];
+check('⏸ adds, never empties (Stefan 14:53)', ($data['running'] ?? true) === false && ($data['seconds'] ?? 0) >= 600 && ($data['shown'] ?? '') !== '', json_encode($data ?: $stopped));
+$wrong = $event($fresh, true, 'zwei Stunden');
+check('a time it does not understand is refused with 400', $wrong instanceof WP_Error && ($wrong->get_error_data()['status'] ?? 0) === 400);
+$veto = static fn (): string => 'nicht jetzt';
+add_filter(StopwatchRest::ALLOWED_FILTER, $veto);
+$refused = $event($fresh, true);
+remove_filter(StopwatchRest::ALLOWED_FILTER, $veto);
+check('a module\'s veto stops it with its own words', $refused instanceof WP_Error && $refused->get_error_message() === 'nicht jetzt' && $door->stopwatchesOf([$fresh], $f)[$fresh]['since'] === null);
+$bare = new WP_REST_Request('POST', '/' . StopwatchRest::ROUTES . StopwatchRest::ROUTE);
+$bare->set_body_params(['record' => $fresh, 'field' => $g, 'start' => true]);
+$none = rest_do_request($bare);
+check('a field without a partner answers 404', $none->get_status() === 404, (string) $none->get_status());
 
 echo $bad === 0 ? "\nAll checks passed.\n" : "\n$bad check(s) FAILED.\n";
 exit($bad === 0 ? 0 : 1);
