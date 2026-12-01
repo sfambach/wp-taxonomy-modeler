@@ -7,7 +7,7 @@ use Taxmod\Core\Addon\CalculationStep;
 
 /**
  * The target nodes of every edge a calculation step reads through (`via`, D-1393) — what a save asks before it looks for the
- * records that read the saved one (D-1627).
+ * records that read the saved one (D-1627) — and the edges a backward step sums over (`from`, D-1629).
  *
  * ⚠️ *Kept for the request and dropped only when a statement writes the settings tables (where a calculation step lives) or a
  * transaction is rolled back — not at every write: a save of five fields writes several times and would read it again each time
@@ -18,13 +18,30 @@ use Taxmod\Core\Addon\CalculationStep;
  */
 final class CalculationViaTargets
 {
-    /** @var list<int>|null */
+    /** @var array{via: list<int>, from: array<int, int>}|null */
     private static ?array $targets = null;
 
     private static bool $watching = false;
 
     /** @return list<int> */
     public static function nodeIds(): array
+    {
+        return self::read()['via'];
+    }
+
+    /**
+     * D-1629: the edges a backward step sums over, with the node they start at — a save of a record there reckons the record it points
+     * at through the edge. Read in the same statement as {@see self::nodeIds()}.
+     *
+     * @return array<int, int> edge → its from node
+     */
+    public static function fromEdges(): array
+    {
+        return self::read()['from'];
+    }
+
+    /** @return array{via: list<int>, from: array<int, int>} */
+    private static function read(): array
     {
         self::watchSettingsWrites();
 
@@ -34,18 +51,30 @@ final class CalculationViaTargets
 
         global $wpdb;
 
-        $rows = Query::rows('Ziele der Rechenschritte über Verweis lesen', $wpdb->prepare(
-            'SELECT DISTINCT r.to_node_id FROM ' . Schema::table('settings_value') . ' v
+        $rows = Query::rows('Kanten der Rechenschritte über Verweis lesen', $wpdb->prepare(
+            'SELECT DISTINCT i.attribut, r.id, r.from_node_id, r.to_node_id FROM ' . Schema::table('settings_value') . ' v
              JOIN ' . Schema::table('settings_object') . ' o ON o.id = v.wert_settings_object_id
-             JOIN ' . Schema::table('settings_value') . ' i ON i.settings_object_id = o.id AND i.attribut = %s
+             JOIN ' . Schema::table('settings_value') . ' i ON i.settings_object_id = o.id AND i.attribut IN (%s, %s)
              JOIN ' . Schema::table('relations') . ' r ON r.id = COALESCE(i.wert_kante_id, i.wert_int)
              WHERE v.attribut = %s AND v.aktiv = 1 AND o.klasse = %s',
             'via',
+            'from',
             AddonRegistry::ATTRIBUTE,
             CalculationStep::class
         ));
 
-        return self::$targets = array_map(static fn (array $row): int => (int) $row['to_node_id'], $rows ?: []);
+        $via  = [];
+        $from = [];
+
+        foreach ($rows ?: [] as $row) {
+            if ($row['attribut'] === 'from') {
+                $from[(int) $row['id']] = (int) $row['from_node_id'];
+            } else {
+                $via[(int) $row['to_node_id']] = true;
+            }
+        }
+
+        return self::$targets = ['via' => array_keys($via), 'from' => $from];
     }
 
     /**

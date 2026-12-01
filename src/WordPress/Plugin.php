@@ -1395,7 +1395,8 @@ final class Plugin
             $this->settingsResolver(),
             $data,
             UnitScaffold::rateFieldId(),
-            static fn (): array => \Taxmod\WordPress\Persistence\CalculationViaTargets::nodeIds()
+            static fn (): array => \Taxmod\WordPress\Persistence\CalculationViaTargets::nodeIds(),
+            static fn (): array => \Taxmod\WordPress\Persistence\CalculationViaTargets::fromEdges()
         );
     }
 
