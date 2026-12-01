@@ -145,7 +145,7 @@ final class ScannerTab
         }
 
         $links = [__('Open in the modeller', 'taxmod') => add_query_arg(['page' => 'taxmod', 'taxmod_open_record' => (string) $code->record], admin_url('admin.php'))];
-        $given = apply_filters(self::LINKS_FILTER, [], $code->kind?->value ?? '', $code->record);
+        $given = apply_filters(self::LINKS_FILTER, [], $code->kind ?? '', $code->record);
 
         foreach (is_array($given) ? $given : [] as $label => $url) {
             if (is_string($label) && is_string($url) && $url !== '') {
