@@ -3002,9 +3002,9 @@ fieldset.taxmod-read-only {
     border-top: 1px solid #dcdcde;
 }
 
-.taxmod-browse-taken {
-    flex: 1;
-    font-weight: 600;
+.taxmod-browse-record.is-taken {
+    background: #2271b1;
+    color: #fff;
 }
 
 .taxmod-browse-close {
@@ -3036,6 +3036,19 @@ fieldset.taxmod-read-only {
 
 .taxmod-browse-list {
     flex: 1;
+}
+
+.taxmod-browse-busy {
+    display: flex;
+    align-items: center;
+    gap: .4em;
+    padding: .5em .8em;
+    color: #50575e;
+}
+
+.taxmod-browse-busy .spinner {
+    float: none;
+    margin: 0;
 }
 
 .taxmod-browse-node {
