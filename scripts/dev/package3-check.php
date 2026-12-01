@@ -28,8 +28,13 @@ require $root . '/wp-load.php';
 
 // ⚠️ **Kein Wächter schreibt in das Modell des Eigentümers** — die Klammer dreht am Ende
 // alles zurück, auch nach einem Abbruch. Siehe `lib/no-write.php` und `tests/README.md`.
-require __DIR__ . '/lib/no-write.php';
 require dirname(__DIR__, 2) . '/vendor/autoload.php';
+
+// ⚠️ *Prüftor 2026-12-01: das Schema wird vor der Klammer auf die Fassung gehoben — `dbDelta` schickt
+// `ALTER TABLE` (und die Saat ein `AUTO_INCREMENT`), und jede DDL bestätigt die Klammer still.*
+\Taxmod\WordPress\Persistence\Schema::ensureCurrent();
+
+require __DIR__ . '/lib/no-write.php';
 
 use Taxmod\Core\Exception\NotAPossibleTarget;
 use Taxmod\Core\Model\Branch;
@@ -60,8 +65,6 @@ function check(string $what, bool $passed, string $detail = ''): void
     else { $bad++; echo "  FAIL $what" . ($detail !== '' ? " — $detail" : '') . "\n"; }
 }
 
-Schema::install();
-update_option(Schema::VERSION_OPTION, Schema::VERSION, true);
 
 $nodes     = new WpdbNodeRepository();
 $relations     = new WpdbRelationRepository();

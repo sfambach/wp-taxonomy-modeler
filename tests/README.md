@@ -179,6 +179,12 @@ deutsche `Adresse` gesät, weil er sie in `Address` umbenannt hatte und die Saat
 **42** den Bestand, 17 davon an Knoten, Kanten, Sätzen, Wertzeilen oder Beschriftungen. Nach der
 Klammer schreibt kein Lauf mehr ins Modell.**
 
+⚠️ **Ein implizites Commit macht den Lauf rot** (Prüftor 2026-12-01). *Auf einem frischen Prüf-WP legte die
+REST-Einrichtung einer Lager-Seite eine Tabelle an; ein `CREATE TABLE` bestätigt in MySQL alles Bisherige, und
+30 Felder blieben liegen, während der Lauf grün meldete.* **Die Klammer schreibt seitdem jede DDL-Anweisung,
+jedes `COMMIT`, zweite `START TRANSACTION` und `LOCK TABLES` mit und endet rot mit ihrer Liste.** Bewacht von
+`no-write-ddl-check.php`.
+
 ⚠️ **Aufräumen am Ende bleibt richtig und wird nicht entfernt — es ist nur nicht mehr das, worauf
 der Bestand sich verlässt.** *Genau daran sind alle drei Funde entstanden: ein Lauf, der in Zeile 200
 rot wird, erreicht seine Zeile 400 nie, und ein `finally` läuft an einem `exit(1)` vorbei.*

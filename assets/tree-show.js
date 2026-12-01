@@ -32,11 +32,28 @@
 			if ( klapper ) {
 				klapper.setAttribute( 'data-fold', auf ? 'auf' : 'zu' );
 				klapper.innerHTML = auf ? '▾' : '▸';
+				foldName( klapper, auf );
 			}
 
 			stapel.push( { tiefe: tiefe, auf: auf, sichtbar: sichtbar } );
 		} );
 	}
 
+	/**
+	 * D-1614 (Live-Check 81): the fold arrow names what a click does — «Aufklappen» when shut, «Zuklappen» when open — and says
+	 * its state; the words come from the server on the arrow itself.
+	 */
+	function foldName( klapper, auf ) {
+		var wort = klapper.getAttribute( auf ? 'data-taxmod-fold-word' : 'data-taxmod-unfold-word' );
+
+		if ( wort ) {
+			klapper.title = wort;
+			klapper.setAttribute( 'aria-label', wort );
+		}
+
+		klapper.setAttribute( 'aria-expanded', auf ? 'true' : 'false' );
+	}
+
 	window.taxmodTreeShow = baumZeigen;
+	window.taxmodTreeFoldName = foldName;
 }() );

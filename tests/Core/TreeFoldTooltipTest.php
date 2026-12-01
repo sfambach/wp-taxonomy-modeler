@@ -11,13 +11,13 @@ use Taxmod\WordPress\Draw\EdgeDrawer;
 
 require_once dirname(__DIR__, 2) . '/scripts/dev/lib/icon-tooltips.php';
 
-/** D-1614, Live-Check 79: the tree's fold arrow is an icon only and names itself as a tooltip. */
+/** D-1614, Live-Check 79: the tree's fold arrow is an icon only and names what a click does. */
 final class TreeFoldTooltipTest extends TestCase
 {
     #[Test]
     public function the_fold_arrow_carries_its_name(): void
     {
-        EdgeDrawer::foldWord('Aufklappen/Zuklappen');
+        EdgeDrawer::foldWords('Aufklappen', 'Zuklappen');
 
         try {
             $html = (new EdgeDrawer())->draw(new TreeView([
@@ -26,10 +26,13 @@ final class TreeFoldTooltipTest extends TestCase
                 new TreeLine(2, new Words('R'), null, false, true),
             ]));
         } finally {
-            EdgeDrawer::foldWord('');
+            EdgeDrawer::foldWords('', '');
         }
 
-        self::assertSame(2, substr_count($html, 'title="Aufklappen/Zuklappen" aria-label="Aufklappen/Zuklappen"'));
+        // Live-Check 81: an open arrow says what a click does and its state; a shut one the other way round.
+        self::assertSame(1, substr_count($html, 'title="Zuklappen" aria-label="Zuklappen" aria-expanded="true"'));
+        self::assertSame(1, substr_count($html, 'title="Aufklappen" aria-label="Aufklappen" aria-expanded="false"'));
+        self::assertSame(1, substr_count($html, 'data-taxmod-unfold-word="Aufklappen" data-taxmod-fold-word="Zuklappen"'));
         self::assertSame([], iconTooltipFindings($html));
     }
 

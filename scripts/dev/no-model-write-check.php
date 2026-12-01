@@ -59,6 +59,9 @@ $ausnahmen = [
     // ⚠️ *Review 2026-11-20 (zu D-1489): der Lauf schreibt nichts — er liest zwei erzeugte Ströme und beendet dabei seine eigene
     // Verbindung von einer zweiten aus. Eine Klammer hinge an genau dieser Verbindung und endete mit ihr.*
     'query-stream-check.php' => 'schreibt nichts; beendet die eigene Verbindung, an der die Klammer hinge',
+    // ⚠️ *Prüftor 2026-12-01: der Lauf prüft die Klammer selbst. Er startet sich als Kindprozess, und nur das Kind trägt sie — mit
+    // einem `CREATE TABLE`, das sie rot enden lassen muss. Der Elternlauf räumt die dabei bestätigte Probetabelle ab.*
+    'no-write-ddl-check.php' => 'prüft die Klammer; nur der Kindprozess trägt sie',
 ];
 
 /**
@@ -73,6 +76,8 @@ $vorDerKlammer = [
     "require __DIR__ . '/../../vendor/autoload.php';",
     '\\Taxmod\\WordPress\\Persistence\\Schema::ensureCurrent();',
     '\\Taxmod\\WordPress\\Printing\\PrintJobSchema::upgrade();',
+    // ⚠️ *Prüftor 2026-12-01: dasselbe für die Kurstabelle — ihr `CREATE TABLE` schloss die Klammer still (Grenzlauf, no-write.php).*
+    '\\Taxmod\\WordPress\\Currency\\RateSchema::upgrade();',
 ];
 
 $rot = 0;
