@@ -59,6 +59,7 @@ const SELECT_CEILINGS = [
     'wp_tax_mail/src/WordPress/SettingsScreen.php'                    => 1, // fixed word list: interval
     'wp_tax_manufacturing/src/WordPress/Admin/OrdersPage.php'         => 4, // to be checked: record choices move to RecordPick (revision select gone, Fertigung 0.0.105)
     'wp_tax_manufacturing/src/WordPress/Admin/SettingsTab.php'        => 1,
+    'wp_tax_manufacturing/src/WordPress/Admin/TestSection.php'        => 1, // fixed word list: test time for all boards or one, like the build time (D-1624)
     'wp_tax_stock/src/WordPress/Admin/StockPage.php'                  => 14, // to be checked: record choices move to RecordPick
     'wp_tax_stock/src/WordPress/StockService.php'                     => 2, // to be checked
     'wp_tax_stock/src/WordPress/Admin/ChoiceListsPage.php'            => 1, // fixed word list: the list's own entries
