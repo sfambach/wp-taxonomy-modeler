@@ -126,6 +126,9 @@ final class Plugin
     /** Answers `ModelDoor` which add-ons are chosen at a list of fields (D-1208): relation ids in, relation id → names out. */
     public const FIELD_ADDONS_FILTER = 'taxmod_field_addons';
 
+    /** D-1619 F2: answers `ModelDoor` the substitute rule of key fields — relation id → rule value. */
+    public const SUBSTITUTE_RULES_FILTER = 'taxmod_substitute_rules';
+
     /** D-1291: answers `ModelDoor` the words of fields of records, as the screen shows them (a price with its unit). */
     public const FIELD_WORDS_FILTER = 'taxmod_field_words';
 
@@ -239,6 +242,10 @@ final class Plugin
         // D-1208: a module's door asks which fields are «Variante von» and «Je Variante», from the one resolver.
         add_filter(self::FIELD_ADDONS_FILTER, static fn (array $answer, array $relations): array => $plugin->settingsResolver()->addonNamesAt(
             array_values((new WpdbRelationRepository())->byIds(array_map('intval', $relations)))
+        ), 10, 2);
+        add_filter(self::SUBSTITUTE_RULES_FILTER, static fn (array $answer, array $relations): array => array_map(
+            static fn (array $settings): string => (string) (($settings['rule'] ?? null)?->text ?? ''),
+            $plugin->settingsResolver()->addonSettingsAt(array_values((new WpdbRelationRepository())->byIds(array_map('intval', $relations))), \Taxmod\Core\Addon\SubstituteAddon::class)
         ), 10, 2);
         // D-1291: a module's door asks the words of fields, from the one renderer — «0,044 €», never its own number format.
         // D-1341: the rank that orders bills of materials is a group property like a module's, declared here once.
@@ -1267,6 +1274,14 @@ final class Plugin
                 'field:from_field'      => __('only what this record holds in', 'taxmod'),
                 // *D-1514: the field's text is stored sealed.*
                 'addon:confidential'    => __('Confidential (stored encrypted)', 'taxmod'),
+                // *D-1619 F2: how a stand-in may differ in this key value.*
+                'addon:substitute'      => __('Substitute rule', 'taxmod'),
+                'field:rule'            => __('a stand-in has', 'taxmod'),
+                'enum:equal'            => __('the same value', 'taxmod'),
+                'enum:at_least'         => __('at least this value', 'taxmod'),
+                'enum:at_most'          => __('at most this value', 'taxmod'),
+                'enum:nearest'          => __('the nearest value (offered with the deviation)', 'taxmod'),
+                'enum:ignore'           => __('any value (not compared)', 'taxmod'),
                 'addon:range'           => __('Check range', 'taxmod'),
                 'addon:shape'           => __('Check shape', 'taxmod'),
                 'field:source_field'    => __('field here', 'taxmod'),

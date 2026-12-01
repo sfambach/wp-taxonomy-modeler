@@ -608,6 +608,55 @@ final class ModelDoor
      */
     public function sameKeyValuesOf(array $candidates): array
     {
+        return $this->keyValuesFor($candidates)?->matching($candidates) ?? [];
+    }
+
+    /**
+     * D-1619 F2: for a record nothing matches outright, the stand-ins that differ in exactly one key value whose rule is «nearest»,
+     * nearest first, each with the deviation in the screen's words — «250 mA statt 200 mA» is said by the module.
+     *
+     * @param array<int, list<int>> $candidates record → candidates
+     * @return array<int, array<int, array{have: string, want: string}>> record → candidate → the differing value of each
+     */
+    public function nearKeyValuesOf(array $candidates): array
+    {
+        $near = $this->keyValuesFor($candidates)?->near($candidates) ?? [];
+
+        if ($near === []) {
+            return [];
+        }
+
+        $records = [];
+        $fields  = [];
+
+        foreach ($near as $record => $others) {
+            $records[$record] = true;
+
+            foreach ($others as $other => $field) {
+                $records[$other] = true;
+                $fields[$field]  = true;
+            }
+        }
+
+        $words = $this->fieldWords(array_keys($records), array_keys($fields));
+        $out   = [];
+
+        foreach ($near as $record => $others) {
+            foreach ($others as $other => $field) {
+                $out[$record][$other] = ['have' => (string) ($words[$field][$other] ?? ''), 'want' => (string) ($words[$field][$record] ?? '')];
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * The comparison of D-1540 for these records and their candidates, with the substitute rule of each key field (D-1619 F2).
+     *
+     * @param array<int, list<int>> $candidates record → candidates
+     */
+    private function keyValuesFor(array $candidates): ?\Taxmod\Core\Service\KeyValues
+    {
         $records = [];
 
         foreach ($candidates as $record => $others) {
@@ -619,7 +668,7 @@ final class ModelDoor
         }
 
         if ($records === []) {
-            return [];
+            return null;
         }
 
         $nodes     = $this->nodesOf(array_keys($records));
@@ -646,7 +695,11 @@ final class ModelDoor
 
         $partRows = $parts === [] ? [] : $repository->valuesOfMany(array_keys($parts));
 
-        return (new \Taxmod\Core\Service\KeyValues($keyFields, $rows, $partRows, $this->conversionsIn($partRows)))->matching($candidates);
+        $all   = array_values(array_unique(array_merge([], ...array_values($keyFields))));
+        $rules = $all === [] ? [] : apply_filters(Plugin::SUBSTITUTE_RULES_FILTER, [], $all);
+        $rules = array_filter(array_map(static fn (mixed $rule): ?\Taxmod\Core\Addon\SubstituteRule => \Taxmod\Core\Addon\SubstituteRule::tryFrom((string) $rule) /* mixed: a filter's answer */, is_array($rules) ? $rules : []));
+
+        return new \Taxmod\Core\Service\KeyValues($keyFields, $rows, $partRows, $this->conversionsIn($partRows), $rules);
     }
 
     /**

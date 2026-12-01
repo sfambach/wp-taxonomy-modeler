@@ -19,6 +19,7 @@ final class ShippedAddons
         $registry->add(new VariantOfAddon());
         $registry->add(new ChoiceFromFieldAddon());
         $registry->add(new ConfidentialAddon());
+        $registry->add(new SubstituteAddon());
 
         return $registry;
     }
