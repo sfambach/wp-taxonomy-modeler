@@ -774,6 +774,10 @@
 				if ( innen && innen.getAttribute( 'data-fold' ) === 'auf' ) {
 					innen.setAttribute( 'data-fold', 'zu' );
 					innen.innerHTML = '\u25B8';
+
+					if ( window.taxmodTreeFoldName ) {
+						window.taxmodTreeFoldName( innen, false );
+					}
 				}
 			} else if ( eigene === tiefe + 1 ) {
 				naechste.style.display = 'flex';
@@ -784,6 +788,10 @@
 
 		klapper.setAttribute( 'data-fold', zu ? 'zu' : 'auf' );
 		klapper.innerHTML = zu ? '\u25B8' : '\u25BE';
+
+		if ( window.taxmodTreeFoldName ) {
+			window.taxmodTreeFoldName( klapper, ! zu );
+		}
 	} );
 
 	/**
