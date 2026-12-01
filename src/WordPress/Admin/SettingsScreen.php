@@ -15,6 +15,7 @@ use Taxmod\WordPress\Draw\ToggleMarkup;
 use Taxmod\WordPress\Persistence\Schema;
 use Taxmod\WordPress\Persistence\WpdbLabelRepository;
 use Taxmod\WordPress\Plugin;
+use Taxmod\WordPress\Scheduling\CronClock;
 
 /**
  * The installation's own settings — **the screen three decisions had been waiting for**.
@@ -232,6 +233,7 @@ final class SettingsScreen
             . $this->listPerPageRow()
             . $this->treeClickRow()
             . $this->autosaveRow()
+            . $this->cronClockRow()
             . $this->sizeRow(self::ICON_SIZE, __('Icon size', 'taxmod'), self::defaultIconSize(), __('Every icon of Taxmod and its modules: the tree, the buttons, the lists.', 'taxmod'))
             . $this->sizeRow(self::FONT_SIZE, __('Text size', 'taxmod'), self::defaultFontSize(), __('The names in the tree. The owner asked for these two together, because a 17px glyph beside 13px text reads as a mistake.', 'taxmod'))
             . '</tbody></table>'
@@ -481,6 +483,23 @@ final class SettingsScreen
             \Taxmod\WordPress\Draw\SelectMarkup::of('autosave', $wahl, self::autosaves() ? 'on' : 'off', false),
             __('With «save on leaving a field» a change is written when the field loses focus — for switches and choices when the group around them is left, so several ticks travel together.', 'taxmod')
         );
+    }
+
+    /**
+     * Was die geplanten Aufgaben weckt ([D-1623](../../../docs/NewConcept/90-decision-log.md)) — *sein Wort 01.12.: «ok» zum
+     * Vorschlag; Strato erlaubt nur stündlich, darum steht «Server + WordPress» vor.*
+     */
+    private function cronClockRow(): string
+    {
+        $jetzt = time();
+
+        return str_replace('<tr>', '<tr id="taxmod-cron-clock">', $this->row(
+            __('Clock of the scheduled jobs', 'taxmod'),
+            \Taxmod\WordPress\Draw\SelectMarkup::of(CronClock::FIELD, CronClock::labels(), CronClock::chosen()->value, false),
+            CronClock::state($jetzt) . ' '
+                . __('A server cron (for instance at the hosting provider) calls this command:', 'taxmod') . ' ' . CronClock::command() . ' '
+                . __('«Server cron + WordPress» keeps the page views as a safety net. «Server cron only» needs a call at least every 5 minutes and falls back to the page views when more than three calls are missing.', 'taxmod')
+        ));
     }
 
     /** One size, chosen from what has been tried rather than typed. */
@@ -751,6 +770,14 @@ final class SettingsScreen
 
         if (in_array($selbst, ['on', 'off'], true)) {
             update_option(self::AUTOSAVE, $selbst, true);
+        }
+
+        if (isset($_POST[CronClock::FIELD])) {
+            $abgelehnt = CronClock::save((string) wp_unslash($_POST[CronClock::FIELD]));
+
+            if ($abgelehnt !== '') {
+                set_transient(self::TEST . get_current_user_id(), $abgelehnt, 60);
+            }
         }
 
         wp_safe_redirect(add_query_arg(
