@@ -223,12 +223,6 @@ final class NodesScreen
     /** Der Filter der Satztabelle — Kante ⇒ Zeichen, als ein Parameter ([D-768](../../../docs/NewConcept/90-decision-log.md)). */
     private const RECORD_FILTER = 'taxmod_record_filter';
 
-    /**
-     * Where a module offers an action on one record (D-998): `fn (array $actions, int $nodeId, int $recordId): array`,
-     * each action `['label' => string, 'url' => string, 'title' => ?string, 'new_tab' => ?bool]`. The modeller draws them.
-     */
-    public const RECORD_ACTIONS_FILTER = 'taxmod_record_actions';
-
     /** Der Satz, den die Vorschau zeigt und bearbeitet — gewählt in der Tabelle darunter ([D-785](../../../docs/NewConcept/90-decision-log.md)). */
     private const PREVIEW_RECORD = 'taxmod_preview_record';
 
@@ -3846,21 +3840,13 @@ final class NodesScreen
             . implode(' · ', $links) . '</p>';
     }
 
-    /** The actions modules offer on this record, as link buttons beside the modeller's own (D-998). */
+    /**
+     * D-1631: the record's way to its module page — the only module button at a record. ⚠️ *His word 01.12.: «das ist prozess und
+     * hat doch nix zu suchen» — process buttons stand on the module's page, never here (D-998's filter is gone).*
+     */
     private function moduleActions(int $nodeId, int $recordId): string
     {
         $html = $this->recordHomeButton($recordId, $nodeId);
-
-        foreach ((array) apply_filters(self::RECORD_ACTIONS_FILTER, [], $nodeId, $recordId) as $action) {
-            if (! is_array($action) || ! is_string($action['label'] ?? null) || ! is_string($action['url'] ?? null) || $action['url'] === '') {
-                continue;
-            }
-
-            $html .= ' <a class="button" href="' . esc_url($action['url']) . '"'
-                . (is_string($action['title'] ?? null) ? ' title="' . esc_attr($action['title']) . '"' : '')
-                . (($action['new_tab'] ?? false) === true ? ' target="_blank" rel="noopener"' : '')
-                . '>' . esc_html($action['label']) . '</a>';
-        }
 
         return $html === '' ? '' : '<span class="taxmod-record-module-actions">' . $html . '</span>';
     }

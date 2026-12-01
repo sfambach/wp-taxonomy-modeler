@@ -1,13 +1,13 @@
 <?php declare(strict_types=1);
 
 /**
- * A module offers an action on one record, and the record's page draws it.
+ * No process button at a record in the model: the modeller no longer asks modules for record actions.
  *
  *     php scripts/dev/record-actions-check.php [path/to/wordpress]
  *
- * ⚠️ **[D-998](../../docs/NewConcept/90-decision-log.md), his word:** *«dein 2. vorschalg hört sich gut an»* — a button
- * «Bei JLC nachbestellen» at the revision, built by the JLC module. *A sandbox `__ra`: (1) an action given through the filter
- * stands on the record's page, escaped; (2) one without an address is left out; (3) a new tab only when asked for.*
+ * ⚠️ **[D-1631](../../docs/NewConcept/90-decision-log.md), his word 01.12.:** *«das ist prozess und hat doch nix zu suchen»* —
+ * the buttons D-998 hung at the revision stand on Fertigung's revision page. *A sandbox `__ra`: (1) a module that still hooks the
+ * old filter is never asked; (2) nothing it offers stands on the record's page; (3) the source asks no such filter.*
  */
 
 $wordpress = $argv[1] ?? (getenv('WP_ROOT') ?: 'C:/Devel/Wordpress');
@@ -21,7 +21,6 @@ require __DIR__ . '/lib/no-write.php';
 require __DIR__ . '/../../vendor/autoload.php';
 
 use Taxmod\Core\Model\Type\TextType;
-use Taxmod\WordPress\Admin\NodesScreen;
 use Taxmod\WordPress\Persistence\WpdbNodeRepository;
 use Taxmod\WordPress\Plugin;
 
@@ -63,7 +62,7 @@ $knoten = (int) $geruest['refs']['rev'];
 $satz   = (int) $geruest['refs']['r1'];
 $gefragt = [];
 
-add_filter(NodesScreen::RECORD_ACTIONS_FILTER, static function (array $actions, int $nodeId, int $recordId) use (&$gefragt): array {
+add_filter('taxmod_record_actions', static function (array $actions, int $nodeId, int $recordId) use (&$gefragt): array {
     $gefragt = [$nodeId, $recordId];
     $actions[] = ['label' => 'Bei JLC <nachbestellen>', 'url' => 'https://example.org/reorder?r=' . $recordId, 'title' => 'Werte zeigen', 'new_tab' => true];
     $actions[] = ['label' => '__ra ohne Adresse', 'url' => ''];
@@ -81,9 +80,15 @@ $plugin = $rc->newInstanceWithoutConstructor();
 $rc->getProperty('file')->setValue($plugin, __FILE__);
 $seite = $plugin->screen()->render();
 
-$pruefe($gefragt === [$knoten, $satz], 'the filter is asked with the node and the record shown');
-$pruefe(str_contains($seite, 'href="https://example.org/reorder?r=' . $satz . '" title="Werte zeigen" target="_blank" rel="noopener">Bei JLC &lt;nachbestellen&gt;</a>'), 'the action stands on the page, escaped, in a new tab');
-$pruefe(! str_contains($seite, '__ra ohne Adresse'), 'an action without an address is left out');
-$pruefe((bool) preg_match('~href="https://example.org/same">__ra gleicher Tab</a>~', $seite), 'without new_tab it opens in the same tab');
+$pruefe($gefragt === [], 'the old filter is never asked');
+$pruefe(! str_contains($seite, 'example.org/reorder') && ! str_contains($seite, '__ra gleicher Tab'), 'no module button stands at the record');
+
+$quelle = '';
+
+foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(__DIR__ . '/../../src', FilesystemIterator::SKIP_DOTS)) as $datei) {
+    $quelle .= (string) file_get_contents((string) $datei);
+}
+
+$pruefe(! str_contains($quelle, 'taxmod_record_actions'), 'the source asks no filter for record actions');
 
 exit($fehler === 0 ? 0 : 1);
