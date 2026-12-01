@@ -120,13 +120,14 @@ final class TimeEntries
     }
 
     /**
-     * A settlement (a module's Abschluss) takes the open entries: each is marked with `$by`, the settlement's act or number — inside
-     * the caller's act when it runs in one, so one undo takes both back. Nothing is set to 0 and nothing is deleted.
+     * A settlement (a module's Abschluss) takes the open entries: each is marked with `$by`, by default the act the settlement runs
+     * in, so one undo takes both back. Nothing is set to 0 and nothing is deleted.
      *
      * @return list<int> the entries taken
      */
-    public function settle(int $record, int $by): array
+    public function settle(int $record, ?int $by = null): array
     {
+        $by ??= ModelDoor::actNow() ?? throw ModelDoorRefused::because('A settlement marks with its act; write the settlement first, inside ModelDoor::inAct.');
         $open   = $this->logsOf([$record])[$record]->unsettled();
         $fields = $this->fields();
 

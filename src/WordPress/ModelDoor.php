@@ -1346,6 +1346,12 @@ final class ModelDoor
         return ['result' => $result, 'act' => $act];
     }
 
+    /** D-1629: the number of the act running now inside {@see inAct()}, once something in it was written; null outside or before. */
+    public static function actNow(): ?int
+    {
+        return self::$changelog === null ? null : (self::$changelog)()->currentAct();
+    }
+
     /**
      * Take back a change this module wrote, by the number its answer named as `act` (D-1410). Refused, naming the other change, when
      * the same records were written since; only a change that wrote records alone.

@@ -102,6 +102,15 @@ check('the undo of the settlement opens them again', $times->logsOf([$r])[$r]->t
 $door->undo((int) $stop);
 check('the undo of ⏸ lets it run again', $times->logsOf([$r])[$r]->runningOf($me) !== null);
 
+$node   = (int) $built['refs']['a'];
+$marked = ModelDoor::inAct(static function () use ($door, $times, $node, $q): array {
+    $door->write([['op' => 'create_record', 'node' => $node]]);
+
+    return $times->settle($q);
+});
+check('a settlement inside an act marks with that act', $marked['act'] !== null && $marked['result'] !== [] && $times->logsOf([$q])[$q]->totals('2026-12-01 12:00:00', true)[''] === 0.0, json_encode($marked));
+$door->undo((int) $marked['act']);
+
 echo "\n== 6. The block «Zeiten» and its event ==\n";
 $kinds = static fn (mixed $given, mixed $record): mixed => in_array((int) $record, [$r, $q], true) ? ['bau' => 'Bauzeit', 'test' => 'Testzeit'] : $given;
 add_filter(TimeLogRest::KINDS_FILTER, $kinds, 10, 2);
