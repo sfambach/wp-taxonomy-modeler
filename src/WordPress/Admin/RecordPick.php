@@ -3,6 +3,7 @@
 namespace Taxmod\WordPress\Admin;
 
 use Taxmod\Core\Renderer\SummaryRenderer;
+use Taxmod\WordPress\Draw\IconMarkup;
 
 /**
  * The modeller's record choice for a module that draws its own form: greyed field, tree icon, dialog with the tree on the left,
@@ -45,8 +46,10 @@ final class RecordPick
      *
      * @param array<string, string> $words search, tree, clear — a module's own words; missing ones are the modeller's
      * @param string                $opens the id of a dialog switch the chosen word opens; '' for a plain word
+     * @param list<string>          $chips D-1590 (3): criteria the search and the tree open with, each removable
+     * @param array<string, string> $browse D-1619: this use's options for the one tree dialog (search, branch, ok, choose, title)
      */
-    public static function remote(string $name, ?int $chosen, string $word, array $words = [], bool $wrap = false, string $opens = '', string $formId = ''): string
+    public static function remote(string $name, ?int $chosen, string $word, array $words = [], bool $wrap = false, string $opens = '', string $formId = '', array $chips = [], array $browse = []): string
     {
         $words += [
             'search' => __('Search', 'taxmod'),
@@ -54,7 +57,27 @@ final class RecordPick
             'clear'  => __('Remove this choice', 'taxmod'),
         ];
 
-        return (new \Taxmod\WordPress\Draw\EdgeDrawer())->draw(\Taxmod\Core\Description\RecordPicker::bySearch($name, $formId, $chosen, $word, null, $words, $wrap, $opens));
+        return (new \Taxmod\WordPress\Draw\EdgeDrawer())->draw(\Taxmod\Core\Description\RecordPicker::bySearch($name, $formId, $chosen, $word, null, $words, $wrap, $opens, 0, $chips, $browse));
+    }
+
+    /**
+     * D-1619: a button with words that opens the one tree dialog straight away — for a use that chooses only there, such as
+     * «Aus Bestand wählen». What is chosen reaches the use as the events `taxmod-record-stock` and `taxmod-browse-ok` on its root.
+     *
+     * @param list<string>          $chips  the criteria the dialog opens with, each removable
+     * @param array<string, string> $browse search, branch, ok, choose, title — as {@see self::remote()}; term: the search word it opens with
+     */
+    public static function browseButton(string $label, array $chips = [], array $browse = [], string $tooltip = ''): string
+    {
+        $data = '';
+
+        foreach (array_intersect_key($browse, array_flip(['search', 'branch', 'ok', 'choose', 'title', 'term'])) as $key => $value) {
+            $data .= ' data-' . ($key === 'search' || $key === 'branch' ? 'record-' . $key : 'browse-' . $key) . '="' . esc_attr($value) . '"';
+        }
+
+        return '<span class="taxmod-record-pick taxmod-record-browse-only"' . ($chips === [] ? '' : ' data-chips="' . esc_attr((string) wp_json_encode(array_values($chips), JSON_UNESCAPED_UNICODE)) . '"') . $data . '>'
+            . '<button type="button" class="button taxmod-record-browse"' . ($tooltip === '' ? '' : ' title="' . esc_attr($tooltip) . '"') . '>'
+            . IconMarkup::dashicon('networking') . ' ' . esc_html($label) . '</button></span>' . self::words();
     }
 
     /**

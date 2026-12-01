@@ -78,7 +78,8 @@ $worte   = (new \Taxmod\WordPress\ModelDoor())->fieldWords([$einSatz], [(int) $f
 $pruefe(is_array($worte) && (new \Taxmod\WordPress\ModelDoor())->fieldWords([], [1]) === [] && has_filter(\Taxmod\WordPress\Plugin::FIELD_WORDS_FILTER), 'D-1291: ModelDoor::fieldWords asks the one renderer, nothing for nothing');
 // D-1285: the tree dialog's search asks the same record search as the quick field, and keeps a clicked group's records.
 $js = (string) file_get_contents(dirname(__DIR__, 2) . '/assets/admin.js');
-$pruefe(preg_match("/function saetzeSuchen\\(.{0,400}data-record-search/s", $js) === 1 && str_contains($js, "saetzeSuchen( dialog, this )") && str_contains($js, "getAttribute( 'data-search-hits' ) === '1'"), 'D-1285: the tree dialog searches records through data-record-search and clears only its own hits');
+// *D-1619: ein Wähler darf seine eigene Suchadresse mitbringen — `saetzeSuchen` fragt sie über `sucheVon`, und das fällt auf das `data-record-search` des Schnellfelds zurück.*
+$pruefe(preg_match("/function saetzeSuchen\\(.{0,200}sucheVon\\(/s", $js) === 1 && preg_match("/function sucheVon\\(.{0,300}data-record-search.{0,120}data-record-search/s", $js) === 1 && str_contains($js, "saetzeSuchen( dialog, this )") && str_contains($js, "getAttribute( 'data-search-hits' ) === '1'"), 'D-1285: the tree dialog searches records through data-record-search and clears only its own hits');
 
 // D-1295: the labels module reads a record's words for its fields through the door, as the print button does.
 $vorher = get_current_user_id();

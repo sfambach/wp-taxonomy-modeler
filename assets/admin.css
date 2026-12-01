@@ -2918,10 +2918,92 @@ fieldset.taxmod-read-only {
     font-weight: 600;
 }
 
+/* D-1619, Stefan 01.12. «sollte das so aussehen wie das andere»: das runde Suchfeld der Materialsuche, die Chips darüber. */
+.taxmod-browse-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin: .6em 1em 0;
+}
+
+.taxmod-browse-chips[hidden],
+.taxmod-browse-foot[hidden] {
+    display: none;
+}
+
+.taxmod-browse-chips .taxmod-record-chip {
+    min-height: 26px;
+    line-height: 24px;
+    padding: 0 8px;
+    border-radius: 13px;
+}
+
+.taxmod-browse-field {
+    position: relative;
+    display: block;
+    margin: .6em 1em;
+}
+
+.taxmod-browse-field .dashicons {
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #8c8f94;
+    pointer-events: none;
+}
+
 .taxmod-browse-filter {
-    margin: .5em 1em;
-    width: calc(100% - 2em);
+    width: 100%;
+    min-height: 40px;
+    padding: 6px 12px 6px 38px;
+    font-size: 15px;
+    border-radius: 20px;
     box-sizing: border-box;
+}
+
+.taxmod-browse-quantity {
+    float: right;
+    margin-left: 8px;
+    color: #007017;
+    white-space: nowrap;
+}
+
+.taxmod-browse-stocks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 0 10px 6px 1.6em;
+    color: #646970;
+}
+
+.taxmod-browse-stock {
+    padding: 1px 8px;
+    border: 1px solid #c3c4c7;
+    border-radius: 12px;
+    background: #fff;
+    color: #2271b1;
+    cursor: pointer;
+}
+
+.taxmod-browse-stock.is-taken {
+    background: #2271b1;
+    border-color: #2271b1;
+    color: #fff;
+}
+
+.taxmod-browse-foot {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 1em;
+    padding: .6em 1em;
+    border-top: 1px solid #dcdcde;
+}
+
+.taxmod-browse-taken {
+    flex: 1;
+    font-weight: 600;
 }
 
 .taxmod-browse-close {
