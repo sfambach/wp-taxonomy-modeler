@@ -47,6 +47,9 @@ final class CalculationWriter
     /** Wie viele Verweis-Stufen ein Lauf weiterrechnet (Kauf → Posten → …), [D-1627](../../../docs/NewConcept/90-decision-log.md). */
     private const VERWEIS_STUFEN = 3;
 
+    /** @var array<int, int> Satz → Knoten, wie dieser Lauf sie gelesen hat. */
+    private array $gelesenerKnoten = [];
+
     public function __construct(
         private readonly RecordRepository $records,
         private readonly RelationRepository $relations,
@@ -138,9 +141,48 @@ final class CalculationWriter
             return $geaendert;
         }
 
-        $verweiser = array_values(array_filter($this->verweiserMitVia($betroffen), static fn (int $id): bool => ! isset($gesehen[$id])));
+        $verweiser = array_values(array_filter($this->verweiserMitVia($this->amZielEinesVia($betroffen)), static fn (int $id): bool => ! isset($gesehen[$id])));
 
         return $verweiser === [] ? $geaendert : $geaendert + $this->refreshStufe($verweiser, $stufe + 1, $gesehen);
+    }
+
+    /**
+     * Nur die Sätze, die am Ziel einer Kante liegen, über die ein Rechenschritt liest — die anderen kann kein Verweiser lesen, und für
+     * sie wird nicht nach Verweisern gefragt (`CD-7`: ein gewöhnliches Speichern bleibt bei seinen Abfragen).
+     *
+     * @param  list<int> $recordIds
+     * @return list<int>
+     */
+    private function amZielEinesVia(array $recordIds): array
+    {
+        $ziele = [];
+
+        foreach ($this->resolver->calculationViaRelations() as $kante) {
+            $ziele[$kante->toNodeId] = true;
+        }
+
+        if ($ziele === [] || $recordIds === []) {
+            return [];
+        }
+
+        // *Der Knoten je Satz steht schon aus dem Rechnen fest — nicht noch einmal lesen.*
+        $fehlt = array_values(array_diff($recordIds, array_keys($this->gelesenerKnoten)));
+
+        foreach ($fehlt === [] ? [] : $this->records->byIds($fehlt) as $satz) {
+            $this->gelesenerKnoten[$satz->id] = $satz->nodeId;
+        }
+
+        $aus = [];
+
+        foreach ($recordIds as $id) {
+            $knoten = isset($this->gelesenerKnoten[$id]) ? $this->nodes->find($this->gelesenerKnoten[$id]) : null;
+
+            if ($knoten !== null && array_intersect_key($ziele, array_flip([$knoten->id, ...$knoten->ancestorIds()])) !== []) {
+                $aus[] = $id;
+            }
+        }
+
+        return $aus;
     }
 
     /**
@@ -154,6 +196,10 @@ final class CalculationWriter
      */
     private function verweiserMitVia(array $recordIds): array
     {
+        if ($recordIds === []) {
+            return [];
+        }
+
         $kantenJeSatz = [];
 
         foreach ($this->records->referrersOfMany($recordIds) as $zeilen) {
@@ -206,6 +252,8 @@ final class CalculationWriter
         foreach ($this->records->byIds($betroffen) as $satz) {
             $knotenJeSatz[$satz->id] = $satz->nodeId;
         }
+
+        $this->gelesenerKnoten = $knotenJeSatz + $this->gelesenerKnoten;
 
         // *Je Knoten einmal fragen, welche Felder gerechnet werden (`CD-7`).*
         $formelnJeKnoten = [];
