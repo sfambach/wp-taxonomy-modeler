@@ -955,6 +955,23 @@ final class SettingsResolver
      */
     public function calculationViaRelations(): array
     {
+        return $this->calculationStepRelations('via');
+    }
+
+    /**
+     * D-1629: the edges a backward step sums over (`from`) — the records pointing through them are summed at the record they point at.
+     * A save of such a record then reckons its target again.
+     *
+     * @return list<\Taxmod\Core\Model\Relation>
+     */
+    public function calculationFromRelations(): array
+    {
+        return $this->calculationStepRelations('from');
+    }
+
+    /** @return list<\Taxmod\Core\Model\Relation> the edges named by this attribute of any chosen calculation step */
+    private function calculationStepRelations(string $attribut): array
+    {
         if ($this->addons === null || $this->relations === null) {
             return [];
         }
@@ -974,7 +991,7 @@ final class SettingsResolver
             }
 
             foreach ($this->objectRows[$objekt->id] ?? [] as $innen) {
-                $kante = $innen->attribut === 'via' && $innen->value->reference !== null ? $this->gemerkteKante($innen->value->reference) : null;
+                $kante = $innen->attribut === $attribut && $innen->value->reference !== null ? $this->gemerkteKante($innen->value->reference) : null;
 
                 if ($kante !== null) {
                     $aus[$kante->id] = $kante;
