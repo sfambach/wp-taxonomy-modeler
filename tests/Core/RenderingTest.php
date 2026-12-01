@@ -4188,6 +4188,40 @@ final class RenderingTest extends TestCase
         self::assertSame('75', $this->wertIn($order, $bauzeit->id)?->decimal);
     }
 
+    /**
+     * D-1627 / D-1621: since the field catalogue every amount field has its own element below the unit value — a step from the
+     * purchase's «Einstandspreis» (its element) into the lot's «Wert je Stück» (another element) is still one kind of amount.
+     */
+    #[Test]
+    public function an_amount_goes_into_a_sibling_element_of_the_same_unit_value(): void
+    {
+        $betrag   = $this->thing('Einheitenwert');
+        $wert     = $this->editor->addField($betrag->id, $this->type('Decimal')->id, 'wert');
+        $einheit  = $this->editor->addField($betrag->id, $this->type('Text')->id, 'einheit');
+        $ePreis   = $this->editor->createNode('Einstandspreis', $betrag->id);
+        $eWert    = $this->editor->createNode('Wert je Stück', $betrag->id);
+        $kauf     = $this->thing('Kauf');
+        $preis    = $this->editor->addField($kauf->id, $ePreis->id, 'Einstandspreis', RelationKind::Composition);
+        $posten   = $this->thing('Posten');
+        $ausKauf  = $this->editor->addField($posten->id, $kauf->id, 'Kauf', RelationKind::Aggregation);
+        $stueck   = $this->editor->addField($posten->id, $eWert->id, 'Wert je Stück', RelationKind::Composition);
+        [$rechner, $daten, $einsteller] = $this->rechenwerk();
+
+        $einsteller->putAddons($this->nodes->byId($eWert->id), [
+            ['name' => 'calculate', 'fields' => ['operation' => 'plus', 'field' => (string) $preis->id, 'via' => (string) $ausKauf->id]],
+        ], $stueck);
+
+        $einkauf = $daten->create($kauf->id)->id;
+        $teil    = (int) $this->wertIn($einkauf, $preis->id)?->reference;
+        $daten->put($teil, $wert->id, TypedValue::ofDecimal('1.5'));
+        $daten->put($teil, $einheit->id, TypedValue::ofText('EUR'));
+        $satz = $daten->create($posten->id)->id;
+        $daten->put($satz, $ausKauf->id, TypedValue::ofRecordReference($einkauf));
+        $rechner->refresh([$satz]);
+
+        self::assertSame('1.5', $this->wertIn((int) $this->wertIn($satz, $stueck->id)?->reference, $wert->id)?->decimal, 'a sibling element holds the same amount');
+    }
+
     #[Test]
     public function the_arithmetic_is_in_ten_thousandths_and_refuses_what_it_cannot_say(): void
     {

@@ -738,7 +738,7 @@ final class CalculationWriter
         $teilId = $steht !== null && $steht->referenceSpace === \Taxmod\Core\Model\ReferenceSpace::Record ? $steht->reference : null;
 
         // ⚠️ *Ein Betrag nur in einen Teil derselben Art wie die Beträge, aus denen er kommt — sonst wäre er nicht rechenbar.*
-        if ($ergebnis !== null && $ergebnis['shape'] !== null && ($teilKnoten[$ergebnis['shape']] ?? null) !== $kante->toNodeId) {
+        if ($ergebnis !== null && $ergebnis['shape'] !== null && ! $this->gleicheArt($teilKnoten[$ergebnis['shape']] ?? null, $kante->toNodeId, $teile[$ergebnis['shape']] ?? [])) {
             $ergebnis = null;
         }
 
@@ -795,6 +795,46 @@ final class CalculationWriter
         }
 
         return $this->betragSchreiben($satzId, $kante, $text, $teile[$ergebnis['shape']] ?? [], $teilId === null ? [] : ($teile[$teilId] ?? $this->records->valuesOf($teilId)), $teilId);
+    }
+
+    /** @var array<int, array<int, true>> Zielknoten → die Felder, die er trägt (geerbte eingeschlossen), einmal je Lauf. */
+    private array $felderAm = [];
+
+    /**
+     * Ob ein Teil dieses Knotens dieselbe Art Betrag ist wie das Ziel: derselbe Knoten, oder das Ziel trägt jedes Feld des Musters.
+     *
+     * ⚠️ *Seit dem Feldkatalog ([D-1621](../../../docs/NewConcept/90-decision-log.md)) hat jedes Betragsfeld sein eigenes Element unter
+     * dem Einheitenwert. «Einstandspreis» (sein Element) in «Wert je Stück» (ein anderes) ist darum nicht mehr «derselbe Knoten»,
+     * aber dieselbe Art: beide erben Wert, Präfix, Einheit und Kurs vom Einheitenwert ([D-1627](../../../docs/NewConcept/90-decision-log.md)).*
+     *
+     * @param list<RelationRecord> $muster
+     */
+    private function gleicheArt(?int $teilKnoten, int $ziel, array $muster): bool
+    {
+        if ($teilKnoten === null) {
+            return false;
+        }
+
+        if ($teilKnoten === $ziel) {
+            return true;
+        }
+
+        if (! isset($this->felderAm[$ziel])) {
+            $knoten = $this->nodes->find($ziel);
+            $this->felderAm[$ziel] = [];
+
+            foreach ($knoten === null ? [] : $this->relations->fieldRelationsOf($this->framework->inheritanceOwnersOf($knoten)) as $feld) {
+                $this->felderAm[$ziel][$feld->id] = true;
+            }
+        }
+
+        foreach ($muster as $zeile) {
+            if ($zeile->locale === '' && ! isset($this->felderAm[$ziel][$zeile->relationId])) {
+                return false;
+            }
+        }
+
+        return $muster !== [];
     }
 
     /**
