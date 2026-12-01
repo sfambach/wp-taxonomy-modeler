@@ -47,7 +47,8 @@ $_GET['_taxmod_scan_nonce'] = $m[1] ?? '';
 // D-1632: the modeller knows no kind of label code; here the check registers one as a module would.
 $_GET['code'] = 'M-1';
 remove_all_filters(\Taxmod\WordPress\Printing\LabelKinds::FILTER);
-$pruefe(str_contains((new SettingsScreen())->render(), 'No module has registered a kind'), 'without a module that registers kinds, a letter code is no code');
+$ohneArt = (new SettingsScreen())->render();
+$pruefe(str_contains($ohneArt, 'notice-error') && ! str_contains($ohneArt, 'taxmod-scan-result'), 'without a module that registers kinds, a letter code is no code');
 $arten = static fn (array $kinds): array => $kinds + ['M' => '__sc Material'];
 add_filter(\Taxmod\WordPress\Printing\LabelKinds::FILTER, $arten);
 

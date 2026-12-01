@@ -84,6 +84,8 @@ $wordpress = $argv[1] ?? (getenv('WP_ROOT') ?: '');
 if ($wordpress !== '' && is_file($wordpress . '/wp-load.php')) {
     echo "The stock module registers its kinds\n";
     require $wordpress . '/wp-load.php';
+    // No check writes into the owner's model — the bracket rolls everything back at the end.
+    require __DIR__ . '/lib/no-write.php';
     $kinds = \Taxmod\WordPress\Printing\LabelKinds::all();
     check('O, K, M, E, P registered', array_diff(['O', 'K', 'M', 'E', 'P'], array_keys($kinds)) === [], implode(', ', array_keys($kinds)));
 } else {
