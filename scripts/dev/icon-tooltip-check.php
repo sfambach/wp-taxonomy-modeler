@@ -29,6 +29,9 @@ $drawn = [
     'Dialog-Öffner mit Symbol und Beschreibung' => ListPage::dialogAction('t1', 'Abbrechen', 'Abbrechen', '', 'do', 'cancel', 'Abbrechen', '', 'trash', tooltip: 'Auftrag abbrechen; nichts wird gelöscht.'),
     'Dialog-Öffner mit Symbol'                 => ListPage::dialogAction('t2', 'Abbrechen', 'Abbrechen', '', 'do', 'cancel', 'Abbrechen', '', 'trash'),
     'Ansicht im Dialog mit Symbol'             => ListPage::viewDialog('t3', 'Ansehen', 'Ansehen', 'https://example.org/', 'visibility'),
+    'Symbolknopf'                              => ListPage::iconButton('arrow-left-alt', 'Zurück nach «In Bereitstellung».', name: 'do', value: 'back'),
+    'Symbolknopf als Link'                     => ListPage::iconButton('arrow-left-alt', 'Zurück', 'https://example.org/'),
+    'Zurück-Link'                              => ListPage::back('https://example.org/'),
     'Baum mit Klapppfeilen'                    => (new EdgeDrawer())->draw(new TreeView([new TreeLine(0, new Words('Lager'), '#'), new TreeLine(1, new Words('Bauteile'), '?x=1', true)])),
 ];
 $bad = 0;

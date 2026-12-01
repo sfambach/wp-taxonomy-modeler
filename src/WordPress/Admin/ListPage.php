@@ -1570,12 +1570,12 @@ final class ListPage
     public static function back(string $url, string $label = ''): string
     {
         return \Taxmod\WordPress\Draw\IconMarkup::lifted('<a class="button taxmod-icon-button taxmod-back" href="' . esc_url($url) . '" title="' . esc_attr($label === '' ? __('Back', 'taxmod') : $label) . '">'
-            . self::icon('arrow-left-alt', $label === '' ? __('Back', 'taxmod') : $label) . '</a>');
+            . self::untitledIcon('arrow-left-alt', $label === '' ? __('Back', 'taxmod') : $label) . '</a>');
     }
 
     public static function iconLink(string $icon, string $label, string $url): string
     {
-        return \Taxmod\WordPress\Draw\IconMarkup::lifted('<a class="button taxmod-square" href="' . esc_url($url) . '" title="' . esc_attr($label) . '">' . self::icon($icon, $label) . '</a>');
+        return \Taxmod\WordPress\Draw\IconMarkup::lifted('<a class="button taxmod-square" href="' . esc_url($url) . '" title="' . esc_attr($label) . '">' . self::untitledIcon($icon, $label) . '</a>');
     }
 
     /**
@@ -1615,7 +1615,7 @@ final class ListPage
                 . ($name === '' ? '' : ' name="' . esc_attr($name) . '" value="' . esc_attr($value) . '"')
                 . ($form === '' ? '' : ' form="' . esc_attr($form) . '"')
                 // A row's own button that sends the shared form to another address, e.g. naming its row (Fertigung 0.0.93).
-                . ($formAction === '' ? '' : ' formaction="' . esc_url($formAction) . '"') . '>' . self::icon($icon, $label) . '</button>');
+                . ($formAction === '' ? '' : ' formaction="' . esc_url($formAction) . '"') . '>' . self::untitledIcon($icon, $label) . '</button>');
     }
 
     /** @param array<string, string> $attributes */
