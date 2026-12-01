@@ -3107,7 +3107,7 @@
 		var satz = ziel.closest( '.taxmod-browse-record' );
 
 		// *Wo nur ein Bestand gewählt werden kann, wählt der Klick auf das Material nichts — die Orte darunter wählen.*
-		if ( satz && baumFuer && baumFuer.getAttribute( 'data-choose' ) === 'stock' ) {
+		if ( satz && baumFuer && baumFuer.getAttribute( 'data-browse-choose' ) === 'stock' ) {
 			return;
 		}
 
