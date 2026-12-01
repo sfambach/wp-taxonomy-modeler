@@ -52,6 +52,14 @@ echo "== 1. The shipped node ==\n";
 check('«Zeiteintrag» is laid with its seven fields', TimeEntries::exists(), json_encode(TimeEntryScaffold::fieldIds()));
 check('a second run lays nothing', $plugin->timeEntryScaffold()->import() === []);
 
+// Prüftor 01.12.: after a release the node must stand without anybody opening wp-admin — the first REST call brings the site up to date.
+delete_option(Plugin::UP_TO_DATE_OPTION);
+delete_option(TimeEntryScaffold::OPTION);
+do_action('rest_api_init');
+check('a REST request after a release runs the upgrade, the time entry scaffold included',
+    get_option(Plugin::UP_TO_DATE_OPTION) === Plugin::VERSION && (int) get_option(TimeEntryScaffold::OPTION) >= TimeEntryScaffold::VERSION && TimeEntries::exists(),
+    json_encode([get_option(Plugin::UP_TO_DATE_OPTION), get_option(TimeEntryScaffold::OPTION)]));
+
 $built = wp_get_ability('taxmod/apply')->execute(['changes' => [
     ['op' => 'create_node', 'ref' => 'a', 'name' => '__tl Auftrag', 'parent' => $model->id],
     ['op' => 'create_record', 'ref' => 'r', 'node' => '@a'],

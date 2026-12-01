@@ -1910,6 +1910,20 @@ final class DataEntry
         $besitzt  = $this->besitzendeKanten(array_values(array_unique(array_map(static fn (RelationRecord $z): int => $z->relationId, $verweise))));
         $halter   = array_values(array_filter($verweise, static fn (RelationRecord $z): bool => $besitzt[$z->relationId] ?? false));
 
+        // D-1629: what the record points at may sum it (a backward calculation step) — read before it goes, reckoned again in the same
+        // act, so the sum falls at once and an undo brings both back.
+        $verwiesen = [];
+
+        foreach ($this->records->valuesOfMany([$satz->id, ...$teile]) as $zeilen) {
+            foreach ($zeilen as $zeile) {
+                if ($zeile->value->referenceSpace === \Taxmod\Core\Model\ReferenceSpace::Record && $zeile->value->reference !== null) {
+                    $verwiesen[$zeile->value->reference] = true;
+                }
+            }
+        }
+
+        $verwiesen = array_values(array_diff(array_keys($verwiesen), [$satz->id, ...$teile]));
+
         $this->changelog?->beginAct();
 
         try {
@@ -1922,6 +1936,8 @@ final class DataEntry
             foreach ($teile as $teil) {
                 $this->satzEntfernen($teil);
             }
+
+            $this->rewriteDerivedOf($verwiesen);
         } finally {
             $this->changelog?->endAct();
         }

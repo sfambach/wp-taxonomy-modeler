@@ -3,7 +3,7 @@
  * Rechenfelder über Verweis gegen die echte Datenbank ([D-1627](../../docs/NewConcept/90-decision-log.md)): ändert sich der Kauf,
  * wird der Posten, der über «Kauf» liest, im selben Lauf nachgerechnet; ohne Kauf gilt «otherwise»; das Undo des Akts stellt
  * beide wieder her. Rückwärts ([D-1629](../../docs/NewConcept/90-decision-log.md)): die Summe der Einträge, die über «Objekt» auf den
- * Auftrag zeigen, je Art oder alle; ein geänderter Eintrag rechnet sein Ziel nach, das Undo stellt es wieder her.
+ * Auftrag zeigen, je Art oder alle; ein geänderter, neuer oder entfernter Eintrag rechnet sein Ziel sofort nach, das Undo stellt es wieder her.
  *
  *     php scripts/dev/calculation-via-check.php [path/to/wordpress]
  *
@@ -183,6 +183,24 @@ check('die Bauzeit bleibt (Art test)', $wertIn($order, $bau->id)?->decimal === '
 
 $door->undo($akt);
 check('Undo des Akts: die Gesamtzeit hat wieder 105', $wertIn($order, $gesamt->id)?->decimal === '105', (string) $wertIn($order, $gesamt->id)?->decimal);
+
+echo "Rückwärts: Eintrag dazu, weg, Undo (D-1629, D-1611)\n";
+
+$antwort = $door->write([['op' => 'create_record', 'node' => (string) $eintrag->id, 'values' => [(string) $objekt->id => (string) $order, (string) $art->id => 'build', (string) $dauer->id => '20']]]);
+$neu     = (int) ($antwort['applied'][0]['id'] ?? 0);
+$akt     = (int) ($antwort['act'] ?? 0);
+check('ein neuer Eintrag, mit Akt', $neu > 0 && $akt > 0, wp_json_encode($antwort));
+check('die Summe steigt sofort', $wertIn($order, $gesamt->id)?->decimal === '125' && $wertIn($order, $bau->id)?->decimal === '95', $wertIn($order, $gesamt->id)?->decimal . ' / ' . $wertIn($order, $bau->id)?->decimal);
+$door->undo($akt);
+check('Undo des Anlegens: die Summe fällt sofort zurück', $wertIn($order, $gesamt->id)?->decimal === '105' && $wertIn($order, $bau->id)?->decimal === '75', $wertIn($order, $gesamt->id)?->decimal . ' / ' . $wertIn($order, $bau->id)?->decimal);
+
+$antwort = $door->write([['op' => 'remove_record', 'record' => (string) $eintraege[0]]]);
+$akt     = (int) ($antwort['act'] ?? 0);
+check('ein Eintrag entfernt, mit Akt', $akt > 0, wp_json_encode($antwort));
+check('die Summe fällt sofort', $wertIn($order, $gesamt->id)?->decimal === '45' && $wertIn($order, $bau->id)?->decimal === '15', $wertIn($order, $gesamt->id)?->decimal . ' / ' . $wertIn($order, $bau->id)?->decimal);
+$door->undo($akt);
+check('Undo des Entfernens: die Summe steht wieder', $wertIn($order, $gesamt->id)?->decimal === '105' && $wertIn($order, $bau->id)?->decimal === '75', $wertIn($order, $gesamt->id)?->decimal . ' / ' . $wertIn($order, $bau->id)?->decimal);
+
 
 $screen->setAddons($dezimal, [], $bau->id);
 $screen->setAddons($dezimal, [], $gesamt->id);

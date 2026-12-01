@@ -389,6 +389,9 @@ final class Plugin
         // again (`CD-6`). One option read per admin request, and the work happens only when
         // the stored version is behind.
         add_action('admin_init', $plugin->ensureUpToDate(...));
+        // D-1629: a REST call — the «Zeiten» event, an ability — may be the first request after a release; the shipped nodes it needs
+        // must stand then too, not only after somebody opened wp-admin. The same one option read.
+        add_action('rest_api_init', $plugin->ensureUpToDate(...), 1);
         // D-1585: the administrator holds every taxmod right; a filter and not stored capabilities, so a new right needs no migration.
         add_filter('user_has_cap', [Rights::class, 'grant']);
         // D-1585 step 2: one full-screen frame for every taxmod page, and the taxmod user who never leaves it.
