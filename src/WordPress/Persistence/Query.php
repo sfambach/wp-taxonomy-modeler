@@ -63,6 +63,53 @@ final class Query
         return self::$written;
     }
 
+    /** Wie tief gerade in {@see self::whileModelHolds()} gearbeitet wird. */
+    private static int $modelHolds = 0;
+
+    /**
+     * Run `$work` while the model itself — nodes, fields, labels, settings — is known not to change: a write then forgets only what
+     * was read from the table it writes, instead of everything.
+     *
+     * ⚠️ *D-1633 (for D-1627), measured 01.12. on 3 000 lots: recalculating a calculated field wrote one part per lot, and each write emptied the
+     * memory, so the next write read its node and fields again — some 30 000 of 52 000 statements. Within this scope a write to the
+     * records keeps what was read of the model. Outside it every write empties the memory as before ([D-814](../../../docs/NewConcept/90-decision-log.md)).*
+     *
+     * @template T
+     * @param  \Closure(): T $work
+     * @return T
+     */
+    public static function whileModelHolds(\Closure $work): mixed
+    {
+        self::$modelHolds++;
+
+        try {
+            // *Remembering, too: an act of the connector runs outside the screen's memory, and without it nothing is kept at all.*
+            return self::remembering($work);
+        } finally {
+            self::$modelHolds--;
+            self::forget();
+        }
+    }
+
+    /** After a writing statement: everything, or — while the model holds — only what was read from the written table. */
+    private static function forgetAfter(string $sql): void
+    {
+        $table = preg_match('/^\s*(?:INSERT\s+(?:IGNORE\s+)?INTO|REPLACE\s+INTO|UPDATE|DELETE\s+FROM)\s+`?(\w+)`?/i', $sql, $m) === 1 ? $m[1] : null;
+        $model = ['nodes', 'relations', 'label_texts', 'labels', 'settings_value', 'settings_object'];
+
+        if (self::$modelHolds === 0 || $table === null || in_array(substr($table, strlen(Schema::table(''))), $model, true)) {
+            self::forget();
+
+            return;
+        }
+
+        foreach (array_keys(self::$read) as $key) {
+            if (str_contains($key, $table)) {
+                unset(self::$read[$key]);
+            }
+        }
+    }
+
     /** Das Gedächtnis leeren — jede schreibende Anweisung tut es von selbst. */
     public static function forget(): void
     {
@@ -345,7 +392,7 @@ final class Query
 
         add_filter('query', static function (string $sql): string {
             if (preg_match('/^\s*(SELECT|WITH|SHOW|EXPLAIN|DESCRIBE)\b/i', $sql) !== 1) {
-                self::forget();
+                self::forgetAfter($sql);
                 self::$written++;
             }
 
