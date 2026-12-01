@@ -58,6 +58,7 @@ $steps = ListPage::steps([['a', 'Angelegt', 2], ['b', 'In Arbeit', 1], [['done',
 check('a process may end in two ways, stacked in one place (D-1346)', substr_count($steps, 'taxmod-steps-ends') === 1 && substr_count($steps, '<a class="taxmod-step') === 4, $steps);
 check('the open end is marked', str_contains($steps, 'is-active is-empty" href="?s=cancelled"'), $steps);
 check('stacked ends have their style', str_contains((string) file_get_contents(dirname(__DIR__, 2) . '/assets/admin.css'), '.taxmod-steps-ends'));
+check('stacked ends keep their height on a wrapped row (Live-Check 76)', (bool) preg_match('/\.taxmod-steps-ends \{[^}]*min-height: 62px/', (string) file_get_contents(dirname(__DIR__, 2) . '/assets/admin.css')));
 
 echo $bad === 0 ? "\nall green\n" : "\n$bad failed\n";
 exit($bad === 0 ? 0 : 1);
