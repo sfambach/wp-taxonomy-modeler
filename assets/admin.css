@@ -2578,8 +2578,21 @@ fieldset.taxmod-read-only {
      * page shares the three columns, so nothing jumps with the length of a label. */
     grid-template-columns: minmax(6em, 14em) minmax(0, 40em) minmax(0, 1fr);
     column-gap: .5em;
-    align-items: center;
+    /* Stefan 01.12.: «bei Formularfeldern sollte der Text oben sein und nicht in der Mitte» — a field of several lines (three
+     * printers, a description) left its word floating in the middle; the word now stands level with the field's first line. */
+    align-items: start;
     margin: .2em 0;
+}
+
+/* The word and its «?» take the height of one input line (WordPress draws it 40 px) and centre themselves in it, never more than
+ * the row: a single-line row looks as before, a taller one keeps its word beside the first line. Baseline alignment was tried
+ * and dropped — a textarea or a picture puts its baseline at the bottom. */
+.taxmod-form-row:not(.taxmod-record-block .taxmod-form-row) > .taxmod-form-label,
+.taxmod-form-row > .taxmod-hint {
+    display: flex;
+    align-items: center;
+    min-height: min(100%, 40px);
+    box-sizing: border-box;
 }
 
 .taxmod-form-row > :nth-child(3) {
@@ -3532,14 +3545,7 @@ details.taxmod-record-section > summary {
     text-align: center;
 }
 
-/* D-1488: an opened chooser grows under its field — the row's word and help stay level with the field, not with the list. */
-.taxmod-form-row:has(.taxmod-dialog-switch:checked) {
-    align-items: start;
-}
-
-.taxmod-form-row:has(.taxmod-dialog-switch:checked) > .taxmod-form-label {
-    padding-top: .45em;
-}
+/* D-1488: an opened chooser grows under its field — the row's word and help stay level with the field: every form row does that now. */
 
 /* D-1488: a chosen word that opens the module's own view of the record looks like the link it is. */
 .taxmod-record-opens {
