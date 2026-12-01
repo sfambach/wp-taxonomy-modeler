@@ -32,6 +32,8 @@ foreach ([
     // Live-Check 81: where the bar has no room, it breaks into a second row instead of running past the list.
     'a bar without room breaks, it does not run past'        => str_contains($page, '.tablenav.taxmod-list-bar{display:flex;flex-wrap:wrap;row-gap:6px;'),
     // Live-Check 79 (D-1606): «Mehrfa…» — a select in the bar is as wide as its words, never cut.
+    // Live-Check 82: «Keine Gruppierung» needs 118 px of text plus its arrow — the grouping gets 11.5em.
+    'the grouping shows «Keine Gruppierung» whole'           => str_contains($page, '.taxmod-list-head-group select{max-width:11.5em}'),
     'a select in the bar is as wide as its words'            => str_contains($page, '.wp-core-ui .tablenav.taxmod-list-bar select{flex:none;width:auto;max-width:10em}.wp-core-ui .tablenav.taxmod-list-bar .bulkactions select{max-width:none}'),
     // Live-Check 13: a clipped switch (`position:absolute`) without a frame widened the whole page past the list's scroll box.
     'a chooser gives its switch no frame'                    => str_contains($css, ".taxmod-chooser {\n    display: inline-block;\n    max-width: 100%;\n    /* Live-Check 13") && str_contains($css, "    position: relative;\n}"),
