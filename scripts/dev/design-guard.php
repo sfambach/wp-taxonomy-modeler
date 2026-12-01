@@ -98,6 +98,23 @@ function bareDies(string $c): int
     return $count;
 }
 
+/**
+ * Process words in the modeller's own user-visible strings (D-NEU-PROZESS): the modeller holds data and draws it, the process
+ * belongs to the logistics modules. Comment lines are skipped; the files that still hold process knowledge are listed with
+ * their decision until they move.
+ */
+/** The module pages whose action buttons are moving out of the modeller's record bar now (D-NEU-PROZESS, owner: Fertigung/JLCPCB thread). */
+const ACTIONS_MOVING = '#/(BareBoardPage|MadeMaterialPage|ReorderPage)\\.php$#';
+
+const PROCESS_KNOWN = '#/src/(Core|WordPress)/Import/|/src/WordPress/Rights\.php$|/src/WordPress/Printing/ScannerTab\.php$#'; // D-952 Eingang, D-1585 Rechte, LabelPrefix
+
+function processWords(string $c): int
+{
+    preg_match_all("/^(?!\\s*(?:\\*|\\/\\/|\\/\\*)).*__\\(\\s*'[^']*\\b(?:stock|shipping|shipped|purchas\\w*|goods|sales|manufactur\\w*|lager\\w*|bestell\\w*|nachbestell\\w*|wareneingang|versand\\w*|fertigung)\\b/im", $c, $hits);
+
+    return count($hits[0]);
+}
+
 $rules = [
     'G1 confirm()'      => ['D-804, D-1063', static fn (string $f, string $c): int => preg_match(SHARED_BLOCKS, $f) ? 0 : preg_match_all('/(?<!::)\bconfirm\(/', $c)],
     'G2 own <h1>'       => ['D-989', static fn (string $f, string $c): int => preg_match(SHARED_BLOCKS, $f) ? 0 : preg_match_all('/^(?!.*<body).*<h1[ >]/m', $c)], // a print sheet is its own document
@@ -130,6 +147,10 @@ $rules = [
     // second kind of head. Counted per file: tables beyond the bars drawn in it.
     'G17 table without the bar' => ['D-1500, D-1462', static fn (string $f, string $c): int => preg_match(SHARED_BLOCKS, $f) ? 0
         : max(0, preg_match_all('/^(?!\s*(?:\*|\/\/|\/\*)).*ListPage::table\(/m', $c) - preg_match_all('/^(?!\s*(?:\*|\/\/|\/\*)).*ListPage::(bulkBar|listBar)\(/m', $c))],
+    // D-NEU-PROZESS: a module offers no action on the modeller's pages; its actions stand on its own page (D-1574).
+    'G18 module action in modeller' => ['D-NEU-PROZESS', static fn (string $f, string $c, bool $module): int => $module && ! preg_match(ACTIONS_MOVING, $f) ? preg_match_all("/add_filter\\(\\s*'taxmod_record_actions'/", $c) : 0],
+    // D-NEU-PROZESS: no process word in the modeller's own strings, except the files PROCESS_KNOWN names.
+    'G19 process word in modeller' => ['D-NEU-PROZESS', static fn (string $f, string $c, bool $module): int => $module || preg_match(PROCESS_KNOWN, $f) ? 0 : processWords($c)],
     'G7 style= attribute' =>['D-1068', static fn (string $f, string $c): int => preg_match_all('/style=\\\\?["\']/', $c)],
 ];
 
