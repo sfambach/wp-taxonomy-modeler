@@ -44,9 +44,16 @@ $pruefe(! str_contains($leer, 'Last scan'), 'without a scan there is no result')
 preg_match('#name="_taxmod_scan_nonce" value="([^"]+)"#', $leer, $m);
 $_GET['_taxmod_scan_nonce'] = $m[1] ?? '';
 
+// D-1632: the modeller knows no kind of label code; here the check registers one as a module would.
+$_GET['code'] = 'M-1';
+remove_all_filters(\Taxmod\WordPress\Printing\LabelKinds::FILTER);
+$pruefe(str_contains((new SettingsScreen())->render(), 'No module has registered a kind'), 'without a module that registers kinds, a letter code is no code');
+$arten = static fn (array $kinds): array => $kinds + ['M' => '__sc Material'];
+add_filter(\Taxmod\WordPress\Printing\LabelKinds::FILTER, $arten);
+
 $_GET['code'] = 'X-12';
 $falsch = (new SettingsScreen())->render();
-$pruefe(str_contains($falsch, 'Last scan') && str_contains($falsch, 'not a Taxmod code') && str_contains($falsch, '«X-12»'), 'an unknown code is said so, with what arrived');
+$pruefe(str_contains($falsch, 'Last scan') && str_contains($falsch, 'not a Taxmod code') && str_contains($falsch, 'M-123 (__sc Material)') && str_contains($falsch, '«X-12»'), 'an unknown code is said so, with what arrived');
 
 $_GET['code'] = 'M-999999999';
 $pruefe(str_contains((new SettingsScreen())->render(), 'there is no record 999999999'), 'a code without its record is said so');
@@ -59,10 +66,11 @@ $links = static fn (array $links, string $kind, int $record): array => $links + 
 add_filter(ScannerTab::LINKS_FILTER, $links, 10, 3);
 $_GET['code'] = 'Mß' . $satz;
 $gefunden = (new SettingsScreen())->render();
-$pruefe(str_contains($gefunden, 'M-' . $satz) && str_contains($gefunden, 'Material') && str_contains($gefunden, 'taxmod_open_record=' . $satz), 'a material code from a German keyboard opens its record, with the modeller link');
+$pruefe(str_contains($gefunden, 'M-' . $satz) && str_contains($gefunden, '__sc Material') && str_contains($gefunden, 'taxmod_open_record=' . $satz), 'a material code from a German keyboard opens its record, with the modeller link');
 $pruefe(str_contains($gefunden, '__sc open in stock') && str_contains($gefunden, 'stock?thing=' . $satz), 'a module adds its own link for the kind of code');
 $pruefe(strpos($gefunden, 'Last scan') > strpos($gefunden, 'id="taxmod-scan-code"'), 'the field stays on top, ready for the next scan');
 remove_filter(ScannerTab::LINKS_FILTER, $links, 10);
+remove_filter(\Taxmod\WordPress\Printing\LabelKinds::FILTER, $arten);
 
 $_GET['code'] = (string) $satz;
 $pruefe(str_contains((new SettingsScreen())->render(), 'Record id'), 'a bare id is taken as a record id');

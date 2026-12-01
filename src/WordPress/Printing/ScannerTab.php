@@ -2,7 +2,6 @@
 
 namespace Taxmod\WordPress\Printing;
 
-use Taxmod\Core\Printing\LabelPrefix;
 use Taxmod\Core\Printing\ScannedCode;
 use Taxmod\WordPress\Admin\ListPage;
 use Taxmod\WordPress\Admin\NodesScreen;
@@ -37,7 +36,7 @@ final class ScannerTab
 
     /**
      * Where a module adds its links for a scanned record: `(array<string, string> $links, string $kind, int $record)`,
-     * label → URL; `$kind` is the code's letter (O, M, E, K) or '' for a bare id.
+     * label → URL; `$kind` is the code's letter as a module registered it ({@see LabelKinds}) or '' for a bare id.
      */
     public const LINKS_FILTER = 'taxmod_scan_links';
 
@@ -127,10 +126,11 @@ final class ScannerTab
                 $shown,
                 mb_strlen($typed)
             )) . '</p>';
-        $code  = ScannedCode::read($typed);
+        $kinds = LabelKinds::all();
+        $code  = ScannedCode::read($typed, array_keys($kinds));
 
         if ($code === null) {
-            return $html . '<div class="notice notice-error inline"><p>' . esc_html__('This is not a Taxmod code. Labels carry O-123 (place), K-123 (box), M-123 (material) or E-123 (copy); a bare record id is taken too.', 'taxmod') . '</p></div>';
+            return $html . '<div class="notice notice-error inline"><p>' . esc_html(self::notACode($kinds)) . '</p></div>';
         }
 
         $record = (new WpdbRecordRepository())->find($code->record);
@@ -167,23 +167,29 @@ final class ScannerTab
 
         return $html
             . '<table class="taxmod-config taxmod-scan-result"><tbody>'
-            . '<tr><th scope="row">' . esc_html__('Code', 'taxmod') . '</th><td>' . esc_html($code->code()) . '</td><td>' . esc_html(self::kindWord($code->kind)) . '</td></tr>'
+            . '<tr><th scope="row">' . esc_html__('Code', 'taxmod') . '</th><td>' . esc_html($code->code()) . '</td><td>' . esc_html($code->kind === null ? __('Record id', 'taxmod') : ($kinds[$code->kind] ?? $code->kind)) . '</td></tr>'
             . '<tr><th scope="row">' . esc_html__('Node', 'taxmod') . '</th><td>' . esc_html(self::pathOf($record->nodeId)) . '</td><td>' . esc_html(sprintf(/* translators: %d: record id */ __('record %d', 'taxmod'), $code->record)) . '</td></tr>'
             . '</tbody></table>'
             . '<p class="taxmod-scan-actions">' . trim($buttons) . '</p>'
             . $body;
     }
 
-    private static function kindWord(?LabelPrefix $kind): string
+    /** @param array<string, string> $kinds */
+    private static function notACode(array $kinds): string
     {
-        return match ($kind) {
-            LabelPrefix::Place    => __('Storage place', 'taxmod'),
-            LabelPrefix::Box      => __('Box', 'taxmod'),
-            LabelPrefix::Material => __('Material', 'taxmod'),
-            LabelPrefix::Copy     => __('Copy', 'taxmod'),
-            LabelPrefix::Lot      => __('Stock lot', 'taxmod'),
-            null                  => __('Record id', 'taxmod'),
-        };
+        $named = [];
+
+        foreach ($kinds as $letter => $word) {
+            $named[] = $letter . '-123 (' . $word . ')';
+        }
+
+        return $named === []
+            ? __('This is not a Taxmod code. No module has registered a kind of label code; a bare record id is taken.', 'taxmod')
+            : sprintf(
+                /* translators: %s: the registered codes, e.g. «M-123 (Material), K-123 (Box)» */
+                __('This is not a Taxmod code. Labels carry %s; a bare record id is taken too.', 'taxmod'),
+                implode(', ', $named)
+            );
     }
 
     /** The node's names from below the root down to it, in one read. */

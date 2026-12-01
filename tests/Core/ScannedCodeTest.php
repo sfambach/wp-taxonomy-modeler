@@ -5,7 +5,6 @@ namespace Taxmod\Tests\Core;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
-use Taxmod\Core\Printing\LabelPrefix;
 use Taxmod\Core\Printing\ScannedCode;
 
 /**
@@ -13,31 +12,34 @@ use Taxmod\Core\Printing\ScannedCode;
  */
 final class ScannedCodeTest extends TestCase
 {
-    /** @return array<string, array{string, ?LabelPrefix, int}> */
+    /** The letters the stock module registers today (D-1032, D-1223). */
+    private const LETTERS = ['O', 'M', 'E', 'K', 'P'];
+
+    /** @return array<string, array{string, ?string, int}> */
     public static function readable(): array
     {
         return [
-            'material'                 => ['M-48284', LabelPrefix::Material, 48284],
-            'place'                    => ['O-43949', LabelPrefix::Place, 43949],
-            'box'                      => ['K-12', LabelPrefix::Box, 12],
-            'copy'                     => ['E-7', LabelPrefix::Copy, 7],
-            'lot'                      => ['P-50573', LabelPrefix::Lot, 50573],
-            'small letter'             => ['m-5', LabelPrefix::Material, 5],
-            'German layout, US scanner' => ['Mß48284', LabelPrefix::Material, 48284],
-            'question mark'            => ['O?3', LabelPrefix::Place, 3],
-            'no separator'             => ['K99', LabelPrefix::Box, 99],
-            'Enter and spaces'         => ["  M-1\r\n", LabelPrefix::Material, 1],
+            'material'                 => ['M-48284', 'M', 48284],
+            'place'                    => ['O-43949', 'O', 43949],
+            'box'                      => ['K-12', 'K', 12],
+            'copy'                     => ['E-7', 'E', 7],
+            'lot'                      => ['P-50573', 'P', 50573],
+            'small letter'             => ['m-5', 'M', 5],
+            'German layout, US scanner' => ['Mß48284', 'M', 48284],
+            'question mark'            => ['O?3', 'O', 3],
+            'no separator'             => ['K99', 'K', 99],
+            'Enter and spaces'         => ["  M-1\r\n", 'M', 1],
             'bare id'                  => ['48284', null, 48284],
-            'leading zeros'            => ['M-0042', LabelPrefix::Material, 42],
+            'leading zeros'            => ['M-0042', 'M', 42],
             'record link'              => ['https://example.org/wp-admin/admin.php?page=taxmod&taxmod_open_record=31#x', null, 31],
         ];
     }
 
     #[Test]
     #[DataProvider('readable')]
-    public function aScanIsReadBack(string $typed, ?LabelPrefix $kind, int $record): void
+    public function aScanIsReadBack(string $typed, ?string $kind, int $record): void
     {
-        $code = ScannedCode::read($typed);
+        $code = ScannedCode::read($typed, self::LETTERS);
 
         self::assertNotNull($code);
         self::assertSame($kind, $code->kind);
@@ -61,24 +63,22 @@ final class ScannedCodeTest extends TestCase
     #[DataProvider('unreadable')]
     public function anythingElseIsNoCode(string $typed): void
     {
-        self::assertNull(ScannedCode::read($typed));
+        self::assertNull(ScannedCode::read($typed, self::LETTERS));
     }
 
     #[Test]
     public function theCodeIsWrittenAsTheLabelPrintsIt(): void
     {
-        self::assertSame('M-48284', ScannedCode::read('mß48284')?->code());
-        self::assertSame('31', ScannedCode::read('31')?->code());
+        self::assertSame('M-48284', ScannedCode::read('mß48284', self::LETTERS)?->code());
+        self::assertSame('31', ScannedCode::read('31', self::LETTERS)?->code());
     }
 
     #[Test]
-    public function every_prefix_makes_a_label_code(): void
+    public function onlyARegisteredLetterIsAKind(): void
     {
-        // D-1223, his word 2026-11-08 «Die Vorschau lässt sich nicht zeichnen» on P-53221: the lot's letter was refused.
-        foreach (\Taxmod\Core\Printing\LabelPrefix::cases() as $prefix) {
-            self::assertTrue(\Taxmod\Core\Printing\LabelPrefix::isCode($prefix->code(53221)), $prefix->value);
-        }
-        self::assertFalse(\Taxmod\Core\Printing\LabelPrefix::isCode('X-1'));
-        self::assertFalse(\Taxmod\Core\Printing\LabelPrefix::isCode('P-'));
+        // D-1632: the modeller knows no kinds; without the module that registers «P» a lot's code is no code.
+        self::assertNull(ScannedCode::read('P-53221', ['M']));
+        self::assertSame('P-53221', ScannedCode::read('P-53221', ['P'])?->code());
+        self::assertSame('53221', ScannedCode::read('53221', [])?->code());
     }
 }
