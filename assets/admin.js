@@ -3005,6 +3005,7 @@
 		var dialog = baumDialog();
 
 		dialog.removeAttribute( 'data-mode' );
+		dialog.querySelector( '.taxmod-browse-filter' ).placeholder = worte.getAttribute( 'data-browse-filter' ) || '';
 		dialog.hidden = false;
 		dialog.querySelector( '.taxmod-browse-title' ).textContent = ( baumFuer && baumFuer.getAttribute( 'data-browse-title' ) ) || worte.getAttribute( 'data-browse-title' ) || '';
 		baumChips( dialog );
@@ -3248,6 +3249,8 @@
 		dialog.querySelector( '.taxmod-browse-chips' ).hidden = true;
 		dialog.querySelector( '.taxmod-browse-list' ).innerHTML = '';
 		dialog.querySelector( '.taxmod-browse-filter' ).value = '';
+		// *Live-Check F1: das Wort eines Moduls («Material oder Gruppe suchen …») passt nicht zur Knotenwahl.*
+		dialog.querySelector( '.taxmod-browse-filter' ).placeholder = worte ? worte.getAttribute( 'data-node-filter' ) || '' : '';
 		knotenZeichnen( dialog, reihen );
 
 		dialog.querySelectorAll( '.taxmod-browse-node' ).forEach( function ( knopf, i ) {
@@ -3270,6 +3273,13 @@
 				}
 			}
 		} );
+
+		var aktiv = dialog.querySelector( '.taxmod-browse-node.is-active' );
+
+		// *Live-Check F1: in einer langen Liste (90 Bauformen) stand die Wahl ausser Sicht.*
+		if ( aktiv && aktiv.scrollIntoView ) {
+			aktiv.scrollIntoView( { block: 'center' } );
+		}
 
 		fuss.hidden = false;
 		// *Das Wort des Wählers, sonst das der Seite; ohne beide ein Zeichen, kein Wort (AR-2).*

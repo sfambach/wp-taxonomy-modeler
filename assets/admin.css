@@ -2953,7 +2953,8 @@ fieldset.taxmod-read-only {
     pointer-events: none;
 }
 
-.taxmod-browse-filter {
+/* *Live-Check F1: `input[type=search]` von WordPress schlug die Klasse allein, die Lupe lag über dem Text.* */
+.taxmod-browse-field .taxmod-browse-filter {
     width: 100%;
     min-height: 40px;
     padding: 6px 12px 6px 38px;
