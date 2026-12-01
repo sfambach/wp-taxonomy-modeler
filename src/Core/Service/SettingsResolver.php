@@ -914,6 +914,33 @@ final class SettingsResolver
         return $aus;
     }
 
+    /**
+     * The settings of one add-on chosen at each of these edges — the rule of a key value (D-1619 F2). Read like
+     * {@see self::addonNamesAt()}, once for all edges (CD-7).
+     *
+     * @param  list<Relation>              $relations
+     * @param  class-string<\Taxmod\Core\Addon\Addon> $klasse
+     * @return array<int, array<string, \Taxmod\Core\Model\TypedValue>> relation id → the add-on's settings; edges without it are left out
+     */
+    public function addonSettingsAt(array $relations, string $klasse): array
+    {
+        $relations = array_values(array_filter($relations, static fn (Relation $r): bool => ! $r->isSetting()));
+        $this->preloadUseSites($relations);
+        $aus = [];
+
+        foreach ($relations as $relation) {
+            $ziel = $this->known[$relation->toNodeId] ?? null;
+
+            foreach ($ziel === null ? [] : $this->addonsAt($ziel, $relation) as $gewaehlt) {
+                if ($gewaehlt->klasse === $klasse) {
+                    $aus[$relation->id] = $gewaehlt->settings;
+                }
+            }
+        }
+
+        return $aus;
+    }
+
     /** @var list<\Taxmod\Core\Model\Setting\SettingsValue>|null Jede gewählte Zusatzfunktion im Modell, einmal je Lauf gelesen (`CD-7`). */
     private ?array $addonRows = null;
 

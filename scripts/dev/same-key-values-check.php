@@ -52,5 +52,12 @@ $keys   = new KeyValues([1 => [10], 2 => [10], 3 => [10], 4 => [10]], [1 => $rec
 $pruefe($keys->matching([1 => [2, 3, 4]]) === [1 => [2, 3]], '100 Ω = 0,1 kΩ = 100000 mΩ, and 100 kΩ is not');
 $pruefe($door->sameKeyValuesOf([]) === [], 'no candidates, no read and no match');
 
+// D-1619 F2: the rule of a key value comes from the add-on at its field, through the one resolver; a field without it is compared
+// as before, and «nearest» offers a deviation only where nothing matches.
+$pruefe(has_filter(\Taxmod\WordPress\Plugin::SUBSTITUTE_RULES_FILTER) !== false, 'the door can ask the substitute rules of key fields');
+$pruefe(apply_filters(\Taxmod\WordPress\Plugin::SUBSTITUTE_RULES_FILTER, [], [999999999]) === [], 'a field without the add-on has no rule');
+$pruefe(in_array('substitute', \Taxmod\Core\Addon\ShippedAddons::registry()->names(), true), 'the substitute rule is a shipped add-on');
+$pruefe($door->nearKeyValuesOf([]) === [], 'no candidates, nothing near');
+
 echo $fehler === 0 ? "same-key-values-check: all green\n" : "same-key-values-check: {$fehler} failed\n";
 exit($fehler === 0 ? 0 : 1);
