@@ -62,6 +62,13 @@ final class Plugin
     public const NODE_SCREEN_HOSTS_FILTER = 'taxmod_node_screen_hosts';
 
     /**
+     * `apply_filters(NODE_SCREEN_OPTIONS_FILTER, [], $hostSlug)`: how one host draws the scoped node page (D-1610) —
+     * `['acts' => list<'add'|'rename'|'move'|'duplicate'|'order'|'trash'|'hide'>|null, 'big_tree' => bool, 'data_tab' => bool]`.
+     * Nothing returned keeps the page as it was, so every host takes it up on its own (his word 2026-12-01: «von Fall zu Fall»).
+     */
+    public const NODE_SCREEN_OPTIONS_FILTER = 'taxmod_node_screen_options';
+
+    /**
      * `apply_filters(SCOPED_TABS_FILTER, [], $nodeId, $scopeRoot, $backUrl)`: a module's tabs on the scoped node page, each
      * `['key' => …, 'label' => …, 'html' => …, 'count' => ?int]`, before the modeller's own «Properties» (D-1574). `html` is escaped by the module.
      */
