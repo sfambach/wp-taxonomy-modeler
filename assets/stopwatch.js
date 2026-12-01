@@ -132,6 +132,20 @@
         });
     });
 
+    // Stefan 01.12. 17:45: Enter in «Add time» adds the time — it must not send the form the block stands in (the record's head).
+    document.addEventListener('keydown', function (event) {
+        if (event.key !== 'Enter' || !event.target.closest('.taxmod-timelog[data-taxmod-timelog-url] input[type="text"]')) {
+            return;
+        }
+
+        event.preventDefault();
+        var add = event.target.closest('.taxmod-timelog').querySelector('button[name="timelog"][value="add"]');
+
+        if (add && !add.disabled) {
+            add.click();
+        }
+    });
+
     setInterval(tick, 1000);
     tick();
 })();
