@@ -214,6 +214,8 @@ final class Plugin
 
         // ⚠️ *Der Eingang der Import-Module (D-952, D-953): Tabelle, Seite «Inbox», Reiter «Import», Takt.*
         ImportWiring::boot($file);
+        // D-1623: what wakes the scheduled jobs — page views, a server cron, or both.
+        \Taxmod\WordPress\Scheduling\CronClock::boot();
 
         // D-1296, D-1439: labels are drawn by the labels module only; the modeller keeps the print jobs, the service and the tab.
         \Taxmod\WordPress\Printing\PrintTab::boot();
