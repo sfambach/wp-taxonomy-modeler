@@ -840,6 +840,131 @@ final class ModelDoor
     }
 
     /**
+     * D-1612: the units a duration field allows, by symbol, with their factor to the base unit — the model's own conversions,
+     * the base unit (no conversion) as 1. A unit without a symbol is left out: a person types the symbol.
+     *
+     * @return array<string, float> symbol → factor, e.g. ['s' => 1, 'min' => 60, 'h' => 3600]
+     */
+    public function durationUnits(int $field): array
+    {
+        $relation = (new Persistence\WpdbRelationRepository())->byId($field);
+        $element  = $relation === null ? null : (new Persistence\WpdbNodeRepository())->byId($relation->toNodeId);
+
+        if ($relation === null || $element?->klasse !== \Taxmod\Core\Model\NodeClass\UnitValue::class) {
+            return [];
+        }
+
+        $units = [];
+
+        foreach ($this->resolver()->allowedUnitsOf($element, $relation) as $entry) {
+            if ($entry->aktiv && $entry->reference !== null) {
+                $units[] = (int) $entry->reference;
+            }
+        }
+
+        $conversions = $this->conversionsOfNodes($units);
+        $out         = [];
+
+        foreach ($this->symbolsOf($units) as $unit => $symbol) {
+            $out[$symbol] = isset($conversions[$unit]) ? (float) $conversions[$unit]['factor'] : 1.0;
+        }
+
+        return $out;
+    }
+
+    /**
+     * D-1612: the stopwatch of a duration field as it stands — the time in the base unit, since when it runs (UTC, null when
+     * stopped) and the field that holds it (null: this field has no stopwatch). One read for the values (CD-7).
+     *
+     * @param list<int> $records
+     * @return array<int, array{seconds: float, since: ?string}> record → state
+     */
+    public function stopwatchesOf(array $records, int $field): array
+    {
+        $partner = $this->stopwatchPartner($field);
+        $amounts = $this->amountsOf($records, [$field]);
+        $raw     = $partner === null ? [] : $this->rawValuesOf($records);
+        $out     = [];
+
+        foreach (array_map('intval', $records) as $record) {
+            $since        = substr((string) ($raw[$record][$partner][0] ?? ''), 0, 19);
+            $out[$record] = ['seconds' => (float) ($amounts[$record][$field] ?? 0.0), 'since' => $since === '' ? null : $since];
+        }
+
+        return $out;
+    }
+
+    /** D-1612: the field that holds since when the stopwatch of this duration field runs; null: no stopwatch there. */
+    public function stopwatchPartner(int $field): ?int
+    {
+        $relation = (new Persistence\WpdbRelationRepository())->byId($field);
+        $element  = $relation === null ? null : (new Persistence\WpdbNodeRepository())->byId($relation->toNodeId);
+
+        return $relation === null || $element === null ? null : $this->resolver()->stopwatchSinceOf($element, $relation);
+    }
+
+    /**
+     * D-1612: start the stopwatch — the partner field gets the moment, one change. Running already (a double click, a page left
+     * open): nothing is written and the first moment stays.
+     *
+     * @return ?int the change number, null when it was running
+     */
+    public function startStopwatch(int $record, int $field, string $now): ?int
+    {
+        $partner = $this->stopwatchPartner($field) ?? throw ModelDoorRefused::because(sprintf('Field %d has no stopwatch.', $field));
+
+        if (($this->stopwatchesOf([$record], $field)[$record]['since'] ?? null) !== null) {
+            return null;
+        }
+
+        $answer = $this->write([['op' => 'set_values', 'record' => (string) $record, 'values' => [$partner => $now]]]);
+
+        return isset($answer['act']) ? (int) $answer['act'] : null;
+    }
+
+    /**
+     * D-1612: stop it — the stretch since the start is added to the duration and the partner emptied, in one change, so one undo
+     * takes both back. Stopped already: nothing is written.
+     *
+     * @return ?int the change number, null when it was not running
+     */
+    public function stopStopwatch(int $record, int $field, string $now): ?int
+    {
+        $partner = $this->stopwatchPartner($field) ?? throw ModelDoorRefused::because(sprintf('Field %d has no stopwatch.', $field));
+        $state   = $this->stopwatchesOf([$record], $field)[$record];
+
+        if ($state['since'] === null) {
+            return null;
+        }
+
+        $from = strtotime($state['since'] . ' UTC');
+        $to   = strtotime($now . ' UTC');
+        $add  = $from === false || $to === false ? 0.0 : (float) max(0, $to - $from);
+
+        return self::inAct(function () use ($record, $field, $partner, $state, $add): void {
+            $this->write([['op' => 'set_values', 'record' => (string) $record, 'values' => [$partner => '']]]);
+            $this->putAmount($record, $field, $state['seconds'] + $add);
+        })['act'];
+    }
+
+    /**
+     * D-1612: a time typed into a duration field — «1:30», «90 min», «1,5 h» — in the field's own units, one change. Nothing
+     * typed writes nothing; what is not understood is refused ({@see \Taxmod\Core\Exception\NotADuration}), never 0.
+     *
+     * @return ?int the change number, null when nothing was typed or the time is the same
+     */
+    public function putDuration(int $record, int $field, string $typed): ?int
+    {
+        $seconds = (new \Taxmod\Core\Service\Duration($this->durationUnits($field)))->parse($typed);
+
+        if ($seconds === null || abs($seconds - ($this->amountsOf([$record], [$field])[$record][$field] ?? -1.0)) < 0.5) {
+            return null;
+        }
+
+        return $this->putAmount($record, $field, $seconds);
+    }
+
+    /**
      * The number and the unit field of the unit value, by what they point at — the decimal type and the base units — since the
      * option that notes a scaffold field is written only when the scaffold runs.
      *
