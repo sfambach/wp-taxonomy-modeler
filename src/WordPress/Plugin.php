@@ -1381,7 +1381,7 @@ final class Plugin
             $this->settingsResolver(),
             $data,
             UnitScaffold::rateFieldId(),
-            static fn (): array => \Taxmod\WordPress\Persistence\FieldSealRows::calculationViaTargets()
+            static fn (): array => \Taxmod\WordPress\Persistence\CalculationViaTargets::nodeIds()
         );
     }
 
