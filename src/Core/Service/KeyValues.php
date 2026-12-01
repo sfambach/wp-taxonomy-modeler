@@ -2,6 +2,7 @@
 
 namespace Taxmod\Core\Service;
 
+use Taxmod\Core\Addon\SubstituteRule;
 use Taxmod\Core\Model\ReferenceSpace;
 use Taxmod\Core\Model\RelationRecord;
 
@@ -22,6 +23,10 @@ use Taxmod\Core\Model\RelationRecord;
  * matches nothing. A node a part points at that carries a conversion (a prefix, a unit with a factor) is folded into the
  * part's number and leaves the key, so «100 Ω» and «0,1 kΩ» meet; a unit without a conversion (Ohm) stays in the key.*
  *
+ * D-1619 F2 (Stefan 01.12. 13:47): each key field may carry a {@see SubstituteRule} as data — «any value» leaves it out (the part
+ * number some categories name in their name), «at least» / «at most» compare the quantity, «nearest» offers a stand-in with one
+ * deviation through {@see self::near()}, only where nothing matches outright.
+ *
  * @see docs/NewConcept/90-decision-log.md D-1540
  */
 final class KeyValues
@@ -37,6 +42,8 @@ final class KeyValues
         private readonly array $rows,
         private readonly array $partRows,
         private readonly array $conversions,
+        /** @var array<int, SubstituteRule> key field → its rule (D-1619 F2); a field without one must be the same */
+        private readonly array $rules = [],
     ) {
     }
 
@@ -51,13 +58,11 @@ final class KeyValues
         $out = [];
 
         foreach ($candidates as $record => $others) {
-            $key = $this->keyOf((int) $record);
-
-            if ($key === null) {
+            if ($this->keyOf((int) $record) === null) {
                 continue;
             }
 
-            $alike = array_values(array_filter(array_map('intval', $others), fn (int $other): bool => $this->keyOf($other) === $key));
+            $alike = array_values(array_filter(array_map('intval', $others), fn (int $other): bool => $this->differing((int) $record, $other) === []));
 
             if ($alike !== []) {
                 $out[(int) $record] = $alike;
@@ -70,7 +75,7 @@ final class KeyValues
     /** The record's key, or `null` when its category names no key field. */
     public function keyOf(int $record): ?string
     {
-        $fields = $this->keyFields[$record] ?? [];
+        $fields = $this->compared($record);
 
         if ($fields === []) {
             return null;
@@ -93,6 +98,163 @@ final class KeyValues
         }
 
         return implode("\x1C", $keys);
+    }
+
+    /**
+     * D-1619 F2: stand-ins that differ from the record in exactly one key value whose rule is «nearest», the nearest first —
+     * offered only for a record nothing matches outright ({@see self::matching()}); the person decides (Stefan 01.12.).
+     *
+     * @param array<int, list<int>> $candidates record → candidates
+     * @return array<int, array<int, int>> record → candidate → the field it differs in, nearest first
+     */
+    public function near(array $candidates): array
+    {
+        $out = [];
+
+        foreach ($candidates as $record => $others) {
+            $record = (int) $record;
+
+            if ($this->keyOf($record) === null) {
+                continue;
+            }
+
+            $found = [];
+
+            foreach (array_map('intval', $others) as $other) {
+                $differ = $this->differing($record, $other);
+
+                if ($differ === []) {
+                    continue 2;
+                }
+
+                $field = $differ[0];
+                $want  = $this->measure($record, $field);
+                $have  = $this->measure($other, $field);
+
+                if (count($differ) !== 1 || ($this->rules[$field] ?? SubstituteRule::Equal) !== SubstituteRule::Nearest || $want === null || $have === null || $want[0] !== $have[0]) {
+                    continue;
+                }
+
+                $found[] = [$other, $field, self::distance($want[1], $have[1])];
+            }
+
+            usort($found, static fn (array $a, array $b): int => $a[2] <=> $b[2]);
+
+            foreach ($found as [$other, $field]) {
+                $out[$record][$other] = $field;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * The key fields of the record that are compared at all — «any value» leaves its field out (the part number, Stefan 01.12.).
+     *
+     * @return list<int>
+     */
+    private function compared(int $record): array
+    {
+        return array_values(array_filter($this->keyFields[$record] ?? [], fn (int $field): bool => ($this->rules[$field] ?? SubstituteRule::Equal) !== SubstituteRule::Ignore));
+    }
+
+    /**
+     * The key fields in which the candidate does not stand in for the record under their rules; empty: it does.
+     *
+     * @return list<int>
+     */
+    private function differing(int $record, int $other): array
+    {
+        $differ = [];
+
+        foreach ($this->compared($record) as $field) {
+            $rule = $this->rules[$field] ?? SubstituteRule::Equal;
+            $want = $this->measure($record, $field);
+            $have = $this->measure($other, $field);
+
+            if (($rule === SubstituteRule::AtLeast || $rule === SubstituteRule::AtMost) && $want !== null && $have !== null && $want[0] === $have[0]) {
+                $compare = self::compare($have[1], $want[1]);
+
+                if ($rule === SubstituteRule::AtLeast ? $compare < 0 : $compare > 0) {
+                    $differ[] = $field;
+                }
+
+                continue;
+            }
+
+            if ($this->fieldKey($record, $field) !== $this->fieldKey($other, $field)) {
+                $differ[] = $field;
+            }
+        }
+
+        return $differ;
+    }
+
+    private function fieldKey(int $record, int $field): string
+    {
+        $values = [];
+
+        foreach ($this->rows[$record] ?? [] as $row) {
+            if ($row->relationId === $field) {
+                $values[] = $row->locale . "\x1F" . $this->valueKey($row);
+            }
+        }
+
+        sort($values);
+
+        return implode("\x1E", $values);
+    }
+
+    /**
+     * A key value that is one quantity: what else it says (its unit without a conversion) and its number in the base unit.
+     *
+     * @return array{0: string, 1: string}|null
+     */
+    private function measure(int $record, int $field): ?array
+    {
+        $rows = array_values(array_filter($this->rows[$record] ?? [], static fn (RelationRecord $row): bool => $row->relationId === $field));
+        $part = count($rows) === 1 && $rows[0]->value->reference !== null && $rows[0]->value->referenceSpace === ReferenceSpace::Record
+            ? ($this->partRows[$rows[0]->value->reference] ?? null) : null;
+
+        if ($part === null) {
+            return null;
+        }
+
+        $numbers = array_values(array_filter($part, static fn (RelationRecord $row): bool => $row->value->decimal !== null));
+
+        if (count($numbers) !== 1) {
+            return null;
+        }
+
+        $rest   = [];
+        $number = '';
+
+        foreach (explode("\x1C", $this->partKey($part)) as $piece) {
+            $at = strpos($piece, "\x1D" . 'number:');
+
+            if ($at === false) {
+                $rest[] = $piece;
+            } else {
+                $number = substr($piece, $at + strlen("\x1D" . 'number:'));
+            }
+        }
+
+        return $number === '' ? null : [implode("\x1C", $rest), $number];
+    }
+
+    /** -1, 0 or 1 as `$a` is below, equal to or above `$b`. */
+    private static function compare(string $a, string $b): int
+    {
+        return self::normal($a) === self::normal($b) ? 0 : ((float) $a <=> (float) $b);
+    }
+
+    /** How far apart two quantities lie, by ratio where both are positive (200 mA is nearer 250 mA than 500 mA). */
+    private static function distance(string $a, string $b): float
+    {
+        $x = (float) $a;
+        $y = (float) $b;
+
+        return $x > 0 && $y > 0 ? abs(log($y / $x)) : abs($y - $x);
     }
 
     private function valueKey(RelationRecord $row): string
