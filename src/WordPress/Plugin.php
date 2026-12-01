@@ -25,6 +25,7 @@ use Taxmod\WordPress\Persistence\Schema;
 use Taxmod\WordPress\Persistence\SeedImage;
 use Taxmod\WordPress\Persistence\SeededFrameworkNodes;
 use Taxmod\WordPress\Persistence\SeededTypeNodes;
+use Taxmod\WordPress\Persistence\TimeEntryScaffold;
 use Taxmod\WordPress\Persistence\UnitScaffold;
 use Taxmod\WordPress\Persistence\WpdbChangelog;
 use Taxmod\WordPress\Persistence\WpdbLabelRepository;
@@ -623,6 +624,8 @@ final class Plugin
         if (UnitScaffold::rateFieldId() === null) {
             $this->unitScaffold()->ensureRateField();
         }
+        // D-1629: after the units, whose «Sekunde» the duration takes.
+        $this->timeEntryScaffold()->importOnce();
     }
 
     /**
@@ -680,6 +683,8 @@ final class Plugin
         if (UnitScaffold::rateFieldId() === null) {
             $this->unitScaffold()->ensureRateField();
         }
+        // D-1629: after the units, whose «Sekunde» the duration takes.
+        $this->timeEntryScaffold()->importOnce();
 
         // ⚠️ *Nach der Saat: `install()` lief vor ihr, ohne Wurzel, und der Abzug kennt die Einstellung `hidden` noch nicht
         // ([D-1144](../../docs/NewConcept/90-decision-log.md)). Steht sie, tut der Aufruf nichts.*
@@ -1136,6 +1141,12 @@ final class Plugin
             $this->frameworkNodes(),
             $this->typeNodes()
         );
+    }
+
+    /** D-1629: the shipped «Zeiteintrag», laid through the change list as one act. */
+    public function timeEntryScaffold(): TimeEntryScaffold
+    {
+        return new TimeEntryScaffold($this->abilities(...), $this->frameworkNodes(), $this->typeNodes());
     }
 
     private function baseScaffold(): BaseScaffold
