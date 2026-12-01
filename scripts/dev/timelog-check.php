@@ -1,0 +1,161 @@
+<?php declare(strict_types=1);
+/**
+ * Time entries at any record (D-1629): ▶ opens an entry in the step the record's module names, a second ▶ writes nothing, ⏸ closes
+ * it with its duration, a typed time is its own entry, totals per kind come from one read for many records, a settlement marks
+ * instead of setting to 0, and each of these is one act its undo takes back.
+ *
+ *     php scripts/dev/timelog-check.php [path/to/wordpress]
+ *
+ * ⚠️ *Measured at the result, in its own node `__tl`: values read back through `TimeEntries`.*
+ */
+
+$root = $argv[1] ?? getenv('WP_ROOT') ?: '';
+
+if ($root === '' || ! is_readable($root . '/wp-load.php')) {
+    fwrite(STDERR, "Pass the WordPress folder as the first argument or WP_ROOT.\n");
+    exit(2);
+}
+
+define('WP_USE_THEMES', false);
+
+require $root . '/wp-load.php';
+require __DIR__ . '/lib/no-write.php';
+require dirname(__DIR__, 2) . '/vendor/autoload.php';
+
+use Taxmod\Core\Model\Branch;
+use Taxmod\WordPress\ModelDoor;
+use Taxmod\WordPress\Persistence\TimeEntryScaffold;
+use Taxmod\WordPress\Plugin;
+use Taxmod\WordPress\StopwatchRest;
+use Taxmod\WordPress\TimeEntries;
+use Taxmod\WordPress\TimeLogRest;
+
+$bad = 0;
+
+function check(string $what, bool $passed, string $detail = ''): void
+{
+    global $bad;
+    echo ($passed ? '  OK   ' : '  FAIL ') . $what . ($passed || $detail === '' ? '' : " — $detail") . "\n";
+    $bad += $passed ? 0 : 1;
+}
+
+$admin = get_users(['role' => 'administrator', 'number' => 1, 'fields' => 'ID']);
+$me    = (int) ($admin[0] ?? 1);
+wp_set_current_user($me);
+
+$plugin = (new ReflectionClass(Plugin::class))->newInstanceWithoutConstructor();
+(new ReflectionProperty($plugin, 'file'))->setValue($plugin, dirname(__DIR__, 2) . '/wp-taxonomy-modeler.php');
+$plugin->timeEntryScaffold()->importOnce();
+$model = (new ReflectionMethod($plugin, 'frameworkNodes'))->invoke($plugin)->rootOf(Branch::Model);
+
+echo "== 1. The shipped node ==\n";
+check('«Zeiteintrag» is laid with its seven fields', TimeEntries::exists(), json_encode(TimeEntryScaffold::fieldIds()));
+check('a second run lays nothing', $plugin->timeEntryScaffold()->import() === []);
+
+// Prüftor 01.12.: after a release the node must stand without anybody opening wp-admin — every request brings the site up to date on
+// `init`, before anything reads or buffers. The plugin's own callback is run, as WordPress would on the first request.
+$upgrade = null;
+
+foreach ($GLOBALS['wp_filter']['init']->callbacks ?? [] as $callbacks) {
+    foreach ($callbacks as ['function' => $callback]) {
+        if ($callback instanceof Closure && (new ReflectionFunction($callback))->getName() === 'ensureUpToDate') {
+            $upgrade = $callback;
+        }
+    }
+}
+
+check('the upgrade hangs on init', $upgrade !== null);
+delete_option(Plugin::UP_TO_DATE_OPTION);
+delete_option(TimeEntryScaffold::OPTION);
+$upgrade === null ?: $upgrade();
+check('the first request after a release runs the upgrade, the time entry scaffold included',
+    get_option(Plugin::UP_TO_DATE_OPTION) === Plugin::VERSION && (int) get_option(TimeEntryScaffold::OPTION) >= TimeEntryScaffold::VERSION && TimeEntries::exists(),
+    json_encode([get_option(Plugin::UP_TO_DATE_OPTION), get_option(TimeEntryScaffold::OPTION)]));
+
+$built = wp_get_ability('taxmod/apply')->execute(['changes' => [
+    ['op' => 'create_node', 'ref' => 'a', 'name' => '__tl Auftrag', 'parent' => $model->id],
+    ['op' => 'create_record', 'ref' => 'r', 'node' => '@a'],
+    ['op' => 'create_record', 'ref' => 'q', 'node' => '@a'],
+]]);
+check('the test records are built', is_array($built), is_wp_error($built) ? $built->get_error_message() : '');
+
+if (! is_array($built)) {
+    exit(1);
+}
+
+[$r, $q] = [(int) $built['refs']['r'], (int) $built['refs']['q']];
+$step    = 'bau';
+add_filter(TimeEntries::STATUS_FILTER, static function (mixed $given, mixed $record) use (&$step, $r, $q): mixed {
+    return in_array((int) $record, [$r, $q], true) ? $step : $given;
+}, 10, 2);
+$times = new TimeEntries();
+$door  = new ModelDoor();
+
+echo "\n== 2. Start, stop ==\n";
+$start = $times->start($r, $me, '2026-12-01 08:00:00');
+check('▶ is one act', $start !== null && $start > 0);
+check('a second ▶ writes nothing', $times->start($r, $me, '2026-12-01 08:05:00') === null);
+check('running: counted up to now, in the step «bau»', ($times->logsOf([$r])[$r]->totals('2026-12-01 08:30:00')['bau'] ?? 0) === 1800.0, json_encode($times->logsOf([$r])[$r]->totals('2026-12-01 08:30:00')));
+$stop = $times->stop($r, $me, '2026-12-01 08:45:00');
+check('⏸ is one act', $stop !== null && $stop > 0);
+check('… the entry holds 45 min', ($times->logsOf([$r])[$r]->totals('2026-12-01 12:00:00')['bau'] ?? 0) === 2700.0);
+check('a second ⏸ writes nothing', $times->stop($r, $me, '2026-12-01 09:00:00') === null);
+
+echo "\n== 3. The step decides the kind ==\n";
+$step = 'test';
+$times->add($r, $me, 600.0);
+$totals = $times->logsOf([$r])[$r]->totals('2026-12-01 12:00:00');
+check('a typed 10 min in «test» is test time', ($totals['test'] ?? 0) === 600.0 && ($totals['bau'] ?? 0) === 2700.0 && $totals[''] === 3300.0, json_encode($totals));
+check('nothing typed writes nothing', $times->add($r, $me, 0.0) === null);
+
+echo "\n== 4. Many records, one read ==\n";
+$times->add($q, $me, 60.0);
+$logs = $times->logsOf([$r, $q]);
+check('each record has its own log', ($logs[$r]->totals('2026-12-01 12:00:00')[''] ?? 0) === 3300.0 && ($logs[$q]->totals('2026-12-01 12:00:00')[''] ?? 0) === 60.0);
+
+echo "\n== 5. Settle, undo ==\n";
+$act = ModelDoor::inAct(static fn () => $times->settle($r, 4711))['act'];
+$log = $times->logsOf([$r])[$r];
+check('settled: nothing open, all kept', $log->totals('2026-12-01 12:00:00', true)[''] === 0.0 && $log->totals('2026-12-01 12:00:00')[''] === 3300.0);
+$door->undo((int) $act);
+check('the undo of the settlement opens them again', $times->logsOf([$r])[$r]->totals('2026-12-01 12:00:00', true)[''] === 3300.0);
+$door->undo((int) $stop);
+check('the undo of ⏸ lets it run again', $times->logsOf([$r])[$r]->runningOf($me) !== null);
+
+$node   = (int) $built['refs']['a'];
+$marked = ModelDoor::inAct(static function () use ($door, $times, $node, $q): array {
+    $door->write([['op' => 'create_record', 'node' => $node]]);
+
+    return $times->settle($q);
+});
+check('a settlement inside an act marks with that act', $marked['act'] !== null && $marked['result'] !== [] && $times->logsOf([$q])[$q]->totals('2026-12-01 12:00:00', true)[''] === 0.0, json_encode($marked));
+$door->undo((int) $marked['act']);
+
+echo "\n== 6. The block «Zeiten» and its event ==\n";
+$kinds = static fn (mixed $given, mixed $record): mixed => in_array((int) $record, [$r, $q], true) ? ['bau' => 'Bauzeit', 'test' => 'Testzeit'] : $given;
+add_filter(TimeLogRest::KINDS_FILTER, $kinds, 10, 2);
+$block = TimeLogRest::block($q);
+check('a row per kind, the total last', str_contains($block, '>Bauzeit<') && str_contains($block, '>Testzeit<') && str_contains($block, 'taxmod-timelog-total'), $block);
+check('▶ only in the row of the current step', substr_count($block, 'name="timelog" value="start"') === 1 && (bool) preg_match('/taxmod-timelog-current"><th scope="row">Testzeit/', $block), $block);
+check('the open time as a clock', str_contains($block, '0:01:00'), $block);
+$event = static function (int $at, string $action, string $typed = ''): WP_REST_Response|WP_Error {
+    $request = new WP_REST_Request('POST', '/' . StopwatchRest::ROUTES . TimeLogRest::ROUTE);
+    $request->set_body_params(['record' => $at, 'action' => $action, 'typed' => $typed]);
+    $answer = rest_do_request($request);
+
+    return $answer->is_error() ? $answer->as_error() : $answer;
+};
+$started = $event($q, 'start');
+check('▶ as an event answers the block with ⏸', $started instanceof WP_REST_Response && str_contains($started->get_data()['html'], 'value="stop"'), json_encode($started instanceof WP_REST_Response ? $started->get_data() : $started));
+$stopped = $event($q, 'stop');
+check('⏸ as an event answers the block with ▶', $stopped instanceof WP_REST_Response && str_contains($stopped->get_data()['html'], 'value="start"'));
+$added = $event($q, 'add', '1:30:00');
+check('a typed 1:30:00 adds 5400 s to the step', $added instanceof WP_REST_Response && abs(($times->logsOf([$q])[$q]->totals('2026-12-01 12:00:00')['test'] ?? 0) - 5460) < 120, json_encode($times->logsOf([$q])[$q]->totals('2026-12-01 12:00:00')));
+$wrong = $event($q, 'add', 'zwei Stunden');
+check('what it does not understand is refused with 400', $wrong instanceof WP_Error && ($wrong->get_error_data()['status'] ?? 0) === 400);
+$step = '';
+$none = $event($q, 'start');
+check('without a step nothing may start (409)', $none instanceof WP_Error && ($none->get_error_data()['status'] ?? 0) === 409);
+
+echo $bad === 0 ? "\nAll checks passed.\n" : "\n$bad check(s) FAILED.\n";
+exit($bad === 0 ? 0 : 1);

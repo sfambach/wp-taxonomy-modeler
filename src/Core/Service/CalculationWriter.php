@@ -68,6 +68,13 @@ final class CalculationWriter
          * @var (\Closure(): list<int>)|null
          */
         private readonly ?\Closure $viaTargets = null,
+        /**
+         * D-1629: the edges a backward step sums over, with their from node — read with {@see self::$viaTargets}. Without it the writer
+         * asks the resolver.
+         *
+         * @var (\Closure(): array<int, int>)|null
+         */
+        private readonly ?\Closure $fromEdges = null,
     ) {
     }
 
@@ -149,9 +156,69 @@ final class CalculationWriter
             return $geaendert;
         }
 
-        $verweiser = array_values(array_filter($this->verweiserMitVia($this->amZielEinesVia($betroffen)), static fn (int $id): bool => ! isset($gesehen[$id])));
+        $weiter = [...$this->verweiserMitVia($this->amZielEinesVia($betroffen)), ...$this->zieleUeberFrom($betroffen)];
+        $verweiser = array_values(array_unique(array_filter($weiter, static fn (int $id): bool => ! isset($gesehen[$id]))));
 
         return $verweiser === [] ? $geaendert : $geaendert + $this->refreshStufe($verweiser, $stufe + 1, $gesehen);
+    }
+
+    /**
+     * D-1629: the records these point at through an edge a backward step sums over — their sum changed with these. Asked only for records
+     * at the from node of such an edge (`CD-7`: an ordinary save keeps its reads); one query for their values.
+     *
+     * ⚠️ *A deleted record no longer says where it pointed; its target is reckoned again at its next own write.*
+     *
+     * @param  list<int> $recordIds
+     * @return list<int>
+     */
+    private function zieleUeberFrom(array $recordIds): array
+    {
+        if ($this->fromEdges !== null) {
+            $kanten = ($this->fromEdges)();
+        } else {
+            $kanten = [];
+
+            foreach ($this->resolver->calculationFromRelations() as $kante) {
+                $kanten[$kante->id] = $kante->fromNodeId;
+            }
+        }
+
+        if ($kanten === [] || $recordIds === []) {
+            return [];
+        }
+
+        $fehlt = array_values(array_diff($recordIds, array_keys($this->gelesenerKnoten)));
+
+        foreach ($fehlt === [] ? [] : $this->records->byIds($fehlt) as $satz) {
+            $this->gelesenerKnoten[$satz->id] = $satz->nodeId;
+        }
+
+        $vonKnoten = array_fill_keys(array_values($kanten), true);
+        $dort = [];
+
+        foreach ($recordIds as $id) {
+            $knoten = isset($this->gelesenerKnoten[$id]) ? $this->nodes->find($this->gelesenerKnoten[$id]) : null;
+
+            if ($knoten !== null && array_intersect_key($vonKnoten, array_flip([$knoten->id, ...$knoten->ancestorIds()])) !== []) {
+                $dort[] = $id;
+            }
+        }
+
+        if ($dort === []) {
+            return [];
+        }
+
+        $ziele = [];
+
+        foreach ($this->records->valuesOfMany($dort) as $zeilen) {
+            foreach ($zeilen as $zeile) {
+                if (isset($kanten[$zeile->relationId]) && $zeile->value->referenceSpace === \Taxmod\Core\Model\ReferenceSpace::Record && $zeile->value->reference !== null) {
+                    $ziele[$zeile->value->reference] = true;
+                }
+            }
+        }
+
+        return array_map('intval', array_keys($ziele));
     }
 
     /**
@@ -302,6 +369,8 @@ final class CalculationWriter
         if ($mitVia) {
             $teile += $this->records->valuesOfMany(array_values(array_diff($this->teilVerweise($teile), array_keys($teile))));
         }
+
+        $rueck = $this->rueckwaerts($saetze, $formelnJeKnoten, $teile);
         $teilKnoten = [];
 
         foreach ($this->records->byIds(array_keys($teile)) as $teil) {
@@ -314,7 +383,7 @@ final class CalculationWriter
             $nachFeld = $this->nachFeld($werte[$satzId] ?? []);
 
             foreach ($formelnJeKnoten[$knotenJeSatz[$satzId]] as ['relation' => $kante, 'steps' => $schritte]) {
-                $ergebnis = $this->rechnen($schritte, $nachFeld, $teile, $teilKnoten);
+                $ergebnis = $this->rechnen($schritte, $nachFeld, $teile, $teilKnoten, $rueck[$satzId] ?? []);
 
                 if ($this->schreiben($satzId, $kante, $ergebnis, $nachFeld[$kante->id] ?? null, $teile, $teilKnoten)) {
                     ++$geaendert;
@@ -323,6 +392,115 @@ final class CalculationWriter
         }
 
         return $geaendert;
+    }
+
+    /**
+     * D-1629: for the backward steps, the records pointing at these through each `from` edge — read once for all (`CD-7`): one query for
+     * who points here, one for their values, one for their parts; added to `$teile`.
+     *
+     * @param  list<int>                                                  $saetze
+     * @param  array<int, list<array{relation: Relation, steps: list<array>}>> $formelnJeKnoten
+     * @param  array<int, list<RelationRecord>>                            $teile
+     * @return array<int, array<int, list<int>>> Satz → Kante → die Sätze, die über sie auf ihn zeigen
+     */
+    private function rueckwaerts(array $saetze, array $formelnJeKnoten, array &$teile): array
+    {
+        $kanten = [];
+
+        foreach ($formelnJeKnoten as $formeln) {
+            foreach ($formeln as ['steps' => $schritte]) {
+                foreach ($schritte as $schritt) {
+                    if (isset($schritt[3])) {
+                        $kanten[$schritt[3]['from']] = true;
+                    }
+                }
+            }
+        }
+
+        if ($kanten === [] || $saetze === []) {
+            return [];
+        }
+
+        $aus = [];
+
+        foreach ($this->records->referrersOfMany($saetze) as $ziel => $zeilen) {
+            foreach ($zeilen as $zeile) {
+                if (isset($kanten[$zeile->relationId])) {
+                    $aus[(int) $ziel][$zeile->relationId][] = $zeile->recordId;
+                }
+            }
+        }
+
+        $verweiser = [];
+
+        foreach ($aus as $jeKante) {
+            foreach ($jeKante as $ids) {
+                foreach ($ids as $id) {
+                    $verweiser[$id] = true;
+                }
+            }
+        }
+
+        $neu = array_values(array_diff(array_keys($verweiser), array_keys($teile)));
+
+        if ($neu !== []) {
+            $teile += $this->records->valuesOfMany($neu);
+            $teile += $this->records->valuesOfMany(array_values(array_diff($this->teilVerweise($teile), array_keys($teile))));
+        }
+
+        return array_map(static fn (array $jeKante): array => array_map(static fn (array $ids): array => array_values(array_unique($ids)), $jeKante), $aus);
+    }
+
+    /**
+     * D-1629: what a backward step contributes — the sum of `field` over the pointing records that pass `where` = `equals`, as one
+     * operand. `null`: none contributes (an empty field); `false`: two units, not reckonable.
+     *
+     * @param  array{from: int, where: ?int, equals: string} $rueckwaerts
+     * @param  list<int>                                     $verweiser
+     * @param  array<int, list<RelationRecord>>              $teile
+     * @return array{0: ?int, 1: ?int, 2: ?string}|null|false
+     */
+    private function rueckSumme(int $feld, array $rueckwaerts, array $verweiser, array $teile): array|null|false
+    {
+        $summe = null;
+        $teilId = null;
+        $form = null;
+
+        foreach ($verweiser as $id) {
+            $werte = $this->nachFeld($teile[$id] ?? []);
+
+            if ($rueckwaerts['where'] !== null && (($werte[$rueckwaerts['where']] ?? null)?->rawValue() ?? '') !== $rueckwaerts['equals']) {
+                continue;
+            }
+
+            $wert = $werte[$feld] ?? null;
+
+            if ($wert === null || $wert->isNothing()) {
+                continue;
+            }
+
+            $operand = $this->operand($wert, $teile);
+
+            if ($operand === null) {
+                return false;
+            }
+
+            [$zahl, $teil, $art] = $operand;
+
+            if ($zahl === null) {
+                continue;
+            }
+
+            if ($teil !== null && $form !== null && $form !== $art) {
+                return false;
+            }
+
+            $form ??= $art;
+            $teilId ??= $teil;
+            $summe = ($summe ?? 0) + $zahl;
+        }
+
+        return $summe === null ? null : [$summe, $teilId, $form];
     }
 
     /**
@@ -355,13 +533,14 @@ final class CalculationWriter
      * ⚠️ *Ein leeres Feld in `+` oder `−` zählt null — sein Wort: «0 plus irgendwas ergibt ja irgendwas». In `×` oder `÷` macht es das
      * Ergebnis unrechenbar, ebenso ein Text, zwei Einheiten oder eine Division durch null. Ganz ohne einen Wert gibt es nichts.*
      *
-     * @param  list<array{0: CalculationOperation, 1: int, 2?: int}> $schritte
+     * @param  list<array{0: CalculationOperation, 1: int, 2?: int, 3?: array{from: int, where: ?int, equals: string}}> $schritte
      * @param  array<int, TypedValue>                        $nachFeld
      * @param  array<int, list<RelationRecord>>              $teile
      * @param  array<int, int>                               $teilKnoten
+     * @param  array<int, list<int>>                           $rueck    D-1629: Kante → die Sätze, die über sie auf diesen zeigen
      * @return array{units: int, shape: ?int}|null
      */
-    public function rechnen(array $schritte, array $nachFeld, array $teile, array $teilKnoten = []): ?array
+    public function rechnen(array $schritte, array $nachFeld, array $teile, array $teilKnoten = [], array $rueck = []): ?array
     {
         $summe = 0;
         $muster = null;
@@ -370,7 +549,20 @@ final class CalculationWriter
 
         foreach ($schritte as $schritt) {
             [$art, $feld] = $schritt;
-            $wert = isset($schritt[2]) ? $this->durch($nachFeld[$schritt[2]] ?? null, $feld, $teile) : ($nachFeld[$feld] ?? null);
+            $operand = null;
+
+            if (isset($schritt[3])) {
+                $operand = $this->rueckSumme($feld, $schritt[3], $rueck[$schritt[3]['from']] ?? [], $teile);
+
+                if ($operand === false) {
+                    return null;
+                }
+
+                $wert = null;
+            } else {
+                $wert = isset($schritt[2]) ? $this->durch($nachFeld[$schritt[2]] ?? null, $feld, $teile) : ($nachFeld[$feld] ?? null);
+            }
+
             $zahl = null;
 
             // D-1393: «otherwise» counts only while no value has been seen; then it adds like «+».
@@ -382,8 +574,8 @@ final class CalculationWriter
                 $art = CalculationOperation::Plus;
             }
 
-            if ($wert !== null && ! $wert->isNothing()) {
-                $operand = $this->operand($wert, $teile);
+            if ($operand !== null || ($wert !== null && ! $wert->isNothing())) {
+                $operand ??= $this->operand($wert, $teile);
 
                 if ($operand === null) {
                     return null;
@@ -731,10 +923,18 @@ final class CalculationWriter
 
         $feld = ($gewaehlt->settings['field'] ?? null)?->reference;
         $via  = ($gewaehlt->settings['via'] ?? null)?->reference;
+        $from = ($gewaehlt->settings['from'] ?? null)?->reference;
         $art = CalculationOperation::tryFrom((string) (($gewaehlt->settings['operation'] ?? null)?->text ?? '')) ?? CalculationOperation::Plus;
 
         if ($feld === null) {
             return null;
+        }
+
+        // D-1629: backwards — the sum over the records pointing here through `from`, filtered by `where` = `equals`.
+        if ($from !== null) {
+            $where = ($gewaehlt->settings['where'] ?? null)?->reference;
+
+            return [$art, (int) $feld, 3 => ['from' => (int) $from, 'where' => $where === null ? null : (int) $where, 'equals' => (string) (($gewaehlt->settings['equals'] ?? null)?->text ?? '')]];
         }
 
         return $via === null ? [$art, (int) $feld] : [$art, (int) $feld, (int) $via];

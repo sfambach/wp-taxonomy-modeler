@@ -25,6 +25,7 @@ use Taxmod\WordPress\Persistence\Schema;
 use Taxmod\WordPress\Persistence\SeedImage;
 use Taxmod\WordPress\Persistence\SeededFrameworkNodes;
 use Taxmod\WordPress\Persistence\SeededTypeNodes;
+use Taxmod\WordPress\Persistence\TimeEntryScaffold;
 use Taxmod\WordPress\Persistence\UnitScaffold;
 use Taxmod\WordPress\Persistence\WpdbChangelog;
 use Taxmod\WordPress\Persistence\WpdbLabelRepository;
@@ -50,7 +51,7 @@ use Taxmod\WordPress\Persistence\WpdbRelationRepository;
  */
 final class Plugin
 {
-    public const VERSION     = '0.2.278';
+    public const VERSION     = '0.2.280';
 
     /** `apply_filters(RECORD_EDITOR_FILTER, '', $recordId, $returnTo, $toolbar, $roots)`: the record's edit form for a module's page (D-1025); `$toolbar` = the module's own button groups (escaped HTML), placed after «Save» in the one toolbar (D-1308); `$roots` = relation id → the roots its choice offers, from the module's structure setting (D-1546). */
     public const RECORD_EDITOR_FILTER = 'taxmod_record_editor';
@@ -385,9 +386,12 @@ final class Plugin
             . (current_user_can(Rights::VIEW) ? $plugin->chooserScreen()->moduleTemplates() : ''));
 
         // An upgrade must not depend on somebody remembering to deactivate and activate
-        // again (`CD-6`). One option read per admin request, and the work happens only when
+        // again (`CD-6`). One option read per request, and the work happens only when
         // the stored version is behind.
-        add_action('admin_init', $plugin->ensureUpToDate(...));
+        // ⚠️ *D-1629, Prüftor 01.12.: on `init`, not `admin_init` — a REST call, an ability or a page with a block may be the first request
+        // after a release, and the shipped nodes must stand before anything is read or buffered (record-block-check: an upgrade between
+        // two renders made the second one miss its buffer). After the text domain (priority 1), before the blocks draw.*
+        add_action('init', $plugin->ensureUpToDate(...), 5);
         // D-1585: the administrator holds every taxmod right; a filter and not stored capabilities, so a new right needs no migration.
         add_filter('user_has_cap', [Rights::class, 'grant']);
         // D-1585 step 2: one full-screen frame for every taxmod page, and the taxmod user who never leaves it.
@@ -434,6 +438,7 @@ final class Plugin
         add_action('rest_api_init', static fn () => (new RecordBlock($plugin->screen(...), $plugin->file))->registerRoutes());
         // D-1612: ▶/⏸ of a duration field are an event to the server, not a new page.
         add_action('rest_api_init', static fn () => (new StopwatchRest())->registerRoutes());
+        add_action('rest_api_init', static fn () => (new TimeLogRest())->registerRoutes());
     }
 
     /**
@@ -623,6 +628,8 @@ final class Plugin
         if (UnitScaffold::rateFieldId() === null) {
             $this->unitScaffold()->ensureRateField();
         }
+        // D-1629: after the units, whose «Sekunde» the duration takes.
+        $this->timeEntryScaffold()->importOnce();
     }
 
     /**
@@ -680,6 +687,8 @@ final class Plugin
         if (UnitScaffold::rateFieldId() === null) {
             $this->unitScaffold()->ensureRateField();
         }
+        // D-1629: after the units, whose «Sekunde» the duration takes.
+        $this->timeEntryScaffold()->importOnce();
 
         // ⚠️ *Nach der Saat: `install()` lief vor ihr, ohne Wurzel, und der Abzug kennt die Einstellung `hidden` noch nicht
         // ([D-1144](../../docs/NewConcept/90-decision-log.md)). Steht sie, tut der Aufruf nichts.*
@@ -1138,6 +1147,12 @@ final class Plugin
         );
     }
 
+    /** D-1629: the shipped «Zeiteintrag», laid through the change list as one act. */
+    public function timeEntryScaffold(): TimeEntryScaffold
+    {
+        return new TimeEntryScaffold($this->abilities(...), $this->frameworkNodes(), $this->typeNodes());
+    }
+
     private function baseScaffold(): BaseScaffold
     {
         return new BaseScaffold(
@@ -1383,7 +1398,8 @@ final class Plugin
             $this->settingsResolver(),
             $data,
             UnitScaffold::rateFieldId(),
-            static fn (): array => \Taxmod\WordPress\Persistence\CalculationViaTargets::nodeIds()
+            static fn (): array => \Taxmod\WordPress\Persistence\CalculationViaTargets::nodeIds(),
+            static fn (): array => \Taxmod\WordPress\Persistence\CalculationViaTargets::fromEdges()
         );
     }
 

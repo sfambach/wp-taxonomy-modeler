@@ -1206,6 +1206,18 @@ final class ModelDoor
     }
 
     /**
+     * D-1629: these records' values as stored — references as ids, moments as written — for a reader that needs the ids rather than
+     * the words {@see valuesOf()} shows. One query (CD-7).
+     *
+     * @param list<int> $records
+     * @return array<int, array<int, list<string>>> record id → relation id → values
+     */
+    public function storedValuesOf(array $records): array
+    {
+        return $this->rawValuesOf($records);
+    }
+
+    /**
      * @param list<int> $records
      * @return array<int, array<int, list<string>>> record id → relation id → values, as stored
      */
@@ -1332,6 +1344,12 @@ final class ModelDoor
         }
 
         return ['result' => $result, 'act' => $act];
+    }
+
+    /** D-1629: the number of the act running now inside {@see inAct()}, once something in it was written; null outside or before. */
+    public static function actNow(): ?int
+    {
+        return self::$changelog === null ? null : (self::$changelog)()->currentAct();
     }
 
     /**
