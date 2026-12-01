@@ -79,7 +79,7 @@ final class AutoTake
         }
 
         try {
-            if (! current_user_can(\Taxmod\WordPress\Rights::PURCHASE)) {
+            if (! current_user_can(InboxRights::PURCHASE)) {
                 return 0;
             }
 

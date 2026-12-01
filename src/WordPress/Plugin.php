@@ -390,6 +390,8 @@ final class Plugin
         add_action('admin_init', $plugin->ensureUpToDate(...));
         // D-1585: the administrator holds every taxmod right; a filter and not stored capabilities, so a new right needs no migration.
         add_filter('user_has_cap', [Rights::class, 'grant']);
+        // D-1632: the roles follow the modeller and the modules; a module's role needs no modeller release. One stored option when nothing changed.
+        add_action('admin_init', [Rights::class, 'ensureRoles']);
         // D-1585 step 2: one full-screen frame for every taxmod page, and the taxmod user who never leaves it.
         add_action('admin_menu', [\Taxmod\WordPress\Admin\FullScreen::class, 'capture'], PHP_INT_MAX);
         add_action('admin_head', static fn () => print \Taxmod\WordPress\Admin\FullScreen::style());
@@ -598,9 +600,7 @@ final class Plugin
 
     private function bringUpToDate(): void
     {
-        // Once per release, not on every `init` (D-1187): the role is stored with the site, and the default language was put
-        // back on its texts once (0.1.37); both compiled their whole class on every request.
-        Rights::ensureRoles();
+        // Once per release, not on every `init` (D-1187): the default language was put back on its texts once (0.1.37).
         SettingsScreen::repairNeutralLocale();
 
         $before = (int) get_option(Schema::VERSION_OPTION, 0);

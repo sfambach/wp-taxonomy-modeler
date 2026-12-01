@@ -14,6 +14,8 @@ flowchart LR
 
 Eine Tabelle (`src/WordPress/Rights.php`) nennt jedes Recht; die Rollen tragen Rechte aus ihr. Der Administrator bekommt alle über `user_has_cap`, nicht als gespeicherte Fähigkeit — ein neues Recht braucht so keine Wanderung. Die Rollen werden beim Umbau je Release angelegt bzw. angeglichen (nur ihre `taxmod_*`-Fähigkeiten); keine Rolle wird gelöscht.
 
+⚠️ *Seit [D-1632](../../NewConcept/90-decision-log.md) stehen die Prozessrechte und die Rollen Lager, Einkauf, Fertigung und Versand/Verkauf in ihren Modulen — [umzug.md](umzug.md). Rechte und Rollen der Tabelle unten sind unverändert.*
+
 | Rolle | Rechte |
 |---|---|
 | Taxmod: Lager | view, write_data, stock_book |

@@ -1,6 +1,6 @@
 <?php declare(strict_types=1);
 /**
- * Rights, roles and what a person sees (D-1585, D-1586): the one table, the shipped roles, the administrator's rights, the
+ * Rights, roles and what a person sees (D-1585, D-1586, D-1632): the one table of data rights, the roles a module adds, the administrator's rights, the
  * menu and the bulk actions drawn by the right their handler checks — and a ratchet: `manage_options` and the modeller's
  * bridge `Plugin::CAPABILITY` in the modules, per repository, only ever lowered; in the modeller none outside the table.
  *
@@ -94,6 +94,8 @@ foreach (phpFiles(ROOT . '/src') as $file) {
 
 check("no 'manage_options' and no Plugin::CAPABILITY in the modeller outside the table", $outside === [], implode(', ', $outside));
 check('every menu entry of the modeller names a right of the table (D-1586)', $menus === [], implode(', ', array_unique($menus)));
+$rightsCode = withoutComments((string) file_get_contents(ROOT . '/src/WordPress/Rights.php'));
+check('the modeller names no process right and no process role — they belong to their modules (D-1632)', preg_match("/'taxmod_(stock|stock_book|purchase|manufacture|ship|sell|sales)'/", $rightsCode) === 0);
 
 $probe = withoutComments("<?php if (current_user_can('manage_options')) {} // 'manage_options'\n");
 check('the count sees a call and not a comment (probe)', preg_match_all(OLD_RIGHT, $probe) === 1);
@@ -122,6 +124,27 @@ foreach (MODULE_CEILINGS as $repo => $ceiling) {
     }
 }
 
+echo "\nThe process rights stand in their modules (D-1632)\n";
+
+$named = [];
+
+// wp_tax_ebay is the old name of wp_tax_api_ebay; a clone under it is the same repository at an older state.
+foreach (array_diff(array_keys(MODULE_CEILINGS), ['wp_tax_ebay']) as $repo) {
+    $dir = dirname(realpath(ROOT) ?: ROOT) . '/' . $repo;
+
+    foreach (['src', 'scripts'] as $part) {
+        if (is_dir("$dir/$part")) {
+            foreach (phpFiles("$dir/$part") as $file) {
+                if (preg_match('/\\bRights::(STOCK_BOOK|PURCHASE|MANUFACTURE|SHIP|SELL)\\b/', withoutComments((string) file_get_contents($file)))) {
+                    $named[] = $repo . '/' . substr($file, strlen($dir) + 1);
+                }
+            }
+        }
+    }
+}
+
+check('no module beside names a process right of the modeller — it would break on this modeller', $named === [], implode(', ', $named));
+
 $root = $argv[1] ?? getenv('WP_ROOT') ?: '';
 
 if ($root === '' || ! is_readable($root . '/wp-load.php')) {
@@ -143,14 +166,27 @@ use Taxmod\WordPress\Rights;
 echo "\nThe table and the roles\n";
 
 $table = array_keys(Rights::table());
-check('the table holds the rights of D-1585', $table === ['taxmod_view', 'taxmod_write_data', 'taxmod_model', 'taxmod_configure', 'taxmod_stock_book', 'taxmod_purchase', 'taxmod_manufacture', 'taxmod_ship', 'taxmod_sell', 'taxmod_app_only'], implode(', ', $table));
+check('the table holds the data rights of D-1585 and no process right (D-1632)', $table === ['taxmod_view', 'taxmod_write_data', 'taxmod_model', 'taxmod_configure', 'taxmod_app_only'], implode(', ', $table));
 check('printing is no right of its own', ! in_array('taxmod_print', $table, true));
 
+// A module's role, as the stock or manufacturing adds its own (D-1632), and what is refused.
+add_filter(Rights::ROLES_FILTER, static fn (array $roles): array => $roles + [
+    'taxmod_probe_role'   => ['name' => 'Probe', 'rights' => [Rights::VIEW, Rights::WRITE_DATA]],
+    'taxmod_probe_app'    => ['name' => 'Probe app', 'rights' => [Rights::VIEW, Rights::APP_ONLY]],
+    'taxmod_probe_alien'  => ['name' => 'Probe alien', 'rights' => [Rights::VIEW, 'edit_users']],
+    'taxmod_read_only'    => ['name' => 'Taken over', 'rights' => [Rights::VIEW, Rights::MODEL]],
+    'probe_no_prefix'     => ['name' => 'No prefix', 'rights' => [Rights::VIEW]],
+]);
+$roles = Rights::roles();
+check('a module adds its role through the filter', ($roles['taxmod_probe_role']['rights'] ?? []) === [Rights::VIEW, Rights::WRITE_DATA]);
+check('a module role with «only taxmod», a right without the prefix or a slug without the prefix is refused', ! isset($roles['taxmod_probe_app']) && ! isset($roles['taxmod_probe_alien']) && ! isset($roles['probe_no_prefix']));
+check('a module cannot take over a role of the modeller', $roles['taxmod_read_only']['rights'] === [Rights::VIEW]);
+
 delete_option(Rights::ROLES_VERSION_OPTION);
-// The role may already stand (a run before, or a live copy): give it a stray taxmod right and a foreign capability either way.
-add_role('taxmod_stock', 'old stock', ['read' => true]);
-get_role('taxmod_stock')?->add_cap('taxmod_model');
-get_role('taxmod_stock')?->add_cap('edit_posts');
+// The role may already stand (a run before): give it a stray taxmod right and a foreign capability either way.
+add_role('taxmod_probe_role', 'old probe', ['read' => true]);
+get_role('taxmod_probe_role')?->add_cap('taxmod_model');
+get_role('taxmod_probe_role')?->add_cap('edit_posts');
 $editorBefore = get_role('editor')?->capabilities;
 Rights::ensureRoles();
 
@@ -163,27 +199,28 @@ foreach (Rights::roles() as $slug => $role) {
     check("role $slug carries exactly its rights", $taxmod === $want, implode(', ', $taxmod));
 }
 
-check('a right the table took away is removed from an existing role', empty(get_role('taxmod_stock')?->capabilities['taxmod_model']));
-check('what is not taxmod stays on an existing role', ! empty(get_role('taxmod_stock')?->capabilities['edit_posts']));
+check('a right the role does not name is removed from an existing role', empty(get_role('taxmod_probe_role')?->capabilities['taxmod_model']));
+check('what is not taxmod stays on an existing role', ! empty(get_role('taxmod_probe_role')?->capabilities['edit_posts']));
 check('other roles are not touched', get_role('editor')?->capabilities === $editorBefore);
-check('no shipped role carries «only taxmod»', array_filter(Rights::roles(), static fn (array $r): bool => in_array(Rights::APP_ONLY, $r['rights'], true)) === []);
+check('no role carries «only taxmod»', array_filter(Rights::roles(), static fn (array $r): bool => in_array(Rights::APP_ONLY, $r['rights'], true)) === []);
 $version = get_option(Rights::ROLES_VERSION_OPTION);
 Rights::ensureRoles();
-check('a second run with the same table changes nothing', get_option(Rights::ROLES_VERSION_OPTION) === $version && $version !== '');
+check('a second run with the same roles changes nothing', get_option(Rights::ROLES_VERSION_OPTION) === $version && $version !== '');
+check('the roles follow on admin_init, so a module role needs no modeller release', has_action('admin_init', [Rights::class, 'ensureRoles']) !== false);
 
 echo "\nWho holds what\n";
 
 $admin = (int) (get_users(['role' => 'administrator', 'number' => 1, 'fields' => 'ID'])[0] ?? 1);
 $reader = wp_insert_user(['user_login' => '__rights_reader', 'user_pass' => wp_generate_password(), 'role' => 'taxmod_read_only']);
-$stock  = wp_insert_user(['user_login' => '__rights_stock', 'user_pass' => wp_generate_password(), 'role' => 'taxmod_stock']);
-check('test users stand', is_int($reader) && is_int($stock), is_wp_error($reader) ? $reader->get_error_message() : '');
+$probe  = wp_insert_user(['user_login' => '__rights_probe', 'user_pass' => wp_generate_password(), 'role' => 'taxmod_probe_role']);
+check('test users stand', is_int($reader) && is_int($probe), is_wp_error($reader) ? $reader->get_error_message() : '');
 
 $missing = array_filter($table, static fn (string $r): bool => $r !== Rights::APP_ONLY && ! user_can($admin, $r));
 check('the administrator holds every right', $missing === [], implode(', ', $missing));
 check('the administrator is no taxmod user by itself', ! user_can($admin, Rights::APP_ONLY));
 check('read only: sees', user_can($reader, Rights::VIEW));
 check('read only: writes nothing, shapes nothing, configures nothing', ! user_can($reader, Rights::WRITE_DATA) && ! user_can($reader, Rights::MODEL) && ! user_can($reader, Rights::CONFIGURE));
-check('stock: sees, writes, books — and nothing of purchasing or the model', user_can($stock, Rights::STOCK_BOOK) && user_can($stock, Rights::WRITE_DATA) && ! user_can($stock, Rights::PURCHASE) && ! user_can($stock, Rights::MODEL));
+check('a module role: sees and writes — and does not shape the model', user_can($probe, Rights::VIEW) && user_can($probe, Rights::WRITE_DATA) && ! user_can($probe, Rights::MODEL));
 check('read only: no manage_options', ! user_can($reader, 'manage_options'));
 
 add_filter(Rights::FILTER, static fn (array $rights): array => $rights + ['taxmod_probe_right' => 'Probe']);
@@ -215,7 +252,8 @@ global $menu, $submenu;
 $menu = $submenu = [];
 do_action('admin_menu', '');
 $entries = array_map(static fn (array $entry): array => [$entry[2], $entry[1]], $submenu['taxmod'] ?? []);
-$notTable = array_filter($entries, static fn (array $e): bool => ! isset(Rights::all()[$e[1]]));
+// The inbox asks purchasing, a right of the stock module (D-1632); without that module it is in no table.
+$notTable = array_filter($entries, static fn (array $e): bool => ! isset(Rights::all()[$e[1]]) && $e[1] !== \Taxmod\WordPress\Import\InboxRights::PURCHASE);
 check('every entry under the taxmod menu names a right, not manage_options', $notTable === [], wp_json_encode(array_values($notTable)));
 $seen = array_values(array_map(static fn (array $e): string => $e[0], array_filter($entries, static fn (array $e): bool => current_user_can($e[1]))));
 check('read only: of the modeller\'s entries sees print jobs, not the model, configuration, cleanup, backup, changes or the inbox', in_array('taxmod-print-jobs', $seen, true) && array_intersect($seen, ['taxmod', 'taxmod-settings', 'taxmod-cleanup', 'taxmod-backup', 'taxmod-changes', 'taxmod-inbox']) === [], implode(', ', $seen));
