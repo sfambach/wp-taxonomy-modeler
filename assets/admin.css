@@ -3060,6 +3060,21 @@ fieldset.taxmod-read-only {
     color: #fff;
 }
 
+/* D-1619 F1: die Knotenwahl im einen Baumdialog — nur der Baum, ganze Breite; ein Knoten, den das Feld nicht anbietet, gliedert nur. */
+.taxmod-browse[data-mode="node"] .taxmod-browse-list {
+    display: none;
+}
+
+.taxmod-browse[data-mode="node"] .taxmod-browse-nodes {
+    flex: 1;
+    border-right: 0;
+}
+
+.taxmod-browse-node.is-fixed {
+    color: #646970;
+    font-style: italic;
+}
+
 /* *Ein verborgener Knopf in der Satzauswahl bleibt verborgen — `.button` setzt `display` und schlüge sonst das `hidden`-Attribut. */
 .taxmod-record-pick [hidden] {
     display: none !important;
