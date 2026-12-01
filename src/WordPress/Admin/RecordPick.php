@@ -3,6 +3,7 @@
 namespace Taxmod\WordPress\Admin;
 
 use Taxmod\Core\Renderer\SummaryRenderer;
+use Taxmod\WordPress\Draw\IconMarkup;
 
 /**
  * The modeller's record choice for a module that draws its own form: greyed field, tree icon, dialog with the tree on the left,
@@ -64,19 +65,19 @@ final class RecordPick
      * «Aus Bestand wählen». What is chosen reaches the use as the events `taxmod-record-stock` and `taxmod-browse-ok` on its root.
      *
      * @param list<string>          $chips  the criteria the dialog opens with, each removable
-     * @param array<string, string> $browse search, branch, ok, choose, title — as {@see self::remote()}
+     * @param array<string, string> $browse search, branch, ok, choose, title — as {@see self::remote()}; term: the search word it opens with
      */
     public static function browseButton(string $label, array $chips = [], array $browse = [], string $tooltip = ''): string
     {
         $data = '';
 
-        foreach (array_intersect_key($browse, array_flip(['search', 'branch', 'ok', 'choose', 'title'])) as $key => $value) {
+        foreach (array_intersect_key($browse, array_flip(['search', 'branch', 'ok', 'choose', 'title', 'term'])) as $key => $value) {
             $data .= ' data-' . ($key === 'search' || $key === 'branch' ? 'record-' . $key : 'browse-' . $key) . '="' . esc_attr($value) . '"';
         }
 
         return '<span class="taxmod-record-pick taxmod-record-browse-only"' . ($chips === [] ? '' : ' data-chips="' . esc_attr((string) wp_json_encode(array_values($chips), JSON_UNESCAPED_UNICODE)) . '"') . $data . '>'
             . '<button type="button" class="button taxmod-record-browse"' . ($tooltip === '' ? '' : ' title="' . esc_attr($tooltip) . '"') . '>'
-            . '<span class="dashicons dashicons-networking" aria-hidden="true"></span> ' . esc_html($label) . '</button></span>' . self::words();
+            . IconMarkup::dashicon('networking') . ' ' . esc_html($label) . '</button></span>' . self::words();
     }
 
     /**

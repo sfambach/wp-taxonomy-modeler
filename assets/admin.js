@@ -3006,12 +3006,14 @@
 		baumFuss( dialog );
 		dialog.querySelector( '.taxmod-browse-filter' ).focus();
 
-		var wurzel = unterZiel( baumFuer );
+		var wurzel  = unterZiel( baumFuer );
+		// D-1387: *ein Einsatz darf mit einem Suchwort öffnen, das kein Chip ist — ein einfacher Name bleibt Suchtext.*
+		var begriff = ( baumFuer && baumFuer.getAttribute( 'data-browse-term' ) ) || '';
 
 		// *Mit Chips sucht der Baum sofort — der Einsatz bringt seine Kriterien mit (D-1590 (3)).*
 		if ( chipsVon( baumFuer ).length || ( vorher !== baumFuer && baumFuer.hasAttribute( 'data-record-search' ) ) ) {
 			dialog.querySelector( '.taxmod-browse-list' ).innerHTML = '';
-			dialog.querySelector( '.taxmod-browse-filter' ).value = '';
+			dialog.querySelector( '.taxmod-browse-filter' ).value = begriff;
 			saetzeSuchen( dialog, dialog.querySelector( '.taxmod-browse-filter' ) );
 		}
 
@@ -3022,7 +3024,7 @@
 		// *Ein anderes Feld sucht woanders: Knoten, Sätze und Filter des vorigen gehören nicht hierher.*
 		baumWurzel = wurzel;
 
-		if ( ! chipsVon( baumFuer ).length ) {
+		if ( ! chipsVon( baumFuer ).length && ! begriff ) {
 			dialog.querySelector( '.taxmod-browse-list' ).innerHTML = '';
 			dialog.querySelector( '.taxmod-browse-filter' ).value = '';
 			dialog.removeAttribute( 'data-search-hits' );

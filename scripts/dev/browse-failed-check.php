@@ -25,6 +25,9 @@ foreach ([
     'a use that books has no confirming button'   => str_contains($script, "new CustomEvent( 'taxmod-browse-ok'"),
     'the tree\'s search field is not round'      => str_contains((string) file_get_contents(dirname(__DIR__, 2) . '/assets/admin.css'), 'border-radius: 20px;'),
     'a use cannot open the tree dialog directly'  => str_contains((string) file_get_contents(dirname(__DIR__, 2) . '/src/WordPress/Admin/RecordPick.php'), 'public static function browseButton('),
+    // D-1387 under D-1619 (Prüftor-Grenzlauf 01.12.): a plain name the use opens with stays the search text of the dialog.
+    'a use cannot open the dialog with a search word' => str_contains((string) file_get_contents(dirname(__DIR__, 2) . '/src/WordPress/Admin/RecordPick.php'), "'title', 'term'])")
+        && str_contains($script, "getAttribute( 'data-browse-term' )") && str_contains($script, "'.taxmod-browse-filter' ).value = begriff;"),
 ] as $what => $green) {
     if (! $green) {
         echo "FAIL {$what}\n";
