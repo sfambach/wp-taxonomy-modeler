@@ -254,6 +254,32 @@ final class DataEntry
         }
     }
 
+    /**
+     * Run `$was` as part of the follow-up: what it writes does not wake the follow-up again.
+     *
+     * ⚠️ *D-1633 (for D-1627), measured 01.12. on 3 000 lots: `set_addons` recalculated every lot, and each derived write woke the follow-up for
+     * its own record again — 144 106 statements and 105 s for one act, the live server stopped at 60 s. The recalculation is the
+     * follow-up; its writes are not new changes to follow.*
+     *
+     * @template T
+     * @param  \Closure(): T $was
+     * @return T
+     */
+    public function asFollowUp(\Closure $was): mixed
+    {
+        if ($this->imNachlauf) {
+            return $was();
+        }
+
+        $this->imNachlauf = true;
+
+        try {
+            return $was();
+        } finally {
+            $this->imNachlauf = false;
+        }
+    }
+
     /** Ein Satz wurde angefasst — der Nachlauf bekommt ihn, einmal und ohne sich selbst zu wecken. */
     private function angefasst(int $recordId): void
     {

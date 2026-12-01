@@ -47,6 +47,9 @@ final class CalculationWriter
     /** Wie viele Verweis-Stufen ein Lauf weiterrechnet (Kauf → Posten → …), [D-1627](../../../docs/NewConcept/90-decision-log.md). */
     private const VERWEIS_STUFEN = 3;
 
+    /** @var array<int, Node|null> Knoten → wie dieser Lauf ihn gelesen hat (ein Lauf ändert keinen Knoten). */
+    private array $knotenMerk = [];
+
     /** @var array<int, int> Satz → Knoten, wie dieser Lauf sie gelesen hat. */
     private array $gelesenerKnoten = [];
 
@@ -254,7 +257,8 @@ final class CalculationWriter
         $aus = [];
 
         foreach ($recordIds as $id) {
-            $knoten = isset($this->gelesenerKnoten[$id]) ? $this->nodes->find($this->gelesenerKnoten[$id]) : null;
+            $knotenId = $this->gelesenerKnoten[$id] ?? null;
+            $knoten   = $knotenId === null ? null : ($this->knotenMerk[$knotenId] ??= $this->nodes->find($knotenId));
 
             if ($knoten !== null && array_intersect_key($ziele, array_flip([$knoten->id, ...$knoten->ancestorIds()])) !== []) {
                 $aus[] = $id;
@@ -524,7 +528,9 @@ final class CalculationWriter
             }
         }
 
-        return $ids === [] ? 0 : $this->refresh(array_values(array_unique($ids)));
+        // ⚠️ *Als Nachlauf: sonst weckt jedes gerechnete Schreiben den Nachlauf für seinen Satz erneut ([D-1627](../../../docs/NewConcept/90-decision-log.md),
+        // gemessen 01.12.: 3 000 Posten, 144 106 Anweisungen).*
+        return $ids === [] ? 0 : $this->data->asFollowUp(fn (): int => $this->refresh(array_values(array_unique($ids))));
     }
 
     /**

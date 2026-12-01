@@ -8460,7 +8460,8 @@ final class NodesScreen
         }
 
         if ($gerechnet) {
-            $this->calculations->refreshNode($kante->fromNodeId);
+            // D-1633: the recalculation of every record writes records only — the model holds, its reads stay remembered.
+            \Taxmod\WordPress\Persistence\Query::whileModelHolds(fn (): int => $this->calculations->refreshNode($kante->fromNodeId));
         }
     }
 
