@@ -1869,16 +1869,20 @@ final class NodesScreen
 
         // ⚠️ *`table-layout:fixed`, damit die rechte Zelle wirklich 73 % bleibt — sonst wächst sie mit dem breitesten Inhalt, und der Satzblock
         // hat nichts, woran er scrollen könnte. Sein Befund: «no scrollbar, and records are shrinked to size of the page».*
-        $html .= '<table style="width:100%;border:0;table-layout:fixed"><tr style="vertical-align:top">'
+        // D-1610, his word 2026-12-01: «eine Ganzseitenbaumansicht» — a host that asks for it gets the tree over the whole width
+        // while no node is chosen; choosing one gives the tree its usual third beside the node. One tree, two sizes.
+        $big = $selected === null && $scope !== null && $this->hostOptions()['big_tree'];
+
+        $html .= '<table class="taxmod-node-layout' . ($big ? ' taxmod-tree-big' : '') . '" style="width:100%;border:0;table-layout:fixed"><tr style="vertical-align:top">'
             // ⚠️ *35 zu 65 — erst «mach mal die baumansicht etwas breiter» (40 %), dann «baum kann 2/3 so breit sein wie jetzt» (D-776, 27 %),
             // dann am 18.11. «der baum zu schmal» (D-1449, 35 %), und mit der Zeile je Knoten «noch ein bisschen schmaler» (D-1450, 31 %).*
-            . '<td style="width:31%;padding:0 1.5em 0 0">'
+            . '<td style="width:' . ($big ? '100' : '31') . '%;padding:0 ' . ($big ? '0' : '1.5em') . ' 0 0">'
             . '<div class="taxmod-tree-pane" id="' . self::TREE_PANE . '" style="' . $pane . ';padding-right:.6em">' . $left . '</div>'
             . '</td>'
-            . '<td style="width:69%;padding:0">'
+            . ($big ? '' : '<td style="width:69%;padding:0">'
             . '<div class="taxmod-detail-pane" style="' . $pane . ';padding-right:.6em">'
             . ($nurBaum ? '' : $times->measure(__('Detail', 'taxmod'), fn (): string => $this->detail($selected, $rows, $root)))
-            . '</div></td>'
+            . '</div></td>')
             . '</tr></table>';
 
         // ⚠️ *Der eine Auswahlbaum der Seite, ausserhalb jedes Formulars — seine Zeilen schicken nie etwas ab (D-815). Dahinter die Körper der
@@ -2710,6 +2714,11 @@ final class NodesScreen
         $offered = (array) apply_filters(Plugin::SCOPED_TABS_FILTER, [], $selected->id, $scope->id, $this->backTo($selected->id));
         $tabs    = [];
 
+        // D-1610, his word 2026-12-01: «eine schicke Datenansicht des Knotens und nicht diese technische Ansicht» — first, where the host asks.
+        if ($this->hostOptions()['data_tab']) {
+            $tabs['data'] = ['key' => 'data', 'label' => __('Data', 'taxmod'), 'count' => null, 'html' => $this->block(__('Data', 'taxmod'), fn (): string => $this->dataView($selected, $scope))];
+        }
+
         foreach ($offered as $tab) {
             if (is_array($tab) && is_string($tab['key'] ?? null) && $tab['key'] !== 'properties' && is_string($tab['label'] ?? null) && is_string($tab['html'] ?? null)) {
                 $tabs[sanitize_key($tab['key'])] = $tab + ['count' => null];
@@ -2729,6 +2738,48 @@ final class NodesScreen
             . ListPage::tabs(array_map(static fn (array $tab): array => [(string) $tab['key'], (string) $tab['label'], is_int($tab['count']) ? $tab['count'] : null], array_values($tabs)), $active,
                 fn (string $key): string => $this->backTo($selected->id, [self::SCOPED_TAB => $key]))
             . '<div class="taxmod-scoped-tab" data-taxmod-tab="' . esc_attr($active) . '">' . $tabs[$active]['html'] . '</div></div>';
+    }
+
+    /**
+     * D-1610: the node as a reader sees it — its fields, the nodes below it, and where it is used — read-only; shaping it stays
+     * on «Properties». A link stays on the host's page while it points inside the branch, otherwise it is only a word.
+     *
+     * ⚠️ *Three reads for the whole view — the fields, the fields pointing here, and their owners in one `findMany` (`CD-7`).*
+     */
+    private function dataView(Node $selected, Node $scope): string
+    {
+        $inside = static fn (Node $node): bool => $node->id === $scope->id || in_array($scope->id, $node->ancestorIds(), true);
+        $nameOf = function (Node $node) use ($inside): string {
+            return $inside($node) ? '<a href="' . esc_url($this->backTo($node->id)) . '">' . esc_html($node->name) . '</a>' : esc_html($node->name);
+        };
+        $row    = static fn (string ...$cells): string => '<tr><th scope="row" class="check-column"></th><td>' . implode('</td><td>', $cells) . '</td></tr>';
+        $empty  = static fn (int $columns, string $word): string => '<tr class="no-items"><td class="colspanchange" colspan="' . ($columns + 1) . '">' . esc_html($word) . '</td></tr>';
+
+        $fields  = $this->editor->fieldsOf($selected->id);
+        $usedBy  = $this->editor->usedBy($selected->id);
+        $nodes   = $this->editor->findMany(array_values(array_unique([...array_map(static fn (Relation $r): int => $r->toNodeId, $fields), ...array_map(static fn (Relation $r): int => $r->fromNodeId, $usedBy)])));
+        $below   = $this->editor->childrenOf($selected->id);
+
+        $fieldRows = '';
+        foreach ($fields as $field) {
+            $target     = $nodes[$field->toNodeId] ?? null;
+            $fieldRows .= $row(esc_html($field->name), $target === null ? esc_html('#' . $field->toNodeId) : $nameOf($target), esc_html($field->multiplicity->value));
+        }
+
+        $useRows = '';
+        foreach ($usedBy as $use) {
+            $owner    = $nodes[$use->fromNodeId] ?? null;
+            $useRows .= $row(esc_html($use->name), $owner === null ? esc_html('#' . $use->fromNodeId) : $nameOf($owner));
+        }
+
+        $belowRows = implode('', array_map(static fn (Node $child): string => $row($nameOf($child)), $below));
+
+        return ListPage::listHead(__('Fields', 'taxmod'), count($fields), '')
+            . ListPage::table([[__('Name', 'taxmod'), ''], [__('Type', 'taxmod'), ''], [__('Multiplicity', 'taxmod'), '8em']], $fieldRows === '' ? $empty(3, __('No fields.', 'taxmod')) : $fieldRows)
+            . ListPage::listHead(__('Used by', 'taxmod'), count($usedBy), '')
+            . ListPage::table([[__('Field', 'taxmod'), ''], [__('On node', 'taxmod'), '']], $useRows === '' ? $empty(2, __('Nothing uses it.', 'taxmod')) : $useRows)
+            . ListPage::listHead(__('Below it', 'taxmod'), count($below), '')
+            . ListPage::table([[__('Name', 'taxmod'), '']], $belowRows === '' ? $empty(1, __('Nothing below it.', 'taxmod')) : $belowRows);
     }
 
     /**
@@ -2891,7 +2942,8 @@ final class NodesScreen
         // whole branch* ([harvest 02](../../../docs/NewConcept/_harvest/02-settings-page.md)). U1
         // keeps the row to what is used constantly, and the variant that takes a subtree with it
         // deserves the explanation it has over there.
-        return [
+        // D-1610: an act the host does not allow is left out, like the eye — a mode of the page, not of the node (D-370 greys only that).
+        return array_values(array_filter([
             ...$eye,
             // ⚠️ Icons rather than characters for the same reason as the bin (D-380): `+`, `↑` and `↓`
             // are text glyphs whose weight follows the body font, so they read as hairlines beside a
@@ -2937,7 +2989,7 @@ final class NodesScreen
                 icon: 'trash',
                 address: $stelle
             ),
-        ];
+        ], fn (Control $control): bool => $this->allowsAct($control->value)));
     }
 
     /**
@@ -4097,7 +4149,7 @@ final class NodesScreen
             . $this->form(
                 $selected->id,
                 [],
-                ControlMarkup::button(new Control('do', 'add_child', $this->addChildWords()['label'], $this->addChildWords()['title'], icon: 'plus-alt2', opens: $this->newChildDialog($selected, 'taxmod-add-head-' . $selected->id), address: Address::ofNode($selected->id)))
+                ! $this->allowsAct('add_child') ? '' : ControlMarkup::button(new Control('do', 'add_child', $this->addChildWords()['label'], $this->addChildWords()['title'], icon: 'plus-alt2', opens: $this->newChildDialog($selected, 'taxmod-add-head-' . $selected->id), address: Address::ofNode($selected->id)))
             )
             // ⚠️ **The save button submits the settings panel from outside it.** `form="…"` is plain
             // HTML — a button may name the form it belongs to — so nothing needs scripting.
@@ -4122,17 +4174,17 @@ final class NodesScreen
                 // ist der Knopf der **Öffner eines Dialogs** und kein Akt mehr — sein Wort: «ein
                 // Knoten, der verwendet wird, darf nicht einfach so gelöscht werden».*
                 array_values(array_filter([
-                    ['duplicate', '', __('Copy this node beside itself, with its own settings and fields — not its children and not its records', 'taxmod'), 'admin-page'],
-                    ['trash_node', '', __('Its children move up to its parent, and lose what they inherited from it', 'taxmod'), 'editor-outdent', true],
-                    $this->editor->usedBy($selected->id) === []
+                    ! $this->allowsAct('duplicate') ? null : ['duplicate', '', __('Copy this node beside itself, with its own settings and fields — not its children and not its records', 'taxmod'), 'admin-page'],
+                    ! $this->allowsAct('trash_node') ? null : ['trash_node', '', __('Its children move up to its parent, and lose what they inherited from it', 'taxmod'), 'editor-outdent', true],
+                    $this->allowsAct('trash') && $this->editor->usedBy($selected->id) === []
                         ? ['trash', '', __('Trash this node and everything under it', 'taxmod'), 'trash', true]
                         : null,
                 ])),
                 // ⚠️ **The move button *is* the dialog's opener** — the owner: *button move with dialog
                 // tree chooser*, and then *nicht inline*. So the chooser no longer sits beside a move
                 // button; it is behind it, and its own confirm lives inside the overlay.
-                $this->parentChooser($selected, $root)
-                . $this->trashDialog($selected)
+                ($this->allowsAct('move') ? $this->parentChooser($selected, $root) : '')
+                . ($this->allowsAct('trash') ? $this->trashDialog($selected) : '')
             );
 
         return \Taxmod\WordPress\Draw\Markup::of($this->rendering->headFor($selected, [
@@ -8754,6 +8806,47 @@ final class NodesScreen
         return $host !== '' && in_array($host, $hosts, true) && $this->scopeFromRequest() !== null ? $host : 'taxmod';
     }
 
+    /** D-1610: which tree act a group of the host's options stands for; an act not named here is no tree act and stays. */
+    private const TREE_ACT_GROUPS = [
+        'add_child' => 'add', 'rename' => 'rename', 'move' => 'move', 'duplicate' => 'duplicate', 'up' => 'order', 'down' => 'order',
+        'trash' => 'trash', 'trash_node' => 'trash', 'trash_with_uses' => 'trash', 'toggle_hide' => 'hide',
+    ];
+
+    /**
+     * D-1610: how the host draws this page ({@see Plugin::NODE_SCREEN_OPTIONS_FILTER}) — on the modeller's own page, and for a
+     * host that says nothing, the page as it always was.
+     *
+     * @return array{acts: list<string>|null, big_tree: bool, data_tab: bool}
+     */
+    private function hostOptions(): array
+    {
+        $host = $this->pageSlug();
+
+        if (! isset($this->hostOptions[$host])) {
+            $asked = $host === 'taxmod' ? [] : apply_filters(Plugin::NODE_SCREEN_OPTIONS_FILTER, [], $host);
+            $asked = is_array($asked) ? $asked : [];
+            $this->hostOptions[$host] = [
+                'acts'     => is_array($asked['acts'] ?? null) ? array_values(array_map('strval', $asked['acts'])) : null,
+                'big_tree' => ! empty($asked['big_tree']),
+                'data_tab' => ! empty($asked['data_tab']),
+            ];
+        }
+
+        return $this->hostOptions[$host];
+    }
+
+    /** @var array<string, array{acts: list<string>|null, big_tree: bool, data_tab: bool}> */
+    private array $hostOptions = [];
+
+    /** D-1610, his word 2026-12-01: «verschieben müssen wir wahrscheinlich erlauben und verbieten» — a tree act the host allows. */
+    private function allowsAct(string $do): bool
+    {
+        $acts  = $this->hostOptions()['acts'];
+        $group = self::TREE_ACT_GROUPS[$do] ?? null;
+
+        return $acts === null || $group === null || in_array($group, $acts, true);
+    }
+
     /**
      * Ein eingegrenzter Baum ist Ansicht, keine Berechtigung — aber kein Akt aus ihm verlässt ihn (D-1574, Prüftor 21.11.).
      *
@@ -8773,6 +8866,11 @@ final class NodesScreen
 
             return $node !== null && ($node->id === $scope->id || in_array($scope->id, $node->ancestorIds(), true));
         };
+
+        // D-1610: what the host does not allow is refused here too, not only left out of the row.
+        if (! $this->allowsAct($do)) {
+            ListPage::fail(__('This page does not allow this.', 'taxmod'));
+        }
 
         $whole  = __('This page shows one branch only; do this in the whole model tree.', 'taxmod');
         $movesBranch = in_array($do, ['trash', 'trash_with_uses', 'trash_node', 'move', 'up', 'down'], true);
