@@ -6,6 +6,15 @@ return [
     'language'           => 'de_DE',
     'plural-forms'       => 'nplurals=2; plural=(n != 1);',
     'messages'           => [
+        // D-1610: the tree in two sizes, the tree acts a host allows, and the data view of a node.
+        'This page does not allow this.' => 'Diese Seite erlaubt das nicht.',
+        'Data' => 'Daten',
+        'Multiplicity' => 'Anzahl',
+        'On node' => 'An Knoten',
+        'Below it' => 'Darunter',
+        'No fields.' => 'Keine Felder.',
+        'Nothing uses it.' => 'Nichts verwendet es.',
+        'Nothing below it.' => 'Nichts darunter.',
         // D-1585 step 2: full screen and the taxmod user.
         'Start' => 'Start',
         'Taxmod' => 'Taxmod',

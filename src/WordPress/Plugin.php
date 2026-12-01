@@ -50,7 +50,7 @@ use Taxmod\WordPress\Persistence\WpdbRelationRepository;
  */
 final class Plugin
 {
-    public const VERSION     = '0.2.264';
+    public const VERSION     = '0.2.265';
 
     /** `apply_filters(RECORD_EDITOR_FILTER, '', $recordId, $returnTo, $toolbar, $roots)`: the record's edit form for a module's page (D-1025); `$toolbar` = the module's own button groups (escaped HTML), placed after «Save» in the one toolbar (D-1308); `$roots` = relation id → the roots its choice offers, from the module's structure setting (D-1546). */
     public const RECORD_EDITOR_FILTER = 'taxmod_record_editor';
@@ -60,6 +60,13 @@ final class Plugin
 
     /** `apply_filters(NODE_SCREEN_HOSTS_FILTER, [])`: the admin pages a module draws the node page on; only these are taken as `taxmod_host` (D-1574). */
     public const NODE_SCREEN_HOSTS_FILTER = 'taxmod_node_screen_hosts';
+
+    /**
+     * `apply_filters(NODE_SCREEN_OPTIONS_FILTER, [], $hostSlug)`: how one host draws the scoped node page (D-1610) —
+     * `['acts' => list<'add'|'rename'|'move'|'duplicate'|'order'|'trash'|'hide'>|null, 'big_tree' => bool, 'data_tab' => bool]`.
+     * Nothing returned keeps the page as it was, so every host takes it up on its own (his word 2026-12-01: «von Fall zu Fall»).
+     */
+    public const NODE_SCREEN_OPTIONS_FILTER = 'taxmod_node_screen_options';
 
     /**
      * `apply_filters(SCOPED_TABS_FILTER, [], $nodeId, $scopeRoot, $backUrl)`: a module's tabs on the scoped node page, each
