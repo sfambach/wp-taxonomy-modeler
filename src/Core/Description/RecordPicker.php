@@ -27,6 +27,8 @@ final class RecordPicker implements Describes
         public readonly int $under = 0,
         /** @var list<string> D-1590 (3): the criteria the search opens with, each removable */
         public readonly array $chips = [],
+        /** @var array<string, string> D-1619: what this use asks of the one tree dialog — search, branch, ok, choose, title */
+        public readonly array $browse = [],
     ) {
     }
 
@@ -52,8 +54,11 @@ final class RecordPicker implements Describes
      * @param string $opens the id of a dialog switch the chosen word opens — a module's own view of the record (D-1111, D-1488)
      * @param int    $under the node the edge searches under — 0 is all of `Model` (D-958), otherwise the field's target (D-1587)
      * @param list<string> $chips D-1590 (3): the criteria the search opens with after the choice is cleared
+     * @param array<string, string> $browse D-1619: the one tree dialog with this use's options — `search` and `branch` (own
+     *        addresses, e.g. stock with its places), `ok` (a confirming button's word), `choose` (`stock`: a place is chosen, not the
+     *        material), `title`
      */
-    public static function bySearch(string $name, string $form, ?int $chosen, string $word, ?string $href, array $words, bool $wrap = false, string $opens = '', int $under = 0, array $chips = []): self
+    public static function bySearch(string $name, string $form, ?int $chosen, string $word, ?string $href, array $words, bool $wrap = false, string $opens = '', int $under = 0, array $chips = [], array $browse = []): self
     {
         return new self(
             null,
@@ -70,7 +75,8 @@ final class RecordPicker implements Describes
             $wrap,
             $opens,
             $under,
-            $chips
+            $chips,
+            array_intersect_key($browse, array_flip(['search', 'branch', 'ok', 'choose', 'title']))
         );
     }
 
@@ -92,6 +98,7 @@ final class RecordPicker implements Describes
             'opens'         => $this->opens,
             'under'         => $this->under,
             'chips'         => $this->chips,
+            'browse'        => $this->browse,
         ];
     }
 }
