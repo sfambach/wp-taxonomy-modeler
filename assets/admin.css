@@ -3052,6 +3052,7 @@ pre.taxmod-code {
 .taxmod-steps ol {
 	display: flex;
 	flex-wrap: wrap;
+	row-gap: 4px;
 	margin: 0;
 	padding: 0;
 	list-style: none;
@@ -3099,6 +3100,8 @@ pre.taxmod-code {
 	display: flex;
 	flex-direction: column;
 	gap: 2px;
+	/* Live-Check 76, 01.12.: wrapped onto a row of its own, the stack had no height and its ends lay on top of each other. */
+	min-height: 62px;
 	clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 50%, calc(100% - 16px) 100%, 0 100%, 16px 50%);
 }
 .taxmod-steps-ends .taxmod-step {
