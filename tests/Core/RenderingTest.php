@@ -4111,6 +4111,41 @@ final class RenderingTest extends TestCase
         self::assertSame('4', $this->wertIn((int) $this->wertIn($satz, $gesamt->id)?->reference, $wert->id)?->decimal, 'a piece of 2 at the line wins');
     }
 
+    /** D-1627: a change at the referenced record rewrites the records whose step reads through the reference (Kauf → Posten). */
+    #[Test]
+    public function a_change_at_the_referenced_record_reaches_the_referrers(): void
+    {
+        $betrag  = $this->thing('Einheitenwert');
+        $wert    = $this->editor->addField($betrag->id, $this->type('Decimal')->id, 'wert');
+        $einheit = $this->editor->addField($betrag->id, $this->type('Text')->id, 'einheit');
+        $kauf    = $this->thing('Kauf');
+        $preis   = $this->editor->addField($kauf->id, $betrag->id, 'Preis je Stück', RelationKind::Composition);
+        $posten  = $this->thing('Posten');
+        $ausKauf = $this->editor->addField($posten->id, $kauf->id, 'Kauf', RelationKind::Aggregation);
+        $stueck  = $this->editor->addField($posten->id, $betrag->id, 'Wert je Stück', RelationKind::Composition);
+        $fremd   = $this->editor->addField($posten->id, $kauf->id, 'Anderer Kauf', RelationKind::Aggregation);
+        [$rechner, $daten, $einsteller] = $this->rechenwerk();
+
+        $einsteller->putAddons($this->nodes->byId($stueck->toNodeId), [
+            ['name' => 'calculate', 'fields' => ['operation' => 'plus', 'field' => (string) $preis->id, 'via' => (string) $ausKauf->id]],
+        ], $stueck);
+
+        $einkauf = $daten->create($kauf->id)->id;
+        $satz    = $daten->create($posten->id)->id;
+        $daneben = $daten->create($posten->id)->id;
+        $daten->put($satz, $ausKauf->id, TypedValue::ofRecordReference($einkauf));
+        $daten->put($daneben, $fremd->id, TypedValue::ofRecordReference($einkauf));
+        $rechner->refresh([$satz, $daneben]);
+        self::assertNull($this->wertIn((int) $this->wertIn($satz, $stueck->id)?->reference, $wert->id), 'no price at the purchase yet');
+
+        $teil = (int) $this->wertIn($einkauf, $preis->id)?->reference;
+        $daten->put($teil, $wert->id, TypedValue::ofDecimal('1.5'));
+        $daten->put($teil, $einheit->id, TypedValue::ofText('EUR'));
+        $rechner->refresh([$teil]);
+        self::assertSame('1.5', $this->wertIn((int) $this->wertIn($satz, $stueck->id)?->reference, $wert->id)?->decimal, 'the price written later reaches the lot');
+        self::assertNull($this->wertIn((int) $this->wertIn($daneben, $stueck->id)?->reference, $wert->id), 'a reference no step reads through changes nothing');
+    }
+
     #[Test]
     public function the_arithmetic_is_in_ten_thousandths_and_refuses_what_it_cannot_say(): void
     {

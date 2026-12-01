@@ -945,6 +945,47 @@ final class SettingsResolver
     private ?array $addonRows = null;
 
     /**
+     * Die Kanten, über die irgendein Rechenschritt im Modell liest (`via`, [D-1393](../../../docs/NewConcept/90-decision-log.md)) —
+     * aus derselben einmal gelesenen Liste aller gewählten Zusatzfunktionen wie {@see self::requirementsAt()}.
+     *
+     * ⚠️ *Für [D-1627](../../../docs/NewConcept/90-decision-log.md): ein Speichern fragt erst nach Verweisern, wenn ein Satz am Ziel
+     * einer dieser Kanten liegt — sonst kostet jedes Speichern eine Abfrage mehr (save-record-reads-check, Prüftor 01.12.).*
+     *
+     * @return list<\Taxmod\Core\Model\Relation>
+     */
+    public function calculationViaRelations(): array
+    {
+        if ($this->addons === null || $this->relations === null) {
+            return [];
+        }
+
+        if ($this->addonRows === null) {
+            $this->addonRows = $this->settings->valuesNamed(\Taxmod\Core\Addon\AddonRegistry::ATTRIBUTE);
+            $this->loadObjectsBehind($this->addonRows);
+        }
+
+        $aus = [];
+
+        foreach ($this->addonRows as $row) {
+            $objekt = $row->valueObjectId === null ? null : ($this->objects[$row->valueObjectId] ?? null);
+
+            if (! $row->aktiv || $objekt === null || $objekt->klasse !== \Taxmod\Core\Addon\CalculationStep::class) {
+                continue;
+            }
+
+            foreach ($this->objectRows[$objekt->id] ?? [] as $innen) {
+                $kante = $innen->attribut === 'via' && $innen->value->reference !== null ? $this->gemerkteKante($innen->value->reference) : null;
+
+                if ($kante !== null) {
+                    $aus[$kante->id] = $kante;
+                }
+            }
+        }
+
+        return array_values($aus);
+    }
+
+    /**
      * Was gewählte Zusatzfunktionen an **diesem** Knoten bedingen ([D-845](../../../docs/NewConcept/90-decision-log.md)). Ein Feld erscheint
      * nur, wo das Feld `atValuesOf` einer gewählten Funktion hinzeigen kann: an dessen Ziel und darunter.
      *

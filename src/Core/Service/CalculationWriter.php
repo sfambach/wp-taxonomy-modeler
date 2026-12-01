@@ -44,6 +44,12 @@ final class CalculationWriter
     /** Zehntausendstel, wie der Import Beträge schreibt ({@see \Taxmod\Core\Import\Money}). */
     private const SCALE = 10000;
 
+    /** Wie viele Verweis-Stufen ein Lauf weiterrechnet (Kauf → Posten → …), [D-1627](../../../docs/NewConcept/90-decision-log.md). */
+    private const VERWEIS_STUFEN = 3;
+
+    /** @var array<int, int> Satz → Knoten, wie dieser Lauf sie gelesen hat. */
+    private array $gelesenerKnoten = [];
+
     public function __construct(
         private readonly RecordRepository $records,
         private readonly RelationRepository $relations,
@@ -54,6 +60,14 @@ final class CalculationWriter
         private readonly DataEntry $data,
         /** Die versteckte Kante `kurs` am Einheitenwert ([D-966](../../../docs/NewConcept/90-decision-log.md)) — sie ist keine Zahl, mit der gerechnet wird. */
         private readonly ?int $rateFieldId = null,
+        /**
+         * Die Zielknoten aller Kanten, über die ein Rechenschritt liest ([D-1627](../../../docs/NewConcept/90-decision-log.md)) — an der
+         * Kante in derselben Anweisung gelesen wie «Vertraulich», damit ein Speichern keine Abfrage mehr stellt (Prüftor 01.12.,
+         * save-record-reads-check). Ohne ihn fragt der Schreiber den Auflöser.
+         *
+         * @var (\Closure(): list<int>)|null
+         */
+        private readonly ?\Closure $viaTargets = null,
     ) {
     }
 
@@ -98,17 +112,160 @@ final class CalculationWriter
      */
     public function refresh(array $recordIds): int
     {
-        $betroffen = $this->mitBesitzern($recordIds);
+        $gesehen = [];
+
+        return $this->refreshStufe($recordIds, 0, $gesehen);
+    }
+
+    /**
+     * Eine Stufe: die Sätze selbst, dann die Sätze, deren Rechenschritt über einen Verweis auf sie liest ([D-1627](../../../docs/NewConcept/90-decision-log.md)).
+     *
+     * ```mermaid
+     * flowchart LR
+     *   K["Kauf geändert"] --> E["Einstandspreis gerechnet"]
+     *   E --> V["Verweiser mit Schritt via «Kauf»"]
+     *   V --> P["Posten: Wert je Stück neu"]
+     *   P --> W["deren Verweiser, bis VERWEIS_STUFEN"]
+     * ```
+     *
+     * @param list<int>        $recordIds
+     * @param array<int, true> $gesehen   Sätze, die in diesem Lauf schon gerechnet wurden — ein Kreis endet hier.
+     */
+    private function refreshStufe(array $recordIds, int $stufe, array &$gesehen): int
+    {
+        $betroffen = array_values(array_filter($this->mitBesitzern($recordIds), static fn (int $id): bool => ! isset($gesehen[$id])));
 
         if ($betroffen === []) {
             return 0;
         }
+
+        foreach ($betroffen as $id) {
+            $gesehen[$id] = true;
+        }
+
+        $geaendert = $this->rechneSaetze($betroffen);
+
+        if ($stufe + 1 >= self::VERWEIS_STUFEN) {
+            return $geaendert;
+        }
+
+        $verweiser = array_values(array_filter($this->verweiserMitVia($this->amZielEinesVia($betroffen)), static fn (int $id): bool => ! isset($gesehen[$id])));
+
+        return $verweiser === [] ? $geaendert : $geaendert + $this->refreshStufe($verweiser, $stufe + 1, $gesehen);
+    }
+
+    /**
+     * Nur die Sätze, die am Ziel einer Kante liegen, über die ein Rechenschritt liest — die anderen kann kein Verweiser lesen, und für
+     * sie wird nicht nach Verweisern gefragt (`CD-7`: ein gewöhnliches Speichern bleibt bei seinen Abfragen).
+     *
+     * @param  list<int> $recordIds
+     * @return list<int>
+     */
+    private function amZielEinesVia(array $recordIds): array
+    {
+        $ziele = [];
+
+        if ($this->viaTargets !== null) {
+            $ziele = array_fill_keys(($this->viaTargets)(), true);
+        } else {
+            foreach ($this->resolver->calculationViaRelations() as $kante) {
+                $ziele[$kante->toNodeId] = true;
+            }
+        }
+
+        if ($ziele === [] || $recordIds === []) {
+            return [];
+        }
+
+        // *Der Knoten je Satz steht schon aus dem Rechnen fest — nicht noch einmal lesen.*
+        $fehlt = array_values(array_diff($recordIds, array_keys($this->gelesenerKnoten)));
+
+        foreach ($fehlt === [] ? [] : $this->records->byIds($fehlt) as $satz) {
+            $this->gelesenerKnoten[$satz->id] = $satz->nodeId;
+        }
+
+        $aus = [];
+
+        foreach ($recordIds as $id) {
+            $knoten = isset($this->gelesenerKnoten[$id]) ? $this->nodes->find($this->gelesenerKnoten[$id]) : null;
+
+            if ($knoten !== null && array_intersect_key($ziele, array_flip([$knoten->id, ...$knoten->ancestorIds()])) !== []) {
+                $aus[] = $id;
+            }
+        }
+
+        return $aus;
+    }
+
+    /**
+     * Die Sätze, die auf einen dieser Sätze zeigen, und zwar über genau die Kante, über die ein Rechenschritt an ihrem Knoten liest.
+     *
+     * ⚠️ *Vorher (D-1393) rechnete ein solcher Satz erst bei seinem nächsten eigenen Schreiben nach — ein später im Kauf nachgetragener
+     * Preis kam am Posten nie an (Stefan 01.12.).*
+     *
+     * @param  list<int> $recordIds
+     * @return list<int>
+     */
+    private function verweiserMitVia(array $recordIds): array
+    {
+        if ($recordIds === []) {
+            return [];
+        }
+
+        $kantenJeSatz = [];
+
+        foreach ($this->records->referrersOfMany($recordIds) as $zeilen) {
+            foreach ($zeilen as $zeile) {
+                $kantenJeSatz[$zeile->recordId][$zeile->relationId] = true;
+            }
+        }
+
+        if ($kantenJeSatz === []) {
+            return [];
+        }
+
+        $viaJeKnoten = [];
+        $aus         = [];
+
+        foreach ($this->records->byIds(array_keys($kantenJeSatz)) as $satz) {
+            if (! array_key_exists($satz->nodeId, $viaJeKnoten)) {
+                $knoten = $this->nodes->find($satz->nodeId);
+                $via    = [];
+
+                foreach ($knoten === null ? [] : $this->formelnAn($knoten) as ['steps' => $schritte]) {
+                    foreach ($schritte as $schritt) {
+                        if (isset($schritt[2])) {
+                            $via[$schritt[2]] = true;
+                        }
+                    }
+                }
+
+                $viaJeKnoten[$satz->nodeId] = $via;
+            }
+
+            if (array_intersect_key($kantenJeSatz[$satz->id] ?? [], $viaJeKnoten[$satz->nodeId]) !== []) {
+                $aus[] = $satz->id;
+            }
+        }
+
+        return $aus;
+    }
+
+    /**
+     * Die gerechneten Felder genau dieser Sätze neu schreiben.
+     *
+     * @param list<int> $betroffen
+     */
+    private function rechneSaetze(array $betroffen): int
+    {
 
         $knotenJeSatz = [];
 
         foreach ($this->records->byIds($betroffen) as $satz) {
             $knotenJeSatz[$satz->id] = $satz->nodeId;
         }
+
+        $this->gelesenerKnoten = $knotenJeSatz + $this->gelesenerKnoten;
 
         // *Je Knoten einmal fragen, welche Felder gerechnet werden (`CD-7`).*
         $formelnJeKnoten = [];
