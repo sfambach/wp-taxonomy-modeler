@@ -493,13 +493,13 @@ final class SettingsScreen
     {
         $jetzt = time();
 
-        return str_replace('<tr>', '<tr id="taxmod-cron-clock">', $this->row(
+        return $this->row(
             __('Clock of the scheduled jobs', 'taxmod'),
-            \Taxmod\WordPress\Draw\SelectMarkup::of(CronClock::FIELD, CronClock::labels(), CronClock::chosen()->value, false),
+            \Taxmod\WordPress\Draw\SelectMarkup::of(CronClock::FIELD, CronClock::labels(), CronClock::chosen()->value, false, '', ['id' => 'taxmod-cron-clock']),
             CronClock::state($jetzt) . ' '
                 . __('A server cron (for instance at the hosting provider) calls this command:', 'taxmod') . ' ' . CronClock::command() . ' '
                 . __('«Server cron + WordPress» keeps the page views as a safety net. «Server cron only» needs a call at least every 5 minutes and falls back to the page views when more than three calls are missing.', 'taxmod')
-        ));
+        );
     }
 
     /** One size, chosen from what has been tried rather than typed. */

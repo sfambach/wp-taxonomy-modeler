@@ -73,7 +73,7 @@ $pruefe(CronClock::fallbackNotice($jetzt) === '', 'nobody without the capability
 wp_set_current_user(1);
 
 $seite = (new SettingsScreen())->render();
-$pruefe(str_contains($seite, 'id="taxmod-cron-clock"') && str_contains($seite, 'name="' . CronClock::FIELD . '"'), 'the settings show the clock as a choice');
+$pruefe(str_contains($seite, 'id="taxmod-cron-clock"') && str_contains($seite, 'name="' . CronClock::FIELD . '"') && ! str_contains($seite, '<tr id='), 'the settings show the clock as a choice');
 $pruefe(str_contains($seite, esc_html(CronClock::command())), 'the settings show the command for the server cron');
 
 echo $fehler === 0 ? "\nall green\n" : "\n{$fehler} FAILED\n";
