@@ -182,6 +182,9 @@ $rules = [
     'G19 process word in modeller' => ['D-1632', static fn (string $f, string $c, bool $module): int => $module || preg_match(PROCESS_KNOWN, $f) ? 0 : processWords($c)],
     // D-1654: a module takes its fields from the Feldkatalog, so it draws no control of its own. A ceiling that only sinks.
     'G20 own control in module' => ['D-1654', static fn (string $f, string $c, bool $module): int => $module ? ownControls($c) : 0],
+    // D-1501: a number a person typed is read by DecimalText::typed (trims spaces, non-breaking ones too, both decimal signs), never
+    // by a module's own `str_replace(',', '.')`. Redundancy review R1 (02.12.). A ceiling that only sinks.
+    'G21 hand-read number in module' => ['D-1501', static fn (string $f, string $c, bool $module): int => $module ? preg_match_all("/str_replace\\(\\s*['\"],['\"]\\s*,\\s*['\"]\\.['\"]/", $c) : 0],
     'G7 style= attribute' =>['D-1068', static fn (string $f, string $c): int => preg_match_all('/style=\\\\?["\']/', $c)],
 ];
 
