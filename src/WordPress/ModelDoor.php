@@ -16,8 +16,8 @@ use Taxmod\WordPress\Persistence\WpdbRecordRepository;
  * through `taxmod/write-data` (D-936), and the few reads no ability offers through the modeller's own record repository —
  * so no module touches the persistence classes or copies this door.
  *
- * A door reads a node at most once (CD-7) and forgets it when it writes. ⚠️ The memory belongs to the door, not to the
- * request: a write through another path (`taxmod/apply`, the modeller's screens) would leave a request-wide memory stale.
+ * A door reads a node at most once (CD-7) and forgets it when the request writes, on whichever path — the request's write
+ * count says so ({@see self::shared()}, D-1644). That is why one door can serve every module of a request.
  *
  * ```mermaid
  * flowchart LR
@@ -38,6 +38,62 @@ final class ModelDoor
     /** @var array<string, array<string, mixed>> node| → the answer of `read-node` without records: the fields of the node */
     private array $narrow = [];
 
+    /** The one door of this request (D-1644, S1); null until somebody asks for it. */
+    private static ?self $shared = null;
+
+    /** The request's write count when this door last read — another count means somebody wrote, and nothing read is kept. */
+    private int $readAt = -1;
+
+    /**
+     * The door every module reads through in this request (D-1644, S1) — so a node is streamed once and held once, whichever
+     * module asks. 626 statements and 128 MB on one order page (30.11.): stock, manufacturing and sales each read the same nodes
+     * through their own door and kept their own copy.
+     *
+     * ⚠️ *A shared memory goes stale where a door's own did not — a write through `taxmod/apply` or a modeller screen passes by
+     * this door. So it is not trusted across a write: every read first compares the request's count of writes into the
+     * modeller's tables ({@see Persistence\Query::modelWrites()}), which sees every such statement, whoever sends it.*
+     *
+     * ```mermaid
+     * flowchart LR
+     *   L[Lager] & F[Fertigung] & V[Verkauf] --> S["ModelDoor::shared()"]
+     *   S -->|"write count unchanged"| M["what it read"]
+     *   S -->|"write count moved"| R["read again"]
+     * ```
+     */
+    public static function shared(): self
+    {
+        return self::$shared ??= new self();
+    }
+
+    /** The records of a node as a table (D-1644, S1) — what each module built from {@see self::records()} for itself. */
+    public function table(int $node): \Taxmod\Core\Model\RecordTable
+    {
+        return new \Taxmod\Core\Model\RecordTable($this->records($node));
+    }
+
+    /**
+     * Only these records as a table, in one query (D-1644, S1) — for a few records of a node too large to read whole.
+     *
+     * @param list<int> $records
+     */
+    public function tableOf(array $records): \Taxmod\Core\Model\RecordTable
+    {
+        return new \Taxmod\Core\Model\RecordTable($records === [] ? [] : $this->valuesOf($records));
+    }
+
+    /** Forgets what was read when the request wrote since — by this door or by any other path. */
+    private function fresh(): void
+    {
+        $now = Persistence\Query::modelWrites();
+
+        if ($now !== $this->readAt) {
+            $this->read   = [];
+            $this->narrow = [];
+            $this->trees  = [];
+            $this->readAt = $now;
+        }
+    }
+
     /** @var array<string, array<string, mixed>> root|depth → the answer of `read-tree` */
     private array $trees = [];
 
@@ -51,6 +107,8 @@ final class ModelDoor
      */
     public function records(int $node): array
     {
+        $this->fresh();
+
         return $this->read[$node] ??= $this->shown((new WpdbRecordRepository())->rawValuesOfNode($node), $this->addonsAt($node));
     }
 
@@ -73,6 +131,8 @@ final class ModelDoor
      */
     private function fieldList(int $node): array
     {
+        $this->fresh();
+
         return ($this->narrow[$node . '|'] ??= $this->execute('taxmod/read-node', ['node' => $node, 'records' => false, 'used_by' => false]))['fields'] ?? [];
     }
 
@@ -1460,6 +1520,8 @@ final class ModelDoor
     /** @return array<string, mixed> */
     private function readTree(int $root, int $depth): array
     {
+        $this->fresh();
+
         return $this->trees[$root . '|' . $depth] ??= $this->execute('taxmod/read-tree', ['root' => $root, 'depth' => $depth]);
     }
 

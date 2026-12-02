@@ -52,6 +52,20 @@ final class Query
     /** Wie viele schreibende Anweisungen dieser Aufruf seit dem ersten {@see self::writes()} gesehen hat. */
     private static int $written = 0;
 
+    /** Wie viele davon in eine Tabelle des Modellers gingen — nur sie ändern, was eine Tür gelesen hat (D-1644, S1). */
+    private static int $modelWritten = 0;
+
+    /**
+     * Ein Stand, der sich nur mit einer schreibenden Anweisung an eine Taxmod-Tabelle ändert. ⚠️ *Eine Verwaltungsseite schreibt
+     * nebenbei Optionen, Transienten, Sitzungen; jede davon liesse die geteilte Tür alles neu lesen.*
+     */
+    public static function modelWrites(): int
+    {
+        self::watchWrites();
+
+        return self::$modelWritten;
+    }
+
     /**
      * Ein Stand, der sich mit jeder schreibenden Anweisung ändert — wer über mehrere Stücke einer Seite hinweg etwas Gelesenes
      * behält, vergleicht ihn und liest nach einem Schreiben neu.
@@ -94,7 +108,7 @@ final class Query
     /** After a writing statement: everything, or — while the model holds — only what was read from the written table. */
     private static function forgetAfter(string $sql): void
     {
-        $table = preg_match('/^\s*(?:INSERT\s+(?:IGNORE\s+)?INTO|REPLACE\s+INTO|UPDATE|DELETE\s+FROM)\s+`?(\w+)`?/i', $sql, $m) === 1 ? $m[1] : null;
+        $table = self::writtenTable($sql);
         $model = ['nodes', 'relations', 'label_texts', 'labels', 'settings_value', 'settings_object'];
 
         if (self::$modelHolds === 0 || $table === null || in_array(substr($table, strlen(Schema::table(''))), $model, true)) {
@@ -108,6 +122,12 @@ final class Query
                 unset(self::$read[$key]);
             }
         }
+    }
+
+    /** Die Tabelle, in die eine Anweisung schreibt, oder null, wo sie keine benennt. */
+    private static function writtenTable(string $sql): ?string
+    {
+        return preg_match('/^\s*(?:INSERT\s+(?:IGNORE\s+)?INTO|REPLACE\s+INTO|UPDATE|DELETE\s+FROM)\s+`?(\w+)`?/i', $sql, $m) === 1 ? $m[1] : null;
     }
 
     /** Das Gedächtnis leeren — jede schreibende Anweisung tut es von selbst. */
@@ -245,10 +265,70 @@ final class Query
      *
      * @param callable(array<string, string|null>): void $each
      */
-    public static function each(string $doing, ?string $sql, callable $each): void
+    public static function each(string $doing, ?string $sql, callable $each, string $what = ''): void
     {
         self::statementIsUsable($doing, $sql);
 
+        $from  = microtime(true);
+        $held  = memory_get_usage();
+        $rows  = 0;
+        $count = static function (array $row) use ($each, &$rows): void {
+            $rows++;
+            $each($row);
+        };
+
+        try {
+            self::stream($doing, (string) $sql, $count);
+        } finally {
+            $key = trim($doing . ' ' . $what) . ' ← ' . self::askedBy();
+            $was = self::$streamed[$key] ?? [0, 0, 0.0, 0];
+
+            self::$streamed[$key] = [$was[0] + 1, $was[1] + $rows, $was[2] + microtime(true) - $from, $was[3] + max(0, memory_get_usage() - $held)];
+        }
+    }
+
+    /**
+     * What this request streamed (D-1644, S0): per reading, its subject and who asked for it — how often, rows, ms, KB still held
+     * after it. Names of the program and node ids only, never a value.
+     *
+     * @return array<string, array{reads: int, rows: int, ms: int, kb: int}>
+     */
+    public static function streamed(): array
+    {
+        return array_map(static fn (array $s): array => ['reads' => $s[0], 'rows' => $s[1], 'ms' => (int) round($s[2] * 1000), 'kb' => intdiv($s[3], 1024)], self::$streamed);
+    }
+
+    /** @var array<string, array{0: int, 1: int, 2: float, 3: int}> reading ← asker → reads, rows, seconds, bytes */
+    private static array $streamed = [];
+
+    /**
+     * The first caller outside the reading machinery — the door, the persistence layer, a module's gateway and its `table()` are
+     * the way, not the reason. `Class::method`, the namespace left out.
+     */
+    private static function askedBy(): string
+    {
+        $frames = debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 24);
+
+        foreach ($frames as $frame) {
+            $class = (string) ($frame['class'] ?? '');
+
+            if ($class === '' || str_starts_with($class, __NAMESPACE__ . '\\') || preg_match('/(?:ModelDoor|ModelGateway)$/', $class) === 1
+                || in_array($frame['function'], ['table', 'recordsOf', '{closure}'], true) || str_contains($frame['function'], '{closure')) {
+                continue;
+            }
+
+            return substr((string) strrchr('\\' . $class, '\\'), 1) . '::' . $frame['function'];
+        }
+
+        // *No class asked — a script or a plain function did: its file names it.*
+        $outermost = end($frames);
+
+        return is_array($outermost) && isset($outermost['file']) ? basename((string) $outermost['file']) : '?';
+    }
+
+    /** @param callable(array<string, string|null>): void $each */
+    private static function stream(string $doing, string $sql, callable $each): void
+    {
         global $wpdb;
 
         $link = $wpdb->dbh ?? null;
@@ -394,6 +474,13 @@ final class Query
             if (preg_match('/^\s*(SELECT|WITH|SHOW|EXPLAIN|DESCRIBE)\b/i', $sql) !== 1) {
                 self::forgetAfter($sql);
                 self::$written++;
+
+                // *Was nicht als INSERT/REPLACE/UPDATE/DELETE einer benannten Tabelle zu lesen ist, zählt mit: lieber einmal zu viel neu lesen.*
+                $table = self::writtenTable($sql);
+
+                if ($table === null || str_starts_with($table, Schema::table(''))) {
+                    self::$modelWritten++;
+                }
             }
 
             return $sql;
