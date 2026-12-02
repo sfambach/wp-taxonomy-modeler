@@ -245,10 +245,65 @@ final class Query
      *
      * @param callable(array<string, string|null>): void $each
      */
-    public static function each(string $doing, ?string $sql, callable $each): void
+    public static function each(string $doing, ?string $sql, callable $each, string $what = ''): void
     {
         self::statementIsUsable($doing, $sql);
 
+        $from  = microtime(true);
+        $held  = memory_get_usage();
+        $rows  = 0;
+        $count = static function (array $row) use ($each, &$rows): void {
+            $rows++;
+            $each($row);
+        };
+
+        try {
+            self::stream($doing, (string) $sql, $count);
+        } finally {
+            $key = trim($doing . ' ' . $what) . ' ← ' . self::askedBy();
+            $was = self::$streamed[$key] ?? [0, 0, 0.0, 0];
+
+            self::$streamed[$key] = [$was[0] + 1, $was[1] + $rows, $was[2] + microtime(true) - $from, $was[3] + max(0, memory_get_usage() - $held)];
+        }
+    }
+
+    /**
+     * What this request streamed (D-1644, S0): per reading, its subject and who asked for it — how often, rows, ms, KB still held
+     * after it. Names of the program and node ids only, never a value.
+     *
+     * @return array<string, array{reads: int, rows: int, ms: int, kb: int}>
+     */
+    public static function streamed(): array
+    {
+        return array_map(static fn (array $s): array => ['reads' => $s[0], 'rows' => $s[1], 'ms' => (int) round($s[2] * 1000), 'kb' => intdiv($s[3], 1024)], self::$streamed);
+    }
+
+    /** @var array<string, array{0: int, 1: int, 2: float, 3: int}> reading ← asker → reads, rows, seconds, bytes */
+    private static array $streamed = [];
+
+    /**
+     * The first caller outside the reading machinery — the door, the persistence layer, a module's gateway and its `table()` are
+     * the way, not the reason. `Class::method`, the namespace left out.
+     */
+    private static function askedBy(): string
+    {
+        foreach (debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 24) as $frame) {
+            $class = (string) ($frame['class'] ?? '');
+
+            if ($class === '' || str_starts_with($class, __NAMESPACE__ . '\\') || preg_match('/(?:ModelDoor|ModelGateway)$/', $class) === 1
+                || in_array($frame['function'], ['table', 'recordsOf', '{closure}'], true) || str_contains($frame['function'], '{closure')) {
+                continue;
+            }
+
+            return substr((string) strrchr('\\' . $class, '\\'), 1) . '::' . $frame['function'];
+        }
+
+        return '?';
+    }
+
+    /** @param callable(array<string, string|null>): void $each */
+    private static function stream(string $doing, string $sql, callable $each): void
+    {
         global $wpdb;
 
         $link = $wpdb->dbh ?? null;

@@ -318,6 +318,31 @@ if ($apply === null || $model === 0 || $datum === 0) {
     }
 }
 
+echo "\nSchwere Aufrufe tragen, wohin Zeit und Speicher gingen (D-1644, S0)\n";
+
+delete_option(PageTimesLog::DETAIL_OPTION);
+\Taxmod\WordPress\ModelDoor::remembering(static function (): void {
+    $knoten = (int) $GLOBALS['wpdb']->get_var('SELECT node_id FROM ' . \Taxmod\WordPress\Persistence\Schema::table('node_records') . ' WHERE relation_id = 0 ORDER BY node_id LIMIT 1');
+    (new \Taxmod\WordPress\Persistence\WpdbRecordRepository())->rawValuesOfNode($knoten);
+});
+$strom = \Taxmod\WordPress\Persistence\Query::streamed();
+$say($strom !== [] && array_filter(array_keys($strom), static fn (string $k): bool => preg_match('/^Rohwerte eines Knotens lesen #\d+ ← \S+::\S+$/u', $k) === 1) !== [], 'eine Strom-Lesung steht mit Knoten und Aufrufer (' . implode(' | ', array_keys($strom)) . ')');
+$say(array_filter($strom, static fn (array $s): bool => $s['reads'] >= 1 && $s['rows'] >= 0 && $s['ms'] >= 0 && $s['kb'] >= 0) === $strom, 'je Lesung: Lesungen, Zeilen, ms, KB');
+
+for ($i = 0; $i < PageTimesLog::HEAVY_QUERIES; $i++) {
+    $GLOBALS['wpdb']->get_var("SELECT 'geheimes Suchwort' FROM DUAL WHERE 1 = " . (4711 + $i));
+}
+
+PageTimesLog::write('taxmod-probe/schwer');
+$schwer = PageTimesLog::details();
+$letzte = $schwer[count($schwer) - 1] ?? [];
+$say(($letzte['p'] ?? '') === 'taxmod-probe/schwer' && is_array($letzte['x'] ?? null) && is_array($letzte['f'] ?? null), 'ein schwerer Aufruf schreibt seine Einzelheiten in den eigenen Ring');
+$say(($letzte['f']["SELECT ? FROM DUAL WHERE ? = ?"] ?? 0) >= PageTimesLog::HEAVY_QUERIES, 'dieselbe Anweisung je Zeile steht als eine Form mit ihrer Zahl');
+$say(count($letzte['f'] ?? []) <= PageTimesLog::DETAIL_TOP && count($letzte['x'] ?? []) <= PageTimesLog::DETAIL_TOP, 'höchstens ' . PageTimesLog::DETAIL_TOP . ' Lesungen und Formen');
+$say(! str_contains((string) wp_json_encode($schwer), 'geheim') && ! str_contains((string) wp_json_encode($schwer), '4711'), 'kein Wert in den Einzelheiten');
+$say(get_option(PageTimesLog::DETAIL_OPTION) !== false && ! array_key_exists(PageTimesLog::DETAIL_OPTION, wp_load_alloptions()), 'der Ring der Einzelheiten wird nicht mit jeder Seite geladen');
+delete_option(PageTimesLog::DETAIL_OPTION);
+
 printf("\n%s\n", $failed === 0 ? 'all green' : sprintf('%d FEHLER', $failed));
 
 exit($failed === 0 ? 0 : 1);

@@ -3626,11 +3626,7 @@ final class NodesScreen
      */
     private static function statementShape(string $sql): string
     {
-        $shape = (string) preg_replace(["/'(?:[^'\\\\]|\\\\.|'')*'/s", '/"(?:[^"\\\\]|\\\\.)*"/s', '/\\b0x[0-9a-f]+\\b/i', '/\\b\\d+(?:\\.\\d+)?\\b/', '/\\(\\s*\\?(?:\\s*,\\s*\\?)+\\s*\\)/', '/\\s+/'], ['?', '?', '?', '?', '(?…)', ' '], $sql);
-
-        $shape = trim($shape);
-
-        return strlen($shape) <= 260 ? $shape : substr($shape, 0, 110) . ' … ' . substr($shape, -150);
+        return \Taxmod\Core\Service\PageTimes::shapeOf($sql);
     }
 
     /**
