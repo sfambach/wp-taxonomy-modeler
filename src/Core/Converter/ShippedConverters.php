@@ -38,6 +38,9 @@ final class ShippedConverters
         $registry->add(new OctalConverter());
         $registry->add(new RomanNumeralConverter());
 
+        // D-150: the capacitor code maps a quantity with prefix and unit, never a plain number — it takes no simple type.
+        $registry->add(new CapacitorCodeConverter());
+
         return $registry;
     }
 }

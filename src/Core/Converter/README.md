@@ -15,6 +15,8 @@ R36a — and [D-219](../../../docs/NewConcept/90-decision-log.md), [D-076](../..
 | `ConverterRegistry` | which exist, and which a type may be given |
 | `ShippedConverters` | the four that come in the box |
 | `PositionalNotation` | the one place-value walk `binary`, `octal` and `hexadecimal` all take |
+| `QuantityConverter` | a converter for a quantity with prefix and unit — it maps the **base value**, never a part ([D-150](../../../docs/NewConcept/90-decision-log.md), INF-157) |
+| `CapacitorCodeConverter` | `capacitor_code`: `104` ⇄ 100 nF, `4R7` ⇄ 4.7 pF — chosen at a unit value's node, shown in the value's word «100 nF (104)» |
 
 **Die vier stehen in [R34](../../../docs/NewConcept/30-renderer.md)s eigener Reihenfolge** —
 *binary, hexadecimal, octal or in Roman numerals* ([D-523](../../../docs/NewConcept/90-decision-log.md)) —
@@ -25,6 +27,11 @@ vier sind invertierbar und alle vier gelten für `int`.
 Stelle.** *Er rechnet auf der **negativen** Seite, weil der `int` dort eine Zahl weiter reicht:
 `abs(PHP_INT_MIN)` ist ein `float`, und daran stürzte `shown()` ab. Und er verweigert, was kein `int`
 mehr trägt, statt es zu kappen — `written('FFFFFFFFFFFFFFFF')` gab vorher `0` zurück.*
+
+**Der Kondensatorcode ist der fünfte und gilt für keinen einfachen Typ** (`handles()` ist leer). Er wird am
+Knoten eines Einheitenwerts gewählt (`converter`), und `Rendering` hängt seinen Code an das Wort des Wertes —
+aus dem Basiswert, also sagen «100 nF» und «0,1 µF» dasselbe. Ein gespeicherter Text (eine gerechnete
+Bezeichnung) trägt ihn nie, damit ein Etikett ihn nicht druckt (INF-157, Stefan 02.12. «1-4 ja»).
 
 ## What it must not depend on
 

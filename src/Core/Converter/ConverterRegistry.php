@@ -130,4 +130,22 @@ final class ConverterRegistry
             static fn (Converter $one): bool => $one->isInvertible()
         ));
     }
+
+    /**
+     * The converters that map a quantity with prefix and unit (D-150), in registration order — offered where a unit value is set up.
+     *
+     * @return list<QuantityConverter>
+     */
+    public function forQuantities(): array
+    {
+        return array_values(array_filter($this->byName, static fn (Converter $one): bool => $one instanceof QuantityConverter));
+    }
+
+    /** The quantity converter of this name, or `null` where none answers to it. */
+    public function quantityNamed(string $name): ?QuantityConverter
+    {
+        $converter = $this->byName[$name] ?? null;
+
+        return $converter instanceof QuantityConverter ? $converter : null;
+    }
 }

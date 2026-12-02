@@ -124,7 +124,7 @@ final class SummaryWriter
         foreach ($saetzeJeFeld as $eintrag) {
             $kanteId = $eintrag['relation']->id;
 
-            $texte   = $this->rendering->summaryTextsOf([$eintrag])[$kanteId] ?? [];
+            $texte   = $this->rendering->summaryTextsOf([$eintrag], false)[$kanteId] ?? [];
             $texte   = $this->namedAfterParents($eintrag, $texte, $vaterJeVariante, $knotenJeSatz);
 
             foreach ($texte as $satzId => $text) {
@@ -216,7 +216,7 @@ final class SummaryWriter
 
         $knotenId = $knotenJeSatz[$varianten[0]];
         $worte    = $this->wordFields($knotenId, $eintrag['relation']->id);
-        $eigene   = $worte === [] ? [] : ($this->rendering->summaryTextsOf([['relation' => $eintrag['relation'], 'records' => $varianten, 'fields' => $worte]])[$eintrag['relation']->id] ?? []);
+        $eigene   = $worte === [] ? [] : ($this->rendering->summaryTextsOf([['relation' => $eintrag['relation'], 'records' => $varianten, 'fields' => $worte]], false)[$eintrag['relation']->id] ?? []);
 
         foreach ($varianten as $variante) {
             $vater   = $vaterJeVariante[$variante];
