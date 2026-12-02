@@ -1565,6 +1565,46 @@
 		leiste.hidden = false;
 
 		chips.forEach( function ( chip, stelle ) {
+			leiste.appendChild( chipBauen( wahl, chips, stelle, function () {
+				chipsZeigen( wahl, feld );
+				fernTreffer( feld, wahl );
+				feld.focus();
+			} ) );
+		} );
+	}
+
+	// D-1642: *ein Chip mit Regel ist ein Objekt {field, name, word, rule, base, quantity, part}; ein Wort bleibt ein Wort (D-1590).*
+	var VORGABE_ZEICHEN = { equal: '=', at_least: '\u2265', at_most: '\u2264', nearest: '\u2248' };
+	var VORGABE_FOLGE   = [ 'equal', 'at_least', 'at_most', 'nearest', 'ignore' ];
+
+	function chipText( chip ) {
+		if ( typeof chip !== 'object' || chip === null ) {
+			return String( chip );
+		}
+
+		var worte = worteTraeger();
+
+		if ( chip.rule === 'ignore' ) {
+			return ( chip.name ? chip.name + ' ' : '' ) + ( ( worte && worte.getAttribute( 'data-demand-any' ) ) || '\u2217' );
+		}
+
+		return ( chip.name ? chip.name + ' ' : '' ) + ( VORGABE_ZEICHEN[ chip.rule ] || '=' ) + ' ' + chip.word;
+	}
+
+	// *Klick: = → ≥ → ≤ → ≈ → beliebig bei einer Menge, sonst = ↔ beliebig.*
+	function naechsteRegel( chip ) {
+		var folge = chip.quantity ? VORGABE_FOLGE : [ 'equal', 'ignore' ];
+		var stelle = folge.indexOf( chip.rule );
+
+		return folge[ ( stelle + 1 ) % folge.length ];
+	}
+
+	// *Ein Chip für Schnellsuche und Baumdialog: ein Wort geht mit ×; ein Chip mit Regel wechselt sie beim Klick, × setzt «beliebig».*
+	function chipBauen( wahl, chips, stelle, danach ) {
+		var chip  = chips[ stelle ];
+		var worte = worteTraeger();
+
+		if ( typeof chip !== 'object' || chip === null ) {
 			var knopf = document.createElement( 'button' );
 
 			knopf.type = 'button';
@@ -1574,12 +1614,185 @@
 			knopf.addEventListener( 'click', function () {
 				chips.splice( stelle, 1 );
 				wahl.setAttribute( 'data-chips', JSON.stringify( chips ) );
-				chipsZeigen( wahl, feld );
-				fernTreffer( feld, wahl );
-				feld.focus();
+				danach();
 			} );
-			leiste.appendChild( knopf );
+
+			return knopf;
+		}
+
+		var huelle = document.createElement( 'span' );
+		var regel  = document.createElement( 'button' );
+		var weg    = document.createElement( 'button' );
+		var setzen = function ( neu ) {
+			chips[ stelle ] = Object.assign( {}, chip, { rule: neu } );
+			wahl.setAttribute( 'data-chips', JSON.stringify( chips ) );
+			danach();
+		};
+
+		huelle.className = 'button taxmod-record-chip taxmod-demand-chip' + ( chip.rule !== chip.base ? ' is-changed' : '' );
+		huelle.setAttribute( 'data-field', String( chip.field ) );
+		huelle.setAttribute( 'data-rule', chip.rule );
+		regel.type = 'button';
+		regel.className = 'taxmod-demand-rule';
+		regel.textContent = chipText( chip );
+		regel.title = ( worte && worte.getAttribute( 'data-demand-hint' ) ) || chipText( chip );
+		regel.addEventListener( 'click', function () {
+			setzen( naechsteRegel( chip ) );
 		} );
+		weg.type = 'button';
+		weg.className = 'taxmod-demand-any';
+		weg.textContent = '\u00d7';
+		weg.title = ( worte && worte.getAttribute( 'data-demand-any' ) ) || '\u00d7';
+		weg.hidden = chip.rule === 'ignore';
+		weg.addEventListener( 'click', function () {
+			setzen( 'ignore' );
+		} );
+		huelle.appendChild( regel );
+		huelle.appendChild( weg );
+
+		return huelle;
+	}
+
+	// *Was die Suche zu den Chips erfährt: Wörter als `chips[]`; Chips mit Regel als Richtsatz und die Regeln, die von der der Kategorie
+	// abweichen — gesucht wird dann, was zum Richtsatz passt (fittingKeyValuesOf, D-1642).*
+	function chipsAnfrage( wahl ) {
+		var chips  = wahl ? chipsVon( wahl ) : [];
+		var teile  = [];
+		var regeln = false;
+
+		chips.forEach( function ( chip ) {
+			if ( typeof chip !== 'object' || chip === null ) {
+				teile.push( '&chips[]=' + encodeURIComponent( chip ) );
+
+				return;
+			}
+
+			regeln = true;
+
+			if ( chip.rule !== chip.base ) {
+				teile.push( '&demands[' + encodeURIComponent( String( chip.field ) ) + ']=' + encodeURIComponent( chip.rule ) );
+			}
+		} );
+
+		if ( regeln && wahl.getAttribute( 'data-browse-guide' ) ) {
+			teile.unshift( '&guide=' + encodeURIComponent( wahl.getAttribute( 'data-browse-guide' ) ) );
+		}
+
+		return teile.join( '' );
+	}
+
+	// *Der Name des Wählers sagt, wo seine Zeile steht: `…[<Zeile>][<Feld>]` — die Vorgaben gehören derselben Zeile.*
+	function vorgabenOrt( wahl ) {
+		var knopf = wahl.querySelector( '.taxmod-record-choice input[type="radio"]' );
+		var name  = knopf ? knopf.name : '';
+		var ende  = name.lastIndexOf( '[' );
+
+		if ( ! knopf || ende < 0 ) {
+			return null;
+		}
+
+		var zeile  = name.slice( 0, ende );
+		var halter = /\[([0-9]+)\]$/.exec( zeile );
+
+		return { name: zeile + '[' + wahl.getAttribute( 'data-browse-demands' ) + ']', form: knopf.getAttribute( 'form' ) || '', holder: halter ? halter[ 1 ] : '' };
+	}
+
+	// D-1642: *ein Wähler mit Vorgaben holt beim Öffnen die Kennwerte seines Richtsatzes als Chips, mit den Vorgaben seiner Zeile.*
+	function vorgabenLaden( wahl, danach ) {
+		var worte = worteTraeger();
+		var ort   = vorgabenOrt( wahl );
+
+		if ( ! wahl.getAttribute( 'data-browse-demands' ) || ! wahl.getAttribute( 'data-browse-guide' ) || wahl.hasAttribute( 'data-demand-fields' ) || ! ort || ! worte || ! worte.getAttribute( 'data-record-demands' ) ) {
+			danach();
+
+			return;
+		}
+
+		holen( worte.getAttribute( 'data-record-demands' ) + '&guide=' + encodeURIComponent( wahl.getAttribute( 'data-browse-guide' ) )
+			+ '&demands=' + encodeURIComponent( wahl.getAttribute( 'data-browse-demands' ) ) + '&holder=' + encodeURIComponent( ort.holder ), function ( antwort ) {
+			if ( antwort && Array.isArray( antwort.chips ) && antwort.fields ) {
+				wahl.setAttribute( 'data-chips', JSON.stringify( antwort.chips ) );
+				wahl.setAttribute( 'data-demand-fields', JSON.stringify( antwort.fields ) );
+			}
+
+			danach();
+		} );
+	}
+
+	// D-1642: *«Übernehmen» schreibt die Vorgaben mit der Wahl in dasselbe Formular — ein Speichern, ein Akt. Gespeichert wird nur, was von
+	// der Regel der Kategorie abweicht; ein Chip, der zu ihr zurückkehrt, nimmt seine Vorgabe weg (Rückweg D-1611).*
+	function vorgabenSchreiben( wahl ) {
+		var felder = null;
+
+		try {
+			felder = JSON.parse( wahl.getAttribute( 'data-demand-fields' ) || 'null' );
+		} catch ( fehler ) {
+			felder = null;
+		}
+
+		var ort = vorgabenOrt( wahl );
+
+		if ( ! felder || ! ort ) {
+			return;
+		}
+
+		var alt = wahl.querySelector( '.taxmod-record-demands' );
+
+		if ( alt ) {
+			alt.remove();
+		}
+
+		var traeger = document.createElement( 'span' );
+		var neu     = 0;
+
+		traeger.className = 'taxmod-record-demands';
+		traeger.hidden = true;
+
+		var feld = function ( name, wert ) {
+			// *Zeichnet die Zeile ihre Vorgaben selbst, gilt hier die Wahl im Dialog — die gezeichneten Felder gehen nicht mit.*
+			document.getElementsByName( name ).forEach( function ( anderes ) {
+				anderes.disabled = true;
+			} );
+
+			var eingabe = document.createElement( 'input' );
+
+			eingabe.type = 'hidden';
+			eingabe.name = name;
+			eingabe.value = wert;
+
+			if ( ort.form ) {
+				eingabe.setAttribute( 'form', ort.form );
+			}
+
+			traeger.appendChild( eingabe );
+		};
+
+		chipsVon( wahl ).forEach( function ( chip ) {
+			if ( typeof chip !== 'object' || chip === null ) {
+				return;
+			}
+
+			if ( chip.rule === chip.base ) {
+				if ( chip.part ) {
+					// *Die gezeichneten Felder der Vorgabe gehen nicht mit — der Teil geht ganz.*
+					document.querySelectorAll( '[name]' ).forEach( function ( anderes ) {
+						if ( anderes.name.indexOf( ort.name + '[' + chip.part + '][' ) === 0 ) {
+							anderes.disabled = true;
+						}
+					} );
+					feld( ort.name + '[' + chip.part + '][_drop]', '1' );
+				}
+
+				return;
+			}
+
+			var schluessel = chip.part ? String( chip.part ) : 'neu' + ( ++neu );
+
+			feld( ort.name + '[' + schluessel + '][' + felder.field + ']', String( chip.field ) );
+			feld( ort.name + '[' + schluessel + '][' + felder.rule + ']', chip.rule );
+		} );
+
+		wahl.appendChild( traeger );
 	}
 
 	// ⚠️ *Prüftor 29.11. (Live-Check 40): die erste Anfrage der Suche kam mit 503 zurück, die nächste mit 200 — der Server war kurz nicht
@@ -1624,9 +1837,7 @@
 		}
 
 		fernWarten = window.setTimeout( function () {
-			var mitChips = chips.map( function ( chip ) {
-				return '&chips[]=' + encodeURIComponent( chip );
-			} ).join( '' );
+			var mitChips = chipsAnfrage( wahl );
 
 			lesenMitWiederholung( quelle + unterZiel( wahl ) + '&term=' + encodeURIComponent( text ) + mitChips, true ).then( function ( antwort ) {
 				// *Inzwischen weitergetippt oder einen Chip weggenommen: diese Antwort gilt nicht mehr.*
@@ -1754,6 +1965,11 @@
 				genommen = knopf;
 			}
 		} );
+
+		// D-1642: *erst die Vorgaben ins Formular, dann die Wahl melden — ihr Selbstspeichern nimmt beides mit, ein Akt.*
+		if ( genommen && wahl.hasAttribute( 'data-demand-fields' ) ) {
+			vorgabenSchreiben( wahl );
+		}
 
 		// *Eine Wahl aus der Schnellsuche löst kein «change» aus — wer vom Feld abhängt (D-1311), hört auf dieses Ereignis.*
 		if ( genommen ) {
@@ -2833,9 +3049,7 @@
 		baumSucht( dialog );
 
 		baumWarten = window.setTimeout( function () {
-			holen( quelle + unterZiel( baumFuer ) + '&term=' + encodeURIComponent( text ) + chips.map( function ( chip ) {
-				return '&chips[]=' + encodeURIComponent( chip );
-			} ).join( '' ), function ( saetze ) {
+			holen( quelle + unterZiel( baumFuer ) + '&term=' + encodeURIComponent( text ) + chipsAnfrage( baumFuer ), function ( saetze ) {
 				if ( feld.value.trim() !== text || ! baumFuer || JSON.stringify( chipsVon( baumFuer ) ) !== JSON.stringify( chips ) ) {
 					return;
 				}
@@ -3076,20 +3290,31 @@
 		leiste.hidden = ! chips.length;
 
 		chips.forEach( function ( chip, stelle ) {
-			var knopf = document.createElement( 'button' );
+			leiste.appendChild( chipBauen( baumFuer, chips, stelle, function () {
+				baumChips( dialog );
+				saetzeSuchen( dialog, dialog.querySelector( '.taxmod-browse-filter' ) );
+			} ) );
+		} );
 
-			knopf.type = 'button';
-			knopf.className = 'button taxmod-record-chip';
-			knopf.textContent = chip + ' \u00d7';
-			knopf.title = chip;
-			knopf.addEventListener( 'click', function () {
-				chips.splice( stelle, 1 );
-				baumFuer.setAttribute( 'data-chips', JSON.stringify( chips ) );
+		// D-1642: *Rücksetzen — jeder Chip zurück auf die Regel der Kategorie; übernommen heisst das: keine Vorgaben.*
+		if ( chips.some( function ( chip ) { return typeof chip === 'object' && chip !== null && chip.rule !== chip.base; } ) ) {
+			var zurueck = document.createElement( 'button' );
+			var worte   = worteTraeger();
+
+			zurueck.type = 'button';
+			zurueck.className = 'button taxmod-demand-reset';
+			zurueck.innerHTML = '<span class="dashicons dashicons-undo" aria-hidden="true"></span>';
+			zurueck.title = ( worte && worte.getAttribute( 'data-demand-reset' ) ) || '';
+			zurueck.setAttribute( 'aria-label', zurueck.title );
+			zurueck.addEventListener( 'click', function () {
+				baumFuer.setAttribute( 'data-chips', JSON.stringify( chips.map( function ( chip ) {
+					return typeof chip === 'object' && chip !== null ? Object.assign( {}, chip, { rule: chip.base } ) : chip;
+				} ) ) );
 				baumChips( dialog );
 				saetzeSuchen( dialog, dialog.querySelector( '.taxmod-browse-filter' ) );
 			} );
-			leiste.appendChild( knopf );
-		} );
+			leiste.appendChild( zurueck );
+		}
 	}
 
 	// Stefan 01.12. 18:53 «Ich brauche einen Button, ich selektiere das und dann wird Übernehmen freigeschaltet, wenn was selektiert
@@ -3138,6 +3363,18 @@
 		dialog.querySelector( '.taxmod-browse-title' ).textContent = ( baumFuer && baumFuer.getAttribute( 'data-browse-title' ) ) || worte.getAttribute( 'data-browse-title' ) || '';
 		baumChips( dialog );
 		baumFuss( dialog );
+
+		// D-1642: *die Chips mit Regel kommen beim ersten Öffnen nach; dann sucht der Baum mit ihnen.*
+		if ( baumFuer && baumFuer.getAttribute( 'data-browse-demands' ) && ! baumFuer.hasAttribute( 'data-demand-fields' ) ) {
+			var fuerVorgaben = baumFuer;
+
+			vorgabenLaden( fuerVorgaben, function () {
+				if ( baumFuer === fuerVorgaben && ! dialog.hidden ) {
+					baumChips( dialog );
+					saetzeSuchen( dialog, dialog.querySelector( '.taxmod-browse-filter' ) );
+				}
+			} );
+		}
 		dialog.querySelector( '.taxmod-browse-filter' ).focus();
 
 		var wurzel  = unterZiel( baumFuer );

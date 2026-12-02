@@ -123,7 +123,9 @@ final class SummaryRenderer extends TypedFieldRenderer
             $context->surroundings->href,
             $context->surroundings->dialogWords,
             under: $context->surroundings->searchRoot,
-            chips: $context->surroundings->offersChips && $gewaehlt !== null ? \Taxmod\Core\Listing\NameChips::of((string) $context->surroundings->refersTo) : []
+            chips: $context->surroundings->offersChips && $gewaehlt !== null ? \Taxmod\Core\Listing\NameChips::of((string) $context->surroundings->refersTo) : [],
+            // D-1642: with a list for the demands, the script asks for the chosen record's key values as chips with a rule each.
+            browse: $context->surroundings->demandsField > 0 && $gewaehlt !== null ? ['demands' => (string) $context->surroundings->demandsField, 'guide' => (string) $gewaehlt] : []
         );
     }
 

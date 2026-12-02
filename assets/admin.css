@@ -2938,6 +2938,32 @@ fieldset.taxmod-read-only {
     border-radius: 13px;
 }
 
+/* D-1642: a chip with a rule — the words change the rule, × makes it «any value»; a rule off its group's stands out. */
+.taxmod-demand-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+}
+
+.taxmod-demand-chip button {
+    border: 0;
+    background: none;
+    padding: 0 2px;
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+}
+
+.taxmod-demand-chip.is-changed {
+    border-color: #2271b1;
+    background: #f0f6fc;
+    font-weight: 600;
+}
+
+.taxmod-demand-reset .dashicons {
+    vertical-align: middle;
+}
+
 .taxmod-browse-field {
     position: relative;
     display: block;

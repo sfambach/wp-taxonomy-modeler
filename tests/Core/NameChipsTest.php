@@ -36,6 +36,17 @@ final class NameChipsTest extends TestCase
     }
 
     #[Test]
+    public function a_chooser_taking_demands_names_its_list_and_its_guide(): void
+    {
+        // D-1642 step 2: the script asks for the chips with a rule from the list for the demands and the chosen record.
+        $mit  = \Taxmod\WordPress\Draw\Markup::of(\Taxmod\Core\Description\RecordPicker::bySearch('v[5][8264]', '', 7, 'Taster', null, [], browse: ['demands' => '110713', 'guide' => '7']));
+        $ohne = \Taxmod\WordPress\Draw\Markup::of(\Taxmod\Core\Description\RecordPicker::bySearch('v[5][8264]', '', 7, 'Taster', null, []));
+        self::assertStringContainsString('data-browse-demands="110713"', $mit);
+        self::assertStringContainsString('data-browse-guide="7"', $mit);
+        self::assertStringNotContainsString('data-browse-demands', $ohne);
+    }
+
+    #[Test]
     public function the_lookup_words_skip_single_signs(): void
     {
         self::assertSame(['kω', '±1', '0603'], NameChips::words(['1 kΩ', '±1 %', '0603']));

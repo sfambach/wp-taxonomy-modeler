@@ -84,6 +84,19 @@ final class Category implements NodeClass
 
     public const WAHL_VORGABE = 'wahl_vorgabe';
 
+    /**
+     * D-1642: at the use site of a record choice (this node, a field), the composition of the same row that takes the choice's
+     * demands — one entry per key value of the chosen record whose rule differs from its category's. Set, the tree dialog shows
+     * the key values of the chosen record as chips with a rule each; unset, its chips are words as before (D-1590). Inherited
+     * down, the nearest owner naming it wins.
+     *
+     * @var list<int> one relation id; the first counts
+     */
+    #[Attribut(listOf: 'relation')]
+    public array $vorgaben_feld = [];
+
+    public const VORGABEN_FELD = 'vorgaben_feld';
+
     public static function allowedChildClasses(): array
     {
         return [];

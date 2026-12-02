@@ -1966,6 +1966,14 @@ final class NodesScreen
                 'action'      => self::RECORD_BRANCH_ACTION,
                 '_ajax_nonce' => wp_create_nonce(self::RECORD_BRANCH_ACTION),
             ], admin_url('admin-post.php'))) . '"'
+            // D-1642: *und woher ein Wähler mit Vorgaben seine Chips holt.*
+            . ' data-record-demands="' . esc_url(add_query_arg([
+                'action'      => self::RECORD_DEMANDS_ACTION,
+                '_ajax_nonce' => wp_create_nonce(self::RECORD_DEMANDS_ACTION),
+            ], admin_url('admin-post.php'))) . '"'
+            . ' data-demand-any="' . esc_attr__('any value', 'taxmod') . '"'
+            . ' data-demand-hint="' . esc_attr__('Click: change the rule (= ≥ ≤ ≈ any). ×: any value.', 'taxmod') . '"'
+            . ' data-demand-reset="' . esc_attr__('Reset the demands: every key value as its group says', 'taxmod') . '"'
             // ⚠️ *Und wohin ein neuer Satz aus dem Dialog geht (D-1171).*
             . ' data-record-create="' . esc_url(add_query_arg([
                 'action'      => self::RECORD_CREATE_ACTION,
@@ -1982,6 +1990,9 @@ final class NodesScreen
             // ⚠️ *Was das Speichern im Hintergrund sagt, wenn keine Antwort kommt (D-1089).*
             . ' data-save-failed="' . esc_attr__('Not saved — the connection failed. Your input is still here.', 'taxmod') . '"';
     }
+
+    /** D-1642: where the tree dialog of a choice with demands asks for its chips. */
+    public const RECORD_DEMANDS_ACTION = 'taxmod_record_demands';
 
     /** Der Akt, unter dem der Wähler über «jeden Satz unter Model» seine Treffer holt ([D-958](../../../docs/NewConcept/90-decision-log.md), F3a). */
     public const RECORD_SEARCH_ACTION = 'taxmod_record_search';
@@ -2104,6 +2115,12 @@ final class NodesScreen
             ? array_slice(array_values(array_filter(array_map(static fn (mixed $chip): string => sanitize_text_field(wp_unslash((string) $chip)), $_GET['chips']), static fn (string $chip): bool => $chip !== '')), 0, 8)
             : []; // `mixed`: a query value, made a string here
         $woerter = array_slice([...\Taxmod\Core\Listing\NameChips::words($chips), ...array_values(array_filter(preg_split('/\s+/u', mb_strtolower(trim($eingabe))) ?: [], static fn (string $w): bool => mb_strlen($w) >= 2))], 0, 5);
+        // D-1642: chips with a rule — the guide record and the rules that differ from its category's; the hits are what fits it.
+        $richt   = isset($_GET['guide']) ? absint($_GET['guide']) : 0;
+
+        if ($richt > 0) {
+            $this->sendFittingHits($richt, isset($_GET['demands']) && is_array($_GET['demands']) ? $_GET['demands'] : [], $woerter);
+        }
 
         if ($woerter === []) {
             wp_send_json_success([]);
@@ -2185,6 +2202,186 @@ final class NodesScreen
         }
 
         wp_send_json_success($aus);
+    }
+
+    /**
+     * D-1642: the hits of a choice under its chips with a rule — the records of the guide's group (and below) that fit the guide under
+     * these demands, by the one comparison of the bill of materials ({@see \Taxmod\WordPress\ModelDoor::fittingKeyValuesOf()}),
+     * narrowed by the typed words. One read of the candidates, one comparison (CD-7).
+     *
+     * @param array<mixed>  $rawDemands `mixed`: query input, key field → rule
+     * @param list<string>  $woerter    the typed words and the words of plain chips
+     */
+    private function sendFittingHits(int $richt, array $rawDemands, array $woerter): never
+    {
+        $vorgaben = [];
+
+        foreach (array_slice($rawDemands, 0, 16, true) as $feld => $regel) {
+            $regel = \Taxmod\Core\Addon\SubstituteRule::tryFrom(sanitize_key(wp_unslash((string) $regel)));
+
+            if (absint($feld) > 0 && $regel !== null) {
+                $vorgaben[] = ['field' => absint($feld), 'rule' => $regel->value];
+            }
+        }
+
+        $records = new \Taxmod\WordPress\Persistence\WpdbRecordRepository();
+        $satz    = $records->byIds([$richt])[$richt] ?? null;
+        $gruppe  = $satz === null ? null : $this->editor->find($satz->nodeId);
+
+        if ($gruppe === null) {
+            wp_send_json_success([]);
+        }
+
+        $knoten = [$gruppe->id => $gruppe];
+
+        foreach ($this->tree->rowsUnder($gruppe, [$this->framework->trash()->id]) as $zeile) {
+            $knoten[$zeile['node']->id] = $zeile['node'];
+        }
+
+        $tuer = new \Taxmod\WordPress\ModelDoor();
+
+        if ($woerter === []) {
+            $ids = array_keys($tuer->recordsOf(array_keys($knoten), self::ASTSAETZE));
+        } else {
+            $bedingungen = [];
+
+            foreach ($woerter as $wort) {
+                $bedingungen[] = ['text' => $wort, 'nodes' => array_keys(array_filter($knoten, static fn ($k): bool => str_contains(mb_strtolower($k->name), $wort)))];
+            }
+
+            $ids = $records->recordsMatching(array_keys($knoten), $bedingungen, self::ASTSAETZE);
+        }
+
+        $ids = array_values(array_unique([$richt, ...array_map('intval', $ids)]));
+        $ids = $tuer->fittingKeyValuesOf([0 => ['record' => $richt, 'candidates' => $ids, 'demands' => $vorgaben]])[0] ?? [];
+
+        if ($ids === []) {
+            wp_send_json_success([]);
+        }
+
+        $kante = \Taxmod\Core\Model\Relation::attribute(0, $gruppe->id, $gruppe->id, RelationKind::Aggregation, 'search', 0);
+        $worte = $this->rendering->summaryTextsOf([['relation' => $kante, 'records' => $ids]])[0] ?? [];
+        $orte  = [];
+
+        foreach ($records->byIds($ids) as $treffer) {
+            $orte[$treffer->id] = isset($knoten[$treffer->nodeId]) ? $knoten[$treffer->nodeId]->name : '';
+        }
+
+        $aus = [];
+
+        foreach (array_slice(\Taxmod\Core\Listing\SearchRank::ordered($ids, $worte, $woerter, $orte), 0, self::SUCHTREFFER) as $id) {
+            $aus[] = ['id' => $id, 'word' => (string) ($worte[$id] ?? '#' . $id), 'node' => $orte[$id] ?? '', 'match' => $id === $richt];
+        }
+
+        wp_send_json_success($aus);
+    }
+
+    /**
+     * D-1642: the chips of a record choice with demands — each key value of the guide record with its field, words and rule; the rule
+     * is the row's own demand where it has one, else its category's (`base`). Also which fields of a demand take key field, rule and
+     * value, and the row's demands that name no chip, so the script can empty them.
+     *
+     * ```mermaid
+     * flowchart LR
+     *   G[guide record] -->|composed_of, D-1540| C["chips: field · words · base rule"]
+     *   H[holder row] -->|vorgaben_feld| D["its demands: part · field · rule"]
+     *   C --> M[chip with its rule and part]
+     *   D --> M
+     * ```
+     *
+     * ⚠️ *In the order of `CD-5`: capability, nonce, validate. A fixed number of reads whatever the row holds (CD-7).*
+     */
+    public function handleRecordDemands(): void
+    {
+        if (! current_user_can(\Taxmod\WordPress\Rights::VIEW)) {
+            wp_send_json_error([], 403);
+        }
+
+        if (! check_ajax_referer(self::RECORD_DEMANDS_ACTION, false, false)) {
+            wp_send_json_error([], 403);
+        }
+
+        $guide   = isset($_GET['guide']) ? absint($_GET['guide']) : 0;
+        $holder  = isset($_GET['holder']) ? absint($_GET['holder']) : 0;
+        $kante   = isset($_GET['demands']) ? absint($_GET['demands']) : 0;
+        $vorgabe = $kante > 0 ? $this->editor->relationById($kante) : null;
+
+        if ($guide === 0 || $vorgabe === null || $vorgabe->kind !== RelationKind::Composition) {
+            wp_send_json_error([], 404);
+        }
+
+        $felder = $this->rendering->demandFieldsOf(array_values($this->editor->fieldsOf($vorgabe->toNodeId)));
+
+        if ($felder['field'] === 0 || $felder['rule'] === 0) {
+            wp_send_json_error([], 404);
+        }
+
+        $chips = (new \Taxmod\WordPress\ModelDoor())->demandChipsOf($guide);
+        $namen = [];
+
+        foreach ($chips === [] ? [] : (new \Taxmod\WordPress\Persistence\WpdbRelationRepository())->byIds(array_map(static fn (array $chip): int => $chip['field'], $chips)) as $relation) {
+            $namen[$relation->id] = $relation->name;
+        }
+
+        // *Die Vorgaben der Zeile: nur Teile, die der Halter über genau diese Kante hält — eine Id aus der Anfrage ist Eingabe.*
+        $teile = [];
+
+        foreach ($holder === 0 ? [] : $this->data->valuesOf($holder) as $zeile) {
+            if ($zeile->relationId === $kante && $zeile->value->reference !== null) {
+                $teile[] = (int) $zeile->value->reference;
+            }
+        }
+
+        $vorgaben = [];
+
+        foreach ($teile === [] ? [] : $this->data->valuesOfMany($teile) as $teil => $zeilen) {
+            $feld  = 0;
+            $regel = '';
+
+            foreach ($zeilen as $zeile) {
+                if ($zeile->relationId === $felder['field']) {
+                    $feld = (int) ($zeile->value->int ?? 0);
+                } elseif ($zeile->relationId === $felder['rule']) {
+                    $regel = (string) ($zeile->value->text ?? '');
+                }
+            }
+
+            $vorgaben[] = ['part' => (int) $teil, 'field' => $feld, 'rule' => $regel];
+        }
+
+        $aus    = [];
+        $belegt = [];
+
+        foreach ($chips as $chip) {
+            $eigene = null;
+
+            foreach ($vorgaben as $v) {
+                if ($v['field'] === $chip['field'] && ! isset($belegt[$v['part']])) {
+                    $eigene = $v;
+                    $belegt[$v['part']] = true;
+
+                    break;
+                }
+            }
+
+            $regel = \Taxmod\Core\Addon\SubstituteRule::tryFrom((string) ($eigene['rule'] ?? ''))?->value ?? $chip['rule'];
+            $aus[]  = [
+                'field'    => $chip['field'],
+                'name'     => (string) ($namen[$chip['field']] ?? ''),
+                'word'     => $chip['word'],
+                'rule'     => $regel,
+                'base'     => $chip['rule'],
+                'quantity' => $chip['quantity'],
+                'part'     => (int) ($eigene['part'] ?? 0),
+            ];
+        }
+
+        wp_send_json_success([
+            'chips'  => $aus,
+            'fields' => $felder,
+            // *Vorgaben ohne Chip (ein Kennwert, den das Richtmaterial nicht mehr trägt) gehen beim Übernehmen mit.*
+            'loose'  => array_values(array_map(static fn (array $v): int => $v['part'], array_filter($vorgaben, static fn (array $v): bool => ! isset($belegt[$v['part']])))),
+        ]);
     }
 
     /**
@@ -4973,6 +5170,7 @@ final class NodesScreen
             new Control('word:hint:symbol', '', __('The short sign of the unit, e.g. Ω or %.', 'taxmod')),
             new Control('word:hint:direkt_an_zahl', '', __('Sign directly after the number, without a space: 0,91″. Off by default, because the SI and DIN 1338 put a space between number and unit (5 V, 33 µF); the exceptions are the angle signs ° ′ ″, which are also used for inch.', 'taxmod')),
             new Control('word:hint:wahl_unter', '', __('Which branches this choice offers for records of this group: the nodes named and everything below them. None: the whole list.', 'taxmod')),
+            new Control('word:hint:vorgaben_feld', '', __('Which list of the same row takes the demands of this choice: the key values of the chosen record then stand as chips in the tree dialog, each with its rule (=, ≥, ≤, ≈, any).', 'taxmod')),
             new Control('word:hint:wahl_vorgabe', '', __('The choice that stands chosen for a new record of this group; it can be changed.', 'taxmod')),
             new Control('word:hint:raster_felder', '', __('Two fields that a record\'s name shows as a grid: first the rows, then the total. The name then reads rows×(total/rows), e.g. 2×20 polig; without rows 1×40.', 'taxmod')),
             new Control('word:hint:mass_felder', '', __('Fields that a record\'s name shows as one measure, in this order: the numbers joined by ×, the shared unit once, e.g. 6 × 6 × 13 mm. An empty field drops out.', 'taxmod')),
@@ -5837,6 +6035,9 @@ final class NodesScreen
      * ⚠️ **Only submitted attributes are touched.** A hidden field is not in the form, and a
      * hidden field is not a cleared one.
      */
+    /** D-1642: the key of a held part in the form that removes it with the save. */
+    public const DROP_PART = '_drop';
+
     /**
      * Die Teile eines zusammengesetzten Feldes schreiben — **jeder ein eigener Satz, über seine Id angesprochen**
      * ([D-577](../../../docs/NewConcept/90-decision-log.md), D-758).
@@ -5885,6 +6086,13 @@ final class NodesScreen
 
                 $partId = $this->newRow($holderId, $relationId)->id;
             } elseif (! isset($gehalten[$partId])) {
+                continue;
+            }
+
+            // D-1642: a part the form drops goes with the same save, one act — the demands a chip set back to its rule (D-1611).
+            if (isset($inner[self::DROP_PART]) && isset($gehalten[$partId])) {
+                $this->data->removeRecord($partId);
+
                 continue;
             }
 

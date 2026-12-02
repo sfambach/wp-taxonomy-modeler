@@ -2402,6 +2402,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                     searchesRemotely: isset($saetze['fern'][$relation->id]),
                     searchRoot: (int) ($saetze['fern'][$relation->id] ?? 0),
                     offersChips: isset($saetze['fern'][$relation->id]) && $this->formsOffer($relation),
+                    demandsField: $purpose === Purpose::Edit && isset($saetze['fern'][$relation->id]) ? $this->vorgabenFeld($forNode, $relation) : 0,
                     dialogWords: $this->dialogWords,
                     mediaLibrary: $this->media,
                     sharedBodies: $this->geteilteKoerper,
@@ -4776,6 +4777,35 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                 $out[$relation->id] = \Taxmod\Core\Rules\RuleBook::EQUALS;
             } elseif ($chosen instanceof \Taxmod\Core\Renderer\SubstituteRuleChoiceRenderer) {
                 $out[$relation->id] = \Taxmod\Core\Addon\SubstituteRule::Equal->value;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * D-1642: which fields of a demand (an entry of `vorgaben_feld`) carry its key field, its rule and its value — read from the
+     * renderers chosen there (field choice, substitute rule choice) and the one number left, never from a field's name.
+     *
+     * @param  list<Relation> $relations the fields of the demand's node
+     * @return array{field: int, rule: int, value: int} 0 where the node has none
+     */
+    public function demandFieldsOf(array $relations): array
+    {
+        $resolved = $this->settingsForUseSites($relations);
+        $types    = $this->typesFor($relations);
+        $out      = ['field' => 0, 'rule' => 0, 'value' => 0];
+
+        foreach ($relations as $relation) {
+            $settings = $this->withModelValues($resolved[$relation->id] ?? [], $relation);
+            $chosen   = $this->renderers->chosenFor($relation, $settings, Purpose::Edit, $types[$relation->id] ?? null);
+
+            if ($chosen instanceof \Taxmod\Core\Renderer\FieldChoiceRenderer && $out['field'] === 0) {
+                $out['field'] = $relation->id;
+            } elseif ($chosen instanceof \Taxmod\Core\Renderer\SubstituteRuleChoiceRenderer && $out['rule'] === 0) {
+                $out['rule'] = $relation->id;
+            } elseif (($types[$relation->id] ?? null) === SimpleType::Decimal && $out['value'] === 0) {
+                $out['value'] = $relation->id;
             }
         }
 
@@ -8053,6 +8083,41 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
      * @param list<int>                      $erlaubt
      * @param array<string, ResolvedSetting> $settings
      */
+    /** @var array<string, int> node|relation → the list taking the demands of that choice (D-1642) */
+    private array $vorgabenFelder = [];
+
+    /**
+     * D-1642: the composition of the row that takes the demands of this record choice — `vorgaben_feld` at the use site, the nearest
+     * owner naming it wins; 0 without one. Asked once per node and field (CD-7).
+     */
+    private function vorgabenFeld(int $forNode, Relation $relation): int
+    {
+        $schluessel = $forNode . '|' . $relation->id;
+
+        if (isset($this->vorgabenFelder[$schluessel])) {
+            return $this->vorgabenFelder[$schluessel];
+        }
+
+        $knoten = $forNode > 0 ? $this->gemerkterKnoten($forNode) : null;
+        $feld   = 0;
+
+        if ($knoten !== null && $this->resolver !== null) {
+            foreach (array_reverse($this->framework->inheritanceOwnersOf($knoten)) as $besitzerId) {
+                $besitzer = $besitzerId === $knoten->id ? $knoten : $this->gemerkterKnoten($besitzerId);
+
+                foreach ($besitzer === null ? [] : $this->resolver->listOf($besitzer, \Taxmod\Core\Model\NodeClass\Category::VORGABEN_FELD, $relation) as $glied) {
+                    if ($glied->aktiv && $glied->reference !== null) {
+                        $feld = (int) $glied->reference;
+
+                        break 2;
+                    }
+                }
+            }
+        }
+
+        return $this->vorgabenFelder[$schluessel] = $feld;
+    }
+
     /**
      * D-1379: the branches and the preset a choice has at the record's group — the nearest owner naming them wins, each on its own.
      *

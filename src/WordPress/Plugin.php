@@ -527,6 +527,11 @@ final class Plugin
             'admin_post_' . NodesScreen::RECORD_BRANCH_ACTION,
             static fn () => $plugin->screen()->handleRecordBranch()
         );
+        // D-1642: die Chips eines Wählers mit Vorgaben.
+        add_action(
+            'admin_post_' . NodesScreen::RECORD_DEMANDS_ACTION,
+            static fn () => $plugin->screen()->handleRecordDemands()
+        );
         // ⚠️ *Ein neuer Satz aus dem Satzdialog, mit Namen (D-1171).*
         add_action(
             'admin_post_' . NodesScreen::RECORD_CREATE_ACTION,

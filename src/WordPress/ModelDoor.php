@@ -653,6 +653,36 @@ final class ModelDoor
     }
 
     /**
+     * D-1642: the chips of a record choice that takes demands — each key value of the guide record with its field, its words, the
+     * rule of its category and whether it is a quantity. One comparison read and one word read for the record (CD-7).
+     *
+     * @return list<array{field: int, word: string, rule: string, quantity: bool}>
+     */
+    public function demandChipsOf(int $guide): array
+    {
+        $keys   = $guide > 0 ? $this->keyValuesFor([$guide => []]) : null;
+        $fields = $keys?->keyFieldsOf($guide) ?? [];
+
+        if ($fields === []) {
+            return [];
+        }
+
+        $words = $this->fieldWords([$guide], array_map(static fn (array $field): int => $field['field'], $fields));
+        $out   = [];
+
+        foreach ($fields as $field) {
+            $word = trim((string) ($words[$field['field']][$guide] ?? ''));
+
+            // *Ein leerer Kennwert ist kein Chip: es gibt nichts, wovon er abweichen könnte.*
+            if ($word !== '') {
+                $out[] = ['field' => $field['field'], 'word' => $word, 'rule' => $field['rule']->value, 'quantity' => $field['quantity']];
+            }
+        }
+
+        return $out;
+    }
+
+    /**
      * The demands of one position as the comparison takes them; a demand without a known rule is left out (CD-10 at the edge: no guess).
      *
      * @param array<mixed> $rows mixed: the module hands in what it read
