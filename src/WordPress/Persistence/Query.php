@@ -496,15 +496,17 @@ final class Query
 
         add_filter('query', static function (string $sql): string {
             if (preg_match('/^\s*(SELECT|WITH|SHOW|EXPLAIN|DESCRIBE)\b/i', $sql) !== 1) {
-                self::forgetAfter($sql);
                 self::$written++;
 
                 // *Prüftor 02.12. (D-1644 S1): jeder Akt öffnet und schliesst seine Transaktion (Transaction::run). Diese
                 // Anweisungen schreiben nichts, zählten aber als Schreiben ohne Tabelle — die geteilte Tür las danach Felder und
                 // Bäume neu, je Buchung (CD-7). Nur ROLLBACK zählt weiter: es nimmt Geschriebenes zurück, das schon gelesen sein kann.*
+                // *Prüftor 02.12. (#472): auch das Gedächtnis vergisst dabei nichts — ein SAVEPOINT im Akt liess sonst alle Knoten neu lesen.*
                 if (preg_match('/^\s*(?:START\s+TRANSACTION|BEGIN|COMMIT|SAVEPOINT|RELEASE\s+SAVEPOINT)\b/i', $sql) === 1) {
                     return $sql;
                 }
+
+                self::forgetAfter($sql);
 
                 // *Was nicht als INSERT/REPLACE/UPDATE/DELETE einer benannten Tabelle zu lesen ist, zählt mit: lieber einmal zu viel neu lesen.*
                 $table = self::writtenTable($sql);
