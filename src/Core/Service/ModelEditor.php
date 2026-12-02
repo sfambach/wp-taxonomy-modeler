@@ -2173,6 +2173,8 @@ final class ModelEditor
         );
 
         if ($moved === $relation) {
+            $this->carryUseSiteSettings($relation, null);
+
             return $relation;
         }
 
@@ -2195,8 +2197,61 @@ final class ModelEditor
 
         $this->relations->save($moved, $relation->version);
         $this->forgetValues($unfit);
+        $this->carryUseSiteSettings($moved, $relation->toNodeId);
 
         return $moved;
+    }
+
+    /**
+     * D-1647: what is set at the field — calculation steps, allowed units, renderer … — stands at its use site, the target node, and
+     * is read only there ({@see SettingsResolver::addonsAt()}). When the target changes, those rows go with the field.
+     *
+     * ⚠️ *Measured 2026-12-02 on fambach.net: after the Feldkatalog move (D-1621) «Einstandspreis je Stück» pointed at its data element,
+     * its four calculation steps still stood at «Einheitenwert» — nothing was reckoned any more, and «Wert je Stück» kept the old price.
+     * A retarget to the same target carries what an earlier retarget left behind. An address the new target already holds at this
+     * field stays as it is there; the left-behind row is not moved over it.*
+     *
+     * ⚠️ *Only rows at the old target or at an ancestor of the new one move — a data element is a child of its old type (D-1621).
+     * A row with this field at any other node is a setting of that node for the field (e.g. `summary_fields` per kind of record) and
+     * stays where it is.*
+     */
+    private function carryUseSiteSettings(Relation $relation, ?int $oldTarget): void
+    {
+        if ($this->settings === null) {
+            return;
+        }
+
+        $herkunft = array_fill_keys($this->nodes->byId($relation->toNodeId)->ancestorIds(), true);
+
+        if ($oldTarget !== null) {
+            $herkunft[$oldTarget] = true;
+        }
+
+        $zeilen = array_values(array_filter(
+            $this->settings->valuesAtRelations([$relation->id]),
+            static fn (\Taxmod\Core\Model\Setting\SettingsValue $z): bool => $z->relationId === $relation->id && $z->id !== null
+                && ($z->nodeId === $relation->toNodeId || isset($herkunft[$z->nodeId ?? 0]))
+        ));
+
+        $dort = [];
+
+        foreach ($zeilen as $zeile) {
+            if ($zeile->nodeId === $relation->toNodeId) {
+                $dort[$zeile->address()] = true;
+            }
+        }
+
+        foreach ($zeilen as $zeile) {
+            if ($zeile->nodeId === $relation->toNodeId || isset($dort[$zeile->address()])) {
+                continue;
+            }
+
+            $dorthin = $zeile->atOtherNode($relation->toNodeId);
+            // *Zuerst ins Buch: so hat der Umzug einen Akt, bevor die alte Zeile in den Schatten geht, und `undo_act` nimmt ihn
+            // zurück (D-1611) — auch wenn das Ziel gleich blieb.*
+            $this->report($relation->id, 'relation', 'setting ' . $zeile->attribut . ' carried', (string) $zeile->nodeId, (string) $dorthin->nodeId, $dorthin->version);
+            $this->settings->saveValue($dorthin, $zeile->version);
+        }
     }
 
     /**
