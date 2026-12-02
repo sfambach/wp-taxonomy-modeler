@@ -82,23 +82,8 @@ if ($apply === null || $model === 0 || $text === 0) {
 
 echo "\nKein Modul baut sich eine eigene Tür (Auflage 1)\n";
 
-// Gezählt je Datei: `new ModelDoor` und eigene Gateway-Klassen. Die Liste wird nur je gesenkt — leer ist das Ziel.
-$erlaubt = [
-    'wp_tax_api_jlcpcb/src/WordPress/ReorderPage.php'     => 1,
-    'wp_tax_label/src/WordPress/LabelButton.php'          => 1,
-    'wp_tax_label/src/WordPress/LabelRender.php'          => 1,
-    'wp_tax_label/src/WordPress/LabelService.php'         => 1,
-    'wp_tax_label/src/WordPress/PostagePrint.php'         => 1,
-    'wp_tax_label/src/WordPress/RecordHome.php'           => 1,
-    'wp_tax_log_sales/src/WordPress/ModelGateway.php'     => 2,
-    'wp_tax_shipping/src/WordPress/Contacts.php'          => 2,
-    'wp_tax_shipping/src/WordPress/Countries.php'         => 2,
-    'wp_tax_shipping/src/WordPress/LetterPrices.php'      => 1,
-    'wp_tax_shipping/src/WordPress/PackagingStore.php'    => 1,
-    'wp_tax_shipping/src/WordPress/ParcelControls.php'    => 2,
-    'wp_tax_shipping/src/WordPress/ShipmentStore.php'     => 1,
-    'wp_tax_shipping/src/WordPress/ShippingPage.php'      => 1,
-];
+// Gezählt je Datei: `new ModelDoor` und eigene Gateway-Klassen. Seit D-1644 S1 keine — jede neue ist ein Fund.
+$erlaubt = [];
 $wurzel  = dirname(__DIR__, 3);
 $gefunden = [];
 
