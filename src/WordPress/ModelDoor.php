@@ -41,8 +41,15 @@ final class ModelDoor
     /** The one door of this request (D-1644, S1); null until somebody asks for it. */
     private static ?self $shared = null;
 
-    /** The request's write count when this door last read — another count means somebody wrote, and nothing read is kept. */
+    /** The request's write count when this door last read — another count means somebody wrote, and no record read is kept. */
     private int $readAt = -1;
+
+    /**
+     * The count of writes to the model's shape (nodes, fields, labels, settings) when this door last read its fields and trees.
+     * ⚠️ *Prüftor 02.12. (D-1644 S1): a booking of 76 lots wrote records 76 times, and each write made the shared door read the
+     * fields of its nodes again — CD-7 broke in the stock's checks. A record write does not change a field.*
+     */
+    private int $shapeAt = -1;
 
     /**
      * The door every module reads through in this request (D-1644, S1) — so a node is streamed once and held once, whichever
@@ -63,6 +70,15 @@ final class ModelDoor
     public static function shared(): self
     {
         return self::$shared ??= new self();
+    }
+
+    /**
+     * How often this request wrote into the model so far, on any path (D-1644, S1) — what a module compares before it trusts
+     * something it worked out from earlier reads (a stock ledger, a cached service).
+     */
+    public static function writes(): int
+    {
+        return Persistence\Query::modelWrites();
     }
 
     /** The records of a node as a table (D-1644, S1) — what each module built from {@see self::records()} for itself. */
@@ -88,9 +104,15 @@ final class ModelDoor
 
         if ($now !== $this->readAt) {
             $this->read   = [];
-            $this->narrow = [];
-            $this->trees  = [];
             $this->readAt = $now;
+        }
+
+        $shape = Persistence\Query::modelShapeWrites();
+
+        if ($shape !== $this->shapeAt) {
+            $this->narrow  = [];
+            $this->trees   = [];
+            $this->shapeAt = $shape;
         }
     }
 
