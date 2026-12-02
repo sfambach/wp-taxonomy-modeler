@@ -78,6 +78,7 @@ final class ModelAbilities
         'remove_field' => '{node, field} — parks a field the node owns, with its values',
         'move_field' => '{node, field, to} — declares the field at another node, values stay; refused if a record with values would end up outside it',
         'retarget_field' => '{node, field, target, drop_values?} — points the field at another node and keeps its kind; refused while stored values would not fit the new target (a plain value on a part field or the reverse), unless drop_values: true removes them (D-1371); what is set at the field (calculation steps, units, renderer) goes with it to the new target, and a retarget to the same target carries what an earlier one left behind (D-1647)',
+        'convert_to_unit_value' => '{node, field, target, unit, units?, prefixes?} — points a field of plain numbers at a unit-value element and turns each stored number into a part with the same number and a unit: units {record: unit node id} per record, unit for the rest, prefixes {record: prefix node id} where the number counts milli-, kilo- … of it; one act, undo_act brings back the numbers (D-1656)',
         'drop_unfit_values' => '{node, field} — removes the stored values of the field that do not fit its target, e.g. numbers left on a field that now holds unit-value parts (D-1371)',
         'make_variants' => '{records} — records of one node become the variants of a new parent: the parent takes the values they share, each keeps its «Je Variante» values, id, stock and labels; refused naming field and records where they differ elsewhere, or where one already is or has a variant; the node needs a field with «Variante von»; one change number (D-1482)',
         'add_variant' => '{record, values?} — a new variant beside record (of its parent, of itself when it has variants, else record first becomes the only variant of a new parent); values only on «Je Variante» fields (D-1482)',
@@ -230,7 +231,7 @@ final class ModelAbilities
         wp_register_ability('taxmod/apply', [
             'label'               => __('Change the model', 'taxmod'),
             'description'         => __(
-                'Applies a list of changes as one act (one change number, all or nothing). The answer names its change number as "act"; undo_act {act} takes a change back. Ops: create_node, rename_node, trash_node, trash_unused_constant, move_node, add_field, rename_field, remove_field, move_field, retarget_field, merge_field, create_record, set_values, remove_record, make_variants, add_variant, merge_record, move_part, reorder_values, duplicate_record, set_kind, set_multiplicity, move_record, set_list, set_label, set_addons, set_setting, hide_field, set_confidential. Fields and rules of one op: taxmod/help {op}. Any op may carry "ref"; later ops use "@ref" in place of an id. Values are typed as on the admin screen. brief: true answers with the count and the refs only. dry_run: true writes nothing: a list of only merge_field answers what each would move (records, both, duplicates); any other list is run whole and rolled back, answering fits, not_asked (module vetoes are not asked), applied, refs, reported and the first refusal.',
+                'Applies a list of changes as one act (one change number, all or nothing). The answer names its change number as "act"; undo_act {act} takes a change back. Ops: create_node, rename_node, trash_node, trash_unused_constant, move_node, add_field, rename_field, remove_field, move_field, retarget_field, convert_to_unit_value, merge_field, create_record, set_values, remove_record, make_variants, add_variant, merge_record, move_part, reorder_values, duplicate_record, set_kind, set_multiplicity, move_record, set_list, set_label, set_addons, set_setting, hide_field, set_confidential. Fields and rules of one op: taxmod/help {op}. Any op may carry "ref"; later ops use "@ref" in place of an id. Values are typed as on the admin screen. brief: true answers with the count and the refs only. dry_run: true writes nothing: a list of only merge_field answers what each would move (records, both, duplicates); any other list is run whole and rolled back, answering fits, not_asked (module vetoes are not asked), applied, refs, reported and the first refusal.',
                 'taxmod'
             ),
             'category'            => self::CATEGORY,
@@ -244,7 +245,7 @@ final class ModelAbilities
                         'items'    => [
                             'type'       => 'object',
                             'properties' => [
-                                'op'          => ['type' => 'string', 'enum' => ['create_node', 'rename_node', 'set_class', 'trash_node', 'trash_unused_constant', 'move_node', 'add_field', 'rename_field', 'remove_field', 'move_field', 'merge_field', 'merge_constant', 'retarget_field', 'drop_unfit_values', 'create_record', 'set_values', 'remove_record', 'make_variants', 'add_variant', 'merge_record', 'move_record', 'move_part', 'reorder_values', 'duplicate_record', 'set_kind', 'set_multiplicity', 'set_list', 'set_setting', 'hide_field', 'set_confidential', 'set_label', 'set_addons', 'undo_act']],
+                                'op'          => ['type' => 'string', 'enum' => ['create_node', 'rename_node', 'set_class', 'trash_node', 'trash_unused_constant', 'move_node', 'add_field', 'rename_field', 'remove_field', 'move_field', 'merge_field', 'merge_constant', 'retarget_field', 'convert_to_unit_value', 'drop_unfit_values', 'create_record', 'set_values', 'remove_record', 'make_variants', 'add_variant', 'merge_record', 'move_record', 'move_part', 'reorder_values', 'duplicate_record', 'set_kind', 'set_multiplicity', 'set_list', 'set_setting', 'hide_field', 'set_confidential', 'set_label', 'set_addons', 'undo_act']],
                                 'act'         => ['type' => 'integer', 'minimum' => 1],
                                 'ref'         => ['type' => 'string', 'pattern' => '^[A-Za-z0-9_-]+$'],
                                 'name'        => ['type' => 'string'],
@@ -1445,6 +1446,30 @@ final class ModelAbilities
             case 'retarget_field':
                 // D-1371: values that no longer fit the new target refuse the move, unless drop_values says to remove them.
                 return $editor->retargetField($at('node'), $at('field'), $this->node($at('target'))->id, true, ! empty($change['drop_values']))->id;
+
+            case 'convert_to_unit_value':
+                // D-1656: the numbers of a field become unit-value parts with the same number — one act, its undo brings them back.
+                [$number, $unitField, $prefixField] = (new ModelDoor())->unitValueFields();
+                $unitOf   = [];
+                $prefixOf = [];
+
+                // Ids, not refs: thousands of records name a handful of nodes — each distinct one is looked up once, an unknown one refused.
+                foreach (is_array($change['units'] ?? null) ? $change['units'] : [] as $record => $unit) {
+                    $unitOf[(int) $record] = (int) $unit;
+                }
+
+                foreach (is_array($change['prefixes'] ?? null) ? $change['prefixes'] : [] as $record => $prefix) {
+                    $prefixOf[(int) $record] = (int) $prefix;
+                }
+
+                foreach (array_unique([...array_values($unitOf), ...array_values($prefixOf)]) as $named) {
+                    $this->node($named);
+                }
+
+                (new \Taxmod\Core\Service\UnitValueConversion($editor, $screen->entries(), new WpdbRecordRepository()))
+                    ->convert($at('node'), $at('field'), $this->node($at('target'))->id, $number, $unitField, $this->node($at('unit'))->id, $unitOf, $prefixField, $prefixOf);
+
+                return $at('field');
 
             case 'drop_unfit_values':
                 // D-1371: what an earlier retarget left behind — plain values on a part field, or parts on a plain one.

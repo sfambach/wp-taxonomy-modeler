@@ -51,7 +51,7 @@ use Taxmod\WordPress\Persistence\WpdbRelationRepository;
  */
 final class Plugin
 {
-    public const VERSION     = '0.2.302';
+    public const VERSION     = '0.2.303';
 
     /** `apply_filters(RECORD_EDITOR_FILTER, '', $recordId, $returnTo, $toolbar, $roots)`: the record's edit form for a module's page (D-1025); `$toolbar` = the module's own button groups (escaped HTML), placed after «Save» in the one toolbar (D-1308); `$roots` = relation id → the roots its choice offers, from the module's structure setting (D-1546). */
     public const RECORD_EDITOR_FILTER = 'taxmod_record_editor';
@@ -332,7 +332,9 @@ final class Plugin
 
             $plugin->enqueueStyle();
 
-            return $plugin->screen()->fieldControls($node, array_map('absint', $relations), $prefix, $formId, $record, $values, $roots);
+            // D-1656: one screen for every form of a request, like the choosers — a unit value draws its part, and a fresh screen
+            // per form read the part's units and their names again.
+            return $plugin->chooserScreen()->fieldControls($node, array_map('absint', $relations), $prefix, $formId, $record, $values, $roots);
         }, 10, 8);
         add_filter(self::TYPED_VALUES_FILTER, static fn (mixed $values, int $node = 0, array $submitted = []): array => $node <= 0
             ? (is_array($values) ? $values : [])
@@ -1258,11 +1260,11 @@ final class Plugin
         );
     }
 
-    /** @var array{0: int, 1: NodesScreen}|null The screen that draws the choosers of modules and the state of writing it was built at ({@see self::chooserScreen()}). */
+    /** @var array{0: int, 1: NodesScreen}|null The screen that draws the choosers and field controls of modules and the state of writing it was built at ({@see self::chooserScreen()}). */
     private ?array $chooserScreen = null;
 
     /**
-     * One screen for every chooser a module asks for in a request — until something is written, then a new one.
+     * One screen for every chooser and field control a module asks for in a request — until something is written, then a new one.
      *
      * ⚠️ *Measured 2026-11-18 on the stock's «Angekommen»: a chooser per purchase row, and each built the whole screen anew —
      * 27 statements a row before anything was drawn. One screen lets the rows share what they read
