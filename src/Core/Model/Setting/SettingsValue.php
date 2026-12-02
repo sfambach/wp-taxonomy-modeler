@@ -139,6 +139,14 @@ final class SettingsValue
         return new self($this->nodeId, $this->objectId, $this->relationId, $this->klasse, $this->attribut, $value, null, $this->position, $this->aktiv, $this->id, $this->version + 1);
     }
 
+    /** D-1647: dieselbe Zeile an einem anderen Knoten — eine Version weiter; der Speicher hebt die alte auf. */
+    public function atOtherNode(int $nodeId): self
+    {
+        return $nodeId === $this->nodeId
+            ? $this
+            : new self($nodeId, $this->objectId, $this->relationId, $this->klasse, $this->attribut, $this->value, $this->valueObjectId, $this->position, $this->aktiv, $this->id, $this->version + 1);
+    }
+
     public function movedTo(int $position): self
     {
         return $position === $this->position
