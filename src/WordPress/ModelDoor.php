@@ -612,6 +612,70 @@ final class ModelDoor
     }
 
     /**
+     * D-1642: the candidates that fit a position of a bill of materials — its guide material compared under the position's demands,
+     * which go before the rule of the category (D-1626). What matches fits the position; it is no stand-in. One comparison for all
+     * positions (CD-7): the reads of {@see self::sameKeyValuesOf()} once, then each position's demands on the same data.
+     *
+     * @param array<int|string, array{record: int, candidates: list<int>, demands: list<array{field: int, rule: string, value?: ?string}>}> $positions
+     * @return array<int|string, list<int>> position → the candidates that fit; a position without one is absent
+     */
+    public function fittingKeyValuesOf(array $positions): array
+    {
+        $candidates = [];
+
+        foreach ($positions as $position) {
+            $record = (int) ($position['record'] ?? 0);
+
+            if ($record > 0) {
+                $candidates[$record] = array_values(array_unique([...($candidates[$record] ?? []), ...array_map('intval', (array) ($position['candidates'] ?? []))]));
+            }
+        }
+
+        $keys = $this->keyValuesFor($candidates);
+
+        if ($keys === null) {
+            return [];
+        }
+
+        $out = [];
+
+        foreach ($positions as $key => $position) {
+            $record = (int) ($position['record'] ?? 0);
+            $others = array_values(array_map('intval', (array) ($position['candidates'] ?? [])));
+            $fit    = $record > 0 && $others !== [] ? ($keys->under(self::demandsOf((array) ($position['demands'] ?? [])))->matching([$record => $others])[$record] ?? []) : [];
+
+            if ($fit !== []) {
+                $out[$key] = $fit;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * The demands of one position as the comparison takes them; a demand without a known rule is left out (CD-10 at the edge: no guess).
+     *
+     * @param array<mixed> $rows mixed: the module hands in what it read
+     * @return array<int, \Taxmod\Core\Service\Demand> key field → demand
+     */
+    private static function demandsOf(array $rows): array
+    {
+        $out = [];
+
+        foreach ($rows as $row) {
+            $field = is_array($row) ? (int) ($row['field'] ?? 0) : 0;
+            $rule  = is_array($row) ? \Taxmod\Core\Addon\SubstituteRule::tryFrom((string) ($row['rule'] ?? '')) : null;
+
+            if ($field > 0 && $rule !== null) {
+                $value       = isset($row['value']) && is_scalar($row['value']) ? (string) $row['value'] : null;
+                $out[$field] = new \Taxmod\Core\Service\Demand($rule, $value);
+            }
+        }
+
+        return $out;
+    }
+
+    /**
      * D-1619 F2: for a record nothing matches outright, the stand-ins that differ in exactly one key value whose rule is «nearest»,
      * nearest first, each with the deviation in the screen's words — «250 mA statt 200 mA» is said by the module.
      *

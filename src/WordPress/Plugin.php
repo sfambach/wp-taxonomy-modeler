@@ -51,7 +51,7 @@ use Taxmod\WordPress\Persistence\WpdbRelationRepository;
  */
 final class Plugin
 {
-    public const VERSION     = '0.2.292';
+    public const VERSION     = '0.2.293';
 
     /** `apply_filters(RECORD_EDITOR_FILTER, '', $recordId, $returnTo, $toolbar, $roots)`: the record's edit form for a module's page (D-1025); `$toolbar` = the module's own button groups (escaped HTML), placed after «Save» in the one toolbar (D-1308); `$roots` = relation id → the roots its choice offers, from the module's structure setting (D-1546). */
     public const RECORD_EDITOR_FILTER = 'taxmod_record_editor';
@@ -188,6 +188,23 @@ final class Plugin
             \Taxmod\Core\Rules\RuleBook::LESS       => __('less than', 'taxmod'),
             \Taxmod\Core\Rules\RuleBook::CONTAINS   => __('contains', 'taxmod'),
             \Taxmod\Core\Rules\RuleBook::BELOW      => __('lies below', 'taxmod'),
+        ];
+    }
+
+    /**
+     * The substitute rules in the short words a chip shows (D-1642) — «Höhe beliebig», «Spannungsfestigkeit ≥ 16 V»; code, so the
+     * software's strings (AR-2).
+     *
+     * @return array<string, string> rule → word
+     */
+    public static function substituteRuleWords(): array
+    {
+        return [
+            \Taxmod\Core\Addon\SubstituteRule::Equal->value   => __('=', 'taxmod'),
+            \Taxmod\Core\Addon\SubstituteRule::AtLeast->value => __('≥', 'taxmod'),
+            \Taxmod\Core\Addon\SubstituteRule::AtMost->value  => __('≤', 'taxmod'),
+            \Taxmod\Core\Addon\SubstituteRule::Nearest->value => __('≈', 'taxmod'),
+            \Taxmod\Core\Addon\SubstituteRule::Ignore->value  => __('any value', 'taxmod'),
         ];
     }
 
@@ -1278,6 +1295,8 @@ final class Plugin
         $rendering = $this->rendering($labels)->withDialogWords(__('OK', 'taxmod'), __('Cancel', 'taxmod'), __('Show the tree', 'taxmod'), __('Choose a file from the media library', 'taxmod'), __('Remove this choice', 'taxmod'), __('Choose a link — also to your own pages and posts', 'taxmod'), __('Search all records — type at least two letters', 'taxmod'), __('Open the chosen record in a new tab to complete it', 'taxmod'), /* translators: %s: what the dialog chooses, e.g. a field (D-1436) */ __('Choose: %s', 'taxmod'))->withSharedPicker()
             // D-1552: the rule book's operators are code; their words are the software's.
             ->withOperatorWords(self::operatorWords())
+            // D-1642: the substitute rules are code; their short words are the software's.
+            ->withSubstituteRuleWords(self::substituteRuleWords())
             // ⚠️ *Und gleiche Satzdialoge stehen einmal als Vorlage (D-866) — die Seite gibt sie am Ende aus.*
             ->withSharedRecordBodies(new \Taxmod\Core\Renderer\SharedBodies())
             // ⚠️ *Die Worte der Zusatzfunktionen (D-845) — der Kern kennt nur ihre Schlüssel (`AR-2`).*

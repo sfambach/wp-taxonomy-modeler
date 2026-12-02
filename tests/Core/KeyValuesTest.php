@@ -7,6 +7,7 @@ use PHPUnit\Framework\TestCase;
 use Taxmod\Core\Addon\SubstituteRule;
 use Taxmod\Core\Model\RelationRecord;
 use Taxmod\Core\Model\TypedValue;
+use Taxmod\Core\Service\Demand;
 use Taxmod\Core\Service\KeyValues;
 
 /**
@@ -151,6 +152,37 @@ final class KeyValuesTest extends TestCase
         $keys = self::keys([1 => [101, 5, 70], 2 => [101, 5, 70]], []);
 
         self::assertSame([], $keys->matching([1 => [2]]));
+    }
+
+    // D-1642, his word 02.12. «1-3 ja»: a position of a bill of materials demands its own rule — and a value — for a key field;
+    // the demand goes before the category's rule, and what matches fits the position.
+
+    #[Test]
+    public function a_demand_of_the_position_goes_before_the_rule_of_the_category(): void
+    {
+        $keys = self::keys([1 => [101, 5, 70], 2 => [101, 6, 70]], rules: [self::PACKAGE => SubstituteRule::Equal]);
+
+        self::assertSame([], $keys->matching([1 => [2]]), 'the category wants the same package');
+        self::assertSame([1 => [2]], $keys->under([self::PACKAGE => new Demand(SubstituteRule::Ignore)])->matching([1 => [2]]), 'the position says any package');
+        self::assertSame([], $keys->matching([1 => [2]]), 'the demand changes no other comparison');
+    }
+
+    #[Test]
+    public function a_demanded_value_takes_the_place_of_the_guide_materials_value(): void
+    {
+        // Guide 100 Ω, the position demands at least 110 Ω: 120 Ω and 220 Ω fit, 82 Ω and 100 Ω do not.
+        $keys = self::keys([1 => [101, 5, 70], 2 => [105, 5, 70], 3 => [106, 5, 70], 4 => [107, 5, 70], 5 => [104, 5, 70]]);
+
+        self::assertSame([1 => [2, 3]], $keys->under([self::VALUE => new Demand(SubstituteRule::AtLeast, '110')])->matching([1 => [2, 3, 4, 5]]));
+        self::assertSame([1 => [2]], $keys->under([self::VALUE => new Demand(SubstituteRule::Equal, '120')])->matching([1 => [2, 3, 4, 5]]));
+    }
+
+    #[Test]
+    public function a_demand_without_a_value_compares_with_the_guide_material(): void
+    {
+        $keys = self::keys([1 => [101, 5, 70], 2 => [105, 5, 70], 3 => [107, 5, 70]]);
+
+        self::assertSame([1 => [2]], $keys->under([self::VALUE => new Demand(SubstituteRule::AtLeast)])->matching([1 => [2, 3]]));
     }
 
     #[Test]
