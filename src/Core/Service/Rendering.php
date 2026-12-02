@@ -578,6 +578,9 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
     /** @var array<int, list<\Taxmod\Core\Model\RelationRecord>> Wertzeilen je Satz, einmal je Zeichner gelesen. */
     private array $gelesenSatzWerte = [];
 
+    /** @var array<int, string> Satz-Id => Farbwert seines Feldes vom Typ Farbe, leer ohne — {@see self::farbwerteDerSaetze()}. */
+    private array $farbeJeSatz = [];
+
     /**
      * Diese Sätze noch einmal lesen — für den, der zwischen zwei Rechnungen schreibt
      * ([D-885](../../../docs/NewConcept/90-decision-log.md)).
@@ -591,7 +594,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
     public function forgetRecords(array $recordIds): void
     {
         foreach ($recordIds as $id) {
-            unset($this->gelesenSaetze[(int) $id], $this->gelesenSatzWerte[(int) $id]);
+            unset($this->gelesenSaetze[(int) $id], $this->gelesenSatzWerte[(int) $id], $this->farbeJeSatz[(int) $id]);
         }
 
         // *Wer eine Revision hält, kann sich mit jedem Schreiben ändern (D-903).*
@@ -2035,6 +2038,12 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
 
         $saetze   = $this->summariesOf($relations, $values, $resolved, $purpose, $types, $ownerValues, $mehrfach);
         $fields   = [];
+        // ⚠️ *Ein Verweis auf einen Satz mit Farbwert zeigt dessen Kästchen (Farben als Stammdaten, Stefan 02.12.) — aus den schon gelesenen Sätzen.*
+        $farbeJeSatz = $this->farbwerteDerSaetze(array_merge(
+            ...array_map(static fn (array $angebot): array => array_keys($angebot), array_values($saetze['angebot'] ?? [])),
+            ...array_values($mehrfach),
+            ...[array_values(array_filter(array_map(static fn (TypedValue $v): int => $v->referenceSpace === ReferenceSpace::Record ? (int) $v->reference : 0, $values)))]
+        ));
         // ⚠️ *Ein Medienfeld mit Beschriftungsfeld zeigt die Beschriftung als Linktext (D-856); angezeigt steht die Beschriftung dann nicht
         // noch einmal daneben.*
         $beschriftet     = $this->captionFieldsOf($relations, $types);
@@ -2286,7 +2295,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
 
             $value = $gewaehlt ?? TypedValue::nothing();
             // ⚠️ *Der Farb-Renderer zeigt je Farbe ihr Kästchen (D-1080): die Farbwerte der angebotenen Konstanten, in einem Zug.*
-            $farbwerte = $renderer instanceof \Taxmod\Core\Renderer\ColorChoiceRenderer ? $this->farbwerteUnter($relation->toNodeId) : [];
+            $farbwerte = $renderer instanceof \Taxmod\Core\Renderer\ColorChoiceRenderer ? $this->farbwerteUnter($relation->toNodeId) : $farbeJeSatz;
             // D-1541: a field of the node chosen in the record (or the record holding it) — the field of a rule filter.
             $feldwahl = $renderer instanceof \Taxmod\Core\Renderer\FieldChoiceRenderer ? $this->felderDesGewaehlten($settings, $values + $ownerValues) : null;
             // ⚠️ *Live check 21.11. B2: a rule without a node offers no fields, and the field it keeps stood there as «#149000104307».
@@ -8545,6 +8554,11 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                 $werte
             ))));
 
+            $farben = $this->farbwerteDerSaetze(array_values(array_filter(array_map(
+                static fn (TypedValue $w): int => $w->referenceSpace === ReferenceSpace::Record ? (int) $w->reference : 0,
+                $werte
+            ))));
+
             foreach ($werte as $wert) {
                 $roh  = $woerter[(int) $wert->reference] ?? '#' . (int) $wert->reference;
 
@@ -8556,7 +8570,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                 }
 
                 $ziel = $this->recordLink === null || $wert->reference === null ? '' : ($this->recordLink)($wert->reference, $relation->toNodeId, $this->readNodeOf($wert->reference));
-                $teile[] = new \Taxmod\Core\Description\ShownValue($roh, \Taxmod\Core\Description\ValueKind::Record, $ziel);
+                $teile[] = new \Taxmod\Core\Description\ShownValue($roh, \Taxmod\Core\Description\ValueKind::Record, $ziel, $farben[(int) $wert->reference] ?? '');
             }
 
             return ['renderer' => SummaryRenderer::NAME, 'rows' => [], 'rowActs' => [], 'after' => null, 'result' => RenderResult::described(new \Taxmod\Core\Description\ShownList($teile))];
@@ -8653,6 +8667,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         }
 
         $zeilen = [];
+        $farben = $this->farbwerteDerSaetze(array_merge(array_map('intval', array_keys($angebot)), array_map(static fn (TypedValue $w): int => (int) $w->reference, $werte)));
 
         foreach ($werte === [] ? [null] : $werte as $wert) {
             $jetzt    = $wert?->reference;
@@ -8662,7 +8677,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                 $optionen = [$jetzt => (string) ($woerter[$jetzt] ?? '#' . $jetzt)] + $optionen;
             }
 
-            $zeilen[] = Choosing::offer($name, $optionen, $jetzt === null ? null : (string) $jetzt, true, $formId, ChoicePurpose::ReferenceRow);
+            $zeilen[] = Choosing::offer($name, $optionen, $jetzt === null ? null : (string) $jetzt, true, $formId, ChoicePurpose::ReferenceRow, swatches: $farben);
         }
 
         // ⚠️ **Suchen und Baum auch hier** ([D-1078](../../../docs/NewConcept/90-decision-log.md)) — *derselbe Satzdialog wie bei der Einzelwahl
@@ -9581,6 +9596,55 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         }
 
         return $angebot;
+    }
+
+    /**
+     * Der Farbwert je Satz: der Wert seines Feldes vom Typ Farbe — gezeigt als Kästchen am Verweis auf den Satz (Farben als Stammdaten,
+     * Stefan 02.12.: «jede Farbe einen Farbrenderer»). Welches Feld, sagt sein Typ, kein Name.
+     *
+     * ⚠️ *Die Werte kommen aus den schon gelesenen Sätzen ({@see self::gemerkteSaetze()}); ihre Kanten und Typen in je einer Abfrage (`CD-7`).*
+     *
+     * @param  list<int>          $satzIds
+     * @return array<int, string> Satz-Id => `#rrggbb`; ein Satz ohne Farbwert hat keinen Eintrag
+     */
+    private function farbwerteDerSaetze(array $satzIds): array
+    {
+        $satzIds = array_values(array_unique(array_filter(array_map(intval(...), $satzIds))));
+        $neu     = array_values(array_filter($satzIds, fn (int $id): bool => ! array_key_exists($id, $this->farbeJeSatz)));
+
+        if ($neu !== [] && $this->records !== null) {
+            [, $werte] = $this->gemerkteSaetze($neu);
+            $kanten    = [];
+
+            foreach ($werte as $zeilen) {
+                foreach ($zeilen as $zeile) {
+                    $kanten[$zeile->relationId] = true;
+                }
+            }
+
+            $typen = $kanten === [] ? [] : $this->typesOf(array_values($this->relations->byIds(array_keys($kanten))));
+
+            foreach ($neu as $id) {
+                $this->farbeJeSatz[$id] = '';
+
+                foreach ($werte[$id] ?? [] as $zeile) {
+                    if (($typen[$zeile->relationId] ?? null) === SimpleType::Color && ! $zeile->value->isNothing()) {
+                        $this->farbeJeSatz[$id] = (string) $zeile->value->text;
+                        break;
+                    }
+                }
+            }
+        }
+
+        $farben = [];
+
+        foreach ($satzIds as $id) {
+            if (($this->farbeJeSatz[$id] ?? '') !== '') {
+                $farben[$id] = $this->farbeJeSatz[$id];
+            }
+        }
+
+        return $farben;
     }
 
     /**
