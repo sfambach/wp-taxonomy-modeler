@@ -65,6 +65,15 @@ final class ModelDoor
         return self::$shared ??= new self();
     }
 
+    /**
+     * How often this request wrote into the model so far, on any path (D-1644, S1) — what a module compares before it trusts
+     * something it worked out from earlier reads (a stock ledger, a cached service).
+     */
+    public static function writes(): int
+    {
+        return Persistence\Query::modelWrites();
+    }
+
     /** The records of a node as a table (D-1644, S1) — what each module built from {@see self::records()} for itself. */
     public function table(int $node): \Taxmod\Core\Model\RecordTable
     {

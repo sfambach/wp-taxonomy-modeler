@@ -69,8 +69,10 @@ if ($apply === null || $model === 0 || $text === 0) {
         $say($lesungen() - $vorher === 1, 'eine Option nebenbei geschrieben: die Tür liest nicht neu — nur ein Schreiben in eine Taxmod-Tabelle zählt');
         delete_option('__sd_nebenbei');
 
+        $stand       = ModelDoor::writes();
         $geschrieben = wp_get_ability('taxmod/write-data')?->execute(['changes' => [['op' => 'set_values', 'record' => $satz, 'values' => [(string) $feld => 'nachher']]]]);
         $say(! is_wp_error($geschrieben) && ModelDoor::shared()->table($knoten)->first($satz, $feld) === 'nachher', 'nach einem Schreiben über eine andere Tür liest die geteilte den neuen Wert');
+        $say(ModelDoor::writes() > $stand, 'ModelDoor::writes() zählt das Schreiben mit — Module vergleichen ihn statt eigener Zähler');
 
         $GLOBALS['wpdb']->query($GLOBALS['wpdb']->prepare('UPDATE ' . \Taxmod\WordPress\Persistence\Schema::table('relation_records') . " SET value_text = %s WHERE node_record_id = %d AND relation_id = %d", 'roh', $satz, $feld));
         $say(ModelDoor::shared()->table($knoten)->first($satz, $feld) === 'roh', 'auch nach einer Anweisung an allen Türen vorbei kein alter Stand');
