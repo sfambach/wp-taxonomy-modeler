@@ -153,6 +153,21 @@ check('without the nonce nothing is said', ($ohne['success'] ?? true) === false,
 $gezeichnet = $screen->recordEditor((int) $r['p1'], admin_url('admin.php?page=taxmod'));
 check('the chooser carries its list for the demands and its guide', str_contains($gezeichnet, 'data-browse-demands="' . $r['vorgaben'] . '"') && str_contains($gezeichnet, 'data-browse-guide="' . $r['a'] . '"'), substr($gezeichnet, 0, 400));
 
+// Live-Check 02.12.: in the parts list of a revision the position is a row of a table — there the attributes were missing.
+$tabelle = $apply([
+    ['op' => 'create_node', 'ref' => 'rev', 'name' => '__dk Revision', 'parent' => $model->id],
+    ['op' => 'add_field', 'ref' => 'positionen', 'node' => '@rev', 'target' => (int) $r['p'], 'name' => '__dk Positionen', 'kind' => 'composition', 'multiplicity' => '0..*'],
+    ['op' => 'create_record', 'ref' => 'r1', 'node' => '@rev'],
+]);
+$zeile = is_array($tabelle) ? $screen->entries()->createPart((int) $tabelle['refs']['r1'], (int) $tabelle['refs']['positionen']) : null;
+
+if ($zeile !== null) {
+    $screen->entries()->put($zeile->id, (int) $r['teil'], \Taxmod\Core\Model\TypedValue::ofRecordReference((int) $r['a']));
+}
+
+$inTabelle = $zeile === null ? '' : $screen->recordEditor((int) $tabelle['refs']['r1'], admin_url('admin.php?page=taxmod'));
+check('… also in a row of a table (the parts list of a revision)', str_contains($inTabelle, '[' . $zeile?->id . '][' . $r['teil'] . ']') && str_contains($inTabelle, 'data-browse-demands="' . $r['vorgaben'] . '"'), is_wp_error($tabelle) ? $tabelle->get_error_message() : (string) strlen($inTabelle));
+
 echo "\n== the search under chips with a rule ==\n";
 
 $suche = static fn (array $demands): array => array_map(static fn (array $hit): int => (int) $hit['id'], json_decode($send('admin_post_' . NodesScreen::RECORD_SEARCH_ACTION, [
