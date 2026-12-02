@@ -4864,3 +4864,25 @@
 		}
 	} );
 }() );
+
+// Farbpaar: der Wähler ohne Namen schreibt ins Textfeld daneben, das Textfeld trägt den Wert (EdgeDrawer InputKind::Colour).
+( function () {
+	document.addEventListener( 'input', function ( event ) {
+		var feld = event.target;
+		var paar = feld && feld.closest ? feld.closest( '.taxmod-colour-pair' ) : null;
+
+		if ( ! paar ) {
+			return;
+		}
+
+		var waehler = paar.querySelector( 'input[data-taxmod-colour]' );
+		var text    = paar.querySelector( 'input[type="text"]' );
+
+		if ( feld === waehler && text ) {
+			text.value = waehler.value;
+			text.dispatchEvent( new Event( 'change', { bubbles: true } ) );
+		} else if ( feld === text && waehler && /^#[0-9a-fA-F]{6}$/.test( text.value ) ) {
+			waehler.value = text.value;
+		}
+	} );
+}() );

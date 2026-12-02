@@ -647,6 +647,34 @@ final class TypedFieldsTest extends TestCase
     }
 
     #[Test]
+    public function an_empty_colour_stays_empty_the_picker_carries_no_name(): void
+    {
+        // ⚠️ *Ein leerer Wähler meldet `#000000`; trüge er den Namen, schriebe jedes Speichern Schwarz (02.12.).*
+        $leer = \Taxmod\WordPress\Draw\Markup::of((new ColorRenderer())->render(
+            $this->subject,
+            $this->context(Purpose::Edit, TypedValue::nothing(), SimpleType::Color, [], 'v[7]')
+        ));
+
+        self::assertMatchesRegularExpression('/<input type="color"(?![^>]*name=)[^>]*data-taxmod-colour/', $leer);
+        self::assertMatchesRegularExpression('/<input type="text" name="v\[7\]"(?![^>]*value=)/', $leer);
+    }
+
+    #[Test]
+    public function a_reference_to_a_record_with_a_colour_shows_its_swatch(): void
+    {
+        // ⚠️ *Farben als Stammdaten (02.12.): der Verweis zeigt das Kästchen aus dem Farbwert des Satzes, angezeigt und in der Auswahl.*
+        $liste = \Taxmod\WordPress\Draw\Markup::of(new \Taxmod\Core\Description\ShownList([
+            new \Taxmod\Core\Description\ShownValue('Rot', \Taxmod\Core\Description\ValueKind::Record, '', '#ff0000'),
+            new \Taxmod\Core\Description\ShownValue('Ohne', \Taxmod\Core\Description\ValueKind::Record),
+        ]));
+        $wahl = \Taxmod\WordPress\Draw\Markup::of(\Taxmod\Core\Description\Choosing::offer('v[]', [5 => 'Rot'], '5', true, '', \Taxmod\Core\Description\ChoicePurpose::ReferenceRow, swatches: [5 => '#ff0000']));
+
+        self::assertSame(1, substr_count($liste, 'background:#ff0000'));
+        self::assertStringContainsString('taxmod-color-choice', $wahl);
+        self::assertStringContainsString('background:#ff0000', $wahl);
+    }
+
+    #[Test]
     public function read_only_closes_every_typed_field_the_same_way(): void
     {
         // ⚠️ **`hide` left this test on 2026-08-28, and that is the point of D-457.** *It used to

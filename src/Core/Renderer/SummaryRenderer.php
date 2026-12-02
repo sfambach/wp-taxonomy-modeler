@@ -65,7 +65,7 @@ final class SummaryRenderer extends TypedFieldRenderer
         }
 
         // ⚠️ *Ein angezeigter Satzverweis führt zu seinem Satz (D-852) — ohne Adresse bleibt es beim Wort.*
-        return new ShownValue($context->surroundings->refersTo, ValueKind::Record, (string) $context->surroundings->href);
+        return new ShownValue($context->surroundings->refersTo, ValueKind::Record, (string) $context->surroundings->href, $context->surroundings->swatches[(int) $context->value->reference] ?? '');
     }
 
     protected function input(RenderContext $context): Describes
@@ -99,6 +99,7 @@ final class SummaryRenderer extends TypedFieldRenderer
             $context->surroundings->mayBeNothing || $gewaehlt === null,
             $context->surroundings->formId,
             \Taxmod\Core\Description\ChoicePurpose::Summary,
+            swatches: array_intersect_key($context->surroundings->swatches, $angebot),
             nothingWord: '—'
         );
     }

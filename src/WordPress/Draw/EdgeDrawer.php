@@ -345,7 +345,7 @@ final class EdgeDrawer implements Drawer
     private function shownList(ShownList $l): string
     {
         $einer = fn (MediaLink|ShownValue $w): string => $w instanceof MediaLink ? self::mediaLink($w)
-            : ($w->target === '' ? self::e($w->text) : '<a class="taxmod-record-link" href="' . self::e($w->target) . '">' . self::e($w->text) . '</a>');
+            : self::patch($w->colour) . ($w->target === '' ? self::e($w->text) : '<a class="taxmod-record-link" href="' . self::e($w->target) . '">' . self::e($w->text) . '</a>');
 
         if ($l->count !== null) {
             return '<span class="taxmod-value taxmod-media-count">' . ($l->pictures === [] ? '' : self::mediaLink($l->pictures[0]) . ' ')
@@ -937,7 +937,7 @@ final class EdgeDrawer implements Drawer
         return match ($value->kind) {
             ValueKind::Unchosen => '<span class="taxmod-value taxmod-no-renderer">' . self::e($text) . '</span>',
             ValueKind::Dangling => '<span class="taxmod-value taxmod-dangling">' . self::e($text) . '</span>',
-            ValueKind::Record   => self::valueSpan($value->target === '' ? self::e($text) : '<a class="taxmod-record-link" href="' . self::e($value->target) . '">' . self::e($text) . '</a>'),
+            ValueKind::Record   => self::valueSpan(self::patch($value->colour) . ($value->target === '' ? self::e($text) : '<a class="taxmod-record-link" href="' . self::e($value->target) . '">' . self::e($text) . '</a>')),
             ValueKind::Link     => self::valueSpan($value->target === '' ? self::e($text) : '<a class="taxmod-field-link" href="' . esc_url($value->target, ['http', 'https']) . '" target="_blank" rel="noopener">' . self::e($text) . '</a>'),
             ValueKind::LongText => '<span class="taxmod-value" style="white-space:pre-wrap">' . self::e($text) . '</span>',
             ValueKind::Code     => '<pre class="taxmod-value taxmod-code" data-taxmod-code="' . self::e($value->target) . '">' . self::e($text) . '</pre>',
@@ -996,7 +996,12 @@ final class EdgeDrawer implements Drawer
             ]) . self::valueSpan(self::e($in->shown ?? '')),
             InputKind::Colour   => $in->value !== '' && ! self::isPatchable($in->value)
                 ? self::tag('input', ['type' => 'text', 'name' => $in->name, 'form' => $in->form, 'value' => $in->value])
-                : self::tag('input', ['type' => 'color', 'name' => $in->name, 'form' => $in->form, 'value' => $in->value]),
+                // ⚠️ *Das Textfeld trägt den Wert, der Wähler daneben nur die Auswahl (admin.js gleicht ab): ein leerer Wähler meldet
+                // `#000000`, und ein Speichern schriebe Schwarz über einen Wert, den niemand gesetzt hat (D-226-Paar, 02.12.).*
+                : '<span class="taxmod-colour-pair">'
+                    . self::tag('input', ['type' => 'color', 'value' => $in->value === '' ? '#000000' : $in->value, 'data-taxmod-colour' => '1', 'aria-label' => $in->ariaLabel])
+                    . self::tag('input', ['type' => 'text', 'name' => $in->name, 'form' => $in->form, 'value' => $in->value, 'size' => '8', 'placeholder' => '#rrggbb', 'pattern' => '#[0-9a-fA-F]{6}'])
+                    . '</span>',
             InputKind::Email    => self::tag('input', ['type' => 'email', 'id' => $in->id, 'aria-label' => $in->ariaLabel, 'placeholder' => $in->placeholder, 'name' => $in->name, 'form' => $in->form, 'aria-required' => $required, 'value' => $in->value]),
             InputKind::LongText => '<textarea' . self::attribute('id', $in->id) . self::attribute('placeholder', $in->placeholder) . self::attribute('name', $in->name) . self::attribute('form', $in->form)
                 . ($in->required ? ' aria-required="true"' : '') . self::attribute('cols', $in->columns) . self::attribute('rows', $in->rows)
@@ -1056,7 +1061,8 @@ final class EdgeDrawer implements Drawer
             }
         }
 
-        if ($wahl->purpose !== ChoicePurpose::Colour) {
+        // *Auch ein Verweis auf Sätze mit Farbwert zeigt sein Kästchen vor der Auswahl (Farben als Stammdaten, 02.12.).*
+        if ($wahl->purpose !== ChoicePurpose::Colour && $wahl->swatches === []) {
             return SelectMarkup::select($wahl, $merkmale);
         }
 
