@@ -1516,3 +1516,11 @@ Anlass: [INF-073](#inf-073--bestand-und-fertigung-vom-wareneingang-über-die-pla
 - **Offen:** (a) eigener Knoten für Sets (z. B. «Sortimente/Sets») mit eigener Feldwahl für die Bezeichnung (z. B. Name + Hersteller), oder (b) Set bleibt am Bauteil-Knoten und die Bezeichnung bekommt eine Ausnahme «eigener Name».
 - **Empfehlung Prüftor:** (a): nur Daten (Knoten + Feldwahl), kein Code, kein Sonderfall; (b) bricht die Sperre aus D-888.
 - **Nicht entschieden. Nicht bauen.** Frage für Stefans Sammelliste.
+
+## INF-157 · Farbringe und Kondensatorcode: Toleranz, Ort, SMD (2026-12-02)
+
+- **Anlass:** Stefan 02.12. 13:53 «Bei den Widerständen würde ich gerne die Farbcodes angezeigt bekommen … bei den Kondensatoren … 104 oder sowas.» Vorschlag: /mnt/project-files/taxmod-farbcode/vorschlag.md.
+- **Beschlossen (trägt den Bau):** [D-149](NewConcept/90-decision-log.md), [D-150](NewConcept/90-decision-log.md), [D-219](NewConcept/90-decision-log.md) («the mapping is model data … standards ship as data packs»; «`2k7` encodes number and prefix, so it hangs on `quantity`»), [D-220](NewConcept/90-decision-log.md). Daraus: Kondensatorcode als invertierbarer Konverter auf dem Einheitenwert, eingeschaltet per `converter` am Feld; Ring-Tabelle als Daten (Datenpaket), nicht im Code.
+- **Abweichung Ist-Stand:** D-150 sah «Widerstandswert = Wert + Toleranz» als einen zusammengesetzten Typ vor; gebaut ist Toleranz als eigenes Feld. Gebaut: Konverter auf Einheitenwerten nein, Farbringe nein, «104» nein.
+- **Offen (Stefan):** (1) Toleranzring aus dem eigenen Feld mitzeichnen (Knoten-Renderer, D-149 letzter Satz) oder Toleranz in den Widerstandswert ziehen wie D-150? (2) Ringfarben als Verweis auf die Stammdaten «Farben» ([D-1635](NewConcept/90-decision-log.md)) oder eigene Farbwerte im Datenpaket? (3) SMD-Codes (103, 4R7, EIA-96) jetzt oder später? (4) Anzeige auch auf Etiketten?
+- **Bis zur Antwort:** Konverter auf Einheitenwerten + Kondensatorcode darf gebaut werden (beschlossen); Farbringe erst nach (1) und (2).
