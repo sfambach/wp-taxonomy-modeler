@@ -5664,6 +5664,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
             $knotenIds[$satz->nodeId] = true;
         }
 
+        $alleFelder         = [];
         $erstesTextfeld     = [];
         $feldwahlJeKnoten   = [];
         $rasterJeKnoten     = [];
@@ -5842,10 +5843,39 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
             }
         }
 
-        [$wandler, $umrechnungen] = $codes ? $this->quantityCodesFor(array_keys($knotenIds), $bekannte) : [[], []];
+        // ⚠️ *Gemessen live am 2026-12-02 (0.2.292): 195 der 199 Kapazitäten liegen nicht am Knoten «Kapazität (elektrisch)», auf den das
+        // Feld zeigt — der Konverter wird darum am Ziel des Feldes gelesen, das den Teil hält, und erst dann am Knoten des Teils.*
+        $zielJeFeld = [];
+
+        foreach ([...$betroffen, ...$alleFelder] as $feld) {
+            $zielJeFeld[$feld->id] = $feld->toNodeId;
+        }
+
+        [$wandler, $umrechnungen] = $codes ? $this->quantityCodesFor(array_values(array_unique([...array_keys($knotenIds), ...array_values($zielJeFeld)])), $bekannte) : [[], []];
+        $wandlerJeTeil = [];
+
+        foreach ($wandler === [] ? [] : $betroffen as $relation) {
+            $einer = $wandler[$relation->toNodeId] ?? null;
+
+            foreach ($einer === null ? [] : [($values[$relation->id] ?? null)?->reference, ...($mehrfach[$relation->id] ?? [])] as $teil) {
+                if ($teil !== null) {
+                    $wandlerJeTeil[(int) $teil] = $einer;
+                }
+            }
+        }
+
+        foreach ($wandler === [] ? [] : $werte as $zeilen) {
+            foreach ($zeilen as $zeile) {
+                $einer = $wandler[$zielJeFeld[$zeile->relationId] ?? 0] ?? null;
+
+                if ($einer !== null && $zeile->value->referenceSpace === ReferenceSpace::Record && $zeile->value->reference !== null) {
+                    $wandlerJeTeil[(int) $zeile->value->reference] = $einer;
+                }
+            }
+        }
 
         $bezugsWaehrung = $this->referenceCurrency;
-        $eigenesWort = static function (int $satzId, array $feldIds, int $stufe = 0, bool $ohneWahl = false) use (&$wort, &$eigenesWort, $werte, $saetze, $erstesTextfeld, $feldwahlJeKnoten, $textfelderJeKnoten, $knotenNamen, $zeichen, $istPraefix, $istEinheit, $artNamen, $bezugsWaehrung, $ohneAbstand, $dezimal, $verbinder, $rasterJeKnoten, $massJeKnoten, $kantenWahl, $wandler, $umrechnungen): string {
+        $eigenesWort = static function (int $satzId, array $feldIds, int $stufe = 0, bool $ohneWahl = false) use (&$wort, &$eigenesWort, $werte, $saetze, $erstesTextfeld, $feldwahlJeKnoten, $textfelderJeKnoten, $knotenNamen, $zeichen, $istPraefix, $istEinheit, $artNamen, $bezugsWaehrung, $ohneAbstand, $dezimal, $verbinder, $rasterJeKnoten, $massJeKnoten, $kantenWahl, $wandler, $wandlerJeTeil, $umrechnungen): string {
             $teile    = [];
             $knotenId = ($saetze[$satzId] ?? null)?->nodeId;
             $ausWahl  = false;
@@ -5952,8 +5982,9 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                 ));
 
                 // D-150: the converter of the part's node adds its code, «100 nF (104)» — from the base value, so «0.1 µF» says the same.
-                $code = $knotenId !== null && isset($wandler[$knotenId]) && count($roheZahlen) === 1
-                    ? (($basis = \Taxmod\Core\Service\Amounts::baseOf($werte[$satzId] ?? [], $umrechnungen)) === null ? null : $wandler[$knotenId]->codeFor($basis))
+                $einWandler = $wandlerJeTeil[$satzId] ?? ($knotenId === null ? null : ($wandler[$knotenId] ?? null));
+                $code       = $einWandler !== null && count($roheZahlen) === 1
+                    ? (($basis = \Taxmod\Core\Service\Amounts::baseOf($werte[$satzId] ?? [], $umrechnungen)) === null ? null : $einWandler->codeFor($basis))
                     : null;
 
                 if ($code !== null && $teile !== []) {
@@ -6336,11 +6367,14 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                 $relation = $eine->id === $relationId ? $eine : $relation;
             }
 
-            $name     = $knoten === null ? null : ($this->resolver->forNode($knoten)['converter'] ?? null)?->value->text;
-            $wandler  = $name === null || $name === '' ? null : $this->converters->quantityNamed($name);
             $ziel     = $relation === null ? null : $this->gemerkterKnoten($relation->toNodeId);
+            // ⚠️ *Am Ziel des Feldes zuerst: live liegen die Teile meist an einem anderen Knoten als dem, auf den das Feld zeigt.*
+            $name     = $ziel === null ? null : ($this->resolver->forNode($ziel)['converter'] ?? null)?->value->text;
+            $name     = $name === null || $name === '' ? ($knoten === null ? null : ($this->resolver->forNode($knoten)['converter'] ?? null)?->value->text) : $name;
+            $wandler  = $name === null || $name === '' ? null : $this->converters->quantityNamed($name);
+            $knoten ??= $ziel;
 
-            if (! $wandler instanceof \Taxmod\Core\Converter\ResistorColourCodeConverter || $ziel === null || $relation === null) {
+            if (! $wandler instanceof \Taxmod\Core\Converter\ResistorColourCodeConverter || $ziel === null || $relation === null || $knoten === null) {
                 continue;
             }
 

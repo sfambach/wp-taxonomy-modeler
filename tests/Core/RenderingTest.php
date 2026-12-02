@@ -3597,10 +3597,12 @@ final class RenderingTest extends TestCase
         $praefixe  = $this->editor->createNode('Prefixes', $this->branchRoot['constants']->id);
         $nano      = $this->editor->createNode('nano', $praefixe->id, \Taxmod\Core\Model\NodeClass\Constant::class);
         $mikro     = $this->editor->createNode('micro', $praefixe->id, \Taxmod\Core\Model\NodeClass\Constant::class);
-        $kapazitaet = $this->editor->createNode('Kapazität', $this->branchRoot['compositions']->id, \Taxmod\Core\Model\NodeClass\UnitValue::class);
-        $zahl      = $this->editor->addField($kapazitaet->id, $this->type('Decimal')->id, 'zahl');
-        $praefix   = $this->editor->addField($kapazitaet->id, $praefixe->id, 'praefix', RelationKind::Aggregation);
-        $einheit   = $this->editor->addField($kapazitaet->id, $einheiten->id, 'einheit', RelationKind::Aggregation);
+        // ⚠️ *Wie live (gemessen 02.12.): die Teile liegen am allgemeinen Einheitenwert, das Feld zeigt auf sein Kind «Kapazität».*
+        $allgemein  = $this->editor->createNode('Einheitenwert', $this->branchRoot['compositions']->id, \Taxmod\Core\Model\NodeClass\UnitValue::class);
+        $zahl      = $this->editor->addField($allgemein->id, $this->type('Decimal')->id, 'zahl');
+        $praefix   = $this->editor->addField($allgemein->id, $praefixe->id, 'praefix', RelationKind::Aggregation);
+        $einheit   = $this->editor->addField($allgemein->id, $einheiten->id, 'einheit', RelationKind::Aggregation);
+        $kapazitaet = $this->editor->createNode('Kapazität', $allgemein->id, \Taxmod\Core\Model\NodeClass\UnitValue::class);
         $bauteil   = $this->thing('Kondensatoren');
         $feld      = $this->editor->addField($bauteil->id, $kapazitaet->id, 'kapazitaet');
         $settings  = new SettingsEditor($this->settings, $this->nodes, $this->resolver, ShippedRenderers::registry(), ShippedConverters::registry());
@@ -3610,13 +3612,15 @@ final class RenderingTest extends TestCase
             $settings->put($knoten, 'factor', $faktor);
         }
 
-        $teil = function (string $wert, Node $vorsatz) use ($kapazitaet, $zahl, $praefix, $einheit, $farad): int {
-            $id = $this->records->add(new NodeRecord(0, $kapazitaet->id, 1, '2026-12-02 15:00:00', RecordType::User));
+        $teil = function (string $wert, Node $vorsatz) use ($allgemein, $zahl, $praefix, $einheit, $farad, $bauteil, $feld): int {
+            $id = $this->records->add(new NodeRecord(0, $allgemein->id, 1, '2026-12-02 15:00:00', RecordType::User));
             $this->records->putValue(RelationRecord::direct($id, $zahl->id, TypedValue::ofDecimal($wert)));
             $this->records->putValue(RelationRecord::direct($id, $praefix->id, TypedValue::ofReference($vorsatz->id)));
             $this->records->putValue(RelationRecord::direct($id, $einheit->id, TypedValue::ofReference($farad->id)));
+            $satz = $this->records->add(new NodeRecord(0, $bauteil->id, 1, '2026-12-02 15:00:00', RecordType::User));
+            $this->records->putValue(RelationRecord::direct($satz, $feld->id, TypedValue::ofRecordReference($id)));
 
-            return $id;
+            return $satz;
         };
         $hundertNano = $teil('100', $nano);
         $nullEinsMikro = $teil('0.1', $mikro);
@@ -3636,7 +3640,8 @@ final class RenderingTest extends TestCase
                 records: $this->records,
             );
 
-            return $rendering->summaryTextsOf([['relation' => $feld, 'records' => [$hundertNano, $nullEinsMikro, $krumm]]], $codes)[$feld->id] ?? [];
+            // *Der Weg der Spalten und der Abfrage: die Sätze der Kondensatoren, mit genau diesem Feld.*
+            return $rendering->summaryTextsOf([['relation' => $feld, 'records' => [$hundertNano, $nullEinsMikro, $krumm], 'fields' => [$feld->id]]], $codes)[$feld->id] ?? [];
         };
 
         $ohne = $worte(true);
@@ -3672,10 +3677,12 @@ final class RenderingTest extends TestCase
         $von     = $this->editor->addField($bereich->id, $this->type('Decimal')->id, 'von');
         $bis     = $this->editor->addField($bereich->id, $this->type('Decimal')->id, 'bis');
         $bEinheit = $this->editor->addField($bereich->id, $einheiten->id, 'einheit', RelationKind::Aggregation);
-        $widerstand = $this->editor->createNode('Widerstand', $this->branchRoot['compositions']->id, \Taxmod\Core\Model\NodeClass\UnitValue::class);
-        $zahl    = $this->editor->addField($widerstand->id, $this->type('Decimal')->id, 'zahl');
-        $praefix = $this->editor->addField($widerstand->id, $praefixe->id, 'praefix', RelationKind::Aggregation);
-        $einheit = $this->editor->addField($widerstand->id, $einheiten->id, 'einheit', RelationKind::Aggregation);
+        // *Wie live: die Teile liegen am allgemeinen Einheitenwert, das Feld zeigt auf sein Kind «Widerstand».*
+        $allgemein  = $this->editor->createNode('Einheitenwert', $this->branchRoot['compositions']->id, \Taxmod\Core\Model\NodeClass\UnitValue::class);
+        $zahl    = $this->editor->addField($allgemein->id, $this->type('Decimal')->id, 'zahl');
+        $praefix = $this->editor->addField($allgemein->id, $praefixe->id, 'praefix', RelationKind::Aggregation);
+        $einheit = $this->editor->addField($allgemein->id, $einheiten->id, 'einheit', RelationKind::Aggregation);
+        $widerstand = $this->editor->createNode('Widerstand', $allgemein->id, \Taxmod\Core\Model\NodeClass\UnitValue::class);
 
         $farben   = $this->thing('Farben');
         $fName    = $this->editor->addField($farben->id, $this->type('Text')->id, 'bezeichnung');
@@ -3707,7 +3714,7 @@ final class RenderingTest extends TestCase
             }
         }
 
-        $teil = $this->records->add(new NodeRecord(0, $widerstand->id, 1, '2026-12-02 15:00:00', RecordType::User));
+        $teil = $this->records->add(new NodeRecord(0, $allgemein->id, 1, '2026-12-02 15:00:00', RecordType::User));
         $this->records->putValue(RelationRecord::direct($teil, $zahl->id, TypedValue::ofDecimal('4.7')));
         $this->records->putValue(RelationRecord::direct($teil, $praefix->id, TypedValue::ofReference($kilo->id)));
         $this->records->putValue(RelationRecord::direct($teil, $einheit->id, TypedValue::ofReference($ohm->id)));
