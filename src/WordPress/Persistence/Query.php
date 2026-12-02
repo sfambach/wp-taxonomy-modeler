@@ -77,6 +77,23 @@ final class Query
         return self::$written;
     }
 
+    /** Die Tabellen, die die Gestalt des Modells tragen — Knoten, Felder, Beschriftungen, Einstellungen —, ohne Präfix. */
+    private const SHAPE_TABLES = ['nodes', 'relations', 'label_texts', 'labels', 'settings_value', 'settings_object'];
+
+    /** Wie viele schreibende Anweisungen in eine davon gingen, oder in keine benannte Tabelle. */
+    private static int $shapeWritten = 0;
+
+    /**
+     * Ein Stand, der sich nur ändert, wenn die Gestalt des Modells geschrieben wird: Felder und Bäume, die eine Tür gelesen hat,
+     * gelten bis dahin weiter, auch wenn Sätze geschrieben werden (D-1644, S1; CD-7).
+     */
+    public static function modelShapeWrites(): int
+    {
+        self::watchWrites();
+
+        return self::$shapeWritten;
+    }
+
     /** Wie tief gerade in {@see self::whileModelHolds()} gearbeitet wird. */
     private static int $modelHolds = 0;
 
@@ -109,9 +126,8 @@ final class Query
     private static function forgetAfter(string $sql): void
     {
         $table = self::writtenTable($sql);
-        $model = ['nodes', 'relations', 'label_texts', 'labels', 'settings_value', 'settings_object'];
 
-        if (self::$modelHolds === 0 || $table === null || in_array(substr($table, strlen(Schema::table(''))), $model, true)) {
+        if (self::$modelHolds === 0 || $table === null || self::isShape($table)) {
             self::forget();
 
             return;
@@ -124,10 +140,18 @@ final class Query
         }
     }
 
+    /** Ob eine Tabelle die Gestalt des Modells trägt (ohne ihre Historie, die schreibt mit, ändert aber nichts Gelesenes). */
+    private static function isShape(string $table): bool
+    {
+        $prefix = Schema::table('');
+
+        return str_starts_with($table, $prefix) && in_array(substr($table, strlen($prefix)), self::SHAPE_TABLES, true);
+    }
+
     /** Die Tabelle, in die eine Anweisung schreibt, oder null, wo sie keine benennt. */
     private static function writtenTable(string $sql): ?string
     {
-        return preg_match('/^\s*(?:INSERT\s+(?:IGNORE\s+)?INTO|REPLACE\s+INTO|UPDATE|DELETE\s+FROM)\s+`?(\w+)`?/i', $sql, $m) === 1 ? $m[1] : null;
+        return preg_match('/^\s*(?:INSERT\s+(?:IGNORE\s+)?INTO|REPLACE\s+INTO|UPDATE|DELETE\s+(?:\w+\s+)?FROM)\s+`?(\w+)`?/i', $sql, $m) === 1 ? $m[1] : null;
     }
 
     /** Das Gedächtnis leeren — jede schreibende Anweisung tut es von selbst. */
@@ -475,11 +499,22 @@ final class Query
                 self::forgetAfter($sql);
                 self::$written++;
 
+                // *Prüftor 02.12. (D-1644 S1): jeder Akt öffnet und schliesst seine Transaktion (Transaction::run). Diese
+                // Anweisungen schreiben nichts, zählten aber als Schreiben ohne Tabelle — die geteilte Tür las danach Felder und
+                // Bäume neu, je Buchung (CD-7). Nur ROLLBACK zählt weiter: es nimmt Geschriebenes zurück, das schon gelesen sein kann.*
+                if (preg_match('/^\s*(?:START\s+TRANSACTION|BEGIN|COMMIT|SAVEPOINT|RELEASE\s+SAVEPOINT)\b/i', $sql) === 1) {
+                    return $sql;
+                }
+
                 // *Was nicht als INSERT/REPLACE/UPDATE/DELETE einer benannten Tabelle zu lesen ist, zählt mit: lieber einmal zu viel neu lesen.*
                 $table = self::writtenTable($sql);
 
                 if ($table === null || str_starts_with($table, Schema::table(''))) {
                     self::$modelWritten++;
+                }
+
+                if ($table === null || self::isShape($table)) {
+                    self::$shapeWritten++;
                 }
             }
 
