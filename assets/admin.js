@@ -3462,10 +3462,14 @@
 	document.addEventListener( 'keydown', function ( ereignis ) {
 		var dialog = document.querySelector( '.taxmod-browse' );
 
+		// *Live-Check 02.12.: Escape schliesst nur den Baumdialog, nicht den Dialog darunter, aus dem er geöffnet wurde — darum vor
+		// allen anderen Zuhörern (Einfangen), die ihn sonst als oberste Ebene schlössen.*
 		if ( ereignis.key === 'Escape' && dialog && ! dialog.hidden ) {
+			ereignis.preventDefault();
+			ereignis.stopImmediatePropagation();
 			baumZu();
 		}
-	} );
+	}, true );
 
 	// ⚠️ **Der Mülleimer an einer gesetzten Referenz** (D-851) — *sein Wort: «bei den referenzen könnte höchstens delete stehen und dann eine
 	// neue wahl ermöglichen». Er wählt «nichts» (der leere Knopf des Dialogs) und gibt Suchfeld und Öffner wieder frei; gespeichert wird mit
