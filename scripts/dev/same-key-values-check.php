@@ -59,5 +59,12 @@ $pruefe(apply_filters(\Taxmod\WordPress\Plugin::SUBSTITUTE_RULES_FILTER, [], [99
 $pruefe(in_array('substitute', \Taxmod\Core\Addon\ShippedAddons::registry()->names(), true), 'the substitute rule is a shipped add-on');
 $pruefe($door->nearKeyValuesOf([]) === [], 'no candidates, nothing near');
 
+// D-1642: a position's demand goes before the category's rule, and what matches fits the position — the same comparison, no second one.
+$pruefe($keys->under([10 => new \Taxmod\Core\Service\Demand(\Taxmod\Core\Addon\SubstituteRule::Ignore)])->matching([1 => [2, 3, 4]]) === [1 => [2, 3, 4]], 'Vorgabe vor Kategorie-Regel: «beliebig» lets 100 kΩ fit too');
+$pruefe($keys->under([10 => new \Taxmod\Core\Service\Demand(\Taxmod\Core\Addon\SubstituteRule::AtLeast, '1000')])->matching([1 => [2, 3, 4]]) === [1 => [4]], 'a demanded value «≥ 1 kΩ» takes the place of the guide value');
+$pruefe($door->fittingKeyValuesOf([]) === [], 'no positions, no read and no fit');
+$pruefe(\Taxmod\WordPress\Plugin::substituteRuleWords() !== [] && count(\Taxmod\WordPress\Plugin::substituteRuleWords()) === count(\Taxmod\Core\Addon\SubstituteRule::cases()), 'every substitute rule has its short word');
+$pruefe(\Taxmod\Core\Renderer\ShippedRenderers::registry()->classFor(\Taxmod\Core\Renderer\SubstituteRuleChoiceRenderer::NAME) === \Taxmod\Core\Renderer\SubstituteRuleChoiceRenderer::class, 'the rule choice of a demand is a shipped renderer');
+
 echo $fehler === 0 ? "same-key-values-check: all green\n" : "same-key-values-check: {$fehler} failed\n";
 exit($fehler === 0 ? 0 : 1);
