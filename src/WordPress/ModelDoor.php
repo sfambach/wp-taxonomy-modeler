@@ -38,6 +38,12 @@ final class ModelDoor
     /** @var array<string, array<string, mixed>> node| → the answer of `read-node` without records: the fields of the node */
     private array $narrow = [];
 
+    /** @var array<int, array{number: string, prefix: int, unit: int}|null> D-1656: unit-value parts as read, kept like {@see self::$read} */
+    private array $parts = [];
+
+    /** @var array<string, mixed> D-1656: what the shape of the model answers — the unit-value fields, which fields hold unit values */
+    private array $shapeAnswers = [];
+
     /** The one door of this request (D-1644, S1); null until somebody asks for it. */
     private static ?self $shared = null;
 
@@ -104,13 +110,15 @@ final class ModelDoor
 
         if ($now !== $this->readAt) {
             $this->read   = [];
+            $this->parts  = [];
             $this->readAt = $now;
         }
 
         $shape = Persistence\Query::modelShapeWrites();
 
         if ($shape !== $this->shapeAt) {
-            $this->narrow  = [];
+            $this->narrow       = [];
+            $this->shapeAnswers = [];
             $this->trees   = [];
             $this->shapeAt = $shape;
         }
@@ -414,6 +422,34 @@ final class ModelDoor
     public function undoModel(int $act): int
     {
         return $this->applied([['op' => 'undo_act', 'act' => $act]]);
+    }
+
+    /**
+     * D-1656: fields of plain numbers become one new unit-value data element and keep every number, as one act — the element under
+     * «Einheitenwert» with its allowed units, then each field converted. `dry_run` writes nothing and answers whether it fits; `backup`
+     * makes the nightly backup first, as before any mass change.
+     *
+     * @param list<array{node: int, field: int, unit: int, units: array<int, int>, prefixes: array<int, int>}> $fields
+     * @param list<int>                                                                                         $allowedUnits
+     * @return array{act: int, fits: bool|null, refused: string} `mixed` nowhere: the answer of `taxmod/apply` cut to these
+     */
+    public function convertToUnitValues(string $name, array $allowedUnits, array $fields, bool $dryRun, bool $backup = false): array
+    {
+        $changes = [
+            ['op' => 'create_node', 'ref' => 'element', 'name' => $name, 'parent' => (int) Persistence\UnitScaffold::unitValueId(), 'class' => 'UnitValue'],
+            ['op' => 'set_list', 'node' => '@element', 'attribute' => \Taxmod\Core\Model\NodeClass\UnitValue::ERLAUBTE_EINHEITEN, 'members' => array_values(array_map('strval', array_unique($allowedUnits)))],
+        ];
+
+        foreach ($fields as $field) {
+            $changes[] = ['op' => 'convert_to_unit_value', 'node' => $field['node'], 'field' => $field['field'], 'target' => '@element', 'unit' => $field['unit'],
+                'units' => array_map('intval', $field['units']), 'prefixes' => array_map('intval', $field['prefixes'])];
+        }
+
+        $this->read = [];
+        $this->trees = [];
+        $answer = $this->execute('taxmod/apply', ['changes' => $changes, 'dry_run' => $dryRun, 'brief' => true] + ($backup && ! $dryRun ? ['backup' => true] : []));
+
+        return ['act' => (int) ($answer['act'] ?? 0), 'fits' => isset($answer['fits']) ? (bool) $answer['fits'] : null, 'refused' => (string) ($answer['refused'] ?? $answer['first_refusal'] ?? '')];
     }
 
     /**
@@ -971,6 +1007,17 @@ final class ModelDoor
      */
     public function amountFields(array $fields): array
     {
+        $this->fresh();
+
+        return $this->shapeAnswers['amounts|' . implode(',', array_map('intval', $fields))] ??= $this->amountFieldsRead($fields);
+    }
+
+    /**
+     * @param list<int> $fields
+     * @return list<int>
+     */
+    private function amountFieldsRead(array $fields): array
+    {
         $relations = $fields === [] ? [] : (new Persistence\WpdbRelationRepository())->byIds(array_map('intval', $fields));
         $targets   = [];
 
@@ -1021,6 +1068,68 @@ final class ModelDoor
         $partRows = $parts === [] ? [] : $repository->valuesOfMany(array_keys($parts));
 
         return (new \Taxmod\Core\Service\Amounts($rows, $partRows, $this->conversionsIn($partRows)))->of(array_keys($wanted));
+    }
+
+    /**
+     * D-1656: what these unit-value parts hold — the number as stored, the prefix and the unit chosen — for a module that already
+     * holds the part ids from a table read. One read for the parts not read before in this request (CD-7); the conversions are not
+     * read here: {@see self::factorsOf()} for the few that need one.
+     *
+     * @param list<int> $parts
+     * @return array<int, array{number: string, prefix: int, unit: int}> part id → its value; a part without one number is absent
+     */
+    public function unitValueParts(array $parts): array
+    {
+        $this->fresh();
+        $parts   = array_values(array_unique(array_filter(array_map('intval', $parts))));
+        $missing = array_values(array_filter($parts, fn (int $part): bool => ! array_key_exists($part, $this->parts)));
+
+        if ($missing !== []) {
+            [$numberField, $unitField, $prefixField] = $this->unitValueFields();
+
+            foreach ($missing as $part) {
+                $this->parts[$part] = null;
+            }
+
+            foreach ((new WpdbRecordRepository())->valuesOfMany($missing) as $part => $rows) {
+                $held    = ['number' => '', 'prefix' => 0, 'unit' => 0];
+                $numbers = 0;
+
+                foreach ($rows as $row) {
+                    if ($row->relationId === $numberField && $row->value->decimal !== null) {
+                        $held['number'] = \Taxmod\Core\Service\KeyValues::normal($row->value->decimal);
+                        $numbers++;
+                    } elseif ($row->relationId === $unitField) {
+                        $held['unit'] = (int) $row->value->reference;
+                    } elseif ($prefixField !== 0 && $row->relationId === $prefixField) {
+                        $held['prefix'] = (int) $row->value->reference;
+                    }
+                }
+
+                $this->parts[(int) $part] = $numbers === 1 ? $held : null;
+            }
+        }
+
+        $out = [];
+
+        foreach ($parts as $part) {
+            if (($this->parts[$part] ?? null) !== null) {
+                $out[$part] = $this->parts[$part];
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * D-1656: the factor of each of these prefixes or units to its base — 0.001 for milli; a node without a conversion is absent.
+     *
+     * @param list<int> $nodes
+     * @return array<int, float>
+     */
+    public function factorsOf(array $nodes): array
+    {
+        return array_map(static fn (array $conversion): float => (float) $conversion['factor'], $this->conversionsOfNodes(array_values(array_filter(array_map('intval', $nodes)))));
     }
 
     /**
@@ -1199,7 +1308,15 @@ final class ModelDoor
      *
      * @return array{0: int, 1: int, 2: int} number field, unit field, prefix field (0 when there is none)
      */
-    private function unitValueFields(): array
+    public function unitValueFields(): array
+    {
+        $this->fresh();
+
+        return $this->shapeAnswers['unit-fields'] ??= $this->unitValueFieldsRead();
+    }
+
+    /** @return array{0: int, 1: int, 2: int} */
+    private function unitValueFieldsRead(): array
     {
         $unitValue = (int) Persistence\UnitScaffold::unitValueId();
         $units     = (int) get_option(Persistence\UnitScaffold::NODE_OPTION_PREFIX . 'base_units', 0);
