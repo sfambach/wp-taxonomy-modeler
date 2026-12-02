@@ -77,6 +77,19 @@ if ($apply === null || $model === 0 || $text === 0) {
         $GLOBALS['wpdb']->query($GLOBALS['wpdb']->prepare('UPDATE ' . \Taxmod\WordPress\Persistence\Schema::table('relation_records') . " SET value_text = %s WHERE node_record_id = %d AND relation_id = %d", 'roh', $satz, $feld));
         $say(ModelDoor::shared()->table($knoten)->first($satz, $feld) === 'roh', 'auch nach einer Anweisung an allen Türen vorbei kein alter Stand');
         $say(ModelDoor::shared()->tableOf([$satz])->first($satz, $feld) === 'roh' && ModelDoor::shared()->tableOf([])->ids() === [], 'tableOf() liest nur die genannten Sätze, ohne Sätze nichts');
+
+        // Prüftor 02.12. (CD-7): ein Satz-Schreiben lässt die Felder gelten; erst ein Schreiben an der Gestalt liest sie neu.
+        ModelDoor::shared()->fields($knoten);
+        $anweisungen = static function (callable $tun): int {
+            $vorher = $GLOBALS['wpdb']->num_queries;
+            $tun();
+
+            return $GLOBALS['wpdb']->num_queries - $vorher;
+        };
+        wp_get_ability('taxmod/write-data')?->execute(['changes' => [['op' => 'set_values', 'record' => $satz, 'values' => [(string) $feld => 'wieder']]]]);
+        $say($anweisungen(static fn (): array => ModelDoor::shared()->fields($knoten)) === 0, 'nach einem Satz-Schreiben fragt fields() nicht neu (CD-7)');
+        $apply->execute(['changes' => [['op' => 'add_field', 'node' => $knoten, 'name' => '__sd Zweites', 'target' => $text, 'kind' => 'composition', 'multiplicity' => '0..1']]]);
+        $say(in_array('__sd Zweites', array_column(ModelDoor::shared()->fields($knoten), 'name'), true), 'nach einem neuen Feld kennt fields() es');
     }
 }
 
