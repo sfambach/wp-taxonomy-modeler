@@ -252,6 +252,11 @@ final class Surroundings
          */
         public readonly bool $offersChips = false,
         /**
+         * D-1642: the composition of the same row that takes this choice's demands (`vorgaben_feld` at the use site); 0: none, the
+         * chips stay words (D-1590).
+         */
+        public readonly int $demandsField = 0,
+        /**
          * Die Worte der Dialogknöpfe «OK» und «Abbrechen», vom Rand (`AR-2`) — jeder Dialog hat sie ([D-804](../../../docs/NewConcept/90-decision-log.md)).
          *
          * @var array{ok?: string, cancel?: string}

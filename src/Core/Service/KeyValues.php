@@ -101,6 +101,23 @@ final class KeyValues
         return $out;
     }
 
+    /**
+     * D-1642: the key fields of the record — the chips of its demands —, each with the rule of its category and whether it is one
+     * quantity (only a quantity can be at least, at most or nearest).
+     *
+     * @return list<array{field: int, rule: SubstituteRule, quantity: bool}>
+     */
+    public function keyFieldsOf(int $record): array
+    {
+        $out = [];
+
+        foreach ($this->keyFields[$record] ?? [] as $field) {
+            $out[] = ['field' => (int) $field, 'rule' => $this->rules[(int) $field] ?? SubstituteRule::Equal, 'quantity' => $this->measure($record, (int) $field) !== null];
+        }
+
+        return $out;
+    }
+
     /** The record's key, or `null` when its category names no key field. */
     public function keyOf(int $record): ?string
     {

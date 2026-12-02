@@ -56,7 +56,8 @@ final class RecordPicker implements Describes
      * @param list<string> $chips D-1590 (3): the criteria the search opens with after the choice is cleared
      * @param array<string, string> $browse D-1619: the one tree dialog with this use's options — `search` and `branch` (own
      *        addresses, e.g. stock with its places), `ok` (a confirming button's word), `choose` (`stock`: a place is chosen, not the
-     *        material), `title`
+     *        material), `title`; D-1642: `demands` (the composition taking the demands) and `guide` (the record whose key values
+     *        are the chips)
      */
     public static function bySearch(string $name, string $form, ?int $chosen, string $word, ?string $href, array $words, bool $wrap = false, string $opens = '', int $under = 0, array $chips = [], array $browse = []): self
     {
@@ -76,7 +77,7 @@ final class RecordPicker implements Describes
             $opens,
             $under,
             $chips,
-            array_intersect_key($browse, array_flip(['search', 'branch', 'ok', 'choose', 'title']))
+            array_intersect_key($browse, array_flip(['search', 'branch', 'ok', 'choose', 'title', 'demands', 'guide']))
         );
     }
 

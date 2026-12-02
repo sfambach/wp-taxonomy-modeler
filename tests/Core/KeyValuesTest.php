@@ -186,6 +186,19 @@ final class KeyValuesTest extends TestCase
     }
 
     #[Test]
+    public function the_chips_of_a_guide_are_its_key_fields_with_their_rule_and_whether_they_are_a_quantity(): void
+    {
+        // D-1642 step 2: the tree dialog's chips — a quantity cycles = ≥ ≤ ≈ any, anything else = and any.
+        $keys = self::keys([1 => [101, 5, 70]], rules: [self::PACKAGE => SubstituteRule::Ignore]);
+
+        self::assertSame([
+            ['field' => self::VALUE, 'rule' => SubstituteRule::Equal, 'quantity' => true],
+            ['field' => self::PACKAGE, 'rule' => SubstituteRule::Ignore, 'quantity' => false],
+        ], $keys->keyFieldsOf(1));
+        self::assertSame([], $keys->keyFieldsOf(99), 'a record without key fields has no chips');
+    }
+
+    #[Test]
     public function decimals_are_exact(): void
     {
         self::assertSame('100', KeyValues::multiply('0.1', '1000'));
