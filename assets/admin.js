@@ -3179,7 +3179,7 @@
 	// wie ein Treffer der Suche — derselbe Weg, also dasselbe Ergebnis (D-958).*
 	function baumUebernehmen( dialog ) {
 		var fuer    = baumFuer;
-		var bestand = dialog.querySelector( '.taxmod-browse-stock.is-taken' );
+		var bestand = dialog.querySelector( '.taxmod-browse-list [data-place].is-taken' );
 		var satz    = dialog.querySelector( '.taxmod-browse-record.is-taken' );
 
 		if ( ! fuer || ( ! bestand && ! satz ) ) {
@@ -3253,6 +3253,24 @@
 			}
 
 			liste.appendChild( knopf );
+
+			// Stefan 02.12. 19:30 «Ich will das oben anwählen und dann möchte ich auf Übernehmen klicken. Und nicht noch ein blaues Kästchen
+			// drunter.»: *liegt das Material an genau einem Ort, ist die Zeile selbst der Bestand (Material + Ort, D-1602) — der Ort steht
+			// als Text in ihr. Nur bei mehreren Orten wählt man darunter den Ort.*
+			if ( Array.isArray( satz.places ) && satz.places.length === 1 ) {
+				var einziger = satz.places[ 0 ];
+				var wo       = document.createElement( 'span' );
+
+				knopf.setAttribute( 'data-thing', String( satz.id ) );
+				knopf.setAttribute( 'data-place', String( einziger.place ) );
+				knopf.setAttribute( 'data-word', satz.word );
+				knopf.setAttribute( 'data-path', einziger.path || '' );
+				wo.className = 'taxmod-browse-where';
+				wo.textContent = einziger.path || '#' + einziger.place;
+				knopf.appendChild( wo );
+
+				return;
+			}
 
 			// D-1619: *ein Treffer mit Beständen zeigt sie darunter — ein Bestand ist Material + Ort (D-1602), gewählt wird er.*
 			if ( Array.isArray( satz.places ) ) {
@@ -3441,7 +3459,7 @@
 			return;
 		}
 
-		var bestand = ziel.closest( '.taxmod-browse-stock' );
+		var bestand = ziel.closest( '.taxmod-browse-list [data-place]' );
 
 		if ( bestand && baumFuer ) {
 			baumGewaehlt( dialog, bestand );

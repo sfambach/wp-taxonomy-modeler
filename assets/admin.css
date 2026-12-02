@@ -2996,6 +2996,17 @@ fieldset.taxmod-read-only {
     white-space: nowrap;
 }
 
+.taxmod-browse-where {
+    display: block;
+    font-size: 12px;
+    color: #646970;
+}
+
+.taxmod-browse-record.is-taken .taxmod-browse-where,
+.taxmod-browse-record.is-taken .taxmod-browse-quantity {
+    color: #fff;
+}
+
 .taxmod-browse-stocks {
     display: flex;
     flex-wrap: wrap;
