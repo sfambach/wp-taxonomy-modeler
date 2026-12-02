@@ -8098,10 +8098,17 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
             return $this->vorgabenFelder[$schluessel];
         }
 
-        $knoten = $forNode > 0 ? $this->gemerkterKnoten($forNode) : null;
-        $feld   = 0;
+        $feld = 0;
 
-        if ($knoten !== null && $this->resolver !== null) {
+        // ⚠️ *Live-Check 02.12.: in einer Tabellenzeile (Stückliste einer Revision) ist `forNode` der äussere Knoten, nicht der der
+        // Zeile — also auch der Knoten, an dem das Feld steht.*
+        foreach (array_unique(array_filter([$forNode, $relation->fromNodeId])) as $start) {
+            $knoten = $this->gemerkterKnoten((int) $start);
+
+            if ($knoten === null || $this->resolver === null) {
+                continue;
+            }
+
             foreach (array_reverse($this->framework->inheritanceOwnersOf($knoten)) as $besitzerId) {
                 $besitzer = $besitzerId === $knoten->id ? $knoten : $this->gemerkterKnoten($besitzerId);
 
@@ -8109,7 +8116,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                     if ($glied->aktiv && $glied->reference !== null) {
                         $feld = (int) $glied->reference;
 
-                        break 2;
+                        break 3;
                     }
                 }
             }
