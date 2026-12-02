@@ -662,7 +662,7 @@ final class TypedFieldsTest extends TestCase
     #[Test]
     public function a_reference_to_a_record_with_a_colour_shows_its_swatch(): void
     {
-        // ⚠️ *Farben als Stammdaten (02.12.): der Verweis zeigt das Kästchen aus dem Farbwert des Satzes, angezeigt und in der Auswahl.*
+        // ⚠️ *D-1635: der Verweis zeigt das Kästchen aus dem Farbwert des Satzes, angezeigt und in der Auswahl.*
         $liste = \Taxmod\WordPress\Draw\Markup::of(new \Taxmod\Core\Description\ShownList([
             new \Taxmod\Core\Description\ShownValue('Rot', \Taxmod\Core\Description\ValueKind::Record, '', '#ff0000'),
             new \Taxmod\Core\Description\ShownValue('Ohne', \Taxmod\Core\Description\ValueKind::Record),

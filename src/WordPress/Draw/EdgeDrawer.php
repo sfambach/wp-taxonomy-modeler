@@ -1061,7 +1061,7 @@ final class EdgeDrawer implements Drawer
             }
         }
 
-        // *Auch ein Verweis auf Sätze mit Farbwert zeigt sein Kästchen vor der Auswahl (Farben als Stammdaten, 02.12.).*
+        // *Auch ein Verweis auf Sätze mit Farbwert zeigt sein Kästchen vor der Auswahl (D-1635).*
         if ($wahl->purpose !== ChoicePurpose::Colour && $wahl->swatches === []) {
             return SelectMarkup::select($wahl, $merkmale);
         }
