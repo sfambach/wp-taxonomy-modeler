@@ -373,6 +373,33 @@ $say(
 );
 $say(count($ueber) === 1 && $ueber[0]->text === '__lb Über den eigenen Knopf', 'der Text steht: ' . ($ueber[0]->text ?? '—'));
 
+echo "\n== 6. Benutzersprache ≠ Standardsprache: das Namensfeld gewinnt, die Maske schreibt ihn nicht zurück (D-1577) ==\n";
+
+// ⚠️ *Befund 02.12.: ein kopiertes «Grün» liess sich nicht in «petrol» umbenennen. Das Namensfeld schreibt in die Benutzersprache
+// (D-1577), die Maske darunter trug in derselben Sprache den alten Namen und schrieb ihn im selben POST zurück.*
+$vorherSprache = get_user_meta(1, 'locale', true);
+$benutzer      = SettingsScreen::neutralLocale() === 'de_DE' ? 'en_GB' : 'de_DE';
+update_user_meta(1, 'locale', $benutzer);
+$labels->put(new Label($knoten->id, IdentitySpace::Node, SeededRole::Name, Label::BASE_NUMBER, $benutzer, '__lb Grün'));
+
+$fuenfte                          = $seite;
+$fuenfte['name']                  = '__lb petrol';
+$fuenfte['label_locale']          = $benutzer;
+$fuenfte['taxmod_label']['name']  = '__lb Grün';
+$fuenfte['taxmod_label']['form']  = '__lb Über den eigenen Knopf';
+
+$fuenfter = $abschicken($fuenfte);
+
+$name = array_values(array_filter(
+    $labels->forOwners([$knoten->id], IdentitySpace::Node),
+    static fn (Label $l): bool => $l->role === SeededRole::Name && $l->locale === $benutzer
+));
+
+$vorherSprache === '' ? delete_user_meta(1, 'locale') : update_user_meta(1, 'locale', $vorherSprache);
+
+$say($fuenfter['redirect'] !== '', 'der Akt lief durch');
+$say(count($name) === 1 && $name[0]->text === '__lb petrol', 'der neue Name steht in der Benutzersprache: ' . ($name[0]->text ?? '—'));
+
 // aufraeumen
 $e   = array_map('intval', $wpdb->get_col("SELECT id FROM {$p}relations WHERE from_node_id = {$knoten->id} OR to_node_id = {$knoten->id}"));
 $own = $e === [] ? (string) $knoten->id : $knoten->id . ',' . implode(',', $e);

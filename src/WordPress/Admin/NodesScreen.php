@@ -8011,10 +8011,14 @@ final class NodesScreen
      *
      * ⚠️ *In **jeder anderen** Sprache gehört er hierher, und das ist der ganze Zweck von D-646:
      * «sonst schaltet man die Sprache um und alle Knoten haben noch den gleichen Namen».*
+     *
+     * ⚠️ **Seit [D-1577](../../../docs/NewConcept/90-decision-log.md) schreibt das Namensfeld in die gewählte Sprache, nicht in die
+     * Standardsprache** — also gehört ihm der Name in genau dieser Sprache. *Hier stand die Standardsprache: bei Admin de_DE und Standard
+     * en_US schrieb das Namensfeld «petrol», die Maske darunter im selben POST ihren alten Text zurück (Befund 02.12., kopiertes «Grün»).*
      */
     private static function nameBelongsToTheNodeField(SeededRole $role, string $locale): bool
     {
-        return $role === SeededRole::Name && $locale === SettingsScreen::neutralLocale();
+        return $role === SeededRole::Name && $locale === SettingsScreen::requestedLocale();
     }
 
     private function saveLabels(int $nodeId, string $locale): void
