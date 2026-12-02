@@ -464,6 +464,26 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         return $this->gelesenWahlNamen[$key];
     }
 
+    /** What a copy shares with its original: the model as read, which a setting of the copy does not change. */
+    private const GETEILTE_LESUNGEN = ['gelesen', 'gelesenUnter', 'gelesenKinder', 'gelesenWahlNamen', 'gelesenZielRollen'];
+
+    /**
+     * A copy for a `with…()` that reads the model into the same memory as its original.
+     *
+     * ⚠️ *Gemessen am 2026-12-02 (D-1656): ein Modul zeichnet je Formular eine Kopie (`fieldControls`), und jede las Knoten, Kinder
+     * und Namen neu — ein Einheitenwert-Feld kostete die Bestandsseite 54 Abfragen mehr als die Zahl davor.*
+     */
+    private function kopie(): static
+    {
+        $kopie = clone $this;
+
+        foreach (self::GETEILTE_LESUNGEN as $lesung) {
+            $kopie->{$lesung} = &$this->{$lesung};
+        }
+
+        return $kopie;
+    }
+
     private function gemerkterKnoten(int $id): ?Node
     {
         if (! array_key_exists($id, $this->gelesen)) {
@@ -862,7 +882,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
     /** Dieselbe Zeichnung, aber mit Knöpfen zum Hinzufügen und Entfernen von Teil-Zeilen (D-758); die Worte kommen vom Rand. */
     public function withPartActs(string $add, string $remove, string $many = '', string $insert = '', string $unlink = ''): static
     {
-        $kopie           = clone $this;
+        $kopie           = $this->kopie();
         // *Dazu das Wort für «mehrere hinzufügen» (D-806), für «darunter einfügen» (D-830) und für «aus der Liste nehmen» (D-937).*
         $kopie->partActs = ['add' => $add, 'remove' => $remove, 'many' => $many, 'insert' => $insert, 'unlink' => $unlink];
 
@@ -916,7 +936,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
      */
     public function withJumps(\Closure $url, string $word): static
     {
-        $kopie           = clone $this;
+        $kopie           = $this->kopie();
         $kopie->jumpUrl  = $url;
         $kopie->jumpWord = $word;
 
@@ -932,7 +952,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
      */
     public function withDialogWords(string $ok, string $cancel, string $tree = '', string $upload = '', string $clear = '', string $link = '', string $search = '', string $open = '', string $choose = ''): static
     {
-        $kopie              = clone $this;
+        $kopie              = $this->kopie();
         // *Dazu das Wort des Schalters für den Baum im Satzdialog (D-805), das des Dateiknopfs (D-846), das des Mülleimers an einer
         // gesetzten Referenz (D-851), das des Linkknopfs (D-857) und das der Suche über «jeden Satz unter Model» (D-958).*
         $kopie->dialogWords = ['ok' => $ok, 'cancel' => $cancel, 'tree' => $tree, 'upload' => $upload, 'clear' => $clear, 'link' => $link, 'search' => $search, 'open' => $open, 'choose' => $choose];
@@ -946,7 +966,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
     /** @param array<string, string> $words operator → word */
     public function withOperatorWords(array $words): static
     {
-        $kopie                = clone $this;
+        $kopie                = $this->kopie();
         $kopie->operatorWords = $words;
 
         return $kopie;
@@ -958,7 +978,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
     /** @param array<string, string> $words rule → word */
     public function withSubstituteRuleWords(array $words): static
     {
-        $kopie                      = clone $this;
+        $kopie                      = $this->kopie();
         $kopie->substituteRuleWords = $words;
 
         return $kopie;
@@ -1083,7 +1103,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
      */
     public function withRecordLinks(\Closure $url): static
     {
-        $kopie             = clone $this;
+        $kopie             = $this->kopie();
         $kopie->recordLink = $url;
 
         return $kopie;
@@ -1099,7 +1119,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
      */
     public function withAddonWords(array $words): static
     {
-        $kopie             = clone $this;
+        $kopie             = $this->kopie();
         $kopie->addonWords = $words;
 
         return $kopie;
@@ -1304,7 +1324,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
      */
     public function withSharedRecordBodies(\Taxmod\Core\Renderer\SharedBodies $koerper): static
     {
-        $kopie                  = clone $this;
+        $kopie                  = $this->kopie();
         $kopie->geteilteKoerper = $koerper;
 
         return $kopie;
@@ -1313,7 +1333,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
     /** Dieselbe Zeichnung ohne geteilte Körper — für ein Stück, das auf einer fremden Seite steht, die keine Vorlagen ausgibt (D-1075). */
     public function withoutSharedRecordBodies(): static
     {
-        $kopie                  = clone $this;
+        $kopie                  = $this->kopie();
         $kopie->geteilteKoerper = null;
 
         return $kopie;
@@ -1332,7 +1352,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
     /** Dieselbe Zeichnung, aber ganze Knotenbäume öffnen den gemeinsamen Auswahlbaum — nur für eine Seite, die ihn zeichnet ([D-815](../../../docs/NewConcept/90-decision-log.md)). */
     public function withSharedPicker(): static
     {
-        $kopie               = clone $this;
+        $kopie               = $this->kopie();
         $kopie->sharedPicker = true;
 
         return $kopie;
@@ -1348,7 +1368,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
      */
     public function withChoiceAt(array $relationIds): static
     {
-        $kopie               = clone $this;
+        $kopie               = $this->kopie();
         $kopie->wahlVerlangt = array_fill_keys($relationIds, true);
 
         return $kopie;
@@ -1362,7 +1382,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
      */
     public function withRootsAt(array $roots): static
     {
-        $kopie            = clone $this;
+        $kopie            = $this->kopie();
         $kopie->wurzelnAt = array_filter(array_map(static fn (array $ids): array => array_values(array_unique(array_filter(array_map('intval', $ids), static fn (int $id): bool => $id > 0))), $roots));
 
         return $kopie;
@@ -1370,7 +1390,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
 
     public function withoutSharedPicker(): static
     {
-        $kopie               = clone $this;
+        $kopie               = $this->kopie();
         $kopie->sharedPicker = false;
 
         return $kopie;
@@ -1395,7 +1415,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
      */
     public function withRecordCreation(\Closure $url, string $word, string $newName = '', string $create = ''): static
     {
-        $kopie                = clone $this;
+        $kopie                = $this->kopie();
         $kopie->newRecordUrl  = $url;
         $kopie->newRecordWord = $word;
         $kopie->newNameWord   = $newName;

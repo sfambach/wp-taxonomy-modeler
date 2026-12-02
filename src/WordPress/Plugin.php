@@ -332,7 +332,9 @@ final class Plugin
 
             $plugin->enqueueStyle();
 
-            return $plugin->screen()->fieldControls($node, array_map('absint', $relations), $prefix, $formId, $record, $values, $roots);
+            // D-1656: one screen for every form of a request, like the choosers — a unit value draws its part, and a fresh screen
+            // per form read the part's units and their names again.
+            return $plugin->chooserScreen()->fieldControls($node, array_map('absint', $relations), $prefix, $formId, $record, $values, $roots);
         }, 10, 8);
         add_filter(self::TYPED_VALUES_FILTER, static fn (mixed $values, int $node = 0, array $submitted = []): array => $node <= 0
             ? (is_array($values) ? $values : [])
@@ -1258,11 +1260,11 @@ final class Plugin
         );
     }
 
-    /** @var array{0: int, 1: NodesScreen}|null The screen that draws the choosers of modules and the state of writing it was built at ({@see self::chooserScreen()}). */
+    /** @var array{0: int, 1: NodesScreen}|null The screen that draws the choosers and field controls of modules and the state of writing it was built at ({@see self::chooserScreen()}). */
     private ?array $chooserScreen = null;
 
     /**
-     * One screen for every chooser a module asks for in a request — until something is written, then a new one.
+     * One screen for every chooser and field control a module asks for in a request — until something is written, then a new one.
      *
      * ⚠️ *Measured 2026-11-18 on the stock's «Angekommen»: a chooser per purchase row, and each built the whole screen anew —
      * 27 statements a row before anything was drawn. One screen lets the rows share what they read
