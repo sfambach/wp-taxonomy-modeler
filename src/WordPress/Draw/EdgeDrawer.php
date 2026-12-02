@@ -937,7 +937,7 @@ final class EdgeDrawer implements Drawer
         return match ($value->kind) {
             ValueKind::Unchosen => '<span class="taxmod-value taxmod-no-renderer">' . self::e($text) . '</span>',
             ValueKind::Dangling => '<span class="taxmod-value taxmod-dangling">' . self::e($text) . '</span>',
-            ValueKind::Record   => self::valueSpan(self::patch($value->colour) . ($value->target === '' ? self::e($text) : '<a class="taxmod-record-link" href="' . self::e($value->target) . '">' . self::e($text) . '</a>')),
+            ValueKind::Record   => self::valueSpan(self::patch($value->colour) . ($value->target === '' ? self::e($text) : '<a class="taxmod-record-link" href="' . self::e($value->target) . '">' . self::e($text) . '</a>') . self::bands($value->bands)),
             ValueKind::Link     => self::valueSpan($value->target === '' ? self::e($text) : '<a class="taxmod-field-link" href="' . esc_url($value->target, ['http', 'https']) . '" target="_blank" rel="noopener">' . self::e($text) . '</a>'),
             ValueKind::LongText => '<span class="taxmod-value" style="white-space:pre-wrap">' . self::e($text) . '</span>',
             ValueKind::Code     => '<pre class="taxmod-value taxmod-code" data-taxmod-code="' . self::e($value->target) . '">' . self::e($text) . '</pre>',
@@ -1130,6 +1130,29 @@ final class EdgeDrawer implements Drawer
     private static function valueSpan(string $markup): string
     {
         return '<span class="taxmod-value">' . $markup . '</span>';
+    }
+
+    /**
+     * D-1643: the colour rings of a value, as narrow stripes on a resistor body; the colours' names are the tooltip.
+     *
+     * @param list<\Taxmod\Core\Converter\ColourBand> $bands
+     */
+    private static function bands(array $bands): string
+    {
+        if ($bands === []) {
+            return '';
+        }
+
+        $stripes = '';
+
+        foreach ($bands as $band) {
+            $stripes .= '<span class="taxmod-band" style="display:inline-block;width:.45em;height:1.1em;margin:0 .12em;vertical-align:middle;border:1px solid #8c8f94;background:'
+                . (self::isPatchable($band->colour) ? self::e($band->colour) : 'transparent') . '"></span>';
+        }
+
+        $names = implode(' · ', array_map(static fn (\Taxmod\Core\Converter\ColourBand $b): string => $b->name, $bands));
+
+        return ' <span class="taxmod-bands" role="img" aria-label="' . self::e($names) . '" title="' . self::e($names) . '" style="display:inline-block;padding:0 .3em;border-radius:.5em;background:#e8d7b5;vertical-align:middle">' . $stripes . '</span>';
     }
 
     private static function isPatchable(string $colour): bool

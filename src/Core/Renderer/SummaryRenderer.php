@@ -65,7 +65,7 @@ final class SummaryRenderer extends TypedFieldRenderer
         }
 
         // ⚠️ *Ein angezeigter Satzverweis führt zu seinem Satz (D-852) — ohne Adresse bleibt es beim Wort.*
-        return new ShownValue($context->surroundings->refersTo, ValueKind::Record, (string) $context->surroundings->href, $context->surroundings->swatches[(int) $context->value->reference] ?? '');
+        return new ShownValue($context->surroundings->refersTo, ValueKind::Record, (string) $context->surroundings->href, $context->surroundings->swatches[(int) $context->value->reference] ?? '', $context->surroundings->bands[(int) $context->value->reference] ?? []);
     }
 
     protected function input(RenderContext $context): Describes
