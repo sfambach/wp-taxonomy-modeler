@@ -5,6 +5,7 @@
  *     php scripts/dev/daily-backup-check.php [path/to/wordpress]
  *
  * Writes one nightly copy into uploads/taxmod-backups and removes it again; the model is not touched.
+ * Also: `taxmod/backup-latest` and its download route hand that copy out to administrators only (D-1657).
  *
  * @see docs/NewConcept/90-decision-log.md
  */
@@ -23,6 +24,7 @@ require __DIR__ . '/lib/no-write.php';
 require dirname(__DIR__, 2) . '/vendor/autoload.php';
 
 use Taxmod\WordPress\Persistence\DailyBackup;
+use Taxmod\WordPress\Persistence\LatestNightlyCopy;
 
 $bad = 0;
 
@@ -52,6 +54,39 @@ try {
     }
 
     check('a second run the same day copies nothing', DailyBackup::run() === null);
+
+    // D-1657: the test system fetches this copy; describing it makes none and the route is for administrators only.
+    $ability = function_exists('wp_get_ability') ? wp_get_ability('taxmod/backup-latest') : null;
+    check('backup-latest is registered and read-only', $ability !== null && ($ability->get_meta_item('annotations')['readonly'] ?? null) === true);
+    $routes = rest_get_server()->get_routes();
+    check('the download route is registered', isset($routes['/' . LatestNightlyCopy::ROUTES . LatestNightlyCopy::ROUTE]));
+    wp_set_current_user(0);
+    check('a visitor may not fetch it', ! LatestNightlyCopy::allowed());
+    $editor = get_users(['role__not_in' => ['administrator'], 'number' => 1]);
+    if ($editor !== []) {
+        wp_set_current_user((int) $editor[0]->ID);
+        check('only an administrator may fetch it', ! LatestNightlyCopy::allowed());
+    }
+    $admins = get_users(['role' => 'administrator', 'number' => 1, 'fields' => 'ID']);
+    wp_set_current_user((int) ($admins[0] ?? 1));
+    check('an administrator may fetch it', LatestNightlyCopy::allowed());
+    check('the download wants an application password too', ! LatestNightlyCopy::allowedToDownload(new WP_REST_Request('GET', '/' . LatestNightlyCopy::ROUTES . LatestNightlyCopy::ROUTE)));
+    $newest = DailyBackup::latest();
+    $names  = static fn (): array => array_values(array_diff((array) scandir(dirname((string) ($newest['file'] ?? '.'))), ['.', '..']));
+    $was    = $newest === null ? [] : $names();
+    $told   = LatestNightlyCopy::describe();
+    if ($newest !== null) {
+        check('it names the newest copy with size and sha256', is_array($told) && $told['file'] === wp_basename($newest['file']) && $told['size'] === filesize($newest['file']) && $told['sha256'] === hash_file('sha256', $newest['file']), is_wp_error($told) ? $told->get_error_message() : '');
+        check('describing it makes no copy', $names() === $was);
+        check('a fresh copy is not stale', is_array($told) && $told['stale'] === false && $told['warning'] === null);
+        $mtime = (int) filemtime($newest['file']);
+        touch($newest['file'], time() - 2 * DAY_IN_SECONDS);
+        $strict = LatestNightlyCopy::describe(true);
+        check('strict refuses a copy older than 36 hours', is_wp_error($strict) && $strict->get_error_code() === 'taxmod_backup_stale');
+        $loose = LatestNightlyCopy::describe();
+        check('without strict it warns instead', is_array($loose) && $loose['stale'] === true && $loose['warning'] !== null);
+        touch($newest['file'], $mtime);
+    }
     check('without a copy the ability is warned', DailyBackup::warning(null) !== null);
     check('a copy of two days ago is warned about', DailyBackup::warning(['file' => 'x', 'at' => gmdate('c', time() - 2 * DAY_IN_SECONDS)]) !== null);
 } finally {

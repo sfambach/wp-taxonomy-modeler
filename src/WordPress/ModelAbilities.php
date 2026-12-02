@@ -26,6 +26,7 @@ use Taxmod\Core\Repository\Changelog;
 use Taxmod\WordPress\Admin\NodesScreen;
 use Taxmod\WordPress\Admin\SettingsScreen;
 use Taxmod\WordPress\Persistence\WpdbLabelRepository;
+use Taxmod\WordPress\Persistence\LatestNightlyCopy;
 use Taxmod\WordPress\Persistence\Query;
 use Taxmod\WordPress\Persistence\Schema;
 use Taxmod\WordPress\Persistence\SeededFrameworkNodes;
@@ -504,6 +505,22 @@ final class ModelAbilities
             'execute_callback'    => fn (mixed $input = null) => $this->guarded(fn (): array => $this->fieldSeal(is_array($input) ? $input : [])),
             'permission_callback' => $this->allowed(...),
             'meta'                => ['public' => true, 'annotations' => ['readonly' => false, 'destructive' => false, 'idempotent' => true]],
+        ]);
+
+        // D-1657: the test system fetches the night's copy before each data package instead of an SQL export.
+        wp_register_ability('taxmod/backup-latest', [
+            'label'               => __('Describe the newest nightly backup', 'taxmod'),
+            'description'         => __('The newest nightly full copy of the model (uploads/taxmod-backups, without media, D-1407): file name, time (at), size in bytes, sha256, stale (older than 36 hours) with a warning, and the download address. Makes no copy and reads no table. The file itself comes from that address with GET and an application password of an administrator, streamed as ZIP; strict true answers 409 instead when the copy is older than 36 hours. Administrators only.', 'taxmod'),
+            'category'            => self::CATEGORY,
+            'input_schema'        => [
+                'type'                 => 'object',
+                'properties'           => ['strict' => ['type' => 'boolean', 'default' => false]],
+                'additionalProperties' => false,
+                'default'              => [],
+            ],
+            'execute_callback'    => static fn (mixed $input = null) => LatestNightlyCopy::describe(! empty(is_array($input) ? ($input['strict'] ?? false) : false)),
+            'permission_callback' => LatestNightlyCopy::allowed(...),
+            'meta'                => ['public' => true, 'annotations' => ['readonly' => true, 'destructive' => false, 'idempotent' => true]],
         ]);
 
         // *Vor und nach jedem Umbau an einem Renderer: welche Beiträge zeigen welchen Satz ([D-1052](../../docs/NewConcept/90-decision-log.md)).*

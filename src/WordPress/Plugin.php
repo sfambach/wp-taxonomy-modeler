@@ -245,6 +245,7 @@ final class Plugin
         \Taxmod\WordPress\Printing\PrintJobRetention::boot($file);
         // D-1407: one full copy of the model a night, instead of one before every AI change.
         \Taxmod\WordPress\Persistence\DailyBackup::boot($file);
+        \Taxmod\WordPress\Persistence\LatestNightlyCopy::boot();
         \Taxmod\WordPress\Printing\PrintRest::boot();
         \Taxmod\WordPress\Printing\PrintJobsScreen::boot();
         \Taxmod\WordPress\Admin\ChangesScreen::boot();
