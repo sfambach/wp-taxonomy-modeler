@@ -170,7 +170,7 @@ final class VariantMaker
             if ($field->isSetting() || $field->id === $variantOf || isset($own[$field->id])
                 || $this->typeNodes->typeOf($field->toNodeId) === SimpleType::Summary
                 || $this->rendering->zusammengesetztHier($field, $nodeId)
-                || in_array('calculate', $addons[$field->id] ?? [], true)) {
+                || array_intersect(['calculate', \Taxmod\Core\Addon\TextStep::NAME], $addons[$field->id] ?? []) !== []) {
                 continue;
             }
 

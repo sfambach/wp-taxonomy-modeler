@@ -941,6 +941,39 @@ final class SettingsResolver
         return $aus;
     }
 
+    /**
+     * Die Textschritte jeder dieser Kanten, in ihrer Reihenfolge ([D-1641](../../../docs/NewConcept/90-decision-log.md)) — nur, was an
+     * der Kante selbst gewählt ist, wie die Rechenschritte (D-1022). Gelesen wie {@see self::addonSettingsAt()}, einmal für alle Kanten (`CD-7`).
+     *
+     * @param  list<Relation> $relations
+     * @return array<int, list<array{field: ?int, mapping: string, text: string}>> relation id → steps; edges without any are left out
+     */
+    public function textStepsAt(array $relations): array
+    {
+        $relations = array_values(array_filter($relations, static fn (Relation $r): bool => ! $r->isSetting() && $r->kind !== \Taxmod\Core\Model\RelationKind::Aggregation));
+        $this->preloadUseSites($relations);
+        $aus = [];
+
+        foreach ($relations as $relation) {
+            $ziel = $this->known[$relation->toNodeId] ?? null;
+
+            foreach ($ziel === null ? [] : $this->addonsAt($ziel, $relation) as $gewaehlt) {
+                if ($gewaehlt->klasse !== \Taxmod\Core\Addon\TextStep::class || ! $gewaehlt->setHere) {
+                    continue;
+                }
+
+                $feld = ($gewaehlt->settings['field'] ?? null)?->reference;
+                $aus[$relation->id][] = [
+                    'field'   => $feld === null ? null : (int) $feld,
+                    'mapping' => (string) (($gewaehlt->settings['mapping'] ?? null)?->text ?? ''),
+                    'text'    => (string) (($gewaehlt->settings['text'] ?? null)?->text ?? ''),
+                ];
+            }
+        }
+
+        return $aus;
+    }
+
     /** @var list<\Taxmod\Core\Model\Setting\SettingsValue>|null Jede gewählte Zusatzfunktion im Modell, einmal je Lauf gelesen (`CD-7`). */
     private ?array $addonRows = null;
 
