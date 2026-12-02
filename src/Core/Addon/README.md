@@ -28,6 +28,7 @@ flowchart LR
 | [`PresetAddon.php`](PresetAddon.php), [`PresetMode.php`](PresetMode.php) | die Vorbelegung als Vergleichspaar, filter oder sort ([D-844](../../../docs/NewConcept/90-decision-log.md)) |
 | [`ChoiceFromFieldAddon.php`](ChoiceFromFieldAddon.php) | «Auswahl aus Feld»: nur Sätze, die ein Feld desselben Satzes trägt ([D-1520](../../../docs/NewConcept/90-decision-log.md)) |
 | [`SubstituteAddon.php`](SubstituteAddon.php), [`SubstituteRule.php`](SubstituteRule.php) | die Ersatzregel eines Kennwerts: gleich, mindestens, höchstens, nächster, egal (D-1619 F2; gelesen von `Service/KeyValues`) |
+| [`TextStep.php`](TextStep.php) | ein Textschritt: das Feld wird als Text aus anderen Feldern gebildet, Vorlage + Zuordnung, nie gespeichert ([D-1641](../../../docs/NewConcept/90-decision-log.md); gebildet von `Service/TextComposer`) |
 | [`PickRowsAddon.php`](PickRowsAddon.php) | «Mehrere hinzufügen» ([D-806](../../../docs/NewConcept/90-decision-log.md)) |
 | [`RangeValidator.php`](RangeValidator.php) | liegt der Wert in `min`/`max`? |
 | [`ShapeValidator.php`](ShapeValidator.php) | hat er die Form, die sein Typ verspricht? |

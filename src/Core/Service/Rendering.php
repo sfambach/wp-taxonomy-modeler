@@ -2037,6 +2037,8 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         }
 
         $saetze   = $this->summariesOf($relations, $values, $resolved, $purpose, $types, $ownerValues, $mehrfach);
+        // ⚠️ *Text aus Textschritten, für alle Felder dieses Blocks in einem Zug ([D-1641](../../../docs/NewConcept/90-decision-log.md), `CD-7`).*
+        $gebildet = $recordId !== 0 ? $this->gebildeteTexte($relations, $values) : [];
         $fields   = [];
         // ⚠️ *Ein Verweis auf einen Satz mit Farbwert zeigt dessen Kästchen ([D-1635](../../../docs/NewConcept/90-decision-log.md)) — aus den schon gelesenen Sätzen.*
         $farbeJeSatz = $this->farbwerteDerSaetze(array_merge(
@@ -2142,6 +2144,13 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
             // ⚠️ **Ein Sprung wird gerechnet, nicht gelesen, und ist nie eingebbar** ([D-769](../../../docs/NewConcept/90-decision-log.md)).
             if ($type === SimpleType::Jump) {
                 $gewaehlt = $this->jumpValueFor($relation, $settings, $values, $recordId);
+                $settings[EdgeColumn::READ_ONLY] = new ResolvedSetting(EdgeColumn::READ_ONLY, TypedValue::ofBool(true), $relation->id, true);
+            }
+
+            // ⚠️ **Ein Text aus Textschritten wird gebildet, nicht gelesen, und ist nie eingebbar** ([D-1641](../../../docs/NewConcept/90-decision-log.md)).
+            // *Was im Satz steht, zählt nicht — gespeichert wird er nie (keine doppelte Tatsache).*
+            if (array_key_exists($relation->id, $gebildet)) {
+                $gewaehlt = $gebildet[$relation->id] === null ? TypedValue::nothing() : TypedValue::ofText($gebildet[$relation->id]);
                 $settings[EdgeColumn::READ_ONLY] = new ResolvedSetting(EdgeColumn::READ_ONLY, TypedValue::ofBool(true), $relation->id, true);
             }
 
@@ -5081,6 +5090,82 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         }
 
         return $aus;
+    }
+
+    /**
+     * Die Texte der Felder mit Textschritten ([D-1641](../../../docs/NewConcept/90-decision-log.md)) — gebildet beim Zeichnen, nie gespeichert.
+     *
+     * ⚠️ *Ein Feld, das ein Teil ist (Einheitenwert wie «Pole»), gibt seine Zahl: die Teile kommen aus dem Gedächtnis der Sätze, eine
+     * Abfrage für alle — in der Satztabelle sind sie vor den Zeilen geladen (`CD-7`).*
+     *
+     * @param  list<Relation>         $relations
+     * @param  array<int, TypedValue> $values
+     * @return array<int, ?string> relation id → text; `null`: not composable (a named field is empty)
+     */
+    private function gebildeteTexte(array $relations, array $values): array
+    {
+        $schritte = $this->resolver?->textStepsAt($relations) ?? [];
+
+        if ($schritte === []) {
+            return [];
+        }
+
+        $teile = [];
+
+        foreach ($schritte as $liste) {
+            foreach ($liste as $schritt) {
+                $wert = $schritt['field'] === null ? null : ($values[$schritt['field']] ?? null);
+
+                if ($wert?->referenceSpace === ReferenceSpace::Record && $wert->reference !== null) {
+                    $teile[] = $wert->reference;
+                }
+            }
+        }
+
+        $teilWerte = $teile === [] ? [] : $this->gemerkteSaetze($teile)[1];
+
+        $wortVon = function (int $feld) use ($values, $teilWerte): ?string {
+            $wert = $values[$feld] ?? null;
+
+            if ($wert === null || $wert->isNothing()) {
+                return null;
+            }
+
+            if ($wert->referenceSpace === ReferenceSpace::Record) {
+                $zahlen = array_values(array_filter(
+                    $teilWerte[(int) $wert->reference] ?? [],
+                    static fn ($zeile): bool => $zeile->locale === '' && ($zeile->value->int !== null || $zeile->value->decimal !== null)
+                ));
+
+                return count($zahlen) === 1 ? self::zahlWort($zahlen[0]->value) : null;
+            }
+
+            if ($wert->referenceSpace === ReferenceSpace::Node) {
+                return $this->gemerkterKnoten((int) $wert->reference)?->name;
+            }
+
+            return $wert->int !== null || $wert->decimal !== null ? self::zahlWort($wert) : $wert->rawValue();
+        };
+
+        $aus = [];
+
+        foreach ($schritte as $kante => $liste) {
+            $aus[$kante] = TextComposer::compose($liste, $wortVon);
+        }
+
+        return $aus;
+    }
+
+    /** «2.0000» heisst «2», «2.50» heisst «2.5» — die Zahl, wie man sie schreibt, ohne Gebietsschema (sie ist Teil eines Kürzels). */
+    private static function zahlWort(TypedValue $wert): string
+    {
+        if ($wert->int !== null) {
+            return (string) $wert->int;
+        }
+
+        $zahl = (string) $wert->decimal;
+
+        return str_contains($zahl, '.') ? rtrim(rtrim($zahl, '0'), '.') : $zahl;
     }
 
     private function pathValueFor(Relation $relation, int $forNode, array $settings): TypedValue

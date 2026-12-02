@@ -127,7 +127,7 @@ final class RecordMerger
 
         foreach ($fields as $field) {
             if ($field->isSetting() || $this->typeNodes->typeOf($field->toNodeId) === SimpleType::Summary
-                || $this->rendering->zusammengesetztHier($field, $nodeId) || in_array('calculate', $addons[$field->id] ?? [], true)) {
+                || $this->rendering->zusammengesetztHier($field, $nodeId) || array_intersect(['calculate', \Taxmod\Core\Addon\TextStep::NAME], $addons[$field->id] ?? []) !== []) {
                 continue;
             }
 

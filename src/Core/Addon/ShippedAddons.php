@@ -14,6 +14,7 @@ final class ShippedAddons
         $registry->add(new ShapeValidator());
         $registry->add(new SyntaxValidator());
         $registry->add(new CalculationStep());
+        $registry->add(new TextStep());
         $registry->add(new MetricAddon());
         $registry->add(new VariantAddon());
         $registry->add(new VariantOfAddon());
