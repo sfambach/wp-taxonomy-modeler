@@ -151,7 +151,7 @@ final class Query
     /** Die Tabelle, in die eine Anweisung schreibt, oder null, wo sie keine benennt. */
     private static function writtenTable(string $sql): ?string
     {
-        return preg_match('/^\s*(?:INSERT\s+(?:IGNORE\s+)?INTO|REPLACE\s+INTO|UPDATE|DELETE\s+FROM)\s+`?(\w+)`?/i', $sql, $m) === 1 ? $m[1] : null;
+        return preg_match('/^\s*(?:INSERT\s+(?:IGNORE\s+)?INTO|REPLACE\s+INTO|UPDATE|DELETE\s+(?:\w+\s+)?FROM)\s+`?(\w+)`?/i', $sql, $m) === 1 ? $m[1] : null;
     }
 
     /** Das Gedächtnis leeren — jede schreibende Anweisung tut es von selbst. */
@@ -498,6 +498,13 @@ final class Query
             if (preg_match('/^\s*(SELECT|WITH|SHOW|EXPLAIN|DESCRIBE)\b/i', $sql) !== 1) {
                 self::forgetAfter($sql);
                 self::$written++;
+
+                // *Prüftor 02.12. (D-1644 S1): jeder Akt öffnet und schliesst seine Transaktion (Transaction::run). Diese
+                // Anweisungen schreiben nichts, zählten aber als Schreiben ohne Tabelle — die geteilte Tür las danach Felder und
+                // Bäume neu, je Buchung (CD-7). Nur ROLLBACK zählt weiter: es nimmt Geschriebenes zurück, das schon gelesen sein kann.*
+                if (preg_match('/^\s*(?:START\s+TRANSACTION|BEGIN|COMMIT|SAVEPOINT|RELEASE\s+SAVEPOINT)\b/i', $sql) === 1) {
+                    return $sql;
+                }
 
                 // *Was nicht als INSERT/REPLACE/UPDATE/DELETE einer benannten Tabelle zu lesen ist, zählt mit: lieber einmal zu viel neu lesen.*
                 $table = self::writtenTable($sql);
