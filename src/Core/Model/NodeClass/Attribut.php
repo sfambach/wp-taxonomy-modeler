@@ -52,8 +52,6 @@ final class Attribut
         public readonly ?string $band = null,
         /** ⚠️ *Ein Feldverweis einer Zusatzfunktion: woher seine Kandidaten kommen (D-845).* */
         public readonly ?FieldSource $fieldsFrom = null,
-        /** Ein `string`, der ein Farbwert `#rrggbb` ist — gezeichnet mit dem Farbwähler (Stefan 02.12.: «nicht hartcodieren, Farbwertwähler in jeder Farbe»). */
-        public readonly bool $colour = false,
     ) {
     }
 }

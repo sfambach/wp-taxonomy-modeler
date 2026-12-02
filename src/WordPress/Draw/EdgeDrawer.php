@@ -345,7 +345,7 @@ final class EdgeDrawer implements Drawer
     private function shownList(ShownList $l): string
     {
         $einer = fn (MediaLink|ShownValue $w): string => $w instanceof MediaLink ? self::mediaLink($w)
-            : ($w->target === '' ? self::e($w->text) : '<a class="taxmod-record-link" href="' . self::e($w->target) . '">' . self::e($w->text) . '</a>');
+            : self::patch($w->colour) . ($w->target === '' ? self::e($w->text) : '<a class="taxmod-record-link" href="' . self::e($w->target) . '">' . self::e($w->text) . '</a>');
 
         if ($l->count !== null) {
             return '<span class="taxmod-value taxmod-media-count">' . ($l->pictures === [] ? '' : self::mediaLink($l->pictures[0]) . ' ')
@@ -937,7 +937,7 @@ final class EdgeDrawer implements Drawer
         return match ($value->kind) {
             ValueKind::Unchosen => '<span class="taxmod-value taxmod-no-renderer">' . self::e($text) . '</span>',
             ValueKind::Dangling => '<span class="taxmod-value taxmod-dangling">' . self::e($text) . '</span>',
-            ValueKind::Record   => self::valueSpan($value->target === '' ? self::e($text) : '<a class="taxmod-record-link" href="' . self::e($value->target) . '">' . self::e($text) . '</a>'),
+            ValueKind::Record   => self::valueSpan(self::patch($value->colour) . ($value->target === '' ? self::e($text) : '<a class="taxmod-record-link" href="' . self::e($value->target) . '">' . self::e($text) . '</a>')),
             ValueKind::Link     => self::valueSpan($value->target === '' ? self::e($text) : '<a class="taxmod-field-link" href="' . esc_url($value->target, ['http', 'https']) . '" target="_blank" rel="noopener">' . self::e($text) . '</a>'),
             ValueKind::LongText => '<span class="taxmod-value" style="white-space:pre-wrap">' . self::e($text) . '</span>',
             ValueKind::Code     => '<pre class="taxmod-value taxmod-code" data-taxmod-code="' . self::e($value->target) . '">' . self::e($text) . '</pre>',
@@ -1061,7 +1061,8 @@ final class EdgeDrawer implements Drawer
             }
         }
 
-        if ($wahl->purpose !== ChoicePurpose::Colour) {
+        // *Auch ein Verweis auf Sätze mit Farbwert zeigt sein Kästchen vor der Auswahl (Farben als Stammdaten, 02.12.).*
+        if ($wahl->purpose !== ChoicePurpose::Colour && $wahl->swatches === []) {
             return SelectMarkup::select($wahl, $merkmale);
         }
 

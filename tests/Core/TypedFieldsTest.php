@@ -649,7 +649,7 @@ final class TypedFieldsTest extends TestCase
     #[Test]
     public function an_empty_colour_stays_empty_the_picker_carries_no_name(): void
     {
-        // ⚠️ *Ein leerer Wähler meldet `#000000`; trüge er den Namen, schriebe jedes Speichern Schwarz (02.12., Farbe der Konstanten).*
+        // ⚠️ *Ein leerer Wähler meldet `#000000`; trüge er den Namen, schriebe jedes Speichern Schwarz (02.12.).*
         $leer = \Taxmod\WordPress\Draw\Markup::of((new ColorRenderer())->render(
             $this->subject,
             $this->context(Purpose::Edit, TypedValue::nothing(), SimpleType::Color, [], 'v[7]')
@@ -660,15 +660,18 @@ final class TypedFieldsTest extends TestCase
     }
 
     #[Test]
-    public function the_constant_colour_is_a_colour_setting(): void
+    public function a_reference_to_a_record_with_a_colour_shows_its_swatch(): void
     {
-        $farbe = array_values(array_filter(
-            \Taxmod\Core\Model\NodeClass\AttributeReader::read(\Taxmod\Core\Model\NodeClass\Constant::class),
-            static fn ($a): bool => $a->name === 'color'
-        ));
+        // ⚠️ *Farben als Stammdaten (02.12.): der Verweis zeigt das Kästchen aus dem Farbwert des Satzes, angezeigt und in der Auswahl.*
+        $liste = \Taxmod\WordPress\Draw\Markup::of(new \Taxmod\Core\Description\ShownList([
+            new \Taxmod\Core\Description\ShownValue('Rot', \Taxmod\Core\Description\ValueKind::Record, '', '#ff0000'),
+            new \Taxmod\Core\Description\ShownValue('Ohne', \Taxmod\Core\Description\ValueKind::Record),
+        ]));
+        $wahl = \Taxmod\WordPress\Draw\Markup::of(\Taxmod\Core\Description\Choosing::offer('v[]', [5 => 'Rot'], '5', true, '', \Taxmod\Core\Description\ChoicePurpose::ReferenceRow, swatches: [5 => '#ff0000']));
 
-        self::assertCount(1, $farbe);
-        self::assertTrue($farbe[0]->colour);
+        self::assertSame(1, substr_count($liste, 'background:#ff0000'));
+        self::assertStringContainsString('taxmod-color-choice', $wahl);
+        self::assertStringContainsString('background:#ff0000', $wahl);
     }
 
     #[Test]

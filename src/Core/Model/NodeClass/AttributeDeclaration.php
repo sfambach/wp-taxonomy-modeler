@@ -36,7 +36,6 @@ final class AttributeDeclaration
         public readonly ?Anchor $from = null,
         public readonly ?string $band = null,
         public readonly ?FieldSource $fieldsFrom = null,
-        public readonly bool $colour = false,
     ) {
     }
 

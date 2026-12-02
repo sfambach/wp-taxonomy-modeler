@@ -76,7 +76,6 @@ final class AttributeReader
             $angabe->from,
             $angabe->band,
             $angabe->fieldsFrom,
-            $type === AttributeType::Text && $angabe->colour,
         );
     }
 

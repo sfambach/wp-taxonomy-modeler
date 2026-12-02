@@ -43,7 +43,7 @@ final class Constant implements NodeClass
     public bool $with_label = false;
 
     // ⚠️ *Der Farbwert einer Farbe (`#rrggbb`), den der Farb-Renderer im Kästchen zeigt (D-1080). Leer an jeder anderen Konstante.*
-    #[Attribut(colour: true)]
+    #[Attribut]
     public ?string $color = null;
 
     public static function allowedChildClasses(): array
