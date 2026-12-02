@@ -1501,3 +1501,10 @@ Anlass: [INF-073](#inf-073--bestand-und-fertigung-vom-wareneingang-über-die-pla
 - **Beschluss dazu:** CD-7 «Keine Abfrage in einer Schleife»; [D-1633](NewConcept/90-decision-log.md) (Modell hält während eines Nachrechnens) zeigt den Weg für `set_addons`.
 - **Offen:** Hält das Modell auch innerhalb eines `apply`-Akts (Query::whileModelHolds), damit Knoten und Relationen einmal je Akt gelesen werden? Dazu gehört ein Wächter mit Abfragedecke je Zeile.
 - **Nicht entschieden. Nicht bauen.**
+
+## INF-155 · Rechenfeld, das Text bildet (2026-12-02)
+
+- **Anlass:** [D-1640](NewConcept/90-decision-log.md): die Kurzform eines Schalters (SPDT, DPDT, 2P3T) soll aus «Pole» und «Stellungen» abgeleitet werden, statt gespeichert zu werden (keine doppelte Tatsache).
+- **Beschluss dazu:** [D-1022](NewConcept/90-decision-log.md) / [D-1627](NewConcept/90-decision-log.md): Rechenfelder über Verweise; `calculate` rechnet nur Zahlen.
+- **Offen:** Bekommt `calculate` eine Text-Form (Verkettung und Zuordnung Zahl → Buchstabe, z. B. 1→S, 2→D), oder ist die Kurzform eine Anzeige des Renderers aus zwei Feldern?
+- **Nicht entschieden. Nicht bauen.**
