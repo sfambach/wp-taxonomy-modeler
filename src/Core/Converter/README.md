@@ -16,6 +16,7 @@ R36a — and [D-219](../../../docs/NewConcept/90-decision-log.md), [D-076](../..
 | `ShippedConverters` | the four that come in the box |
 | `PositionalNotation` | the one place-value walk `binary`, `octal` and `hexadecimal` all take |
 | `QuantityConverter` | a converter for a quantity with prefix and unit — it maps the **base value**, never a part ([D-150](../../../docs/NewConcept/90-decision-log.md), INF-157) |
+| `ResistorColourCodeConverter`, `ColourTable`, `ColourBand` | `resistor_colour_code`: the rings of a resistor (D-1643) — colours from the master data «Farben» through `farbcode_wert` / `farbcode_toleranz` at the unit value, the tolerance from the record's field the use site names (`toleranz_feld`); drawn, never read |
 | `CapacitorCodeConverter` | `capacitor_code`: `104` ⇄ 100 nF, `4R7` ⇄ 4.7 pF — chosen at a unit value's node, shown in the value's word «100 nF (104)» |
 
 **Die vier stehen in [R34](../../../docs/NewConcept/30-renderer.md)s eigener Reihenfolge** —

@@ -41,6 +41,9 @@ final class ShippedConverters
         // D-150: the capacitor code maps a quantity with prefix and unit, never a plain number — it takes no simple type.
         $registry->add(new CapacitorCodeConverter());
 
+        // D-1643: the colour rings of a resistor — drawn from the master data «Farben», never a table in code.
+        $registry->add(new ResistorColourCodeConverter());
+
         return $registry;
     }
 }

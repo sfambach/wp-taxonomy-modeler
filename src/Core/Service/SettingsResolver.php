@@ -304,6 +304,32 @@ final class SettingsResolver
         return [];
     }
 
+    /**
+     * The field a relation setting names at a node or, with an edge, at that use site — the edge's row first, then the node's own (D-1643).
+     */
+    public function relationAt(Node $node, string $attribut, ?Relation $edge = null): ?int
+    {
+        $declared = Contracts::of($node->klasse)->attribute($attribut);
+
+        if ($declared === null || $declared->list) {
+            return null;
+        }
+
+        $this->preload([$node]);
+
+        foreach ($edge === null ? [null] : [$edge->id, null] as $edgeId) {
+            foreach ($this->rowsFor($this->rows[$node->id] ?? [], $declared, $edgeId) as $row) {
+                $field = (int) ($row->value->reference ?? $row->value->rawValue());
+
+                if ($field > 0) {
+                    return $field;
+                }
+            }
+        }
+
+        return null;
+    }
+
     /** D-1612: the field that holds since when the stopwatch of this duration runs — only at the field itself, null without one. */
     public function stopwatchSinceOf(Node $element, Relation $edge): ?int
     {

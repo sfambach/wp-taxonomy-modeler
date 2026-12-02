@@ -3597,10 +3597,12 @@ final class RenderingTest extends TestCase
         $praefixe  = $this->editor->createNode('Prefixes', $this->branchRoot['constants']->id);
         $nano      = $this->editor->createNode('nano', $praefixe->id, \Taxmod\Core\Model\NodeClass\Constant::class);
         $mikro     = $this->editor->createNode('micro', $praefixe->id, \Taxmod\Core\Model\NodeClass\Constant::class);
-        $kapazitaet = $this->editor->createNode('Kapazität', $this->branchRoot['compositions']->id, \Taxmod\Core\Model\NodeClass\UnitValue::class);
-        $zahl      = $this->editor->addField($kapazitaet->id, $this->type('Decimal')->id, 'zahl');
-        $praefix   = $this->editor->addField($kapazitaet->id, $praefixe->id, 'praefix', RelationKind::Aggregation);
-        $einheit   = $this->editor->addField($kapazitaet->id, $einheiten->id, 'einheit', RelationKind::Aggregation);
+        // ⚠️ *Wie live (gemessen 02.12.): die Teile liegen am allgemeinen Einheitenwert, das Feld zeigt auf sein Kind «Kapazität».*
+        $allgemein  = $this->editor->createNode('Einheitenwert', $this->branchRoot['compositions']->id, \Taxmod\Core\Model\NodeClass\UnitValue::class);
+        $zahl      = $this->editor->addField($allgemein->id, $this->type('Decimal')->id, 'zahl');
+        $praefix   = $this->editor->addField($allgemein->id, $praefixe->id, 'praefix', RelationKind::Aggregation);
+        $einheit   = $this->editor->addField($allgemein->id, $einheiten->id, 'einheit', RelationKind::Aggregation);
+        $kapazitaet = $this->editor->createNode('Kapazität', $allgemein->id, \Taxmod\Core\Model\NodeClass\UnitValue::class);
         $bauteil   = $this->thing('Kondensatoren');
         $feld      = $this->editor->addField($bauteil->id, $kapazitaet->id, 'kapazitaet');
         $settings  = new SettingsEditor($this->settings, $this->nodes, $this->resolver, ShippedRenderers::registry(), ShippedConverters::registry());
@@ -3610,13 +3612,15 @@ final class RenderingTest extends TestCase
             $settings->put($knoten, 'factor', $faktor);
         }
 
-        $teil = function (string $wert, Node $vorsatz) use ($kapazitaet, $zahl, $praefix, $einheit, $farad): int {
-            $id = $this->records->add(new NodeRecord(0, $kapazitaet->id, 1, '2026-12-02 15:00:00', RecordType::User));
+        $teil = function (string $wert, Node $vorsatz) use ($allgemein, $zahl, $praefix, $einheit, $farad, $bauteil, $feld): int {
+            $id = $this->records->add(new NodeRecord(0, $allgemein->id, 1, '2026-12-02 15:00:00', RecordType::User));
             $this->records->putValue(RelationRecord::direct($id, $zahl->id, TypedValue::ofDecimal($wert)));
             $this->records->putValue(RelationRecord::direct($id, $praefix->id, TypedValue::ofReference($vorsatz->id)));
             $this->records->putValue(RelationRecord::direct($id, $einheit->id, TypedValue::ofReference($farad->id)));
+            $satz = $this->records->add(new NodeRecord(0, $bauteil->id, 1, '2026-12-02 15:00:00', RecordType::User));
+            $this->records->putValue(RelationRecord::direct($satz, $feld->id, TypedValue::ofRecordReference($id)));
 
-            return $id;
+            return $satz;
         };
         $hundertNano = $teil('100', $nano);
         $nullEinsMikro = $teil('0.1', $mikro);
@@ -3636,7 +3640,8 @@ final class RenderingTest extends TestCase
                 records: $this->records,
             );
 
-            return $rendering->summaryTextsOf([['relation' => $feld, 'records' => [$hundertNano, $nullEinsMikro, $krumm]]], $codes)[$feld->id] ?? [];
+            // *Der Weg der Spalten und der Abfrage: die Sätze der Kondensatoren, mit genau diesem Feld.*
+            return $rendering->summaryTextsOf([['relation' => $feld, 'records' => [$hundertNano, $nullEinsMikro, $krumm], 'fields' => [$feld->id]]], $codes)[$feld->id] ?? [];
         };
 
         $ohne = $worte(true);
@@ -3650,6 +3655,111 @@ final class RenderingTest extends TestCase
         self::assertStringEndsWith('(104)', $mit[$nullEinsMikro] ?? '', '0.1 µF is the same capacitor');
         self::assertStringNotContainsString('(', $mit[$krumm] ?? '', '1.05 nF has no code and is not rounded into one');
         self::assertSame($ohne[$hundertNano] ?? null, $worte(false)[$hundertNano] ?? null, 'a stored text never carries the code');
+    }
+
+    /**
+     * D-1643, Stefan 02.12. «1-4 ja»: a resistor shows its colour rings — value and tolerance of the record, the colours from the master
+     * data «Farben» through the fields the settings name, never by a name in code.
+     */
+    #[Test]
+    public function a_resistor_shows_its_rings_from_the_colour_table(): void
+    {
+        $einheiten = $this->editor->createNode('Base units', $this->branchRoot['constants']->id);
+        $ohm       = $this->editor->createNode('Ohm', $einheiten->id, \Taxmod\Core\Model\NodeClass\Unit::class);
+        $prozent   = $this->editor->createNode('Prozent', $einheiten->id, \Taxmod\Core\Model\NodeClass\Unit::class);
+        $praefixe  = $this->editor->createNode('Prefixes', $this->branchRoot['constants']->id);
+        $kilo      = $this->editor->createNode('kilo', $praefixe->id, \Taxmod\Core\Model\NodeClass\Constant::class);
+        $settings  = new SettingsEditor($this->settings, $this->nodes, $this->resolver, ShippedRenderers::registry(), ShippedConverters::registry());
+        $settings->put($kilo, 'umrechnung', 'conversion');
+        $settings->put($kilo, 'factor', '1000');
+
+        $bereich = $this->editor->createNode('Bereich', $this->branchRoot['compositions']->id, \Taxmod\Core\Model\NodeClass\UnitValue::class);
+        $von     = $this->editor->addField($bereich->id, $this->type('Decimal')->id, 'von');
+        $bis     = $this->editor->addField($bereich->id, $this->type('Decimal')->id, 'bis');
+        $bEinheit = $this->editor->addField($bereich->id, $einheiten->id, 'einheit', RelationKind::Aggregation);
+        // *Wie live: die Teile liegen am allgemeinen Einheitenwert, das Feld zeigt auf sein Kind «Widerstand».*
+        $allgemein  = $this->editor->createNode('Einheitenwert', $this->branchRoot['compositions']->id, \Taxmod\Core\Model\NodeClass\UnitValue::class);
+        $zahl    = $this->editor->addField($allgemein->id, $this->type('Decimal')->id, 'zahl');
+        $praefix = $this->editor->addField($allgemein->id, $praefixe->id, 'praefix', RelationKind::Aggregation);
+        $einheit = $this->editor->addField($allgemein->id, $einheiten->id, 'einheit', RelationKind::Aggregation);
+        $widerstand = $this->editor->createNode('Widerstand', $allgemein->id, \Taxmod\Core\Model\NodeClass\UnitValue::class);
+
+        $farben   = $this->thing('Farben');
+        $fName    = $this->editor->addField($farben->id, $this->type('Text')->id, 'bezeichnung');
+        $fWert    = $this->editor->addField($farben->id, $this->type('Integer')->id, 'farbcode_wert');
+        $fTol     = $this->editor->addField($farben->id, $bereich->id, 'farbcode_toleranz');
+        $fFarbe   = $this->editor->addField($farben->id, $this->type('color')->id, 'farbwert');
+
+        $bauteile = $this->thing('Widerstände');
+        $wertFeld = $this->editor->addField($bauteile->id, $widerstand->id, 'widerstandswert');
+        $tolFeld  = $this->editor->addField($bauteile->id, $bereich->id, 'toleranz');
+
+        $spanne = function (string $weite) use ($bereich, $von, $bis, $bEinheit, $prozent): int {
+            $id = $this->records->add(new NodeRecord(0, $bereich->id, 1, '2026-12-02 15:00:00', RecordType::User));
+            $this->records->putValue(RelationRecord::direct($id, $von->id, TypedValue::ofDecimal('-' . $weite)));
+            $this->records->putValue(RelationRecord::direct($id, $bis->id, TypedValue::ofDecimal($weite)));
+            $this->records->putValue(RelationRecord::direct($id, $bEinheit->id, TypedValue::ofReference($prozent->id)));
+
+            return $id;
+        };
+
+        foreach ([['gelb', 4, '#ffff00', null], ['violett', 7, '#800080', null], ['rot', 2, '#ff0000', null], ['gold', -1, '#d4af37', '5']] as [$name, $wert, $hex, $tol]) {
+            $id = $this->records->add(new NodeRecord(0, $farben->id, 1, '2026-12-02 15:00:00', RecordType::User));
+            $this->records->putValue(RelationRecord::direct($id, $fName->id, TypedValue::ofText($name)));
+            $this->records->putValue(RelationRecord::direct($id, $fWert->id, TypedValue::ofInt($wert)));
+            $this->records->putValue(RelationRecord::direct($id, $fFarbe->id, TypedValue::ofText($hex)));
+
+            if ($tol !== null) {
+                $this->records->putValue(RelationRecord::direct($id, $fTol->id, TypedValue::ofRecordReference($spanne($tol))));
+            }
+        }
+
+        $teil = $this->records->add(new NodeRecord(0, $allgemein->id, 1, '2026-12-02 15:00:00', RecordType::User));
+        $this->records->putValue(RelationRecord::direct($teil, $zahl->id, TypedValue::ofDecimal('4.7')));
+        $this->records->putValue(RelationRecord::direct($teil, $praefix->id, TypedValue::ofReference($kilo->id)));
+        $this->records->putValue(RelationRecord::direct($teil, $einheit->id, TypedValue::ofReference($ohm->id)));
+        $satz = $this->records->add(new NodeRecord(0, $bauteile->id, 1, '2026-12-02 15:00:00', RecordType::User));
+        $this->records->putValue(RelationRecord::direct($satz, $wertFeld->id, TypedValue::ofRecordReference($teil)));
+        $this->records->putValue(RelationRecord::direct($satz, $tolFeld->id, TypedValue::ofRecordReference($spanne('5'))));
+
+        $gezeigt = function () use ($einheiten, $praefixe, $bauteile, $wertFeld, $tolFeld, $satz): string {
+            $this->resolver->forget();
+            $rendering = new Rendering(
+                $this->nodes,
+                new FixedFramework($this->wurzel, $this->nodes->byId($this->wurzel->id + 1), $this->branchRoot, self::INSTALLATION, self::ROLE_IDS, ['units' => $einheiten, 'prefixes' => $praefixe]),
+                ShippedRenderers::registry(),
+                $this->typeNodes,
+                new Labels($this->labelStore, 'en_US'),
+                ShippedConverters::registry(),
+                resolver: $this->resolver,
+                relations: $this->relations,
+                records: $this->records,
+            );
+
+            $werte = [];
+
+            foreach ($this->records->valuesOf($satz) as $zeile) {
+                $werte[$zeile->relationId] = $zeile->value;
+            }
+
+            return implode('', array_map(static fn ($f): string => \Taxmod\WordPress\Draw\Markup::of($f->result), $rendering->fieldsFor([$wertFeld, $tolFeld], $werte, Purpose::Display, recordId: $satz)));
+        };
+
+        self::assertStringNotContainsString('taxmod-bands', $gezeigt(), 'no converter chosen, no rings');
+
+        $settings->put($widerstand, 'converter', \Taxmod\Core\Converter\ResistorColourCodeConverter::NAME);
+        $settings->put($widerstand, \Taxmod\Core\Model\NodeClass\UnitValue::FARBCODE_WERT, (string) $fWert->id);
+        $settings->put($widerstand, \Taxmod\Core\Model\NodeClass\UnitValue::FARBCODE_TOLERANZ, (string) $fTol->id);
+        $ohneToleranz = $gezeigt();
+
+        self::assertMatchesRegularExpression('/title="gelb · violett · rot"/', $ohneToleranz, 'without the use site naming the tolerance: three rings');
+
+        $settings->put($widerstand, \Taxmod\Core\Model\NodeClass\UnitValue::TOLERANZ_FELD, (string) $tolFeld->id, $wertFeld);
+        $html = $gezeigt();
+
+        self::assertMatchesRegularExpression('/title="gelb · violett · rot · gold"/', $html, '4.7 kΩ ±5 %');
+        self::assertStringContainsString('background:#ffff00', $html, 'the colour comes from the table');
+        self::assertSame(4, substr_count($html, 'class="taxmod-band"'));
     }
 
     /** D-1389, his word 2026-11-15: «raster mass sollte default bei präfix milli haben also mm». */
