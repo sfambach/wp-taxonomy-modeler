@@ -81,10 +81,18 @@ final class DailyBackup
             return __('There is no nightly backup yet.', 'taxmod');
         }
 
-        return time() - strtotime($latest['at']) > self::WARN_AFTER
+        return self::isStale($latest)
             /* translators: %s: date and time of the newest nightly backup */
             ? sprintf(__('The newest nightly backup is from %s, older than 36 hours. Check WP-Cron.', 'taxmod'), $latest['at'])
             : null;
+    }
+
+    /**
+     * @param array{file: string, at: string} $latest
+     */
+    public static function isStale(array $latest): bool
+    {
+        return time() - strtotime($latest['at']) > self::WARN_AFTER;
     }
 
     /** 03:00 site time, the next one to come. */
