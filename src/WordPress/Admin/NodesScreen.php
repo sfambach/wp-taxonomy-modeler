@@ -2279,7 +2279,8 @@ final class NodesScreen
         $aus   = [];
 
         foreach ($ids as $id) {
-            $aus[] = ['id' => $id, 'word' => (string) ($worte[$id] ?? '#' . $id), 'node' => $ort[$id] ?? 0, 'match' => isset($passend[$id])];
+            // *Live-Check 02.12.: «node» ist der Name der Gruppe, wie bei der Suche — als Zahl stand ihre ID im Baum.*
+            $aus[] = ['id' => $id, 'word' => (string) ($worte[$id] ?? '#' . $id), 'node' => isset($ort[$id], $knoten[$ort[$id]]) ? $knoten[$ort[$id]]->name : '', 'match' => isset($passend[$id])];
         }
 
         wp_send_json_success($aus);

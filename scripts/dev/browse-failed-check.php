@@ -40,6 +40,9 @@ foreach ([
     'a click in the tree dialog takes at once'    => str_contains($script, 'function baumGewaehlt( dialog, element )') && str_contains($script, 'function baumUebernehmen( dialog )')
         && str_contains($script, "baumGewaehlt( dialog, satz );") && str_contains($script, "baumGewaehlt( dialog, bestand );") && ! str_contains($script, 'taxmod-browse-taken')
         && str_contains($screen, ' data-take="'),
+    // Live-Check 02.12.: an opened group named the group by its id, and Escape closed the dialog below the tree dialog too.
+    'an opened group shows the id of its group'   => str_contains($screen, "'node' => isset(\$ort[\$id], \$knoten[\$ort[\$id]]) ? \$knoten[\$ort[\$id]]->name : ''"),
+    'Escape closes the dialog below the tree'     => str_contains($script, "ereignis.stopImmediatePropagation();\n\t\t\tbaumZu();\n\t\t}\n\t}, true );"),
 ] as $what => $green) {
     if (! $green) {
         echo "FAIL {$what}\n";
