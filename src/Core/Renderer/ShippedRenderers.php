@@ -75,7 +75,6 @@ final class ShippedRenderers
         $registry->add(new DateTimeRenderer(), SimpleType::DateTime);
         $registry->add(new ColorRenderer(), SimpleType::Color);
         // ⚠️ *Eine Farbe aus der Auswahl «Farben»: Name und Kästchen (D-1080). Angeboten, nicht Standard — gewählt am Knoten «Farben».*
-        $registry->add(new ColorChoiceRenderer());
         // D-1541: the field of a rule filter, from the fields of the node chosen in the record — offered, never the default.
         $registry->add(new FieldChoiceRenderer());
         $registry->add(new FieldValueRenderer());

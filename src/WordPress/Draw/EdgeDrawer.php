@@ -950,8 +950,6 @@ final class EdgeDrawer implements Drawer
             ValueKind::Switch   => self::valueSpan($text === '' ? '' : ToggleMarkup::track($text === '1', false)),
             ValueKind::Chosen   => $text === '' ? self::NOTHING : '<span class="taxmod-choice">' . self::e($text) . '</span>',
             ValueKind::NotOffered => '<span class="taxmod-choice taxmod-unknown-choice">' . self::e($text) . '</span>',
-            ValueKind::ChosenColour => $text === '' ? self::NOTHING
-                : '<span class="taxmod-choice taxmod-color-choice">' . self::swatch($value->target) . self::e($text) . '</span>',
         };
     }
 
@@ -1027,7 +1025,7 @@ final class EdgeDrawer implements Drawer
     private function choosing(Choosing $wahl): string
     {
         $merkmale = match ($wahl->purpose) {
-            ChoicePurpose::Value, ChoicePurpose::Colour => [],
+            ChoicePurpose::Value => [],
             ChoicePurpose::Summary        => ['class' => 'taxmod-summary-choice'],
             ChoicePurpose::Candidate      => ['class' => 'taxmod-switch-candidates'],
             ChoicePurpose::ValueCandidate => ['class' => 'taxmod-switch-candidates taxmod-value-candidates', 'data-taxmod-name' => $wahl->name],
@@ -1062,7 +1060,7 @@ final class EdgeDrawer implements Drawer
         }
 
         // *Auch ein Verweis auf Sätze mit Farbwert zeigt sein Kästchen vor der Auswahl (D-1635).*
-        if ($wahl->purpose !== ChoicePurpose::Colour && $wahl->swatches === []) {
+        if ($wahl->swatches === []) {
             return SelectMarkup::select($wahl, $merkmale);
         }
 

@@ -2295,7 +2295,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
 
             $value = $gewaehlt ?? TypedValue::nothing();
             // ⚠️ *Der Farb-Renderer zeigt je Farbe ihr Kästchen (D-1080): die Farbwerte der angebotenen Konstanten, in einem Zug.*
-            $farbwerte = $renderer instanceof \Taxmod\Core\Renderer\ColorChoiceRenderer ? $this->farbwerteUnter($relation->toNodeId) : $farbeJeSatz;
+            $farbwerte = $farbeJeSatz;
             // D-1541: a field of the node chosen in the record (or the record holding it) — the field of a rule filter.
             $feldwahl = $renderer instanceof \Taxmod\Core\Renderer\FieldChoiceRenderer ? $this->felderDesGewaehlten($settings, $values + $ownerValues) : null;
             // ⚠️ *Live check 21.11. B2: a rule without a node offers no fields, and the field it keeps stood there as «#149000104307».
@@ -9645,27 +9645,6 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         }
 
         return $farben;
-    }
-
-    /**
-     * Die Farbwerte (`color`) der sichtbaren Kinder einer Auswahl — für den Farb-Renderer (D-1080).
-     *
-     * @return array<int, string> Knoten-Id => `#rrggbb`
-     */
-    private function farbwerteUnter(int $choiceId): array
-    {
-        $kinder = $this->gemerkteSichtbareKinder([$choiceId])[$choiceId] ?? [];
-        $werte  = [];
-
-        foreach ($this->vonDenKnoten($kinder) as $id => $eigene) {
-            $hex = ($eigene['color'] ?? null)?->value->text ?? '';
-
-            if ($hex !== '') {
-                $werte[$id] = $hex;
-            }
-        }
-
-        return $werte;
     }
 
     private function optionsFor(array $relations): array
