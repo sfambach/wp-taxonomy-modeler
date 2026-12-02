@@ -9,6 +9,7 @@
  *   C["code of every wp_tax_* beside the modeller"] --> M["no add_field / addField in src/"]
  *   S["setup: element below Integer, composite with a part"] --> R["fields: target_role per row"]
  *   L["all live fields"] --> B["relations to a base type ≤ ceiling"]
+ *   E["data elements with a quantity, measure or money name"] --> U["stored as a plain number ≤ ceiling (D-1654)"]
  * ```
  *
  * ⚠️ **It grows with every step of the Bauliste** (konzept.md §0, Prüftor 10:01): relation carries no setting but the summary
@@ -107,6 +108,55 @@ $rows   = static function (array $input) use ($fields): array {
 // *Counted before the setup, so the ceiling is the model's own number.*
 $vorher = $fields->execute(['target_role' => CatalogueRole::BaseType->value, 'limit' => 1]);
 $aufGrundtyp = is_array($vorher) ? (int) $vorher['total'] : -1;
+
+/**
+ * D-1654: a data element whose name speaks of a quantity, a measure or money, stored as a plain number (or as text), has no
+ * unit or currency. Keyed by data element id, so the fix is made once at the element (Feldkatalog), not in every dialog.
+ * «Anzahl» and «Wert» are not always bound to a unit: their exceptions stand in lib/field-catalog-unit-exceptions.json, which
+ * Stefan decides, not the agent.
+ *
+ * @param  array<string, string> $ausnahmen data element id => reason
+ * @return array<int, string> data element id => finding
+ */
+$ohneEinheit = static function (array $ausnahmen) use ($fields): array {
+    $arten = [
+        'quantity' => '/menge|packungsinhalt|gezählt|bestand|verlust|teilbar|stückzahl|stueckzahl/iu',
+        'count'    => '/anzahl/iu',
+        'measure'  => '/breite|höhe|länge|gewicht|dicke|durchmesser|abstand|raster/iu',
+        'money'    => '/preis|betrag|kosten|gebühr|porto|summe|umsatz/iu',
+        'value'    => '/wert/iu',
+    ];
+    $funde  = [];
+    $offset = 0;
+
+    do {
+        $seite = $fields->execute(['target_role' => CatalogueRole::DataElement->value, 'limit' => 1000, 'offset' => $offset]);
+        $zeilen = is_array($seite) ? $seite['rows'] : [];
+
+        foreach ($zeilen as $zeile) {
+            $z = array_combine($seite['columns'], $zeile);
+
+            if (isset($funde[$z['target']]) || isset($ausnahmen[(string) $z['target']]) || ! in_array($z['type'], ['decimal', 'int', 'text'], true)) {
+                continue;
+            }
+
+            foreach ($arten as $art => $muster) {
+                if (preg_match($muster, (string) $z['target_name']) === 1) {
+                    $funde[$z['target']] = $z['target'] . ' ' . $z['target_name'] . ' (' . $art . ', ' . $z['type'] . ')';
+
+                    break;
+                }
+            }
+        }
+
+        $offset += 1000;
+    } while (is_array($seite) && $offset < (int) $seite['total']);
+
+    return $funde;
+};
+
+$einheitenDatei = json_decode((string) file_get_contents(__DIR__ . '/lib/field-catalog-unit-exceptions.json'), true);
+$ohneEinheitVorher = $ohneEinheit($einheitenDatei['exceptions']);
 
 $refs = $apply([
     ['op' => 'create_node', 'ref' => 'jahr', 'name' => '__fc Baujahr', 'parent' => $int->id],
@@ -247,6 +297,28 @@ if ($wertId === null || count($einheitenListe) < 2) {
 
     $say($erweitert === [], 'no data element allows more units than its parent', implode(', ', $erweitert));
 }
+
+echo "\n== a quantity, measure or money has its unit (D-1654) ==\n";
+
+$probeMenge = $apply([
+    ['op' => 'create_node', 'ref' => 'menge', 'name' => '__fc Menge Probe', 'parent' => $int->id],
+    ['op' => 'add_field', 'node' => (string) $refs['pos'], 'target' => '@menge', 'name' => '__fc Menge Probe'],
+]);
+$mitProbe = $ohneEinheit($einheitenDatei['exceptions']);
+$say(isset($mitProbe[(int) $probeMenge['menge']]), 'the probe: an integer data element named «Menge» is seen');
+$say(! isset($ohneEinheit([(string) $probeMenge['menge'] => 'probe'])[(int) $probeMenge['menge']]), 'the probe: an element on the exception list is not');
+
+// ⚠️ *Like the ceiling below: the number of a fresh install, only ever lowered; a copy of the live model passes its own in
+// FIELD_CATALOG_UNIT_CEILING.*
+$einheitDecke = getenv('FIELD_CATALOG_UNIT_CEILING') !== false ? (int) getenv('FIELD_CATALOG_UNIT_CEILING') : (int) json_decode((string) file_get_contents(__DIR__ . '/lib/field-catalog-ceiling.json'), true)['data_elements_without_unit'];
+
+printf("  info data elements without unit or currency: %d (ceiling %d)\n", count($ohneEinheitVorher), $einheitDecke);
+
+foreach ($ohneEinheitVorher as $fund) {
+    echo '       ' . $fund . "\n";
+}
+
+$say(count($ohneEinheitVorher) <= $einheitDecke, 'not above the ceiling', count($ohneEinheitVorher) . ' > ' . $einheitDecke);
 
 echo "\n== relations to a base type never grow ==\n";
 
