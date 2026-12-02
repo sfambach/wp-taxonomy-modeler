@@ -516,6 +516,8 @@ return [
         'Pasted JSON replaces the fields above. Left empty, the fields count.'           => 'Eingefügtes JSON ersetzt die Felder oben. Leer gelassen gelten die Felder.',
         'Path'                                                                           => 'Pfad',
         'Period'                                                                         => 'Zeitraum',
+        'Sort selection lists' => 'Auswahllisten sortieren',
+        'Shows the options of every selection list alphabetically, in Taxmod and its modules. Switch it off to keep the order set in the model.' => 'Zeigt die Einträge jeder Auswahlliste alphabetisch, in Taxmod und seinen Modulen. Ausgeschaltet bleibt die Reihenfolge aus dem Modell.',
         'Pictures in lists'                                                              => 'Bilder in Listen',
         'Platform'                                                                       => 'Plattform',
         'Please confirm'                                                                 => 'Bitte bestätigen',

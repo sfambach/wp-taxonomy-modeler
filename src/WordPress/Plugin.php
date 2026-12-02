@@ -233,6 +233,9 @@ final class Plugin
 
         register_activation_hook($file, $plugin->activate(...));
 
+        // Every selection list alphabetical unless switched off under Configuration; the locale is known from `init` on.
+        add_action('init', static fn () => \Taxmod\WordPress\Draw\SelectMarkup::sortAlphabetically(\Taxmod\WordPress\Admin\SettingsScreen::sortsChoices(), determine_locale()), 0);
+
         // ⚠️ *Der Eingang der Import-Module (D-952, D-953): Tabelle, Seite «Inbox», Reiter «Import», Takt.*
         ImportWiring::boot($file);
         // D-1623: what wakes the scheduled jobs — page views, a server cron, or both.

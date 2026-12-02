@@ -48,4 +48,23 @@ final class SelectMarkupTest extends TestCase
         self::assertStringStartsWith('<select name="a[b]" form="f1" class="taxmod-choice eigen" data-taxmod-name="a[b]">', $markup);
         self::assertStringContainsString('value="y" selected', $markup);
     }
+
+    #[Test]
+    public function options_stand_alphabetically_unless_switched_off(): void
+    {
+        $einheiten = [3 => 'Volt', 1 => 'Ampere', 7 => 'Ohm', 9 => 'µm', 4 => '10 Stück', 5 => '2 Stück', 6 => 'ohm2'];
+
+        $order = array_values(SelectMarkup::ordered($einheiten));
+        self::assertSame('2 Stück', $order[0]);
+        self::assertSame('10 Stück', $order[1]);
+        self::assertSame(['Ampere', 'Ohm', 'ohm2', 'Volt'], array_values(array_filter($order, static fn (string $w): bool => in_array($w, ['Ampere', 'Ohm', 'ohm2', 'Volt'], true))));
+        self::assertLessThan(strpos(SelectMarkup::of('u', $einheiten), 'Volt'), strpos(SelectMarkup::of('u', $einheiten), 'Ampere'));
+
+        SelectMarkup::sortAlphabetically(false);
+        try {
+            self::assertSame($einheiten, SelectMarkup::ordered($einheiten));
+        } finally {
+            SelectMarkup::sortAlphabetically(true);
+        }
+    }
 }
