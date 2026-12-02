@@ -35,6 +35,21 @@ final class SelectMarkup
         self::$locale       = $locale;
     }
 
+    /** Die eine alphabetische Ordnung der Auswahlfelder — auch der Wächter unit-order-check fragt hier. */
+    public static function compare(string $a, string $b): int
+    {
+        static $collators = [];
+        $locale = self::$locale === '' ? 'root' : self::$locale;
+
+        if (class_exists(\Collator::class) && ! isset($collators[$locale])) {
+            $collators[$locale] = new \Collator($locale);
+            $collators[$locale]->setAttribute(\Collator::NUMERIC_COLLATION, \Collator::ON);
+            $collators[$locale]->setStrength(\Collator::SECONDARY);
+        }
+
+        return (isset($collators[$locale]) ? (int) $collators[$locale]->compare($a, $b) : 0) ?: strnatcasecmp($a, $b);
+    }
+
     /**
      * Die Möglichkeiten in der Reihenfolge der Anzeige: alphabetisch nach dem Wort, Zahlen nach ihrem Wert, Schlüssel bleiben.
      *
@@ -47,11 +62,7 @@ final class SelectMarkup
             return $options;
         }
 
-        $collator = class_exists(\Collator::class) ? new \Collator(self::$locale === '' ? 'root' : self::$locale) : null;
-        $collator?->setAttribute(\Collator::NUMERIC_COLLATION, \Collator::ON);
-        $collator?->setStrength(\Collator::SECONDARY);
-
-        uasort($options, static fn (string $a, string $b): int => ($collator?->compare($a, $b) ?: 0) ?: strnatcasecmp($a, $b));
+        uasort($options, self::compare(...));
 
         return $options;
     }
