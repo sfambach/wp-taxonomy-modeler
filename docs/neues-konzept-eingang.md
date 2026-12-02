@@ -1494,3 +1494,10 @@ Anlass: [INF-073](#inf-073--bestand-und-fertigung-vom-wareneingang-über-die-pla
 - **Offen:** Bekommen Verweise auf Stammdaten eigene Katalogeinträge? Wenn ja, wie: Datenelement «Farbe» (Grundtyp Verweis, Wurzel = Knoten «Farben», Wahl = Satz), darunter Kinder «Hintergrund» und «Vordergrund», die nur einengen (D-1559); die Verwendung trägt nur Art, Anzahl, optional Name.
 - **Empfehlung:** ja, nach diesem Muster; zuerst die Farbfelder (7) als Probe, dann die übrigen Verweise als Datenjob mit dry_run und Undo. Braucht Code: ein Verweis-Datenelement muss Wurzel und Wahl (Knoten/Satz) halten, und die Verwendung muss daraus ihr Angebot lesen.
 - **Nicht entschieden. Nicht bauen.**
+
+## INF-154 · Modeller-apply: rund 150 Abfragen je geschriebener Zeile (2026-12-02)
+
+- **Anlass:** Lager #213, Massen-Ausbuchen mit 19 Posten. Der Lese-Teil ist konstant (CD-7, 94/94), der Schreib-Teil über `taxmod/apply` kostet etwa 150 SELECTs auf Knoten und Relationen je geschriebener Zeile. Das betrifft jede Buchung mit mehreren Zeilen. Gemessen hat es der Thread «Massenaktionen im Material-Bestand».
+- **Beschluss dazu:** CD-7 «Keine Abfrage in einer Schleife»; [D-1633](NewConcept/90-decision-log.md) (Modell hält während eines Nachrechnens) zeigt den Weg für `set_addons`.
+- **Offen:** Hält das Modell auch innerhalb eines `apply`-Akts (Query::whileModelHolds), damit Knoten und Relationen einmal je Akt gelesen werden? Dazu gehört ein Wächter mit Abfragedecke je Zeile.
+- **Nicht entschieden. Nicht bauen.**
