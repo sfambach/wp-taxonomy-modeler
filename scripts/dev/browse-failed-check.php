@@ -43,6 +43,9 @@ foreach ([
     // Live-Check 02.12.: an opened group named the group by its id, and Escape closed the dialog below the tree dialog too.
     'an opened group shows the id of its group'   => str_contains($screen, "'node' => isset(\$ort[\$id], \$knoten[\$ort[\$id]]) ? \$knoten[\$ort[\$id]]->name : ''"),
     'Escape closes the dialog below the tree'     => str_contains($script, "ereignis.stopImmediatePropagation();\n\t\t\tbaumZu();\n\t\t}\n\t}, true );"),
+    // Stefan 02.12. 19:30 «nicht noch ein blaues Kästchen drunter»: a material at one place is chosen by its own row.
+    'a material at one place needs a second box'  => str_contains($script, "satz.places.length === 1") && str_contains($script, "closest( '.taxmod-browse-list [data-place]' )")
+        && str_contains($script, "querySelector( '.taxmod-browse-list [data-place].is-taken' )"),
 ] as $what => $green) {
     if (! $green) {
         echo "FAIL {$what}\n";
