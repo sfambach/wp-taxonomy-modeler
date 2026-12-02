@@ -98,7 +98,6 @@ $erlaubt = [
     'wp_tax_shipping/src/WordPress/ParcelControls.php'    => 2,
     'wp_tax_shipping/src/WordPress/ShipmentStore.php'     => 1,
     'wp_tax_shipping/src/WordPress/ShippingPage.php'      => 1,
-    'wp_tax_stock/src/WordPress/ModelGateway.php'         => 2,
 ];
 $wurzel  = dirname(__DIR__, 3);
 $gefunden = [];
