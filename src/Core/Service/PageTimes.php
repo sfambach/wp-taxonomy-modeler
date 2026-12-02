@@ -65,6 +65,35 @@ final class PageTimes
         return $out;
     }
 
+    /**
+     * The wording of a statement without its values (D-1482, Nachtrag 3): strings, numbers and lists of them become `?`, a long one
+     * is shortened in its middle. What is left is what the code wrote — enough to tell which read runs once per row (`CD-7`).
+     */
+    public static function shapeOf(string $sql): string
+    {
+        $shape = trim((string) preg_replace(["/'(?:[^'\\\\]|\\\\.|'')*'/s", '/"(?:[^"\\\\]|\\\\.)*"/s', '/\\b0x[0-9a-f]+\\b/i', '/\\b\\d+(?:\\.\\d+)?\\b/', '/\\(\\s*\\?(?:\\s*,\\s*\\?)+\\s*\\)/', '/\\s+/'], ['?', '?', '?', '?', '(?…)', ' '], $sql));
+
+        return strlen($shape) <= self::SHAPE_LENGTH ? $shape : substr($shape, 0, 110) . ' … ' . substr($shape, -(self::SHAPE_LENGTH - 110));
+    }
+
+    /** A shape this long is kept whole; a longer one keeps its head and its tail. */
+    public const SHAPE_LENGTH = 260;
+
+    /**
+     * The `$top` heaviest of a page's parts, heaviest first (D-1644, S0) — a measure per key, the rest left out.
+     *
+     * @template T of array<string, int>|int
+     * @param array<string, T>        $parts
+     * @param callable(T): int        $weight
+     * @return array<string, T>
+     */
+    public static function heaviest(array $parts, int $top, callable $weight): array
+    {
+        uasort($parts, static fn (mixed $a, mixed $b): int => $weight($b) <=> $weight($a));
+
+        return array_slice($parts, 0, max(0, $top), true);
+    }
+
     /** @param non-empty-list<int> $numbers */
     private static function middle(array $numbers): int
     {

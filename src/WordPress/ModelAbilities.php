@@ -293,7 +293,7 @@ final class ModelAbilities
         // His word 2026-11-19: «dass du das mal mitloggst, vielleicht für jede Seite … dann musst du nicht messen».
         wp_register_ability('taxmod/page-times', [
             'label'               => __('Read the page times', 'taxmod'),
-            'description'         => __('What the last Taxmod admin pages took: per page the calls, the middle and the longest time in ms and the middle count of database statements, slowest first; then the last calls themselves (limit, default 50, newest first) and the environment (PHP, OPcache, versions, what one empty database statement costs in microseconds). Per call also: ms until WordPress was loaded, until the page was drawn, and ms waiting for other servers. Measurements only.', 'taxmod'),
+            'description'         => __('What the last Taxmod admin pages took: per page the calls, the middle and the longest time in ms and the middle count of database statements, slowest first; then the last calls themselves (limit, default 50, newest first) and the environment (PHP, OPcache, versions, what one empty database statement costs in microseconds). Per call also: ms until WordPress was loaded, until the page was drawn, and ms waiting for other servers. Last, the heavy calls (from 1 s or 200 statements): their streamed reads by node and caller (reads, rows, ms, KB held) and their most frequent statement shapes. Measurements only, no values.', 'taxmod'),
             'category'            => self::CATEGORY,
             'input_schema'        => [
                 'type'       => 'object',
@@ -1874,6 +1874,16 @@ final class ModelAbilities
                 'stream_ms' => (int) ($e['s'] ?? 0),
                 'switches'  => (string) ($e['a'] ?? ''),
             ], array_reverse(array_slice($calls, -$limit))),
+            // D-1644, S0: the heavy calls with where their time and memory went.
+            'heavy'       => array_map(static fn (array $e): array => [
+                'at'         => (string) wp_date('Y-m-d H:i:s', (int) ($e['t'] ?? 0)),
+                'page'       => (string) ($e['p'] ?? ''),
+                'ms'         => (int) ($e['ms'] ?? 0),
+                'queries'    => (int) ($e['q'] ?? 0),
+                'mb'         => (int) ($e['mb'] ?? 0),
+                'streamed'   => (array) ($e['x'] ?? []),
+                'statements' => (array) ($e['f'] ?? []),
+            ], array_reverse(array_slice(array_values(array_filter(Admin\PageTimesLog::details(), static fn (array $e): bool => $page === '' || ($e['p'] ?? '') === $page)), -max(1, min(Admin\PageTimesLog::DETAIL_KEEP, $limit))))),
         ];
     }
 

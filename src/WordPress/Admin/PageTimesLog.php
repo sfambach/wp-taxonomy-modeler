@@ -40,6 +40,23 @@ final class PageTimesLog
 
     private static float $calling = 0.0;
 
+    /** @var array<string, int> statement shape → how often this request sent it */
+    private static array $shapes = [];
+
+    /** The details of a heavy call, kept apart: a ring of its own, few, and not autoloaded (D-1644, S0). */
+    public const DETAIL_OPTION = 'taxmod_page_times_detail';
+
+    /** So many heavy calls keep their details — each carries some KB, and the whole ring is written again with each. */
+    public const DETAIL_KEEP = 30;
+
+    /** From this many milliseconds or statements on a call is heavy and keeps where its time and its memory went. */
+    public const HEAVY_MS = 1000;
+
+    public const HEAVY_QUERIES = 200;
+
+    /** So many streamed reads and statement shapes a heavy call keeps, heaviest first. */
+    public const DETAIL_TOP = 10;
+
     public static function register(): void
     {
         add_action('shutdown', [self::class, 'record']);
@@ -52,6 +69,15 @@ final class PageTimesLog
 
             return $answer;
         }, PHP_INT_MIN);
+        // D-1644, S0: which statements a page sent how often, as their wording without values — the N+1 shows as one shape many times.
+        add_filter('query', static function (mixed $sql): mixed {
+            if (is_string($sql)) {
+                $shape                 = PageTimes::shapeOf($sql);
+                self::$shapes[$shape] = (self::$shapes[$shape] ?? 0) + 1;
+            }
+
+            return $sql;
+        }, PHP_INT_MAX);
         add_action('http_api_debug', static function (): void {
             if (self::$calling > 0.0) {
                 self::$outside += (microtime(true) - self::$calling) * 1000;
@@ -101,6 +127,41 @@ final class PageTimesLog
             'd'  => Query::waited()[0],
             's'  => Query::waited()[1],
         ] + ($switches === '' ? [] : ['a' => $switches])), false);
+
+        $ms = (int) round((microtime(true) - $started) * 1000);
+
+        if ($ms >= self::HEAVY_MS || Query::asked() >= self::HEAVY_QUERIES) {
+            self::writeDetail($page, $ms);
+        }
+    }
+
+    /**
+     * Where a heavy call's time and memory went (D-1644, S0): its streamed reads — reading, node, who asked, reads, rows, ms, KB
+     * still held — and its most frequent statement shapes. The summary ring said 626 statements, 128 MB, 2.2 s streamed, and not which.
+     */
+    private static function writeDetail(string $page, int $ms): void
+    {
+        $before = get_option(self::DETAIL_OPTION, []);
+        $entry  = [
+            't'  => time(),
+            'p'  => $page,
+            'ms' => $ms,
+            'q'  => Query::asked(),
+            'mb' => (int) round(memory_get_peak_usage(true) / 1048576),
+            'x'  => PageTimes::heaviest(Query::streamed(), self::DETAIL_TOP, static fn (array $s): int => $s['ms']),
+            'f'  => PageTimes::heaviest(self::$shapes, self::DETAIL_TOP, static fn (int $n): int => $n),
+        ];
+        $kept   = array_slice([...(is_array($before) ? array_values($before) : []), $entry], -self::DETAIL_KEEP);
+
+        update_option(self::DETAIL_OPTION, $kept, false);
+    }
+
+    /** @return list<array<string, mixed>> the heavy calls with their details, oldest first; `mixed`: the shape of {@see self::writeDetail()} */
+    public static function details(): array
+    {
+        $details = get_option(self::DETAIL_OPTION, []);
+
+        return is_array($details) ? array_values($details) : [];
     }
 
     /**

@@ -44,4 +44,23 @@ final class PageTimesTest extends TestCase
     {
         self::assertSame([], PageTimes::summary([]));
     }
+
+    #[Test]
+    public function a_shape_keeps_the_wording_and_no_value(): void
+    {
+        $shape = PageTimes::shapeOf("SELECT * FROM wp_taxmod_relation_records WHERE node_record_id IN (12, 13, 14) AND value_text = 'Geheim'\n  AND id = 0x1F");
+
+        self::assertSame('SELECT * FROM wp_taxmod_relation_records WHERE node_record_id IN (?…) AND value_text = ? AND id = ?', $shape);
+        self::assertSame(PageTimes::shapeOf('SELECT 1 FROM t WHERE id = 7'), PageTimes::shapeOf('SELECT 1 FROM t WHERE id = 8'));
+        self::assertLessThanOrEqual(PageTimes::SHAPE_LENGTH + 5, strlen(PageTimes::shapeOf('SELECT ' . str_repeat('a, ', 400) . 'b FROM t')));
+    }
+
+    #[Test]
+    public function the_heaviest_parts_come_first_and_the_rest_stays_out(): void
+    {
+        $streamed = ['a #1 ← X::y' => ['ms' => 5], 'b #2 ← X::z' => ['ms' => 900], 'c #3 ← Y::y' => ['ms' => 40]];
+
+        self::assertSame(['b #2 ← X::z', 'c #3 ← Y::y'], array_keys(PageTimes::heaviest($streamed, 2, static fn (array $s): int => $s['ms'])));
+        self::assertSame(['q' => 9, 'p' => 3], PageTimes::heaviest(['p' => 3, 'q' => 9], 5, static fn (int $n): int => $n));
+    }
 }

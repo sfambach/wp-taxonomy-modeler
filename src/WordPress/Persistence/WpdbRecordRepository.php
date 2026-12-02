@@ -326,7 +326,7 @@ final class WpdbRecordRepository implements RecordRepository
                 $r['value_ref'] === null ? null : (int) $r['value_ref'],
                 $r['value_date'] === null ? null : \Taxmod\Core\Model\ValuePrecision::tryFrom((string) ($r['value_precision'] ?? '')),
             )];
-        });
+        }, '#' . $nodeId);
         $ablegen();
 
         return $nachSatz;
