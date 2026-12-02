@@ -2641,6 +2641,17 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
             return $wahl;
         }
 
+        // ⚠️ *Der Farb-Renderer in der Vorschau einer Farbe oder der Auswahl «Farben»: die Farben der Auswahl mit ihren Kästchen (D-1080).
+        // Sein Befund 02.12.: «als Bearbeiter kann ich da nichts eintragen» — die Vorschau gab keine Angebote und keine Farbwerte mit.*
+        $farbAuswahl = $renderer instanceof \Taxmod\Core\Renderer\ColorChoiceRenderer
+            ? ($this->gemerkteSichtbareKinder([$node->id]) !== [] ? $node->id : ($node->parentId() ?? 0))
+            : 0;
+        $farbAngebot = [];
+
+        foreach ($farbAuswahl === 0 ? [] : ($this->gemerkteSichtbareKinder([$farbAuswahl])[$farbAuswahl] ?? []) as $farbe) {
+            $farbAngebot[(string) $farbe->id] = $farbe->name;
+        }
+
         return $renderer->render($node, new RenderContext(
             purpose: $purpose,
             value: $value,
@@ -2660,6 +2671,8 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                     ? null
                     : $this->nameWithParent($verwiesen, $this->roleOf($settings, $verwiesen), $locale, $settings),
                 formId: $formId,
+                options: $farbAngebot,
+                swatches: $farbAuswahl === 0 ? [] : $this->farbwerteUnter($farbAuswahl),
             ),
         ));
     }
