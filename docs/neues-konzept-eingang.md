@@ -1508,3 +1508,11 @@ Anlass: [INF-073](#inf-073--bestand-und-fertigung-vom-wareneingang-über-die-pla
 - **Beschluss dazu:** [D-1022](NewConcept/90-decision-log.md) / [D-1627](NewConcept/90-decision-log.md): Rechenfelder über Verweise; `calculate` rechnet nur Zahlen.
 - **Offen:** Bekommt `calculate` eine Text-Form (Verkettung und Zuordnung Zahl → Buchstabe, z. B. 1→S, 2→D), oder ist die Kurzform eine Anzeige des Renderers aus zwei Feldern?
 - **Nicht entschieden. Nicht bauen.**
+
+## INF-156 · Wo hängen gekaufte Sets im Baum, und wie heißen sie? (2026-12-02)
+
+- **Anlass:** Set-Köpfe am Knoten «Taster» (z. B. 95003 «Taster-Sortiment YIXISI») zeigen nur «Taster · …», weil die Bezeichnung dort aus den Feldern des Knotens gerechnet und gesperrt ist ([D-888](NewConcept/90-decision-log.md)).
+- **Beschluss dazu:** [D-1381](NewConcept/90-decision-log.md): ein Set ist Material mit «Inhalt» plus Set-Bestand; «Where sets stand in the tree stays open (F2, Verkaufssets concept).»
+- **Offen:** (a) eigener Knoten für Sets (z. B. «Sortimente/Sets») mit eigener Feldwahl für die Bezeichnung (z. B. Name + Hersteller), oder (b) Set bleibt am Bauteil-Knoten und die Bezeichnung bekommt eine Ausnahme «eigener Name».
+- **Empfehlung Prüftor:** (a): nur Daten (Knoten + Feldwahl), kein Code, kein Sonderfall; (b) bricht die Sperre aus D-888.
+- **Nicht entschieden. Nicht bauen.** Frage für Stefans Sammelliste.
