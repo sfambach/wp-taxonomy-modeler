@@ -85,6 +85,8 @@ final class SettingsScreen
     public const SHOW_TRASH = 'taxmod_show_trash';
     /** D-1204: whether overview lists show each entry's picture — on unless switched off. */
     public const LIST_IMAGES = 'taxmod_list_images';
+    /** Whether every selection list shows its options alphabetically — on unless switched off (Stefan 02.12.). */
+    public const SORT_CHOICES = 'taxmod_sort_choices';
 
     /** Wie viele Datensätze die Knotenseite je Seite zeichnet ([D-763](../../../docs/NewConcept/90-decision-log.md)). */
     public const RECORDS_PER_PAGE = 'taxmod_records_per_page';
@@ -229,6 +231,7 @@ final class SettingsScreen
             . $this->localeRow()
             . $this->trashRow()
             . $this->listImagesRow()
+            . $this->sortChoicesRow()
             . $this->recordsPerPageRow()
             . $this->listPerPageRow()
             . $this->treeClickRow()
@@ -383,6 +386,21 @@ final class SettingsScreen
     public static function showsListImages(): bool
     {
         return get_option(self::LIST_IMAGES, '1') !== '0';
+    }
+
+    private function sortChoicesRow(): string
+    {
+        return $this->row(
+            __('Sort selection lists', 'taxmod'),
+            ToggleMarkup::input('sort_choices', self::sortsChoices()),
+            __('Shows the options of every selection list alphabetically, in Taxmod and its modules. Switch it off to keep the order set in the model.', 'taxmod')
+        );
+    }
+
+    /** On by default; the one selection list of the surface asks here. */
+    public static function sortsChoices(): bool
+    {
+        return get_option(self::SORT_CHOICES, '1') !== '0';
     }
 
     private function trashRow(): string
@@ -719,6 +737,7 @@ final class SettingsScreen
         update_option(NodesScreen::DEVELOPER_OPTION, self::angehakt('developer') ? '1' : '0', true);
         update_option(self::SHOW_TRASH, self::angehakt('show_trash') ? '1' : '0', true);
         update_option(self::LIST_IMAGES, self::angehakt('list_images') ? '1' : '0', true);
+        update_option(self::SORT_CHOICES, self::angehakt('sort_choices') ? '1' : '0', true);
 
         // ⚠️ **Nur, wenn das Formular die Zeilen auch trug** ([D-705](../../../docs/NewConcept/90-decision-log.md)).
         // *Sie stehen nur da, während der Modus an ist — **ohne diesen Merker könnte das Speichern

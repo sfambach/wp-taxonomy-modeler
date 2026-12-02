@@ -22,6 +22,40 @@ final class SelectMarkup
     /** Wie ein gesperrtes Auswahlfeld aussieht — derselbe Wert wie seit D-380. */
     public const GREYED = 'opacity:.55';
 
+    /** Ob die Möglichkeiten alphabetisch stehen — am Rand aus der Konfiguration gesetzt, ohne WordPress an. */
+    private static bool $alphabetical = true;
+
+    /** Die Sprache, nach der sortiert wird; leer ist die neutrale Ordnung. */
+    private static string $locale = '';
+
+    /** Stefan 02.12.: «vielleicht generell einschaltbar in der config damit mans ausschalten könnte». */
+    public static function sortAlphabetically(bool $on, string $locale = ''): void
+    {
+        self::$alphabetical = $on;
+        self::$locale       = $locale;
+    }
+
+    /**
+     * Die Möglichkeiten in der Reihenfolge der Anzeige: alphabetisch nach dem Wort, Zahlen nach ihrem Wert, Schlüssel bleiben.
+     *
+     * @param  array<int|string, string> $options
+     * @return array<int|string, string>
+     */
+    public static function ordered(array $options): array
+    {
+        if (! self::$alphabetical || count($options) < 2) {
+            return $options;
+        }
+
+        $collator = class_exists(\Collator::class) ? new \Collator(self::$locale === '' ? 'root' : self::$locale) : null;
+        $collator?->setAttribute(\Collator::NUMERIC_COLLATION, \Collator::ON);
+        $collator?->setStrength(\Collator::SECONDARY);
+
+        uasort($options, static fn (string $a, string $b): int => ($collator?->compare($a, $b) ?: 0) ?: strnatcasecmp($a, $b));
+
+        return $options;
+    }
+
     /**
      * Für die Seiten am Rand, die ihr Auswahlfeld selbst zusammenstellen.
      *
@@ -100,7 +134,7 @@ final class SelectMarkup
 
         $gesperrt = array_map('strval', $locked);
 
-        foreach ($wahl->options as $wert => $wort) {
+        foreach (self::ordered(array_map('strval', $wahl->options)) as $wert => $wort) {
             $wert = (string) $wert;
             // *R30: mit genau einer Möglichkeit ist sie die Antwort und steht gewählt da.*
             $gewaehlt = $now === $wert || ($wahl->decided && ! $wahl->mayBeNothing && count($wahl->options) === 1);

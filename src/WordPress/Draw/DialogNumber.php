@@ -83,7 +83,7 @@ final class DialogNumber implements Renderable
         } else {
             $unit = '<select name="' . Html::escape($unitName) . '"' . $form . '>';
 
-            foreach ($units as $key => $word) {
+            foreach (SelectMarkup::ordered($units) as $key => $word) {
                 $unit .= '<option value="' . Html::escape((string) $key) . '"' . ((string) $key === $chosen ? ' selected' : '') . '>' . Html::escape($word) . '</option>';
             }
 
