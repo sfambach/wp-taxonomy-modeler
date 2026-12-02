@@ -27,6 +27,9 @@ use Taxmod\Core\Model\RelationRecord;
  * number some categories name in their name), «at least» / «at most» compare the quantity, «nearest» offers a stand-in with one
  * deviation through {@see self::near()}, only where nothing matches outright.
  *
+ * D-1642: a position of a bill of materials may demand its own rule — and a value — for a key field; {@see self::under()} puts
+ * them before the rule of the category, and what then matches fits the position, no stand-in.
+ *
  * @see docs/NewConcept/90-decision-log.md D-1540
  */
 final class KeyValues
@@ -44,7 +47,33 @@ final class KeyValues
         private readonly array $conversions,
         /** @var array<int, SubstituteRule> key field → its rule (D-1619 F2); a field without one must be the same */
         private readonly array $rules = [],
+        /** @var array<int, string> key field → the value a position demands, in the base unit (D-1642) */
+        private readonly array $wanted = [],
     ) {
+    }
+
+    /**
+     * D-1642: the same comparison under the demands of one position — each demand's rule goes before the category's rule of
+     * that field, its value before the guide material's.
+     *
+     * @param array<int, Demand> $demands key field → demand
+     */
+    public function under(array $demands): self
+    {
+        $rules  = $this->rules;
+        $wanted = $this->wanted;
+
+        foreach ($demands as $field => $demand) {
+            $rules[(int) $field] = $demand->rule;
+
+            if ($demand->value !== null && trim($demand->value) !== '') {
+                $wanted[(int) $field] = self::normal($demand->value);
+            } else {
+                unset($wanted[(int) $field]);
+            }
+        }
+
+        return new self($this->keyFields, $this->rows, $this->partRows, $this->conversions, $rules, $wanted);
     }
 
     /**
@@ -131,6 +160,10 @@ final class KeyValues
                 $want  = $this->measure($record, $field);
                 $have  = $this->measure($other, $field);
 
+                if ($want !== null && isset($this->wanted[$field])) {
+                    $want[1] = $this->wanted[$field];
+                }
+
                 if (count($differ) !== 1 || ($this->rules[$field] ?? SubstituteRule::Equal) !== SubstituteRule::Nearest || $want === null || $have === null || $want[0] !== $have[0]) {
                     continue;
                 }
@@ -172,10 +205,18 @@ final class KeyValues
             $want = $this->measure($record, $field);
             $have = $this->measure($other, $field);
 
-            if (($rule === SubstituteRule::AtLeast || $rule === SubstituteRule::AtMost) && $want !== null && $have !== null && $want[0] === $have[0]) {
+            if ($want !== null && isset($this->wanted[$field])) {
+                $want[1] = $this->wanted[$field];
+            }
+
+            if (($rule === SubstituteRule::AtLeast || $rule === SubstituteRule::AtMost || isset($this->wanted[$field])) && $want !== null && $have !== null && $want[0] === $have[0]) {
                 $compare = self::compare($have[1], $want[1]);
 
-                if ($rule === SubstituteRule::AtLeast ? $compare < 0 : $compare > 0) {
+                if (match ($rule) {
+                    SubstituteRule::AtLeast => $compare < 0,
+                    SubstituteRule::AtMost  => $compare > 0,
+                    default                 => $compare !== 0,
+                }) {
                     $differ[] = $field;
                 }
 

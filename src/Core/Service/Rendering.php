@@ -952,6 +952,18 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         return $kopie;
     }
 
+    /** @var array<string, string> D-1642: the substitute rules → the software's short word for each, from the boundary (AR-2). */
+    private array $substituteRuleWords = [];
+
+    /** @param array<string, string> $words rule → word */
+    public function withSubstituteRuleWords(array $words): static
+    {
+        $kopie                      = clone $this;
+        $kopie->substituteRuleWords = $words;
+
+        return $kopie;
+    }
+
     /** Ob die Seite den einen Auswahlbaum zeichnet — dann öffnet ein ganzer Knotenbaum ihn, statt einen eigenen zu tragen (D-815). */
     private bool $sharedPicker = false;
 
@@ -2318,6 +2330,15 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
 
                 foreach (\Taxmod\Core\Rules\RuleBook::OPERATORS as $operator) {
                     $feldwahl[$operator] = $this->operatorWords[$operator] ?? $operator;
+                }
+            }
+
+            // D-1642: a position's demand, among the substitute rules, in the software's words.
+            if ($renderer instanceof \Taxmod\Core\Renderer\SubstituteRuleChoiceRenderer) {
+                $feldwahl = [];
+
+                foreach (\Taxmod\Core\Addon\SubstituteRule::cases() as $rule) {
+                    $feldwahl[$rule->value] = $this->substituteRuleWords[$rule->value] ?? $rule->value;
                 }
             }
 
@@ -4746,8 +4767,12 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         foreach ($relations as $relation) {
             $settings = $this->withModelValues($resolved[$relation->id] ?? [], $relation);
 
-            if ($this->renderers->chosenFor($relation, $settings, Purpose::Edit, $types[$relation->id] ?? null) instanceof \Taxmod\Core\Renderer\OperatorChoiceRenderer) {
+            $chosen = $this->renderers->chosenFor($relation, $settings, Purpose::Edit, $types[$relation->id] ?? null);
+
+            if ($chosen instanceof \Taxmod\Core\Renderer\OperatorChoiceRenderer) {
                 $out[$relation->id] = \Taxmod\Core\Rules\RuleBook::EQUALS;
+            } elseif ($chosen instanceof \Taxmod\Core\Renderer\SubstituteRuleChoiceRenderer) {
+                $out[$relation->id] = \Taxmod\Core\Addon\SubstituteRule::Equal->value;
             }
         }
 
@@ -9634,9 +9659,19 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
             return $von;
         }
 
-        $feld = $setting(\Taxmod\Core\Renderer\FieldChoiceRenderer::NODE_FIELD);
+        $feld  = $setting(\Taxmod\Core\Renderer\FieldChoiceRenderer::NODE_FIELD);
+        $value = $feld > 0 ? ($values[$feld] ?? null) : null;
 
-        return $feld > 0 ? (int) (($values[$feld] ?? null)?->reference ?? 0) : 0;
+        if ($value === null || ($value->reference ?? 0) <= 0) {
+            return 0;
+        }
+
+        // D-1642: a field naming a record (the guide material of a position) offers the fields of the record's node — one read.
+        if ($value->referenceSpace === \Taxmod\Core\Model\ReferenceSpace::Record) {
+            return (int) ($this->records?->find((int) $value->reference)?->nodeId ?? 0);
+        }
+
+        return (int) $value->reference;
     }
 
     /** D-1552: the node a kind's record names in its list — one indexed lookup and one read (CD-7); 0 when it names none. */

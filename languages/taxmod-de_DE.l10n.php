@@ -181,6 +181,8 @@ return [
         'at most this value'                                                              => 'höchstens diesen Wert',
         'the nearest value (offered with the deviation)'                                  => 'den nächsten Wert (mit Abweichung vorgeschlagen)',
         'any value (not compared)'                                                        => 'egal (wird nicht verglichen)',
+        // D-1642: the short word of a position's demand, as a chip shows it.
+        'any value'                                                                       => 'beliebig',
         'Add this function'                                                              => 'Diese Funktion hinzufügen',
         'Admin'                                                                          => 'Verwaltung',
         'All'                                                                            => 'Alle',

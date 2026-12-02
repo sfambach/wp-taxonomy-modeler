@@ -79,6 +79,8 @@ final class ShippedRenderers
         $registry->add(new FieldChoiceRenderer());
         $registry->add(new FieldValueRenderer());
         $registry->add(new OperatorChoiceRenderer());
+        // D-1642: the rule of a position's demand, among the substitute rules — offered, never the default.
+        $registry->add(new SubstituteRuleChoiceRenderer());
 
         // ⚠️ **The first structural renderer** — chosen for what a subject **is** rather than for
         // what it holds, which is why it declares no type at all (D-098). Until it existed, a node
