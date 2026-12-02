@@ -45,9 +45,10 @@ final class IntType extends SpecialisedType
         return 'value_int';
     }
 
+    /** Stefan 2026-12-02 «leerzeichen waren das problem beim preis also immer trim vorsehen»: spaces at the edge pass; valueFrom() trims them. */
     public function pattern(): ?string
     {
-        return '[+\-]?\d+';
+        return '\s*[+\-]?\d+\s*';
     }
 
     public function inputMode(): ?string

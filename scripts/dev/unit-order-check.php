@@ -54,7 +54,8 @@ $offered = static function (string $page, string $setting): array {
 
 $units  = $offered($page, 'erlaubte_einheiten');
 $sorted = $units;
-uasort($sorted, static fn (string $a, string $b): int => strnatcasecmp($a, $b));
+// Dieselbe Ordnung wie das Auswahlfeld (Stefan 02.12.: Sortierung zentral im Dropdown-Renderer), nicht mehr strnatcasecmp.
+uasort($sorted, \Taxmod\WordPress\Draw\SelectMarkup::compare(...));
 
 $groups = (int) $wpdb->get_var($wpdb->prepare(
     "SELECT COUNT(DISTINCT u.parent_node_id) FROM {$wpdb->prefix}taxmod_nodes u JOIN {$wpdb->prefix}taxmod_nodes g ON g.id = u.parent_node_id WHERE g.parent_node_id = %d AND u.hide = 0",
