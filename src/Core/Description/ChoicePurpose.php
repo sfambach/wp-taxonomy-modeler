@@ -11,8 +11,6 @@ enum ChoicePurpose: string
 {
     /** The value of a field. */
     case Value = 'value';
-    /** A colour from a palette: shown with a patch of the chosen one. */
-    case Colour = 'colour';
     /** A record a summary field points at. */
     case Summary = 'summary';
     /** The next entry of a list of switched-on things, added by its «+». */

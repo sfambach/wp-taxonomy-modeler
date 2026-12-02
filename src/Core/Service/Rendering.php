@@ -2038,7 +2038,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
 
         $saetze   = $this->summariesOf($relations, $values, $resolved, $purpose, $types, $ownerValues, $mehrfach);
         $fields   = [];
-        // ⚠️ *Ein Verweis auf einen Satz mit Farbwert zeigt dessen Kästchen (Farben als Stammdaten, Stefan 02.12.) — aus den schon gelesenen Sätzen.*
+        // ⚠️ *Ein Verweis auf einen Satz mit Farbwert zeigt dessen Kästchen ([D-1635](../../../docs/NewConcept/90-decision-log.md)) — aus den schon gelesenen Sätzen.*
         $farbeJeSatz = $this->farbwerteDerSaetze(array_merge(
             ...array_map(static fn (array $angebot): array => array_keys($angebot), array_values($saetze['angebot'] ?? [])),
             ...array_values($mehrfach),
@@ -2295,7 +2295,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
 
             $value = $gewaehlt ?? TypedValue::nothing();
             // ⚠️ *Der Farb-Renderer zeigt je Farbe ihr Kästchen (D-1080): die Farbwerte der angebotenen Konstanten, in einem Zug.*
-            $farbwerte = $renderer instanceof \Taxmod\Core\Renderer\ColorChoiceRenderer ? $this->farbwerteUnter($relation->toNodeId) : $farbeJeSatz;
+            $farbwerte = $farbeJeSatz;
             // D-1541: a field of the node chosen in the record (or the record holding it) — the field of a rule filter.
             $feldwahl = $renderer instanceof \Taxmod\Core\Renderer\FieldChoiceRenderer ? $this->felderDesGewaehlten($settings, $values + $ownerValues) : null;
             // ⚠️ *Live check 21.11. B2: a rule without a node offers no fields, and the field it keeps stood there as «#149000104307».
@@ -9599,7 +9599,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
     }
 
     /**
-     * Der Farbwert je Satz: der Wert seines Feldes vom Typ Farbe — gezeigt als Kästchen am Verweis auf den Satz (Farben als Stammdaten,
+     * Der Farbwert je Satz: der Wert seines Feldes vom Typ Farbe — gezeigt als Kästchen am Verweis auf den Satz ([D-1635](../../../docs/NewConcept/90-decision-log.md),
      * Stefan 02.12.: «jede Farbe einen Farbrenderer»). Welches Feld, sagt sein Typ, kein Name.
      *
      * ⚠️ *Die Werte kommen aus den schon gelesenen Sätzen ({@see self::gemerkteSaetze()}); ihre Kanten und Typen in je einer Abfrage (`CD-7`).*
@@ -9645,27 +9645,6 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         }
 
         return $farben;
-    }
-
-    /**
-     * Die Farbwerte (`color`) der sichtbaren Kinder einer Auswahl — für den Farb-Renderer (D-1080).
-     *
-     * @return array<int, string> Knoten-Id => `#rrggbb`
-     */
-    private function farbwerteUnter(int $choiceId): array
-    {
-        $kinder = $this->gemerkteSichtbareKinder([$choiceId])[$choiceId] ?? [];
-        $werte  = [];
-
-        foreach ($this->vonDenKnoten($kinder) as $id => $eigene) {
-            $hex = ($eigene['color'] ?? null)?->value->text ?? '';
-
-            if ($hex !== '') {
-                $werte[$id] = $hex;
-            }
-        }
-
-        return $werte;
     }
 
     private function optionsFor(array $relations): array
