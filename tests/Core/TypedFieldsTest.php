@@ -647,6 +647,31 @@ final class TypedFieldsTest extends TestCase
     }
 
     #[Test]
+    public function an_empty_colour_stays_empty_the_picker_carries_no_name(): void
+    {
+        // ⚠️ *Ein leerer Wähler meldet `#000000`; trüge er den Namen, schriebe jedes Speichern Schwarz (02.12., Farbe der Konstanten).*
+        $leer = \Taxmod\WordPress\Draw\Markup::of((new ColorRenderer())->render(
+            $this->subject,
+            $this->context(Purpose::Edit, TypedValue::nothing(), SimpleType::Color, [], 'v[7]')
+        ));
+
+        self::assertMatchesRegularExpression('/<input type="color"(?![^>]*name=)[^>]*data-taxmod-colour/', $leer);
+        self::assertMatchesRegularExpression('/<input type="text" name="v\[7\]"(?![^>]*value=)/', $leer);
+    }
+
+    #[Test]
+    public function the_constant_colour_is_a_colour_setting(): void
+    {
+        $farbe = array_values(array_filter(
+            \Taxmod\Core\Model\NodeClass\AttributeReader::read(\Taxmod\Core\Model\NodeClass\Constant::class),
+            static fn ($a): bool => $a->name === 'color'
+        ));
+
+        self::assertCount(1, $farbe);
+        self::assertTrue($farbe[0]->colour);
+    }
+
+    #[Test]
     public function read_only_closes_every_typed_field_the_same_way(): void
     {
         // ⚠️ **`hide` left this test on 2026-08-28, and that is the point of D-457.** *It used to

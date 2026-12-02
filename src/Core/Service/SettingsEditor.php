@@ -754,7 +754,8 @@ final class SettingsEditor
             AttributeType::Bool    => TypedValue::ofBool($characters === '1' || $characters === 'true' || $characters === 'on'),
             AttributeType::Int     => preg_match('/^-?\d+$/', $characters) === 1 ? TypedValue::ofInt((int) $characters) : throw SettingDoesNotApply::named($erklaert->name . ' = ' . $characters),
             AttributeType::Decimal => preg_match('/^-?\d+(\.\d+)?$/', $characters) === 1 ? TypedValue::ofDecimal($characters) : throw SettingDoesNotApply::named($erklaert->name . ' = ' . $characters),
-            AttributeType::Text    => TypedValue::ofText($characters),
+            AttributeType::Text    => ! $erklaert->colour ? TypedValue::ofText($characters)
+                : (preg_match('/^#[0-9a-fA-F]{6}$/', $characters) === 1 ? TypedValue::ofText(strtolower($characters)) : throw SettingDoesNotApply::named($erklaert->name . ' = ' . $characters)),
             // ⚠️ *Ein Datum kommt in jeder Genauigkeit der Werte an (D-737) und wird wie eines gelesen; abgelegt wird der Zeitstempel als Text.*
             AttributeType::Date    => TypedValue::ofText((string) (new \Taxmod\Core\Model\Type\DateTimeType())->valueFrom($characters)->date),
             AttributeType::Enum    => in_array($characters, $erklaert->enumCases(), true) ? TypedValue::ofText($characters) : throw SettingDoesNotApply::named($erklaert->name . ' = ' . $characters),

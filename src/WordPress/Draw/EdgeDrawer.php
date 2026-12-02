@@ -996,7 +996,12 @@ final class EdgeDrawer implements Drawer
             ]) . self::valueSpan(self::e($in->shown ?? '')),
             InputKind::Colour   => $in->value !== '' && ! self::isPatchable($in->value)
                 ? self::tag('input', ['type' => 'text', 'name' => $in->name, 'form' => $in->form, 'value' => $in->value])
-                : self::tag('input', ['type' => 'color', 'name' => $in->name, 'form' => $in->form, 'value' => $in->value]),
+                // ⚠️ *Das Textfeld trägt den Wert, der Wähler daneben nur die Auswahl (admin.js gleicht ab): ein leerer Wähler meldet
+                // `#000000`, und ein Speichern schriebe Schwarz über einen Wert, den niemand gesetzt hat (D-226-Paar, 02.12.).*
+                : '<span class="taxmod-colour-pair">'
+                    . self::tag('input', ['type' => 'color', 'value' => $in->value === '' ? '#000000' : $in->value, 'data-taxmod-colour' => '1', 'aria-label' => $in->ariaLabel])
+                    . self::tag('input', ['type' => 'text', 'name' => $in->name, 'form' => $in->form, 'value' => $in->value, 'size' => '8', 'placeholder' => '#rrggbb', 'pattern' => '#[0-9a-fA-F]{6}'])
+                    . '</span>',
             InputKind::Email    => self::tag('input', ['type' => 'email', 'id' => $in->id, 'aria-label' => $in->ariaLabel, 'placeholder' => $in->placeholder, 'name' => $in->name, 'form' => $in->form, 'aria-required' => $required, 'value' => $in->value]),
             InputKind::LongText => '<textarea' . self::attribute('id', $in->id) . self::attribute('placeholder', $in->placeholder) . self::attribute('name', $in->name) . self::attribute('form', $in->form)
                 . ($in->required ? ' aria-required="true"' : '') . self::attribute('cols', $in->columns) . self::attribute('rows', $in->rows)
