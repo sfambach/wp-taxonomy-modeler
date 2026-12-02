@@ -307,7 +307,9 @@ final class Query
      */
     private static function askedBy(): string
     {
-        foreach (debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 24) as $frame) {
+        $frames = debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 24);
+
+        foreach ($frames as $frame) {
             $class = (string) ($frame['class'] ?? '');
 
             if ($class === '' || str_starts_with($class, __NAMESPACE__ . '\\') || preg_match('/(?:ModelDoor|ModelGateway)$/', $class) === 1
@@ -318,7 +320,10 @@ final class Query
             return substr((string) strrchr('\\' . $class, '\\'), 1) . '::' . $frame['function'];
         }
 
-        return '?';
+        // *No class asked — a script or a plain function did: its file names it.*
+        $outermost = end($frames);
+
+        return is_array($outermost) && isset($outermost['file']) ? basename((string) $outermost['file']) : '?';
     }
 
     /** @param callable(array<string, string|null>): void $each */

@@ -120,7 +120,7 @@ if ($ability !== null && $node !== null) {
 
     $answer = $ability->execute(['limit' => 1, 'page' => 'taxmod-probe/b']);
 
-    $say(is_array($answer) && array_keys($answer) === ['environment', 'pages', 'calls'], 'sie antwortet mit Umgebung, Seiten und Aufrufen');
+    $say(is_array($answer) && array_keys($answer) === ['environment', 'pages', 'calls', 'heavy'], 'sie antwortet mit Umgebung, Seiten, Aufrufen und den schweren Aufrufen (D-1644, S0)');
     $say(is_array($answer) && count($answer['calls']) === 1 && $answer['calls'][0]['page'] === 'taxmod-probe/b', 'limit und page greifen');
     $say(is_array($answer) && isset($answer['pages']['taxmod-probe/a']['median_ms'], $answer['environment']['opcache']), 'je Seite die Mitte, dazu OPcache an oder aus');
     $say(is_array($answer) && ($answer['environment']['db_round_trip_us'] ?? 0) > 0 && isset($answer['calls'][0]['loaded_ms'], $answer['calls'][0]['drawn_ms'], $answer['calls'][0]['http_ms'], $answer['calls'][0]['db_ms'], $answer['calls'][0]['stream_ms']), 'wohin die Zeit ging: geladen, gezeichnet, fremde Server, und was eine leere Abfrage kostet');
@@ -321,12 +321,19 @@ if ($apply === null || $model === 0 || $datum === 0) {
 echo "\nSchwere Aufrufe tragen, wohin Zeit und Speicher gingen (D-1644, S0)\n";
 
 delete_option(PageTimesLog::DETAIL_OPTION);
-\Taxmod\WordPress\ModelDoor::remembering(static function (): void {
-    $knoten = (int) $GLOBALS['wpdb']->get_var('SELECT node_id FROM ' . \Taxmod\WordPress\Persistence\Schema::table('node_records') . ' WHERE relation_id = 0 ORDER BY node_id LIMIT 1');
-    (new \Taxmod\WordPress\Persistence\WpdbRecordRepository())->rawValuesOfNode($knoten);
-});
+/** Ein Aufrufer mit Namen, wie ihn eine Seite hat — der Ring nennt den ersten ausserhalb der Lesewege. */
+final class SeitenzeitProbe
+{
+    public function liest(): void
+    {
+        $knoten = (int) $GLOBALS['wpdb']->get_var('SELECT node_id FROM ' . \Taxmod\WordPress\Persistence\Schema::table('node_records') . ' WHERE relation_id = 0 ORDER BY node_id LIMIT 1');
+        \Taxmod\WordPress\ModelDoor::shared()->records($knoten);
+    }
+}
+
+\Taxmod\WordPress\ModelDoor::remembering(static fn () => (new SeitenzeitProbe())->liest());
 $strom = \Taxmod\WordPress\Persistence\Query::streamed();
-$say($strom !== [] && array_filter(array_keys($strom), static fn (string $k): bool => preg_match('/^Rohwerte eines Knotens lesen #\d+ ← \S+::\S+$/u', $k) === 1) !== [], 'eine Strom-Lesung steht mit Knoten und Aufrufer (' . implode(' | ', array_keys($strom)) . ')');
+$say($strom !== [] && array_filter(array_keys($strom), static fn (string $k): bool => preg_match('/^Rohwerte eines Knotens lesen #\d+ ← SeitenzeitProbe::liest$/u', $k) === 1) !== [], 'eine Strom-Lesung steht mit Knoten und Aufrufer (' . implode(' | ', array_keys($strom)) . ')');
 $say(array_filter($strom, static fn (array $s): bool => $s['reads'] >= 1 && $s['rows'] >= 0 && $s['ms'] >= 0 && $s['kb'] >= 0) === $strom, 'je Lesung: Lesungen, Zeilen, ms, KB');
 
 for ($i = 0; $i < PageTimesLog::HEAVY_QUERIES; $i++) {
