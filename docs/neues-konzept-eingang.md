@@ -1458,7 +1458,7 @@ Anlass: [INF-073](#inf-073--bestand-und-fertigung-vom-wareneingang-über-die-pla
 - **Anlass:** [D-1571](NewConcept/90-decision-log.md), Prüftor 21.11. Das feste Feld «Arbeitsplatz» der Druckregel fällt weg. Gemessen 21.11.: In keiner der 26 Druckregeln steht ein Arbeitsplatz.
 - **Beschluss dazu:** [D-1571](NewConcept/90-decision-log.md): «Wenn»-Zeilen fragen erst die Art (Feld · Bestand · Einkauf · Prozess), dann Feld · Operator · Wert. [D-1502](NewConcept/90-decision-log.md): der Arbeitsplatz ist ein Stammdatum je Benutzer.
 - **Offen:** Soll eine Regel nach dem Arbeitsplatz unterscheiden, an dem gedruckt wird? Das wäre eine Art, die nicht den gedruckten Satz liest, sondern den Ort, an dem gedruckt wird.
-- **Nicht entschieden. Nicht bauen.**
+- ✅ **Entschieden: [D-1641](NewConcept/90-decision-log.md)** (Stefan 02.12. 12:45 «ja»): generische Text-Form des Rechenfelds.
 
 ## INF-148 · Feldwahl bei «aus Feld»: freie Wahl unter den Feldern eines Knotens (2026-11-21)
 
