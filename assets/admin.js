@@ -1029,6 +1029,54 @@
 		}
 	}
 
+	var OFFEN = 'taxmod_open_rows';
+
+	/**
+	 * Die offenen Feldzeilen weitertragen — in der Adresse und in jedem Formular, das die Umstände der Seite mitschickt.
+	 *
+	 * ⚠️ *Sein Befund am 2026-12-02: «wenn ich ein feld ausblende minimiert sich die Feldansicht automatisch». Der Akt lief schon
+	 * ohne Neuladen (D-1408), aber der Server kannte die per Skript geöffnete Zeile nicht: die Formulare trugen `taxmod_open_rows`
+	 * nicht, die Antwort zeichnete die Zeile zu, und der Abgleich nahm sie weg. Ohne Skript setzt die Weiterleitung denselben
+	 * Umstand (D-666) — hier wird er nur ohne Seitenaufruf nachgetragen.*
+	 */
+	function offeneZeilenTragen( kante, offen ) {
+		var url = new URL( window.location.href );
+		var menge = ( url.searchParams.get( OFFEN ) || '' ).split( ',' ).filter( function ( eine ) {
+			return eine !== '' && eine !== kante;
+		} );
+
+		if ( offen ) {
+			menge.push( kante );
+		}
+
+		var wert = menge.join( ',' );
+
+		if ( wert === '' ) {
+			url.searchParams.delete( OFFEN );
+		} else {
+			url.searchParams.set( OFFEN, wert );
+		}
+
+		window.history.replaceState( window.history.state, '', url.toString() );
+
+		Array.prototype.forEach.call( document.forms, function ( form ) {
+			if ( ( form.getAttribute( 'method' ) || '' ).toLowerCase() !== 'post' || ! form.querySelector( 'input[name="taxmod_open_for"], input[name="taxmod_collapsed"]' ) ) {
+				return;
+			}
+
+			var feld = form.querySelector( 'input[name="' + OFFEN + '"]' );
+
+			if ( ! feld ) {
+				feld = document.createElement( 'input' );
+				feld.type = 'hidden';
+				feld.name = OFFEN;
+				form.appendChild( feld );
+			}
+
+			feld.value = wert;
+		} );
+	}
+
 	/** Die Adresse des Nachschlags, gebaut aus dem, was das Formular der Zeile ohnehin trägt. */
 	function adresse( form, kante ) {
 		var id = form.querySelector( 'input[name="id"]' );
@@ -1081,6 +1129,7 @@
 			ereignis.preventDefault();
 			offen.hidden = ! offen.hidden;
 			zeichen( knopf, ! offen.hidden );
+			offeneZeilenTragen( kante, ! offen.hidden );
 
 			return;
 		}
@@ -1114,6 +1163,7 @@
 
 				leiste.parentNode.insertBefore( neu, leiste.nextSibling );
 				zeichen( knopf, true );
+				offeneZeilenTragen( kante, true );
 			} )
 			.catch( function () {
 				// ⚠️ *Der alte Weg bleibt der Rückfall: das Formular abschicken, Seite neu.*
