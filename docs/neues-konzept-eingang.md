@@ -1485,3 +1485,12 @@ Anlass: [INF-073](#inf-073--bestand-und-fertigung-vom-wareneingang-über-die-pla
 - **Beschluss dazu:** [D-1022](NewConcept/90-decision-log.md): «nach jedem Schreiben neu», `set_addons` rechnet alle Sätze in einem Akt. [D-1623](NewConcept/90-decision-log.md) Taktgeber.
 - **Offen:** Ab welcher Menge wird in Stapeln über den Taktgeber gerechnet, und wie sieht dann das Undo aus (ein Akt über mehrere Takte)? Ein Wächter mit Zeit- oder Anweisungsdecke für `set_addons` gehört dazu.
 - **Nicht entschieden. Nicht bauen.** Für D-1627 umgangen: das bestehende Feld wird das gerechnete, geschrieben werden nur geänderte Sätze.
+
+## INF-153 · Verweise auf Stammdaten als Einträge im Feldkatalog (2026-12-02)
+
+- **Anlass:** D-1635 live (Akt 656290). Hintergrund/Vordergrund an Displays zeigen direkt auf den Knoten «Farben». Stefan 02.12. 07:08: «Und Vordergrund und Hintergrund sind ein Feld im Feldkatalog.» — 07:08: «Naja, das war ja die grundsätzliche Regel, ne? Dass wir nur Felder aus dem Feldkatalog verwenden.»
+- **Beschluss dazu:** [D-1553](NewConcept/90-decision-log.md): «Creating a relation offers only data elements; a base type is not chosen directly.» Das Konzeptpapier (taxmod-felder/konzept.md, Begriffe) sagt dagegen: «Relation = Verwendung am Knoten (Knoten verweist auf Datenelement/anderen Knoten)» — Verweise auf andere Knoten sind dort ausgenommen. [D-1559](NewConcept/90-decision-log.md): jede Bedeutung ein eigenes Datenelement, nie ein Name an der Verwendung.
+- **Gemessen 02.12.:** `taxmod/fields target_role=outside` → **272** Felder zeigen auf Knoten außerhalb des Katalogs (z. B. Quellen, Hersteller, Farben).
+- **Offen:** Bekommen Verweise auf Stammdaten eigene Katalogeinträge? Wenn ja, wie: Datenelement «Farbe» (Grundtyp Verweis, Wurzel = Knoten «Farben», Wahl = Satz), darunter Kinder «Hintergrund» und «Vordergrund», die nur einengen (D-1559); die Verwendung trägt nur Art, Anzahl, optional Name.
+- **Empfehlung:** ja, nach diesem Muster; zuerst die Farbfelder (7) als Probe, dann die übrigen Verweise als Datenjob mit dry_run und Undo. Braucht Code: ein Verweis-Datenelement muss Wurzel und Wahl (Knoten/Satz) halten, und die Verwendung muss daraus ihr Angebot lesen.
+- **Nicht entschieden. Nicht bauen.**
