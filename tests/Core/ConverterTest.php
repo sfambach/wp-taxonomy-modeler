@@ -5,6 +5,7 @@ namespace Taxmod\Tests\Core;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Taxmod\Core\Converter\BinaryConverter;
+use Taxmod\Core\Converter\CapacitorCodeConverter;
 use Taxmod\Core\Converter\Converter;
 use Taxmod\Core\Converter\ConverterKind;
 use Taxmod\Core\Converter\HexadecimalConverter;
@@ -328,8 +329,9 @@ final class ConverterTest extends TestCase
         // ⚠️ **This is what `RenderingScaffold` sows** — it never enumerates the names itself
         // (D-511). *A converter that is registered and not planted is one the choice never offers,
         // and nothing would go red.* The boundary run measures the nodes; this measures the list.
+        // D-150 (2026-12-02): the capacitor code joins — it maps a quantity, not a simple type, so `eligibleFor()` never offers it.
         self::assertSame(
-            ['binary', 'hexadecimal', 'octal', 'roman'],
+            ['binary', 'capacitor_code', 'hexadecimal', 'octal', 'roman'],
             ShippedConverters::registry()->namesForNodes(),
             'sorted, so two runs sow in the same order'
         );
@@ -345,5 +347,72 @@ final class ConverterTest extends TestCase
             method_exists(ShippedConverters::registry(), 'defaultFor'),
             'a default converter would map every number in the installation the moment one was registered'
         );
+    }
+
+    // ------------------------------------------------------- capacitor code · D-150
+
+    #[Test]
+    public function the_capacitor_code_writes_the_base_value_as_printed_and_reads_it_back(): void
+    {
+        $code = new CapacitorCodeConverter();
+
+        // value in farad => code
+        $cases = [
+            '0.0000001'     => '104', // 100 nF
+            '0.000000022'   => '223', // 22 nF
+            '0.00000047'    => '474', // 470 nF
+            '0.000001'      => '105', // 1 µF
+            '0.00000000001' => '100', // 10 pF
+            '0.000000000033' => '330', // 33 pF
+            '0.0000000047'  => '472', // 4.7 nF
+            '0.0000000000047' => '4R7', // 4.7 pF
+            '0.000000000001' => '1R0', // 1 pF
+            '0.00000000000047' => 'R47', // 0.47 pF
+        ];
+
+        foreach ($cases as $farad => $printed) {
+            self::assertSame($printed, $code->codeFor($farad), $farad . ' F');
+            self::assertSame($farad, $code->written($printed)->decimal, $printed . ' reads back');
+        }
+
+        self::assertSame('0.0000001', $code->written(' 104 ')->decimal);
+        self::assertSame('0.0000000000047', $code->written('4r7')->decimal);
+        self::assertTrue($code->isInvertible());
+        self::assertSame([], $code->handles(), 'no plain number is ever mapped by it');
+    }
+
+    #[Test]
+    public function a_value_the_code_cannot_write_gets_no_code_and_is_never_rounded_into_one(): void
+    {
+        $code = new CapacitorCodeConverter();
+
+        self::assertNull($code->codeFor('0.00000000105'), 'three significant digits (1.05 nF)');
+        self::assertNull($code->codeFor('0.01'), 'more than six zeros');
+        self::assertNull($code->codeFor('0'));
+        self::assertNull($code->codeFor('-0.0000001'));
+        self::assertNull($code->codeFor('abc'));
+    }
+
+    #[Test]
+    public function characters_that_are_no_capacitor_code_are_refused_not_guessed(): void
+    {
+        foreach (['10', '1047', '10A', '107', 'R', '', '104K'] as $wrong) {
+            try {
+                (new CapacitorCodeConverter())->written($wrong);
+                self::fail($wrong . ' should be refused');
+            } catch (\Taxmod\Core\Exception\NotAValueOfThatType) {
+                self::addToAssertionCount(1);
+            }
+        }
+    }
+
+    #[Test]
+    public function only_quantity_converters_are_offered_for_a_quantity(): void
+    {
+        $registry = ShippedConverters::registry();
+
+        self::assertSame(['capacitor_code'], array_map(static fn ($one): string => $one->name(), $registry->forQuantities()));
+        self::assertNull($registry->quantityNamed('roman'));
+        self::assertNotContains('capacitor_code', array_map(static fn ($one): string => $one->name(), $registry->eligibleFor(SimpleType::Decimal)));
     }
 }

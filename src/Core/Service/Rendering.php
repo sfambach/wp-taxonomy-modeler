@@ -5337,7 +5337,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
      * @param  list<array{relation: Relation, records: list<int>, fields?: list<int>, ownWords?: bool}> $auftrag
      * @return array<int, array<int, string>> Kanten-Id ⇒ Satz-Id ⇒ Text
      */
-    public function summaryTextsOf(array $auftrag): array
+    public function summaryTextsOf(array $auftrag, bool $codes = true): array
     {
         $relations = [];
         $mehrfach  = [];
@@ -5356,10 +5356,11 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
             return [];
         }
 
-        return $this->summariesOf($relations, [], [], Purpose::Display, [], [], $mehrfach, $feldwahl)['mehrfach'] ?? [];
+        return $this->summariesOf($relations, [], [], Purpose::Display, [], [], $mehrfach, $feldwahl, $codes)['mehrfach'] ?? [];
     }
 
-    private function summariesOf(array $relations, array $values, array $resolved, Purpose $purpose, array $types = [], array $ownerValues = [], array $mehrfach = [], array $feldwahl = []): array
+    /** @param bool $codes D-150: a unit value adds the code of its node's converter («100 nF (104)») — not in a text that is stored. */
+    private function summariesOf(array $relations, array $values, array $resolved, Purpose $purpose, array $types = [], array $ownerValues = [], array $mehrfach = [], array $feldwahl = [], bool $codes = true): array
     {
         // *`mehrfach`: je mehrfachem Verweis alle seine Sätze, damit jeder ein Wort bekommt und nicht nur der erste (D-859).*
         $leer = ['worte' => [], 'angebot' => [], 'baum' => [], 'mehrfach' => [], 'fern' => []];
@@ -5482,7 +5483,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         // von der Zeile abhängt, hängt an: den Kanten, dem Zweck, den Sätzen und der mitgebrachten Feldwahl.*
         $geordnet = $satzIds;
         sort($geordnet);
-        $schluessel = implode(',', array_map(static fn (Relation $r): int => $r->id, $betroffen)) . '|' . $purpose->name . '|' . md5(implode(',', $geordnet)) . '|' . md5(serialize($feldwahl));
+        $schluessel = implode(',', array_map(static fn (Relation $r): int => $r->id, $betroffen)) . '|' . $purpose->name . '|' . md5(implode(',', $geordnet)) . '|' . md5(serialize($feldwahl)) . ($codes ? '' : '|ohne-code');
 
         if (isset($this->gemerkteWorte[$schluessel])) {
             [$wort, $eigenesWort, $suche, $felder, $werte] = $this->gemerkteWorte[$schluessel];
@@ -5838,8 +5839,10 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
             }
         }
 
+        [$wandler, $umrechnungen] = $codes ? $this->quantityCodesFor(array_keys($knotenIds), $bekannte) : [[], []];
+
         $bezugsWaehrung = $this->referenceCurrency;
-        $eigenesWort = static function (int $satzId, array $feldIds, int $stufe = 0, bool $ohneWahl = false) use (&$wort, &$eigenesWort, $werte, $saetze, $erstesTextfeld, $feldwahlJeKnoten, $textfelderJeKnoten, $knotenNamen, $zeichen, $istPraefix, $istEinheit, $artNamen, $bezugsWaehrung, $ohneAbstand, $dezimal, $verbinder, $rasterJeKnoten, $massJeKnoten, $kantenWahl): string {
+        $eigenesWort = static function (int $satzId, array $feldIds, int $stufe = 0, bool $ohneWahl = false) use (&$wort, &$eigenesWort, $werte, $saetze, $erstesTextfeld, $feldwahlJeKnoten, $textfelderJeKnoten, $knotenNamen, $zeichen, $istPraefix, $istEinheit, $artNamen, $bezugsWaehrung, $ohneAbstand, $dezimal, $verbinder, $rasterJeKnoten, $massJeKnoten, $kantenWahl, $wandler, $umrechnungen): string {
             $teile    = [];
             $knotenId = ($saetze[$satzId] ?? null)?->nodeId;
             $ausWahl  = false;
@@ -5944,6 +5947,15 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                     [$betrag === '' ? '' : trim($betrag . ($praefix === '' && $einheitId !== null && isset($ohneAbstand[$einheitId]) ? '' : ' ') . $praefix . $einheit), ...$sonst],
                     static fn (string $teil): bool => $teil !== ''
                 ));
+
+                // D-150: the converter of the part's node adds its code, «100 nF (104)» — from the base value, so «0.1 µF» says the same.
+                $code = $knotenId !== null && isset($wandler[$knotenId]) && count($roheZahlen) === 1
+                    ? (($basis = \Taxmod\Core\Service\Amounts::baseOf($werte[$satzId] ?? [], $umrechnungen)) === null ? null : $wandler[$knotenId]->codeFor($basis))
+                    : null;
+
+                if ($code !== null && $teile !== []) {
+                    $teile[0] .= ' (' . $code . ')';
+                }
 
                 // ⚠️ *Ein leerer Teil hat kein Wort — nicht «#43780» (gemessen am 2026-10-23 an 41 Reichelt-Bauteilen, eine Stufe tief).
                 // D-1280: auch ganz oben; im Satz-Block las er «#45705» als kaputten Verweis.*
@@ -6217,6 +6229,52 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         $this->gemerkteWorte[$schluessel] = [$wort, $eigenesWort, $suche, $felder, $werte];
 
         return $this->summaryAnswer($leer, $betroffen, $values, $ownerValues, $mehrfach, $feldwahl, $purpose, $ziele, $angebote, $saetzeJeKnoten, $unterZiel, $wort, $eigenesWort, $suche, $felder, $werte, $schluessel);
+    }
+
+    /**
+     * The quantity converter chosen at each of these nodes, and the conversions (factor, offset) of the prefixes and units the parts name
+     * (D-150) — one preload for all of them (`CD-7`). Nothing where no node chose one.
+     *
+     * @param list<int>        $knotenIds the nodes of the records being named
+     * @param array<int, Node> $inner     the prefixes and units the parts point at
+     * @return array{0: array<int, \Taxmod\Core\Converter\QuantityConverter>, 1: array<int, array{factor: string, offset: string}>}
+     */
+    private function quantityCodesFor(array $knotenIds, array $inner): array
+    {
+        if ($this->converters === null || $this->resolver === null || $knotenIds === [] || $this->converters->forQuantities() === []) {
+            return [[], []];
+        }
+
+        $knoten = $this->gemerkteKnoten($knotenIds);
+        $this->resolver->preload(array_values($knoten));
+        $wandler = [];
+
+        foreach ($knoten as $einer) {
+            $name = $einer->klasse === \Taxmod\Core\Model\NodeClass\UnitValue::class ? ($this->resolver->forNode($einer)['converter'] ?? null)?->value->text : null;
+            $gewaehlt = $name === null || $name === '' ? null : $this->converters->quantityNamed($name);
+
+            if ($gewaehlt !== null) {
+                $wandler[$einer->id] = $gewaehlt;
+            }
+        }
+
+        if ($wandler === []) {
+            return [[], []];
+        }
+
+        $this->resolver->preload(array_values($inner));
+        $umrechnungen = [];
+
+        foreach ($inner as $einer) {
+            $einstellungen = $this->resolver->forNode($einer);
+            $faktor        = isset($einstellungen['factor']) && $einstellungen['factor']->fromOwnerId !== 0 ? (string) $einstellungen['factor']->value->rawValue() : '';
+
+            if ($faktor !== '') {
+                $umrechnungen[$einer->id] = ['factor' => $faktor, 'offset' => isset($einstellungen['offset']) ? (string) $einstellungen['offset']->value->rawValue() : '0'];
+            }
+        }
+
+        return [$wandler, $umrechnungen];
     }
 
     /**
@@ -7906,6 +7964,13 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
 
             foreach ($this->converters->eligibleFor($forType) as $one) {
                 $aus[$one->name()] = $one->name();
+            }
+
+            // D-150: a unit value is set up at its node, and its converters map the whole quantity («104» for 100 nF).
+            if ($subject instanceof Node && $subject->klasse === \Taxmod\Core\Model\NodeClass\UnitValue::class) {
+                foreach ($this->converters->forQuantities() as $one) {
+                    $aus[$one->name()] = $one->name();
+                }
             }
 
             return $aus;

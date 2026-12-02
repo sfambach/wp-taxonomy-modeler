@@ -33,6 +33,7 @@ use Taxmod\Core\Renderer\Section;
 use Taxmod\Core\Renderer\Purpose;
 use Taxmod\Core\Renderer\TableRenderer;
 use Taxmod\Core\Renderer\ReferenceRenderer;
+use Taxmod\Core\Converter\CapacitorCodeConverter;
 use Taxmod\Core\Converter\ShippedConverters;
 use Taxmod\Core\Renderer\ShippedRenderers;
 use Taxmod\Core\Renderer\SpinnerRenderer;
@@ -3582,6 +3583,73 @@ final class RenderingTest extends TestCase
         $this->resolver->forget();
 
         self::assertSame('0,91Zoll', $name(','), 'mit «direkt_an_zahl» an der Einheit');
+    }
+
+    /**
+     * D-150: the converter chosen at a unit value's node adds its code to the value's word — «100 nF (104)», «0.1 µF» the same code —
+     * and a text that is stored (a calculated name) never carries it.
+     */
+    #[Test]
+    public function a_unit_value_shows_the_code_of_the_converter_its_node_chose(): void
+    {
+        $einheiten = $this->editor->createNode('Base units', $this->branchRoot['constants']->id);
+        $farad     = $this->editor->createNode('F', $einheiten->id, \Taxmod\Core\Model\NodeClass\Unit::class);
+        $praefixe  = $this->editor->createNode('Prefixes', $this->branchRoot['constants']->id);
+        $nano      = $this->editor->createNode('nano', $praefixe->id, \Taxmod\Core\Model\NodeClass\Constant::class);
+        $mikro     = $this->editor->createNode('micro', $praefixe->id, \Taxmod\Core\Model\NodeClass\Constant::class);
+        $kapazitaet = $this->editor->createNode('Kapazität', $this->branchRoot['compositions']->id, \Taxmod\Core\Model\NodeClass\UnitValue::class);
+        $zahl      = $this->editor->addField($kapazitaet->id, $this->type('Decimal')->id, 'zahl');
+        $praefix   = $this->editor->addField($kapazitaet->id, $praefixe->id, 'praefix', RelationKind::Aggregation);
+        $einheit   = $this->editor->addField($kapazitaet->id, $einheiten->id, 'einheit', RelationKind::Aggregation);
+        $bauteil   = $this->thing('Kondensatoren');
+        $feld      = $this->editor->addField($bauteil->id, $kapazitaet->id, 'kapazitaet');
+        $settings  = new SettingsEditor($this->settings, $this->nodes, $this->resolver, ShippedRenderers::registry(), ShippedConverters::registry());
+
+        foreach ([[$nano, '0.000000001'], [$mikro, '0.000001']] as [$knoten, $faktor]) {
+            $settings->put($knoten, 'umrechnung', 'conversion');
+            $settings->put($knoten, 'factor', $faktor);
+        }
+
+        $teil = function (string $wert, Node $vorsatz) use ($kapazitaet, $zahl, $praefix, $einheit, $farad): int {
+            $id = $this->records->add(new NodeRecord(0, $kapazitaet->id, 1, '2026-12-02 15:00:00', RecordType::User));
+            $this->records->putValue(RelationRecord::direct($id, $zahl->id, TypedValue::ofDecimal($wert)));
+            $this->records->putValue(RelationRecord::direct($id, $praefix->id, TypedValue::ofReference($vorsatz->id)));
+            $this->records->putValue(RelationRecord::direct($id, $einheit->id, TypedValue::ofReference($farad->id)));
+
+            return $id;
+        };
+        $hundertNano = $teil('100', $nano);
+        $nullEinsMikro = $teil('0.1', $mikro);
+        $krumm = $teil('1.05', $nano);
+
+        $worte = function (bool $codes) use ($einheiten, $praefixe, $feld, $hundertNano, $nullEinsMikro, $krumm): array {
+            $this->resolver->forget();
+            $rendering = new Rendering(
+                $this->nodes,
+                new FixedFramework($this->wurzel, $this->nodes->byId($this->wurzel->id + 1), $this->branchRoot, self::INSTALLATION, self::ROLE_IDS, ['units' => $einheiten, 'prefixes' => $praefixe]),
+                ShippedRenderers::registry(),
+                $this->typeNodes,
+                new Labels($this->labelStore, 'en_US'),
+                ShippedConverters::registry(),
+                resolver: $this->resolver,
+                relations: $this->relations,
+                records: $this->records,
+            );
+
+            return $rendering->summaryTextsOf([['relation' => $feld, 'records' => [$hundertNano, $nullEinsMikro, $krumm]]], $codes)[$feld->id] ?? [];
+        };
+
+        $ohne = $worte(true);
+        self::assertStringNotContainsString('(', $ohne[$hundertNano] ?? '', 'no converter chosen, no code');
+
+        $settings->put($kapazitaet, 'converter', CapacitorCodeConverter::NAME);
+        $mit = $worte(true);
+
+        self::assertStringEndsWith('(104)', $mit[$hundertNano] ?? '', '100 nF');
+        self::assertStringStartsWith('100 ', $mit[$hundertNano] ?? '');
+        self::assertStringEndsWith('(104)', $mit[$nullEinsMikro] ?? '', '0.1 µF is the same capacitor');
+        self::assertStringNotContainsString('(', $mit[$krumm] ?? '', '1.05 nF has no code and is not rounded into one');
+        self::assertSame($ohne[$hundertNano] ?? null, $worte(false)[$hundertNano] ?? null, 'a stored text never carries the code');
     }
 
     /** D-1389, his word 2026-11-15: «raster mass sollte default bei präfix milli haben also mm». */
