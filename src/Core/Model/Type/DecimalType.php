@@ -47,9 +47,10 @@ final class DecimalType extends SpecialisedType
     // ⚠️ *Ein Vorzeichen «+» und das deutsche Komma werden angenommen und beim Lesen weggerechnet. Gemessen am 2026-10-28, sein
     // Befund: «habe farad toleranz und kapa eingegeben aber wird nur toleranz angezeigt» — er tippte die Toleranz «-20» bis «+20»,
     // «+20» wurde abgewiesen, und Kapazität und Spannung danach kamen nie an.*
+    /** Stefan 2026-12-02 «leerzeichen waren das problem beim preis also immer trim vorsehen»: spaces at the edge pass; valueFrom() trims them. */
     public function pattern(): ?string
     {
-        return '[+\-]?\d+([.,]\d+)?';
+        return '\s*[+\-]?\d+([.,]\d+)?\s*';
     }
 
     public function inputMode(): ?string

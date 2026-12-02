@@ -252,7 +252,8 @@ enum SimpleType: string
      */
     public function valueFrom(string $characters): TypedValue
     {
-        $characters = trim($characters);
+        // Stefan 2026-12-02: also the protected spaces a copied price brings along.
+        $characters = trim(str_replace(["\u{00A0}", "\u{202F}"], ' ', $characters));
 
         if ($characters === '') {
             return TypedValue::nothing();

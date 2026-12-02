@@ -427,7 +427,7 @@ final class TypedFieldsTest extends TestCase
             $this->context(Purpose::Edit, TypedValue::nothing(), SimpleType::Int, [], 'v[7]')
         );
 
-        self::assertStringContainsString('pattern="[+\-]?\d+"', \Taxmod\WordPress\Draw\Markup::of($result));
+        self::assertStringContainsString('pattern="\s*[+\-]?\d+\s*"', \Taxmod\WordPress\Draw\Markup::of($result));
         self::assertStringContainsString('inputmode="numeric"', \Taxmod\WordPress\Draw\Markup::of($result));
 
         // ⚠️ Not `type="number"`: it reports an **empty value** for content it cannot parse, and
@@ -443,6 +443,9 @@ final class TypedFieldsTest extends TestCase
         self::assertSame('1.5', SimpleType::Decimal->valueFrom('1,5')->decimal);
         self::assertSame('-0.1', SimpleType::Decimal->valueFrom('-0,1')->decimal);
         self::assertSame(20, SimpleType::Int->valueFrom('+20')->int);
+        // Stefan 2026-12-02 «leerzeichen waren das problem beim preis»: spaces at the edge, protected ones too, are trimmed.
+        self::assertSame('0.141', SimpleType::Decimal->valueFrom(" 0,141\u{00A0}")->decimal);
+        self::assertSame(10, SimpleType::Int->valueFrom('10 ')->int);
     }
 
     #[Test]
