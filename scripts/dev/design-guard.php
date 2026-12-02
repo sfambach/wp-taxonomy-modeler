@@ -7,6 +7,9 @@
  *
  * Usage: php scripts/dev/design-guard.php [--fail] [--only=G1,G2] <repo> [<repo> …]
  *        (no repo: this repository plus every sibling directory named wp_tax_*)
+ *
+ * A rule listed in lib/design-guard-ceiling.json is a ceiling that only sinks (D-1654): with --fail it fails above its
+ * number, not above zero.
  */
 
 $fail  = in_array('--fail', $argv, true);
@@ -113,6 +116,34 @@ function processWords(string $c): int
     return count($hits[0]);
 }
 
+/**
+ * Controls a module draws itself instead of taking them from the Feldkatalog's renderer (D-1654, his word 02.12. «es sollen
+ * doch nur felder aus dem feldkatalog verwendet werden»): one finding per line with an `<input>`, `<select>` or `<textarea>`,
+ * in PHP markup or made by script. Hidden, tick, radio, button and file inputs carry no field value and are not counted, nor
+ * is a line that names its reason (`// G20: <Grund>, <Owner>`).
+ */
+function ownControls(string $c): int
+{
+    $count = 0;
+
+    foreach (explode("\n", $c) as $line) {
+        $line = trim($line);
+
+        if (str_starts_with($line, '//') || str_starts_with($line, '*') || str_starts_with($line, '/*') || str_contains($line, '// G20:')
+            || preg_match('/<input\b|<textarea\b|<select\b|el\(\s*[\'"](?:input|select|textarea)[\'"]|createElement\(\s*[\'"](?:input|select|textarea)[\'"]/i', $line) !== 1
+            || preg_match('/type=\\\\?[\'"]?(?:hidden|checkbox|radio|submit|button|file)\b|type:\s*[\'"](?:hidden|checkbox|radio|submit|button|file)[\'"]/i', $line) === 1) {
+            continue;
+        }
+
+        ++$count;
+    }
+
+    return $count;
+}
+
+/** Rules counted in a module's scripts too (assets/*.js), because a control made by script is still a control of its own. */
+const SCRIPT_RULES = ['G20 own control in module'];
+
 $rules = [
     'G1 confirm()'      => ['D-804, D-1063', static fn (string $f, string $c): int => preg_match(SHARED_BLOCKS, $f) ? 0 : preg_match_all('/(?<!::)\bconfirm\(/', $c)],
     'G2 own <h1>'       => ['D-989', static fn (string $f, string $c): int => preg_match(SHARED_BLOCKS, $f) ? 0 : preg_match_all('/^(?!.*<body).*<h1[ >]/m', $c)], // a print sheet is its own document
@@ -149,6 +180,8 @@ $rules = [
     'G18 module action in modeller' => ['D-1632', static fn (string $f, string $c, bool $module): int => $module ? preg_match_all("/add_filter\\(\\s*'taxmod_record_actions'/", $c) : 0],
     // D-1632: no process word in the modeller's own strings, except the files PROCESS_KNOWN names.
     'G19 process word in modeller' => ['D-1632', static fn (string $f, string $c, bool $module): int => $module || preg_match(PROCESS_KNOWN, $f) ? 0 : processWords($c)],
+    // D-1654: a module takes its fields from the Feldkatalog, so it draws no control of its own. A ceiling that only sinks.
+    'G20 own control in module' => ['D-1654', static fn (string $f, string $c, bool $module): int => $module ? ownControls($c) : 0],
     'G7 style= attribute' =>['D-1068', static fn (string $f, string $c): int => preg_match_all('/style=\\\\?["\']/', $c)],
 ];
 
@@ -156,7 +189,9 @@ if ($only !== []) {
     $rules = array_filter($rules, static fn (string $rule): bool => in_array(strtok($rule, ' '), $only, true), ARRAY_FILTER_USE_KEY);
 }
 
+$ceilings = json_decode((string) file_get_contents(__DIR__ . '/lib/design-guard-ceiling.json'), true)['ceilings'];
 $total    = 0;
+$byRule   = [];
 $byBase   = [];
 $lines    = [];
 
@@ -171,18 +206,33 @@ foreach ($repos as $repo) {
         continue;
     }
 
-    $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($repo . '/src', FilesystemIterator::SKIP_DOTS));
+    $files = new AppendIterator();
+
+    foreach (['src', 'assets'] as $dir) {
+        if (is_dir($repo . '/' . $dir)) {
+            $files->append(new RecursiveIteratorIterator(new RecursiveDirectoryIterator($repo . '/' . $dir, FilesystemIterator::SKIP_DOTS)));
+        }
+    }
 
     foreach ($files as $file) {
-        if ($file->getExtension() !== 'php') {
+        $path   = $file->getPathname();
+        $script = $file->getExtension() === 'js';
+
+        if (($file->getExtension() !== 'php' && ! $script) || preg_match('#/(vendor|node_modules|build)/|\.min\.js$#', $path) === 1) {
             continue;
         }
 
-        $path    = $file->getPathname();
         $content = (string) file_get_contents($path);
-        $byBase[$file->getFilename()][] = [$name, $path];
+
+        if (! $script) {
+            $byBase[$file->getFilename()][] = [$name, $path];
+        }
 
         foreach ($rules as $rule => [, $count]) {
+            if ($script && ! in_array($rule, SCRIPT_RULES, true)) {
+                continue;
+            }
+
             $n = $count($path, $content, $module);
 
             if ($n > 0) {
@@ -197,7 +247,17 @@ foreach ($repos as $repo) {
     foreach ($counts as $rule => $n) {
         if ($n > 0) {
             $lines[] = sprintf('  %-28s %4d  [%s]  %s', $rule, $n, $rules[$rule][0], implode(', ', array_slice($where[$rule], 0, 6)) . (count($where[$rule]) > 6 ? ', …' : ''));
-            $total  += $rule === 'G7 style= attribute' ? 0 : $n;
+            $byRule[$rule] = ($byRule[$rule] ?? 0) + $n;
+            $total        += $rule === 'G7 style= attribute' || isset($ceilings[strtok($rule, ' ')]) ? 0 : $n;
+        }
+    }
+}
+
+foreach ($ceilings as $id => $ceiling) {
+    foreach ($byRule as $rule => $n) {
+        if (strtok($rule, ' ') === $id) {
+            $lines[] = sprintf('## %s: %d (ceiling %d)%s', $rule, $n, $ceiling, $n > $ceiling ? ' — ABOVE THE CEILING' : '');
+            $total  += $n > $ceiling ? 1 : 0;
         }
     }
 }
