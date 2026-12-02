@@ -60,7 +60,9 @@ $pruefe(in_array('substitute', \Taxmod\Core\Addon\ShippedAddons::registry()->nam
 $pruefe($door->nearKeyValuesOf([]) === [], 'no candidates, nothing near');
 
 // D-1642: a position's demand goes before the category's rule, and what matches fits the position — the same comparison, no second one.
-$pruefe($keys->under([10 => new \Taxmod\Core\Service\Demand(\Taxmod\Core\Addon\SubstituteRule::Ignore)])->matching([1 => [2, 3, 4]]) === [1 => [2, 3, 4]], 'Vorgabe vor Kategorie-Regel: «beliebig» lets 100 kΩ fit too');
+$pruefe($keys->under([10 => new \Taxmod\Core\Service\Demand(\Taxmod\Core\Addon\SubstituteRule::AtMost)])->matching([1 => [2, 3, 4]]) === [1 => [2, 3]], 'Vorgabe vor Kategorie-Regel: «≤» keeps 100 Ω and 0,1 kΩ, not 100 kΩ');
+// D-1626 «ganz ohne macht keinen Sinn»: a position that leaves its only key value to «beliebig» compares nothing and fits nothing.
+$pruefe($keys->under([10 => new \Taxmod\Core\Service\Demand(\Taxmod\Core\Addon\SubstituteRule::Ignore)])->matching([1 => [2, 3, 4]]) === [], 'no key value left, nothing fits');
 $pruefe($keys->under([10 => new \Taxmod\Core\Service\Demand(\Taxmod\Core\Addon\SubstituteRule::AtLeast, '1000')])->matching([1 => [2, 3, 4]]) === [1 => [4]], 'a demanded value «≥ 1 kΩ» takes the place of the guide value');
 $pruefe($door->fittingKeyValuesOf([]) === [], 'no positions, no read and no fit');
 $pruefe(\Taxmod\WordPress\Plugin::substituteRuleWords() !== [] && count(\Taxmod\WordPress\Plugin::substituteRuleWords()) === count(\Taxmod\Core\Addon\SubstituteRule::cases()), 'every substitute rule has its short word');
