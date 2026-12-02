@@ -50,6 +50,30 @@ final class UnitValue implements NodeClass
 
     public const STOPPUHR_SEIT = 'stoppuhr_seit';
 
+    /**
+     * D-1643: the field of the colour table (the master data «Farben») that holds a colour's ring value — a digit 0…9, or the power of
+     * ten −2…9. Set at the data element; the table is the node that owns the field. *Stefan 02.12. «1-4 ja»: ring colours refer to «Farben».*
+     */
+    #[Attribut(refersTo: 'relation')]
+    public ?int $farbcode_wert = null;
+
+    public const FARBCODE_WERT = 'farbcode_wert';
+
+    /** D-1643: the field of the colour table that holds the tolerance a colour stands for (a range in %). */
+    #[Attribut(refersTo: 'relation')]
+    public ?int $farbcode_toleranz = null;
+
+    public const FARBCODE_TOLERANZ = 'farbcode_toleranz';
+
+    /**
+     * D-1643: the field of the same record that holds the tolerance its rings end with — set at the field (the use site), like
+     * {@see self::$stoppuhr_seit}, because the data element knows no record. *His «ja» to «ein Renderer über Wert und Toleranz».*
+     */
+    #[Attribut(refersTo: 'relation')]
+    public ?int $toleranz_feld = null;
+
+    public const TOLERANZ_FELD = 'toleranz_feld';
+
     // ⚠️ *Sein Wort zum Displaynamen «20 Zeichen · 4 Zeichen» ([D-1189](../../../../docs/NewConcept/90-decision-log.md)): «4x20 würde mir
     // reichen». Zwei Zahlen sind sonst ein Bereich «4 … 20»; ein Knoten wie «Raster» sagt hier «×».*
     #[Attribut]

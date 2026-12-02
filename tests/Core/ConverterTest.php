@@ -331,7 +331,7 @@ final class ConverterTest extends TestCase
         // and nothing would go red.* The boundary run measures the nodes; this measures the list.
         // D-150 (2026-12-02): the capacitor code joins — it maps a quantity, not a simple type, so `eligibleFor()` never offers it.
         self::assertSame(
-            ['binary', 'capacitor_code', 'hexadecimal', 'octal', 'roman'],
+            ['binary', 'capacitor_code', 'hexadecimal', 'octal', 'resistor_colour_code', 'roman'],
             ShippedConverters::registry()->namesForNodes(),
             'sorted, so two runs sow in the same order'
         );
@@ -411,8 +411,57 @@ final class ConverterTest extends TestCase
     {
         $registry = ShippedConverters::registry();
 
-        self::assertSame(['capacitor_code'], array_map(static fn ($one): string => $one->name(), $registry->forQuantities()));
+        self::assertSame(['capacitor_code', 'resistor_colour_code'], array_map(static fn ($one): string => $one->name(), $registry->forQuantities()));
         self::assertNull($registry->quantityNamed('roman'));
         self::assertNotContains('capacitor_code', array_map(static fn ($one): string => $one->name(), $registry->eligibleFor(SimpleType::Decimal)));
+    }
+
+    // ------------------------------------------------- resistor colour code · D-1643
+
+    private static function farben(): \Taxmod\Core\Converter\ColourTable
+    {
+        $namen = [-2 => 'silber', -1 => 'gold', 0 => 'schwarz', 1 => 'braun', 2 => 'rot', 3 => 'orange', 4 => 'gelb', 5 => 'grün', 6 => 'blau', 7 => 'violett', 8 => 'grau', 9 => 'weiß'];
+        $jeWert = [];
+
+        foreach ($namen as $wert => $name) {
+            $jeWert[$wert] = new \Taxmod\Core\Converter\ColourBand('#00000' . ($wert + 2 < 10 ? (string) ($wert + 2) : 'a'), $name);
+        }
+
+        return new \Taxmod\Core\Converter\ColourTable($jeWert, ['0.01' => $jeWert[1], '0.05' => $jeWert[-1], '0.1' => $jeWert[-2]]);
+    }
+
+    /** @param list<\Taxmod\Core\Converter\ColourBand>|null $ringe */
+    private static function namen(?array $ringe): ?string
+    {
+        return $ringe === null ? null : implode(' ', array_map(static fn ($r): string => $r->name, $ringe));
+    }
+
+    #[Test]
+    public function a_resistor_gets_its_rings_from_the_colour_table(): void
+    {
+        $code = new \Taxmod\Core\Converter\ResistorColourCodeConverter();
+        $t    = self::farben();
+
+        self::assertSame('gelb violett rot gold', self::namen($code->bandsFor('4700', '0.05', $t)), '4.7 kΩ ±5 %');
+        self::assertSame('braun schwarz braun', self::namen($code->bandsFor('100', null, $t)), '100 Ω, no tolerance ring without one');
+        self::assertSame('braun schwarz braun braun', self::namen($code->bandsFor('100', '0.01', $t)), '±1 % adds its ring, the count of value rings stays');
+        self::assertSame('grau schwarz blau silber', self::namen($code->bandsFor('8.06', null, $t)), 'E96 8.06 Ω: three digits, ×0.01');
+        self::assertSame('braun grau gold', self::namen($code->bandsFor('1.8', null, $t)), '1.8 Ω: ×0.1');
+        self::assertSame('braun schwarz grün', self::namen($code->bandsFor('1000000', null, $t)), '1 MΩ');
+    }
+
+    #[Test]
+    public function rings_the_data_cannot_give_are_left_out_never_guessed(): void
+    {
+        $code = new \Taxmod\Core\Converter\ResistorColourCodeConverter();
+        $t    = self::farben();
+
+        self::assertNull($code->bandsFor('4700', '0.2', $t), 'a tolerance with no colour in the table');
+        self::assertNull($code->bandsFor('4.701', null, $t), 'four significant digits');
+        self::assertNull($code->bandsFor('0.001', null, $t), 'below ×0.01');
+        self::assertNull($code->bandsFor('0', null, $t));
+        self::assertNull($code->bandsFor('4700', null, new \Taxmod\Core\Converter\ColourTable([4 => new \Taxmod\Core\Converter\ColourBand('#ff0', 'gelb')], [])), 'a digit missing in the data');
+        self::assertFalse($code->isInvertible(), 'it draws and does not read');
+        self::assertNull($code->codeFor('4700'), 'no characters, only rings');
     }
 }

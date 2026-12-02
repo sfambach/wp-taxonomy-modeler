@@ -2058,6 +2058,8 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
             ...array_values($mehrfach),
             ...[array_values(array_filter(array_map(static fn (TypedValue $v): int => $v->referenceSpace === ReferenceSpace::Record ? (int) $v->reference : 0, $values)))]
         ));
+        // D-1643: the colour rings of a unit value whose node chose them, with the tolerance of this record — only where it is shown.
+        $ringeJeSatz = $purpose === Purpose::Display && $recordId !== 0 ? $this->colourBandsOf($relations, $values) : [];
         // ⚠️ *Ein Medienfeld mit Beschriftungsfeld zeigt die Beschriftung als Linktext (D-856); angezeigt steht die Beschriftung dann nicht
         // noch einmal daneben.*
         $beschriftet     = $this->captionFieldsOf($relations, $types);
@@ -2404,6 +2406,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                     mediaLibrary: $this->media,
                     sharedBodies: $this->geteilteKoerper,
                     swatches: $farbwerte,
+                    bands: $ringeJeSatz,
                     // ⚠️ **«Nichts» ist eine Möglichkeit nur dort, wo die Multiplizität es zulässt.**
                     //
                     // ⚠️ *Der Eigentümer: «`render` ist `1..1` in `DisplayOption`, sollte somit nicht die
@@ -5686,6 +5689,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
             $knotenIds[$satz->nodeId] = true;
         }
 
+        $alleFelder         = [];
         $erstesTextfeld     = [];
         $feldwahlJeKnoten   = [];
         $rasterJeKnoten     = [];
@@ -5864,10 +5868,39 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
             }
         }
 
-        [$wandler, $umrechnungen] = $codes ? $this->quantityCodesFor(array_keys($knotenIds), $bekannte) : [[], []];
+        // ⚠️ *Gemessen live am 2026-12-02 (0.2.292): 195 der 199 Kapazitäten liegen nicht am Knoten «Kapazität (elektrisch)», auf den das
+        // Feld zeigt — der Konverter wird darum am Ziel des Feldes gelesen, das den Teil hält, und erst dann am Knoten des Teils.*
+        $zielJeFeld = [];
+
+        foreach ([...$betroffen, ...$alleFelder] as $feld) {
+            $zielJeFeld[$feld->id] = $feld->toNodeId;
+        }
+
+        [$wandler, $umrechnungen] = $codes ? $this->quantityCodesFor(array_values(array_unique([...array_keys($knotenIds), ...array_values($zielJeFeld)])), $bekannte) : [[], []];
+        $wandlerJeTeil = [];
+
+        foreach ($wandler === [] ? [] : $betroffen as $relation) {
+            $einer = $wandler[$relation->toNodeId] ?? null;
+
+            foreach ($einer === null ? [] : [($values[$relation->id] ?? null)?->reference, ...($mehrfach[$relation->id] ?? [])] as $teil) {
+                if ($teil !== null) {
+                    $wandlerJeTeil[(int) $teil] = $einer;
+                }
+            }
+        }
+
+        foreach ($wandler === [] ? [] : $werte as $zeilen) {
+            foreach ($zeilen as $zeile) {
+                $einer = $wandler[$zielJeFeld[$zeile->relationId] ?? 0] ?? null;
+
+                if ($einer !== null && $zeile->value->referenceSpace === ReferenceSpace::Record && $zeile->value->reference !== null) {
+                    $wandlerJeTeil[(int) $zeile->value->reference] = $einer;
+                }
+            }
+        }
 
         $bezugsWaehrung = $this->referenceCurrency;
-        $eigenesWort = static function (int $satzId, array $feldIds, int $stufe = 0, bool $ohneWahl = false) use (&$wort, &$eigenesWort, $werte, $saetze, $erstesTextfeld, $feldwahlJeKnoten, $textfelderJeKnoten, $knotenNamen, $zeichen, $istPraefix, $istEinheit, $artNamen, $bezugsWaehrung, $ohneAbstand, $dezimal, $verbinder, $rasterJeKnoten, $massJeKnoten, $kantenWahl, $wandler, $umrechnungen): string {
+        $eigenesWort = static function (int $satzId, array $feldIds, int $stufe = 0, bool $ohneWahl = false) use (&$wort, &$eigenesWort, $werte, $saetze, $erstesTextfeld, $feldwahlJeKnoten, $textfelderJeKnoten, $knotenNamen, $zeichen, $istPraefix, $istEinheit, $artNamen, $bezugsWaehrung, $ohneAbstand, $dezimal, $verbinder, $rasterJeKnoten, $massJeKnoten, $kantenWahl, $wandler, $wandlerJeTeil, $umrechnungen): string {
             $teile    = [];
             $knotenId = ($saetze[$satzId] ?? null)?->nodeId;
             $ausWahl  = false;
@@ -5974,8 +6007,9 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                 ));
 
                 // D-150: the converter of the part's node adds its code, «100 nF (104)» — from the base value, so «0.1 µF» says the same.
-                $code = $knotenId !== null && isset($wandler[$knotenId]) && count($roheZahlen) === 1
-                    ? (($basis = \Taxmod\Core\Service\Amounts::baseOf($werte[$satzId] ?? [], $umrechnungen)) === null ? null : $wandler[$knotenId]->codeFor($basis))
+                $einWandler = $wandlerJeTeil[$satzId] ?? ($knotenId === null ? null : ($wandler[$knotenId] ?? null));
+                $code       = $einWandler !== null && count($roheZahlen) === 1
+                    ? (($basis = \Taxmod\Core\Service\Amounts::baseOf($werte[$satzId] ?? [], $umrechnungen)) === null ? null : $einWandler->codeFor($basis))
                     : null;
 
                 if ($code !== null && $teile !== []) {
@@ -6287,10 +6321,25 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
             return [[], []];
         }
 
-        $this->resolver->preload(array_values($inner));
+        return [$wandler, $this->conversionsOfNodes(array_values($inner))];
+    }
+
+    /**
+     * The conversions (factor, offset) of these prefixes and units, in one preload (`CD-7`); a node without one is absent.
+     *
+     * @param  list<Node> $nodes
+     * @return array<int, array{factor: string, offset: string}>
+     */
+    private function conversionsOfNodes(array $nodes): array
+    {
+        if ($this->resolver === null || $nodes === []) {
+            return [];
+        }
+
+        $this->resolver->preload($nodes);
         $umrechnungen = [];
 
-        foreach ($inner as $einer) {
+        foreach ($nodes as $einer) {
             $einstellungen = $this->resolver->forNode($einer);
             $faktor        = isset($einstellungen['factor']) && $einstellungen['factor']->fromOwnerId !== 0 ? (string) $einstellungen['factor']->value->rawValue() : '';
 
@@ -6299,7 +6348,185 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
             }
         }
 
-        return [$wandler, $umrechnungen];
+        return $umrechnungen;
+    }
+
+    /**
+     * The colour rings of the unit-value parts these fields hold, where the part's node chose a ring converter (D-1643): the value folded
+     * into its base unit, the tolerance from the record's field the use site names (`toleranz_feld`), the colours from the table whose
+     * field `farbcode_wert` names. Fixed number of reads per form, none per ring (`CD-7`).
+     *
+     * @param  list<Relation>          $relations
+     * @param  array<int, TypedValue>  $values    relation id → the record's value
+     * @return array<int, list<\Taxmod\Core\Converter\ColourBand>> part record id → its rings; a part without rings is absent
+     */
+    private function colourBandsOf(array $relations, array $values): array
+    {
+        if ($this->converters === null || $this->resolver === null || $this->records === null || $this->relations === null) {
+            return [];
+        }
+
+        $teile = [];
+
+        foreach ($relations as $relation) {
+            $wert = $values[$relation->id] ?? null;
+
+            if ($relation->kind === RelationKind::Composition && $wert?->referenceSpace === ReferenceSpace::Record && $wert->reference !== null
+                && $this->gemerkterKnoten($relation->toNodeId)?->klasse === \Taxmod\Core\Model\NodeClass\UnitValue::class) {
+                $teile[$relation->id] = (int) $wert->reference;
+            }
+        }
+
+        if ($teile === []) {
+            return [];
+        }
+
+        [$saetze] = $this->gemerkteSaetze(array_values($teile));
+        $aus      = [];
+
+        foreach ($teile as $relationId => $teil) {
+            $knoten   = $this->gemerkterKnoten(($saetze[$teil] ?? null)?->nodeId ?? 0);
+            $relation = null;
+
+            foreach ($relations as $eine) {
+                $relation = $eine->id === $relationId ? $eine : $relation;
+            }
+
+            $ziel     = $relation === null ? null : $this->gemerkterKnoten($relation->toNodeId);
+            // ⚠️ *Am Ziel des Feldes zuerst: live liegen die Teile meist an einem anderen Knoten als dem, auf den das Feld zeigt.*
+            $name     = $ziel === null ? null : ($this->resolver->forNode($ziel)['converter'] ?? null)?->value->text;
+            $name     = $name === null || $name === '' ? ($knoten === null ? null : ($this->resolver->forNode($knoten)['converter'] ?? null)?->value->text) : $name;
+            $wandler  = $name === null || $name === '' ? null : $this->converters->quantityNamed($name);
+            $knoten ??= $ziel;
+
+            if (! $wandler instanceof \Taxmod\Core\Converter\ResistorColourCodeConverter || $ziel === null || $relation === null || $knoten === null) {
+                continue;
+            }
+
+            $wertFeld = $this->resolver->relationAt($knoten, \Taxmod\Core\Model\NodeClass\UnitValue::FARBCODE_WERT)
+                ?? $this->resolver->relationAt($ziel, \Taxmod\Core\Model\NodeClass\UnitValue::FARBCODE_WERT);
+            $tolFeld  = $this->resolver->relationAt($knoten, \Taxmod\Core\Model\NodeClass\UnitValue::FARBCODE_TOLERANZ)
+                ?? $this->resolver->relationAt($ziel, \Taxmod\Core\Model\NodeClass\UnitValue::FARBCODE_TOLERANZ);
+            $tabelle  = $wertFeld === null ? null : $this->colourTableOf($wertFeld, $tolFeld);
+
+            if ($tabelle === null) {
+                continue;
+            }
+
+            $toleranzFeld = $this->resolver->relationAt($ziel, \Taxmod\Core\Model\NodeClass\UnitValue::TOLERANZ_FELD, $relation);
+            $toleranzTeil = $toleranzFeld === null ? null : ($values[$toleranzFeld] ?? null);
+            $toleranz     = $toleranzTeil?->referenceSpace === ReferenceSpace::Record && $toleranzTeil->reference !== null
+                ? $this->widestOf((int) $toleranzTeil->reference)
+                : null;
+
+            [, $werte] = $this->gemerkteSaetze([$teil]);
+            $basis     = \Taxmod\Core\Service\Amounts::baseOf($werte[$teil] ?? [], $this->conversionsOfNodes($this->nodesNamedIn($werte[$teil] ?? [])));
+            $ringe     = $basis === null ? null : $wandler->bandsFor($basis, $toleranz, $tabelle);
+
+            if ($ringe !== null) {
+                $aus[$teil] = $ringe;
+            }
+        }
+
+        return $aus;
+    }
+
+    /** @var array<string, \Taxmod\Core\Converter\ColourTable|null> the colour table per pair of fields, read once per request */
+    private array $farbtabellen = [];
+
+    /**
+     * The colour table the ring-value field belongs to (D-1643): every record of the node owning that field, with its colour (the field of
+     * type colour), its word, its ring value and its tolerance. `null` where the table holds no colour at all.
+     */
+    private function colourTableOf(int $wertFeld, ?int $tolFeld): ?\Taxmod\Core\Converter\ColourTable
+    {
+        $schluessel = $wertFeld . '|' . ($tolFeld ?? 0);
+
+        if (array_key_exists($schluessel, $this->farbtabellen)) {
+            return $this->farbtabellen[$schluessel];
+        }
+
+        $feld = $this->relations?->byId($wertFeld);
+
+        if ($feld === null || $this->records === null) {
+            return $this->farbtabellen[$schluessel] = null;
+        }
+
+        $ids = [];
+
+        foreach ($this->records->ofNodes([$feld->fromNodeId]) as $saetze) {
+            foreach ($saetze as $satz) {
+                if ($satz->recordType !== RecordType::Settings) {
+                    $ids[] = $satz->id;
+                }
+            }
+        }
+
+        $farben = $this->farbwerteDerSaetze($ids);
+        $worte  = $farben === [] ? [] : ($this->summaryTextsOf([['relation' => $feld, 'records' => array_keys($farben), 'ownWords' => true]], false)[$feld->id] ?? []);
+        [, $werte] = $this->gemerkteSaetze(array_keys($farben));
+        $jeWert = [];
+        $jeToleranz = [];
+
+        foreach ($farben as $id => $hex) {
+            $ring = new \Taxmod\Core\Converter\ColourBand($hex, (string) ($worte[$id] ?? ''));
+
+            foreach ($werte[$id] ?? [] as $zeile) {
+                if ($zeile->relationId === $wertFeld && ($zeile->value->int !== null || $zeile->value->decimal !== null)) {
+                    $jeWert[(int) ($zeile->value->int ?? $zeile->value->decimal)] = $ring;
+                } elseif ($tolFeld !== null && $zeile->relationId === $tolFeld && $zeile->value->referenceSpace === ReferenceSpace::Record && $zeile->value->reference !== null) {
+                    $weite = $this->widestOf((int) $zeile->value->reference);
+
+                    if ($weite !== null) {
+                        $jeToleranz[$weite] = $ring;
+                    }
+                }
+            }
+        }
+
+        return $this->farbtabellen[$schluessel] = $jeWert === [] ? null : new \Taxmod\Core\Converter\ColourTable($jeWert, $jeToleranz);
+    }
+
+    /** The widest number of a range part in its base unit, without sign: ±5 % → `0.05`; null without a number. */
+    private function widestOf(int $teil): ?string
+    {
+        [, $werte] = $this->gemerkteSaetze([$teil]);
+        $zeilen       = $werte[$teil] ?? [];
+        $umrechnungen = $this->conversionsOfNodes($this->nodesNamedIn($zeilen));
+        $weiteste     = null;
+
+        foreach ($zeilen as $zeile) {
+            if ($zeile->value->decimal === null && $zeile->value->int === null) {
+                continue;
+            }
+
+            $zahl = ltrim(\Taxmod\Core\Service\Amounts::folded((string) ($zeile->value->decimal ?? $zeile->value->int), \Taxmod\Core\Service\Amounts::conversionsOf($zeilen, $umrechnungen)), '-');
+
+            if ($weiteste === null || str_starts_with(\Taxmod\Core\Service\KeyValues::add($weiteste, '-' . $zahl), '-')) {
+                $weiteste = $zahl;
+            }
+        }
+
+        return $weiteste === null ? null : \Taxmod\Core\Service\KeyValues::normal($weiteste);
+    }
+
+    /**
+     * The nodes these rows point at — the prefix and unit of a part.
+     *
+     * @param  list<\Taxmod\Core\Model\RelationRecord> $zeilen
+     * @return list<Node>
+     */
+    private function nodesNamedIn(array $zeilen): array
+    {
+        $ids = [];
+
+        foreach ($zeilen as $zeile) {
+            if ($zeile->value->referenceSpace === ReferenceSpace::Node && $zeile->value->reference !== null) {
+                $ids[] = (int) $zeile->value->reference;
+            }
+        }
+
+        return array_values($this->gemerkteKnoten($ids));
     }
 
     /**

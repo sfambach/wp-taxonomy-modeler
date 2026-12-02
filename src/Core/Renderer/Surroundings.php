@@ -277,6 +277,12 @@ final class Surroundings
          */
         public readonly array $swatches = [],
         /**
+         * D-1643: the colour rings of a unit-value part, by part record id — drawn after its word when shown.
+         *
+         * @var array<int, list<\Taxmod\Core\Converter\ColourBand>>
+         */
+        public readonly array $bands = [],
+        /**
          * D-1571: a compact form's optional fields — relation id → true while empty (the form adds it by «+»), false once it holds
          * a value (shown, ✕ takes it away). A field not listed always shows.
          *

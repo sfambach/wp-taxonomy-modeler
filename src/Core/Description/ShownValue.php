@@ -16,11 +16,14 @@ final class ShownValue implements Describes
         public readonly string $target = '',
         /** Der Farbwert (`#rrggbb`) des verwiesenen Satzes, als Kästchen davor — leer ohne. */
         public readonly string $colour = '',
+        /** @var list<\Taxmod\Core\Converter\ColourBand> D-1643: the colour rings after the word — empty without. */
+        public readonly array $bands = [],
     ) {
     }
 
     public function toArray(): array
     {
-        return ['shown' => $this->kind->value, 'text' => $this->text, 'target' => $this->target] + ($this->colour === '' ? [] : ['colour' => $this->colour]);
+        return ['shown' => $this->kind->value, 'text' => $this->text, 'target' => $this->target] + ($this->colour === '' ? [] : ['colour' => $this->colour])
+            + ($this->bands === [] ? [] : ['bands' => array_map(static fn (\Taxmod\Core\Converter\ColourBand $b): array => ['colour' => $b->colour, 'name' => $b->name], $this->bands)]);
     }
 }
