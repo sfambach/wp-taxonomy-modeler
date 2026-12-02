@@ -89,7 +89,6 @@ $erlaubt = [
     'wp_tax_label/src/WordPress/PostagePrint.php'         => 1,
     'wp_tax_label/src/WordPress/RecordHome.php'           => 1,
     'wp_tax_log_sales/src/WordPress/ModelGateway.php'     => 2,
-    'wp_tax_manufacturing/src/WordPress/ModelGateway.php' => 3,
     'wp_tax_shipping/src/WordPress/Contacts.php'          => 2,
     'wp_tax_shipping/src/WordPress/Countries.php'         => 2,
     'wp_tax_shipping/src/WordPress/LetterPrices.php'      => 1,
