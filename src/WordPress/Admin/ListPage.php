@@ -1352,6 +1352,32 @@ final class ListPage
      * 2026-11-08: «generell drucken knopf durch icon drucker ersetzten wie löschen durch papierkorb und vielleicht gibts ja auch was
      * für umbuchen zwei gegenläufige pfeile», «dann gleich noch ein icon für ausbuchen». Dashicon keys without their prefix.
      */
+    /**
+     * D-1684: a reference field with its functions in one line — field · tree · create (+) · view (👁). The module brings the field
+     * (its chooser, which may carry its own tree button), the tree and the create control; this block lines them up and adds «view»:
+     * shown at once when `$viewUrl` names what is chosen, else hidden until the field's `$input` holds a value, then pointing to
+     * `$viewTemplate` with `%d` for it. «View» follows the link rule (D-1680/D-1682).
+     *
+     * @param string $field, $tree, $create escaped HTML
+     */
+    public static function referenceField(string $field, string $tree = '', string $create = '', string $viewUrl = '', string $viewTemplate = '', string $input = '', string $viewLabel = ''): string
+    {
+        $label = $viewLabel === '' ? __('View', 'taxmod') : $viewLabel;
+        $view  = '';
+
+        if ($viewUrl !== '' || ($viewTemplate !== '' && $input !== '')) {
+            // Waiting for a choice, the tab is decided from the template: its area is the area of whatever will be chosen.
+            $view = Link::icon($viewUrl !== '' ? $viewUrl : str_replace('%d', '0', $viewTemplate), self::ICON_OPEN, $label, 'taxmod-reference-view', $viewTemplate === '' ? [] : ['taxmod-ref-view' => $viewTemplate, 'taxmod-ref-input' => $input]);
+            // Hidden until something is chosen: the script shows it and points it at the choice.
+            $view = $viewUrl === '' ? str_replace('<a ', '<a hidden ', $view) : $view;
+        }
+
+        return '<span class="taxmod-reference-field">' . $field . $tree . $create . $view . '</span>';
+    }
+
+    /** D-1683: the class of a position's main function, set only through {@see self::iconButton()} (G27). */
+    public const PRIMARY = 'button-primary';
+
     public const ICON_PRINT = 'printer';
     public const ICON_TRANSFER = 'leftright';
     public const ICON_BOOK_OUT = 'migrate';
@@ -1359,7 +1385,8 @@ final class ListPage
     /** D-1273: «Kopieren», the same glyph the modeller's own «Duplicate» draws. */
     public const ICON_COPY = 'admin-page';
     /** D-1451: the row acts of the stock's receipt lists — store, edit, not stored, new. */
-    public const ICON_STORE = 'archive';
+    /** Stefan 03.12.: the counterpart of {@see self::ICON_BOOK_OUT} — an arrow into the box, drawn in admin.css (no Dashicon has it). */
+    public const ICON_STORE = 'taxmod-store-in';
     public const ICON_EDIT = 'edit';
     /** D-1526: opening a row or a chosen record is the eye, everywhere. */
     public const ICON_OPEN = 'visibility';
@@ -1472,24 +1499,27 @@ final class ListPage
      *
      * @throws \InvalidArgumentException without a word, because an icon alone has no tooltip (D-1661, his rule 01.12.)
      */
-    public static function iconButton(string $icon, string $label, string $url = '', string $name = '', string $value = '', string $form = '', string $disabled = '', string $formAction = '', string $action = '', array $attributes = []): string
+    public static function iconButton(string $icon, string $label, string $url = '', string $name = '', string $value = '', string $form = '', string $disabled = '', string $formAction = '', string $action = '', array $attributes = [], bool $primary = false): string
     {
         if (trim($label) === '' && trim($disabled) === '') {
             throw new \InvalidArgumentException('An icon button needs its word as tooltip (D-1661): ' . $icon);
         }
 
+        // D-1683: a position's main function is blue with a white icon, grey while it cannot be done; only on a row, never in a bar.
+        $square = 'button' . ($primary ? ' ' . self::PRIMARY : '') . ' taxmod-square';
+
         if ($disabled !== '') {
-            return \Taxmod\WordPress\Draw\IconMarkup::lifted('<button type="button" class="button taxmod-square' . self::hook($attributes) . '" disabled title="' . esc_attr($disabled) . '">' . self::icon($icon, $disabled) . '</button>');
+            return \Taxmod\WordPress\Draw\IconMarkup::lifted('<button type="button" class="' . $square . self::hook($attributes) . '" disabled title="' . esc_attr($disabled) . '">' . self::icon($icon, $disabled) . '</button>');
         }
 
         if ($action !== '' && $url === '') {
-            return \Taxmod\WordPress\Draw\IconMarkup::lifted('<button type="button" class="button taxmod-square' . self::hook($attributes) . '" title="' . esc_attr($label) . '"'
+            return \Taxmod\WordPress\Draw\IconMarkup::lifted('<button type="button" class="' . $square . self::hook($attributes) . '" title="' . esc_attr($label) . '"'
                 . ($form === '' ? '' : ' form="' . esc_attr($form) . '"') . self::action($action) . self::attributes($attributes) . '>' . self::untitledIcon($icon, $label) . '</button>');
         }
 
         return $url !== ''
-            ? self::iconLink($icon, $label, $url, $attributes)
-            : \Taxmod\WordPress\Draw\IconMarkup::lifted('<button type="submit" class="button taxmod-square' . self::hook($attributes) . '" title="' . esc_attr($label) . '"'
+            ? self::iconLink($icon, $label, $url, $primary ? ['class' => trim(self::PRIMARY . ' ' . ($attributes['class'] ?? ''))] + $attributes : $attributes)
+            : \Taxmod\WordPress\Draw\IconMarkup::lifted('<button type="submit" class="' . $square . self::hook($attributes) . '" title="' . esc_attr($label) . '"'
                 . ($name === '' ? '' : ' name="' . esc_attr($name) . '" value="' . esc_attr($value) . '"')
                 . ($form === '' ? '' : ' form="' . esc_attr($form) . '"')
                 // A row's own button that sends the shared form to another address, e.g. naming its row (Fertigung 0.0.93).
