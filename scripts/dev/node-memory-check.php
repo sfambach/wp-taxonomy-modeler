@@ -66,4 +66,32 @@ foreach ($aussen as $was => $erwartet) {
 
 $say($weitere === 0, 'nach dem einen Lesen aller Knoten keine weitere Anweisung (' . $weitere . ')');
 
+// D-1644 S2: settings rows and objects from one read each while a page is drawn — the same answer, no wave per preload.
+echo "\nEinstellungen im Gedächtnis\n";
+
+$settings = new \Taxmod\WordPress\Persistence\WpdbSettingsRepository();
+$knoten   = array_map(static fn ($n): int => $n->id, array_slice($repo->subtreeOf($root), 0, 60));
+$frage    = static function (\Taxmod\WordPress\Persistence\WpdbSettingsRepository $s) use ($knoten): array {
+    $zeilen  = $s->valuesOfNodes($knoten);
+    $objekte = array_values(array_unique(array_filter(array_map(static fn ($v): ?int => $v->valueObjectId, array_merge([], ...array_values($zeilen))))));
+    $form    = static fn (array $by): array => array_map(static fn (array $rows): array => array_map(static fn ($v): array => [$v->id, $v->klasse, $v->attribut, $v->position, $v->valueObjectId], $rows), $by);
+
+    return [$form($zeilen), $form($s->valuesOfObjects($objekte)), (static function (array $o): array {
+        ksort($o); // the objects come keyed by id; neither read promises an order
+
+        return array_map(static fn ($x): array => [$x->id, $x->klasse], $o);
+    })($s->objectsByIds($objekte))];
+};
+$draussen = $frage($settings);
+[$drinnen, $mehr] = Query::remembering(static function () use ($frage, $settings, $knoten): array {
+    $erste  = $frage($settings);
+    $vorher = $GLOBALS['wpdb']->num_queries;
+    $settings->valuesOfNodes(array_reverse($knoten));
+    $frage(new \Taxmod\WordPress\Persistence\WpdbSettingsRepository());
+
+    return [$erste, $GLOBALS['wpdb']->num_queries - $vorher];
+});
+$say($drinnen === $draussen && $draussen[0] !== [], 'Zeilen je Knoten, je Objekt und die Objekte: im Gedächtnis dieselbe Antwort in derselben Reihenfolge');
+$say($mehr === 0, 'weitere Fragen nach Einstellungen lesen nichts mehr (' . $mehr . ' Anweisungen)');
+
 exit($failed > 0 ? 1 : 0);
