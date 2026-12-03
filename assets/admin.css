@@ -3763,6 +3763,24 @@ details.taxmod-record-section > summary {
     padding: 0;
 }
 
+/* D-1683: a position's main function — blue with a white icon; while it cannot be done, grey (the reason is its tooltip). */
+.button-primary.taxmod-square .dashicons,
+.button-primary.taxmod-square .taxmod-icon {
+    color: #fff;
+}
+
+.wp-core-ui .button-primary.taxmod-square:disabled,
+.wp-core-ui .button-primary.taxmod-square[disabled] {
+    background: #dcdcde !important;
+    border-color: #c3c4c7 !important;
+    color: #8c8f94 !important;
+}
+
+.wp-core-ui .button-primary.taxmod-square:disabled .dashicons,
+.wp-core-ui .button-primary.taxmod-square[disabled] .dashicons {
+    color: #8c8f94;
+}
+
 /* D-1527: an icon in a control box sits in its middle. ⚠️ *His word 2026-11-20: «das Filter-Icon ist immer noch verrutscht nach
  * unten».* The glyph inherited the box's line height (30–38 px) inside its 20 px span, so it was drawn at the bottom; one line
  * height of its own font size centres it in every square, every text button and every bar. Guarded by list-bar-row-check. */

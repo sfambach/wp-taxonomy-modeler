@@ -31,6 +31,33 @@ if ($repos === []) {
 /** The shared building blocks themselves: they are the one place that draws a heading, a dialog, a style. */
 const SHARED_BLOCKS = '#/src/WordPress/(Admin/(ListPage|Tiles|Screen|Bar|StatusBar|Table)|Draw/TileGrid)\.php$#'; // D-1665: Screen, Bar, StatusBar, Table are ListPage's parts
 
+/** The blocks that may draw the blue `button-primary`: the row button, and a dialog's confirm (D-1683). */
+const PRIMARY_DRAWERS = '#/src/WordPress/(Admin/ListPage|Draw/(ControlMarkup|DialogMarkup|ConflictDialog))\.php$#';
+
+/**
+ * D-1683 (G27): the main function is blue only on a position, through ListPage::iconButton(primary: true). Counted: a hand-written
+ * `button-primary` outside the drawing blocks (comment lines aside), a text button made primary (`primary: true` on a bar or
+ * form), and any primary in the bar blocks themselves.
+ */
+function ownPrimaries(string $f, string $c): int
+{
+    $count = 0;
+
+    foreach (explode("\n", $c) as $line) {
+        $code = ltrim($line);
+
+        if (str_starts_with($code, '//') || str_starts_with($code, '*') || str_starts_with($code, '/*')) {
+            continue;
+        }
+
+        $count += preg_match('#/src/WordPress/Admin/(Bar|Screen|StatusBar|Table)\.php$#', $f) === 1 && preg_match('/PRIMARY|button-primary|primary:\s*true/', $code) === 1 ? 1 : 0;
+        $count += preg_match(PRIMARY_DRAWERS, $f) === 1 ? 0 : substr_count($code, 'button-primary');
+        $count += preg_match_all('/ListPage::button\([^;]*primary:\s*true/', $code);
+    }
+
+    return $count;
+}
+
 /** Classes of the modeller allowed to hold SQL: the persistence layer and the one owner of each own table. */
 const MODELLER_DATA_ACCESS = '#/src/WordPress/(Persistence/|Import/(InboxTable|InboxSchema)\.php|Printing/(PrintJobs|PrintJobSchema)\.php|Currency/(EcbRates|RateSchema)\.php)#';
 
@@ -254,6 +281,8 @@ $rules = [
     'G24 raw page markup' => ['D-1665', static fn (string $f, string $c): int => preg_match(PAGE_DRAWERS, $f) ? 0 : rawPageMarkup($c)],
     // D-1680: which tab a link opens in is decided by Link::to alone (L2–L5), so no page writes its own `target=`. A ceiling that only sinks.
     'G26 own link target' => ['D-1680', static fn (string $f, string $c): int => str_ends_with($f, '/src/WordPress/Admin/Link.php') ? 0 : preg_match_all('/\\btarget=\\\\?["\']/', $c)],
+    // D-1683: the blue main function stands only on a position (ListPage::iconButton primary), never on a bar. A ceiling that only sinks.
+    'G27 main function outside a position' => ['D-1683', static fn (string $f, string $c): int => ownPrimaries($f, $c)],
     'G7 style= attribute' =>['D-1068', static fn (string $f, string $c): int => preg_match_all('/style=\\\\?["\']/', $c)],
 ];
 

@@ -1352,6 +1352,9 @@ final class ListPage
      * 2026-11-08: «generell drucken knopf durch icon drucker ersetzten wie löschen durch papierkorb und vielleicht gibts ja auch was
      * für umbuchen zwei gegenläufige pfeile», «dann gleich noch ein icon für ausbuchen». Dashicon keys without their prefix.
      */
+    /** D-1683: the class of a position's main function, set only through {@see self::iconButton()} (G27). */
+    public const PRIMARY = 'button-primary';
+
     public const ICON_PRINT = 'printer';
     public const ICON_TRANSFER = 'leftright';
     public const ICON_BOOK_OUT = 'migrate';
@@ -1473,24 +1476,27 @@ final class ListPage
      *
      * @throws \InvalidArgumentException without a word, because an icon alone has no tooltip (D-1661, his rule 01.12.)
      */
-    public static function iconButton(string $icon, string $label, string $url = '', string $name = '', string $value = '', string $form = '', string $disabled = '', string $formAction = '', string $action = '', array $attributes = []): string
+    public static function iconButton(string $icon, string $label, string $url = '', string $name = '', string $value = '', string $form = '', string $disabled = '', string $formAction = '', string $action = '', array $attributes = [], bool $primary = false): string
     {
         if (trim($label) === '' && trim($disabled) === '') {
             throw new \InvalidArgumentException('An icon button needs its word as tooltip (D-1661): ' . $icon);
         }
 
+        // D-1683: a position's main function is blue with a white icon, grey while it cannot be done; only on a row, never in a bar.
+        $square = 'button' . ($primary ? ' ' . self::PRIMARY : '') . ' taxmod-square';
+
         if ($disabled !== '') {
-            return \Taxmod\WordPress\Draw\IconMarkup::lifted('<button type="button" class="button taxmod-square' . self::hook($attributes) . '" disabled title="' . esc_attr($disabled) . '">' . self::icon($icon, $disabled) . '</button>');
+            return \Taxmod\WordPress\Draw\IconMarkup::lifted('<button type="button" class="' . $square . self::hook($attributes) . '" disabled title="' . esc_attr($disabled) . '">' . self::icon($icon, $disabled) . '</button>');
         }
 
         if ($action !== '' && $url === '') {
-            return \Taxmod\WordPress\Draw\IconMarkup::lifted('<button type="button" class="button taxmod-square' . self::hook($attributes) . '" title="' . esc_attr($label) . '"'
+            return \Taxmod\WordPress\Draw\IconMarkup::lifted('<button type="button" class="' . $square . self::hook($attributes) . '" title="' . esc_attr($label) . '"'
                 . ($form === '' ? '' : ' form="' . esc_attr($form) . '"') . self::action($action) . self::attributes($attributes) . '>' . self::untitledIcon($icon, $label) . '</button>');
         }
 
         return $url !== ''
-            ? self::iconLink($icon, $label, $url, $attributes)
-            : \Taxmod\WordPress\Draw\IconMarkup::lifted('<button type="submit" class="button taxmod-square' . self::hook($attributes) . '" title="' . esc_attr($label) . '"'
+            ? self::iconLink($icon, $label, $url, $primary ? ['class' => trim(self::PRIMARY . ' ' . ($attributes['class'] ?? ''))] + $attributes : $attributes)
+            : \Taxmod\WordPress\Draw\IconMarkup::lifted('<button type="submit" class="' . $square . self::hook($attributes) . '" title="' . esc_attr($label) . '"'
                 . ($name === '' ? '' : ' name="' . esc_attr($name) . '" value="' . esc_attr($value) . '"')
                 . ($form === '' ? '' : ' form="' . esc_attr($form) . '"')
                 // A row's own button that sends the shared form to another address, e.g. naming its row (Fertigung 0.0.93).
