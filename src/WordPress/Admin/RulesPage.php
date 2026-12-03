@@ -324,7 +324,7 @@ final class RulesPage
     private function createButton(int $type): string
     {
         return '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" style="display:inline">' . $this->hidden($type)
-            . '<button type="submit" class="button" name="do" value="create">' . esc_html__('New rule', 'taxmod') . '</button></form>';
+            . ListPage::button(__('New rule', 'taxmod'), '', false, 'do', 'create') . '</form>';
     }
 
     private function hidden(int $type): string

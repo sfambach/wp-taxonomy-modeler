@@ -115,7 +115,7 @@ final class ChangesScreen
             . '<input type="hidden" name="action" value="' . esc_attr(self::ACTION) . '">'
             . '<input type="hidden" name="act" value="' . esc_attr((string) (int) $act['act']) . '">'
             . wp_nonce_field(self::ACTION, '_wpnonce', true, false)
-            . '<button type="submit" class="button">' . esc_html__('Undo', 'taxmod') . '</button></form>';
+            . ListPage::button(__('Undo', 'taxmod')) . '</form>';
 
         return ListPage::row(self::FORM, (string) $act['act'], [
             esc_html((string) $act['act']),

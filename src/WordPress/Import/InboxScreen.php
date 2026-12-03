@@ -330,7 +330,7 @@ final class InboxScreen
             . ($confirm === '' ? '' : \Taxmod\WordPress\Admin\ListPage::confirm($confirm)) . '>'
             . '<input type="hidden" name="action" value="' . esc_attr($action) . '"><input type="hidden" name="source" value="' . esc_attr($source) . '">'
             . wp_nonce_field($action, '_wpnonce', true, false) . $before
-            . get_submit_button($label, 'secondary small', 'submit', false) . '</form>';
+            . \Taxmod\WordPress\Admin\ListPage::button($label, '', false, 'submit', $label) . '</form>';
     }
 
     /**

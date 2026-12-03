@@ -202,7 +202,7 @@ final class PrintJobsScreen
     {
         $url = wp_nonce_url(add_query_arg(['action' => self::ACTION . '_' . $doing, 'job' => $id], admin_url('admin-post.php')), self::ACTION);
 
-        return '<a class="button" href="' . esc_url($url) . '">' . esc_html($label) . '</a> ';
+        return ListPage::button($label, $url) . ' ';
     }
 
     public static function statusLabel(PrintJobStatus $status): string

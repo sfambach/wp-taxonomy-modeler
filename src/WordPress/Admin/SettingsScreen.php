@@ -176,9 +176,9 @@ final class SettingsScreen
                 // ⚠️ *Sein Wunsch vom 2026-10-23: «button test connection unter die einlogdaten und die mit einem save button versehen».*
                 . self::section(__('Access', 'taxmod'), $reiter[$tab]['credentials'] === null ? '' : (string) ($reiter[$tab]['credentials'])()
                     // D-1308: «Save» stands once, in the toolbar on top; the same form, so it saves the access data too.
-                    . '<p>' . ($reiter[$tab]['test'] === null ? '' : ' ' . get_submit_button(__('Test connection', 'taxmod'), 'secondary', self::TEST, false))
+                    . '<p>' . ($reiter[$tab]['test'] === null ? '' : ' ' . ListPage::button(__('Test connection', 'taxmod'), '', false, self::TEST, __('Test connection', 'taxmod')))
                     // ⚠️ *«ja ein löschen button aber mit nachfrage wäre eine gute idee».*
-                    . ($reiter[$tab]['forget'] === null ? '' : ' ' . get_submit_button(__('Delete access data', 'taxmod'), 'delete', self::FORGET, false, [
+                    . ($reiter[$tab]['forget'] === null ? '' : ' ' . ListPage::button(__('Delete access data', 'taxmod'), '', false, self::FORGET, __('Delete access data', 'taxmod'), attributes: [
                         'data-taxmod-confirm' => __('Delete the access data of this module? It cannot fetch until they are entered again.', 'taxmod'),
                     ])) . '</p>', $modul)
                 . self::section(__('Fetching', 'taxmod'), ($quelle = self::fetchingSource($reiter[$tab])) === null ? '' : FetchInterval::field($quelle), $modul)
