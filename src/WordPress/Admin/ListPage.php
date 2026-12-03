@@ -1359,7 +1359,8 @@ final class ListPage
     /** D-1273: «Kopieren», the same glyph the modeller's own «Duplicate» draws. */
     public const ICON_COPY = 'admin-page';
     /** D-1451: the row acts of the stock's receipt lists — store, edit, not stored, new. */
-    public const ICON_STORE = 'archive';
+    /** Stefan 03.12.: the counterpart of {@see self::ICON_BOOK_OUT} — an arrow into the box, drawn in admin.css (no Dashicon has it). */
+    public const ICON_STORE = 'taxmod-store-in';
     public const ICON_EDIT = 'edit';
     /** D-1526: opening a row or a chosen record is the eye, everywhere. */
     public const ICON_OPEN = 'visibility';

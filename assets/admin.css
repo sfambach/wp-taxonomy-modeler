@@ -534,6 +534,18 @@ details.taxmod-page-block > summary {
    ⚠️ *Der zweite Selektor wiegt schwerer als `.dashicons` von WordPress. Ohne ihn entschiede die
    Reihenfolge der Stylesheets — genau die Konstellation, die `--taxmod-icon` schon einmal still
    totgelegt hat (D-486).* */
+/* Stefan 03.12.: «Einlagern» is the counterpart of «Auslagern» (Dashicon `migrate`, an arrow out of the box): an arrow into the
+   box. No Dashicon draws it, so the glyph is a mask in the current colour — the button's colour, hover and disabled grey apply. */
+.dashicons-taxmod-store-in:before {
+    content: "";
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    background-color: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M11 3h7v14h-7v-3h4V6h-4z'/%3E%3Cpath d='M2 8h6V4.5L14 10l-6 5.5V12H2z'/%3E%3C/svg%3E") no-repeat center / contain;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M11 3h7v14h-7v-3h4V6h-4z'/%3E%3Cpath d='M2 8h6V4.5L14 10l-6 5.5V12H2z'/%3E%3C/svg%3E") no-repeat center / contain;
+}
+
 .taxmod-icon,
 .dashicons.taxmod-icon {
     --taxmod-icon-drawn: calc(var(--taxmod-icon, 17px) + var(--taxmod-icon-more, 0px));
