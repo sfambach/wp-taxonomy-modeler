@@ -937,8 +937,8 @@ final class EdgeDrawer implements Drawer
         return match ($value->kind) {
             ValueKind::Unchosen => '<span class="taxmod-value taxmod-no-renderer">' . self::e($text) . '</span>',
             ValueKind::Dangling => '<span class="taxmod-value taxmod-dangling">' . self::e($text) . '</span>',
-            ValueKind::Record   => self::valueSpan(self::patch($value->colour) . ($value->target === '' ? self::e($text) : '<a class="taxmod-record-link" href="' . self::e($value->target) . '">' . self::e($text) . '</a>') . self::bands($value->bands)),
-            ValueKind::Link     => self::valueSpan($value->target === '' ? self::e($text) : '<a class="taxmod-field-link" href="' . esc_url($value->target, ['http', 'https']) . '" target="_blank" rel="noopener">' . self::e($text) . '</a>'),
+            ValueKind::Record   => self::valueSpan(self::patch($value->colour) . ($value->target === '' ? self::e($text) : \Taxmod\WordPress\Admin\Link::to($value->target, $text, 'taxmod-record-link')) . self::bands($value->bands)),
+            ValueKind::Link     => self::valueSpan($value->target === '' || esc_url($value->target, ['http', 'https']) === '' ? self::e($text) : \Taxmod\WordPress\Admin\Link::to($value->target, $text, 'taxmod-field-link')),
             ValueKind::LongText => '<span class="taxmod-value" style="white-space:pre-wrap">' . self::e($text) . '</span>',
             ValueKind::Code     => '<pre class="taxmod-value taxmod-code" data-taxmod-code="' . self::e($value->target) . '">' . self::e($text) . '</pre>',
             ValueKind::Text     => self::valueSpan(self::e($text)),

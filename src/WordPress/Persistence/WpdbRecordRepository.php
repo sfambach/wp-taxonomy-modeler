@@ -116,6 +116,29 @@ final class WpdbRecordRepository implements RecordRepository
     }
 
     /**
+     * Which of these nodes carry records of their own — one query for all (`CD-7`), the condition of {@see self::countOfNode()}.
+     *
+     * @param list<int> $nodeIds
+     * @return list<int>
+     */
+    public function nodesWithRecords(array $nodeIds): array
+    {
+        global $wpdb;
+
+        $nodeIds = array_values(array_unique(array_filter($nodeIds)));
+
+        if ($nodeIds === []) {
+            return [];
+        }
+
+        return array_map('intval', Query::column('Knoten mit Saetzen', $wpdb->prepare(
+            'SELECT DISTINCT node_id FROM ' . Schema::table('node_records') . ' WHERE relation_id = 0 AND node_id IN ('
+            . implode(',', array_fill(0, count($nodeIds), '%d')) . ')',
+            ...$nodeIds
+        )));
+    }
+
+    /**
      * ⚠️ **`AND relation_id = 0`, seit Fassung 37** ([D-667](../../../docs/NewConcept/90-decision-log.md)):
      * *die Sätze **des Knotens**, nicht die seiner Verwendungsstellen. Ein Satz einer Kante trägt in
      * `node_id` weiter ihren **Halter** — sonst wüsste niemand, wohin er gehört —, und ohne diese
