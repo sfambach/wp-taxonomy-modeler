@@ -100,7 +100,7 @@ final class OrderComparison
     /**
      * An amount in the form both sides are compared in. ⚠️ *An amount the model holds with more places than the import
      * reads (a price each of «0.219667», found 2026-12-02) stays as written: it still counts as filled and still shows,
-     * and one such value no longer takes the whole inbox down. How many places a price each keeps is open.*
+     * and one such value no longer takes the whole inbox down. Full precision on import: D-1663.*
      */
     public static function amount(?string $amount, string $currency): ?string
     {
