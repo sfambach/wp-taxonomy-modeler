@@ -1264,8 +1264,9 @@ final class RenderingTest extends TestCase
         self::assertStringContainsString('Resistor', \Taxmod\WordPress\Draw\Markup::of($tree));
 
         // The child is indented and the parent is not.
-        self::assertStringContainsString('--taxmod-indent:1.40em', \Taxmod\WordPress\Draw\Markup::of($tree));
-        self::assertStringContainsString('--taxmod-indent:0.00em', \Taxmod\WordPress\Draw\Markup::of($tree));
+        // G7 (Sichtprüfung 03.12.): the indent of a usual depth comes from data-depth in admin.css, no style attribute per line.
+        self::assertStringContainsString('data-depth="1"><span class="taxmod-tree-indent"></span>', \Taxmod\WordPress\Draw\Markup::of($tree));
+        self::assertStringNotContainsString('--taxmod-indent', \Taxmod\WordPress\Draw\Markup::of($tree));
 
         // ⚠️ Not a table: a tree is one column at varying depth, and a table forces every row to
         // the height of its tallest cell.

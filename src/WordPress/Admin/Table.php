@@ -37,8 +37,8 @@ final class Table
         foreach ($columns as $column) {
             $width = match ($column[1] ?? '') {
                 ''       => '',
-                ListPage::FIT => ' style="width:1%"',
-                default  => ' style="width:' . esc_attr((string) $column[1]) . '"',
+                ListPage::FIT => ' data-taxmod-fit',
+                default  => ' data-taxmod-width style="--taxmod-column-width:' . esc_attr((string) $column[1]) . '"',
             };
 
             if (! isset($column[2]) || $column[2] === '') {
@@ -52,7 +52,7 @@ final class Table
                 . $words($column[0]) . '</span><span class="sorting-indicators"><span class="sorting-indicator asc" aria-hidden="true"></span><span class="sorting-indicator desc" aria-hidden="true"></span></span></a></th>';
         }
 
-        $head .= '<th scope="col" class="manage-column" style="' . ($actionsWidth === '' ? '' : 'width:' . esc_attr($actionsWidth) . ';') . 'text-align:right">' . esc_html__('Actions', 'taxmod') . '</th></tr>';
+        $head .= '<th scope="col" class="manage-column taxmod-actions-head"' . ($actionsWidth === '' ? '' : ' data-taxmod-width style="--taxmod-column-width:' . esc_attr($actionsWidth) . '"') . '>' . esc_html__('Actions', 'taxmod') . '</th></tr>';
 
         // Live-Check 7 (21.11.2026): beside the navigation a list has 706 px. A secondary column gives way below NARROW — by its
         // place in the row, so the head, the filter row and every row lose the same cell; the details row spans them all.
