@@ -64,7 +64,7 @@ final class LabelsRendererTest extends TestCase
 
         // The seam between words and sentences — the one distinction the panel makes.
         self::assertMatchesRegularExpression(
-            '#taxmod-labels-short.*height:\.7em.*taxmod-labels-long#s',
+            '#taxmod-labels-short.*taxmod-label-slots-gap.*taxmod-labels-long#s',
             $markup
         );
     }
@@ -164,7 +164,7 @@ final class LabelsRendererTest extends TestCase
 
         // It is the first thing in the short row, ahead of every field.
         self::assertMatchesRegularExpression(
-            '#taxmod-labels-short[^>]*>\s*<div class="taxmod-labels-locale"#s',
+            '#taxmod-labels-short[^>]*>\s*<div class="taxmod-labels-locale[ "]#s',
             $markup
         );
 
@@ -185,8 +185,8 @@ final class LabelsRendererTest extends TestCase
             $this->slot('symbol', false, 'C', 'the same in every language'),
         ]);
 
-        self::assertStringContainsString('flex:0 0 5em', $markup);
-        self::assertStringContainsString('flex:1 1 8em', $markup);
+        self::assertStringContainsString('taxmod-label-slot-narrow', $markup);
+        self::assertStringContainsString('taxmod-label-slot-wide', $markup);
     }
 
     #[Test]

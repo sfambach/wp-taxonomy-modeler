@@ -262,14 +262,14 @@ final class EdgeDrawer implements Drawer
 
     private function referenceList(ReferenceList $l): string
     {
-        $knopf = fn (string $art, string $farbe, string $symbol, string $wort): string => IconMarkup::lifted('<button type="button" class="button taxmod-icon-button taxmod-ref-' . $art . '" style="color:' . $farbe . '"'
+        $knopf = fn (string $art, string $tinte, string $symbol, string $wort): string => IconMarkup::lifted('<button type="button" class="button taxmod-icon-button taxmod-ref-' . $art . ' ' . $tinte . '"'
             . ($wort === '' ? '' : ' title="' . self::e($wort) . '"') . '>' . $this->draw(Icon::named($symbol, $wort)) . '</button>');
         $html  = '<table class="taxmod-ref-rows"><tbody>'
             . '<input type="hidden" name="' . self::e($l->name) . '" value=""' . ($l->form === '' ? '' : ' form="' . self::e($l->form) . '"') . '>';
 
         foreach ($l->lines as $zeile) {
             $html .= '<tr class="taxmod-ref-row"><td>' . $this->draw($zeile) . '</td><td class="taxmod-table-acts">'
-                . $knopf('add', '#1d2327', 'plus-alt2', $l->insertWord) . $knopf('remove', '#b32d2e', 'trash', $l->removeWord) . '</td></tr>';
+                . $knopf('add', 'taxmod-ink', 'plus-alt2', $l->insertWord) . $knopf('remove', 'taxmod-ink-danger', 'trash', $l->removeWord) . '</td></tr>';
         }
 
         $html .= '</tbody></table>';
@@ -334,12 +334,12 @@ final class EdgeDrawer implements Drawer
     /** Up, down and the bin of one link in a chain; the end that cannot move is greyed (D-370). */
     private function chainButtons(string $wort, bool $erstes, bool $letztes): string
     {
-        $knopf = fn (string $art, string $symbol, string $zusatz, string $farbe): string => IconMarkup::lifted('<button type="button" class="button taxmod-icon-button taxmod-list-' . $art . '"' . $zusatz . ' style="color:' . $farbe . '">'
+        $knopf = fn (string $art, string $symbol, string $zusatz, string $tinte): string => IconMarkup::lifted('<button type="button" class="button taxmod-icon-button taxmod-list-' . $art . ' ' . $tinte . '"' . $zusatz . '>'
             . $this->draw(Icon::named($symbol, $wort)) . '</button>');
 
-        return $knopf('move', 'arrow-up-alt2', ' data-taxmod-move="up"' . ($erstes ? ' disabled' : ''), $erstes ? '#1d2327;opacity:.35' : '#1d2327')
-            . $knopf('move', 'arrow-down-alt2', ' data-taxmod-move="down"' . ($letztes ? ' disabled' : ''), $letztes ? '#1d2327;opacity:.35' : '#1d2327')
-            . $knopf('remove', 'trash', '', '#b32d2e');
+        return $knopf('move', 'arrow-up-alt2', ' data-taxmod-move="up"' . ($erstes ? ' disabled' : ''), 'taxmod-ink taxmod-dim-when-disabled')
+            . $knopf('move', 'arrow-down-alt2', ' data-taxmod-move="down"' . ($letztes ? ' disabled' : ''), 'taxmod-ink taxmod-dim-when-disabled')
+            . $knopf('remove', 'trash', '', 'taxmod-ink-danger');
     }
 
     private function shownList(ShownList $l): string
@@ -399,7 +399,7 @@ final class EdgeDrawer implements Drawer
             ? IconMarkup::lifted('<a class="button ' . ControlMarkup::ICON_ONLY . ' taxmod-record-open" href="' . self::e($p->href) . '" target="_blank" rel="noopener" title="' . self::e($p->openWord) . '">'
                 . IconMarkup::dashicon('visibility', $p->openWord) . '</a>')
             : '';
-        $ende = IconMarkup::lifted('<button type="button" class="button ' . ControlMarkup::ICON_ONLY . ' taxmod-record-clear"' . ($p->taken ? '' : ' hidden') . ' style="color:#b32d2e" title="' . self::e($p->clearWord) . '">'
+        $ende = IconMarkup::lifted('<button type="button" class="button ' . ControlMarkup::ICON_ONLY . ' taxmod-ink-danger taxmod-record-clear"' . ($p->taken ? '' : ' hidden') . ' title="' . self::e($p->clearWord) . '">'
                 . IconMarkup::dashicon('trash', $p->clearWord) . '</button>')
             . '<span class="taxmod-record-hits" hidden></span>'
             . '</span>';
@@ -501,17 +501,17 @@ final class EdgeDrawer implements Drawer
     {
         $zelle  = static fn (string $innen, string $klasse): string => '<td class="' . $klasse . '">' . $innen . '</td>';
         $nichts = self::NOTHING;
-        $flex   = '<span style="display:flex;align-items:center;gap:.3em">';
+        $flex   = '<span class="taxmod-field-target-line">';
         $ziel   = $f->targetHref === null || $f->target === '—'
-            ? $flex . Html::tag('input', ['type' => 'text', 'class' => 'taxmod-chosen', 'readonly' => true, 'tabindex' => '-1', 'value' => $f->target, 'style' => 'flex:1;min-width:8em'])
+            ? $flex . Html::tag('input', ['type' => 'text', 'class' => 'taxmod-chosen taxmod-fill-min-8em', 'readonly' => true, 'tabindex' => '-1', 'value' => $f->target])
                 . $this->part($f->targetChooser) . '</span>'
-            : $flex . Html::tag('a', ['href' => $f->targetHref, 'class' => 'taxmod-field-target-link taxmod-chosen', 'style' => 'flex:1;min-width:8em'])
+            : $flex . Html::tag('a', ['href' => $f->targetHref, 'class' => 'taxmod-field-target-link taxmod-chosen taxmod-fill-min-8em'])
                 . self::e($f->target) . '</a>' . $this->part($f->targetChooser) . '</span>';
         // ⚠️ *D-1453, sein Wort 18.11.: «wenn man … vorne auf den Namen [klickt], dass man auf dem Knoten landet, der es definiert».*
         $name   = $f->renameAs === null
             ? ($f->ownerHref === null ? '<strong>' . self::e($f->name) . '</strong>'
                 : Html::tag('a', ['href' => $f->ownerHref, 'class' => 'taxmod-field-owner-link', 'title' => $f->ownerName]) . '<strong>' . self::e($f->name) . '</strong></a>')
-            : Html::tag('input', ['type' => 'text', 'class' => 'taxmod-field-rename', 'name' => $f->renameAs, 'value' => $f->name, 'aria-required' => 'true', 'style' => 'width:100%', 'form' => $f->renameForm]);
+            : Html::tag('input', ['type' => 'text', 'class' => 'taxmod-field-rename taxmod-full-width', 'name' => $f->renameAs, 'value' => $f->name, 'aria-required' => 'true', 'form' => $f->renameForm]);
         $schloss = ! $f->locked ? '' : ' ' . Html::tag('span', ['class' => 'taxmod-locked', 'title' => $f->lockedReason]) . '&#128274; ' . self::e($f->lockedWord) . '</span>';
         $knoepfe = $f->actsForm === '' ? '' : '<form method="post" id="' . self::e($f->actsForm) . '" action="' . self::e($f->actsAt) . '" class="taxmod-acts">'
             . $this->draw(new Carried($f->carried)) . implode('', array_map($this->draw(...), $f->acts)) . '</form>';
@@ -540,34 +540,34 @@ final class EdgeDrawer implements Drawer
         $lang = '';
 
         foreach ($l->slots as $slot) {
-            $rolle = '<code style="font-size:.9em">' . self::e($slot->role) . '</code>';
+            $rolle = '<code class="taxmod-label-role">' . self::e($slot->role) . '</code>';
 
             if ($slot->isLong) {
-                $lang .= '<div class="taxmod-labels-long" style="display:flex;flex-direction:column;gap:.15em">' . $rolle
+                $lang .= '<div class="taxmod-labels-long taxmod-label-slot">' . $rolle
                     . (! $l->editing ? '<span>' . self::e($slot->shown) . '</span>'
                         : '<textarea name="' . self::e($slot->fieldName) . '" rows="2" placeholder="' . self::e($slot->shown) . '"'
                             . ($l->formId === '' ? '' : ' form="' . self::e($l->formId) . '"')
-                            . ' style="width:100%">' . self::e($slot->stored ?? '') . '</textarea>')
+                            . ' class="taxmod-full-width">' . self::e($slot->stored ?? '') . '</textarea>')
                     . '</div>';
 
                 continue;
             }
 
-            $kurz .= '<label style="display:flex;flex-direction:column;gap:.15em;' . ($slot->translatable ? 'flex:1 1 8em;min-width:7em' : 'flex:0 0 5em') . '">' . $rolle
+            $kurz .= '<label class="taxmod-label-slot ' . ($slot->translatable ? 'taxmod-label-slot-wide' : 'taxmod-label-slot-narrow') . '">' . $rolle
                 . (! $l->editing ? '<span>' . self::e($slot->shown) . '</span>'
                     : Html::tag('input', [
                         'type' => 'text', 'name' => $slot->fieldName, 'value' => $slot->stored ?? '', 'placeholder' => $slot->shown,
-                        'title' => $slot->note === '' ? null : $slot->note, 'form' => $l->formId, 'style' => 'width:100%',
+                        'title' => $slot->note === '' ? null : $slot->note, 'form' => $l->formId, 'class' => 'taxmod-full-width',
                     ]))
                 . '</label>';
         }
 
-        $sprache = $l->localeTitle === null ? '' : '<div class="taxmod-labels-locale" style="display:flex;flex-direction:column;gap:.15em;flex:0 0 8em">'
-            . '<code style="font-size:.9em">' . self::e($l->localeTitle) . '</code>' . $this->part($l->localePicker ?? '') . '</div>';
-        $innen = ($kurz === '' ? '' : '<div class="taxmod-labels-short" style="display:flex;gap:.8em;align-items:flex-end;flex-wrap:wrap;margin:.4em 0">' . $sprache . $kurz . '</div>')
-            . ($kurz !== '' && $lang !== '' ? '<div style="height:.7em"></div>' : '')
+        $sprache = $l->localeTitle === null ? '' : '<div class="taxmod-labels-locale taxmod-label-slot taxmod-label-slot-locale">'
+            . '<code class="taxmod-label-role">' . self::e($l->localeTitle) . '</code>' . $this->part($l->localePicker ?? '') . '</div>';
+        $innen = ($kurz === '' ? '' : '<div class="taxmod-labels-short taxmod-label-slots">' . $sprache . $kurz . '</div>')
+            . ($kurz !== '' && $lang !== '' ? '<div class="taxmod-label-slots-gap"></div>' : '')
             . $lang;
-        $knoepfe = $l->acts === [] ? '' : '<div style="display:flex;gap:.2em;margin-top:.5em">' . implode('', array_map($this->draw(...), $l->acts)) . '</div>';
+        $knoepfe = $l->acts === [] ? '' : '<div class="taxmod-label-acts">' . implode('', array_map($this->draw(...), $l->acts)) . '</div>';
 
         $eingabe = match (true) {
             $l->action === null => $innen,
@@ -776,15 +776,14 @@ final class EdgeDrawer implements Drawer
         foreach ($c->parts as $i => $p) {
             // D-1538: a part keeps together and the line breaks between parts, never inside one — a size of three unit values stood
             // cut off at the right edge (Versand, 1300 px).
-            $innen .= '<span class="taxmod-compact-part" style="flex:0 0 auto">'
+            $innen .= '<span class="taxmod-compact-part">'
                 . ($c->withLabel ? '<span class="taxmod-compact-label">' . self::e($p['name']) . '</span>' : '')
                 . '<span class="taxmod-compact-field">' . $felder[$i] . '</span>' . HintMarkup::icon($p['hint']) . '</span>';
         }
 
         // `.25em` is the width of a space in this font; `.5em` looked like columns, which compact is not. Wrapping, a broken line keeps
         // the same `.25em` between its rows.
-        return '<div class="taxmod-compact taxmod-compact-' . ($c->vertical ? \Taxmod\Core\Renderer\Orientation::Vertical : \Taxmod\Core\Renderer\Orientation::Horizontal)->value . '" style="display:flex;gap:.25em;'
-            . ($c->vertical ? 'flex-direction:column;align-items:flex-start;flex-wrap:wrap' : 'flex-direction:row;align-items:baseline;flex-wrap:wrap;max-width:100%') . '">'
+        return '<div class="taxmod-compact taxmod-compact-' . ($c->vertical ? \Taxmod\Core\Renderer\Orientation::Vertical : \Taxmod\Core\Renderer\Orientation::Horizontal)->value . '">'
             . $innen . ($c->gathered === null ? '' : $this->draw($c->gathered)) . '</div>';
     }
 
@@ -792,8 +791,8 @@ final class EdgeDrawer implements Drawer
     private function pageBlock(array $b): string
     {
         return $b['collapsed']
-            ? '<details class="taxmod-page-block" style="margin-top:1em"><summary style="cursor:pointer;font-weight:600">' . self::e($b['title']) . '</summary>' . $this->part($b['body']) . '</details>'
-            : '<div class="taxmod-page-block">' . ($b['title'] === '' ? '' : '<h3 style="margin:1em 0 .4em">' . self::e($b['title']) . '</h3>') . $this->part($b['body']) . '</div>';
+            ? '<details class="taxmod-page-block taxmod-page-block-folded"><summary class="taxmod-pointer taxmod-semibold">' . self::e($b['title']) . '</summary>' . $this->part($b['body']) . '</details>'
+            : '<div class="taxmod-page-block">' . ($b['title'] === '' ? '' : '<h3 class="taxmod-page-block-title">' . self::e($b['title']) . '</h3>') . $this->part($b['body']) . '</div>';
     }
 
     /** The arrows move a line by script and never submit; the first cannot go up, the last not down. Removing is always the bin (D-828). */
@@ -801,8 +800,8 @@ final class EdgeDrawer implements Drawer
     {
         $form    = $o->form === '' ? '' : ' form="' . self::e($o->form) . '"';
         $letzter = count($o->chosen) - 1;
-        $pfeil   = static fn (string $wohin, bool $aus, string $wort): string => IconMarkup::lifted('<button type="button" class="button ' . ControlMarkup::ICON_ONLY . ' taxmod-list-move" data-taxmod-move="' . $wohin . '"'
-            . ($aus ? ' disabled style="color:#1d2327;opacity:.35"' : ' style="color:#1d2327"') . '>' . IconMarkup::dashicon('arrow-' . $wohin . '-alt2', $wort) . '</button>');
+        $pfeil   = static fn (string $wohin, bool $aus, string $wort): string => IconMarkup::lifted('<button type="button" class="button ' . ControlMarkup::ICON_ONLY . ' taxmod-list-move taxmod-ink taxmod-dim-when-disabled" data-taxmod-move="' . $wohin . '"'
+            . ($aus ? ' disabled' : '') . '>' . IconMarkup::dashicon('arrow-' . $wohin . '-alt2', $wort) . '</button>');
         $html    = '<span class="taxmod-switch-picker"><ol class="taxmod-switch-cascade">';
 
         foreach ($o->chosen as $platz => $g) {
@@ -812,7 +811,7 @@ final class EdgeDrawer implements Drawer
                 . ($g['positionName'] === null ? ''
                     : '<input type="hidden" class="taxmod-setting-list-position" name="' . self::e($g['positionName']) . '" value="' . $g['position'] . '"' . $form . '>'
                         . ' ' . $pfeil('up', $platz === 0, $g['word']) . $pfeil('down', $platz === $letzter, $g['word']))
-                . '<button type="button" class="button ' . ControlMarkup::ICON_ONLY . ' taxmod-list-remove" style="color:#b32d2e">' . IconMarkup::dashicon('trash', $g['word']) . '</button>'
+                . '<button type="button" class="button ' . ControlMarkup::ICON_ONLY . ' taxmod-list-remove taxmod-ink-danger">' . IconMarkup::dashicon('trash', $g['word']) . '</button>'
                 . '</li>';
         }
 
@@ -837,22 +836,22 @@ final class EdgeDrawer implements Drawer
         $named  = ($n->icon === null ? '' : $this->draw($n->icon) . ' ') . '<span class="taxmod-tree-label"' . $klasse . '>' . self::e($n->name) . '</span>';
 
         if ($n->href !== null) {
-            $named = '<a href="' . self::e($n->href) . '" class="taxmod-tree-select" style="text-decoration:none;color:inherit">' . $named . '</a>';
+            $named = '<a href="' . self::e($n->href) . '" class="taxmod-tree-select taxmod-plain-link">' . $named . '</a>';
         }
 
         // A `div`, not a `span`: the controls are a form, and a form may not sit inside phrasing content.
         $markup = '<div class="taxmod-tree-node' . ($n->hidden ? ' taxmod-tree-node-hidden' : '') . '" id="' . self::e($n->rowPrefix) . $n->id . '">' . $named;
 
-        $acts = $n->actsAt === null || $n->actions === [] ? '' : '<form method="post" action="' . self::e($n->actsAt) . '" style="display:flex;gap:.2em">'
+        $acts = $n->actsAt === null || $n->actions === [] ? '' : '<form method="post" action="' . self::e($n->actsAt) . '" class="taxmod-tree-acts">'
             . ($n->carried === null ? '' : $this->draw($n->carried)) . implode('', array_map($this->draw(...), $n->actions)) . '</form>';
-        $writes = $n->writes === null ? '' : '<span class="taxmod-tree-writes" style="opacity:.55">' . $n->writes . '</span>';
+        $writes = $n->writes === null ? '' : '<span class="taxmod-tree-writes">' . $n->writes . '</span>';
 
         if ($acts === '' && $writes === '') {
             return $markup . '</div>';
         }
 
         // Right-aligned, the owner's ask: the names stay a readable column and the controls line up.
-        return $markup . '<span class="taxmod-tree-tail" style="margin-left:auto;display:flex;gap:.4em;align-items:center">' . $acts . $writes . '</span></div>';
+        return $markup . '<span class="taxmod-tree-tail">' . $acts . $writes . '</span></div>';
     }
 
     private function pickable(PickableNode $p): string
@@ -872,11 +871,12 @@ final class EdgeDrawer implements Drawer
         $markup = '';
 
         foreach ($tree->lines as $line) {
-            // The constant shape is in the stylesheet (D-816); inline stays only what differs per line, and the script switches `display`.
-            $stil = array_filter([$line->shut ? 'display:none' : '', $line->highlighted ? 'background:#e8f0fb' : '']);
+            // The constant shape is in the stylesheet (D-816), and so are a shut and a highlighted line; the script switches `display` inline,
+            // which outweighs the shut class. Only the depth's indent travels with the line, as a custom property.
+            $zustand = ($line->shut ? ' taxmod-tree-row-shut' : '') . ($line->highlighted ? ' taxmod-tree-row-highlighted' : '');
 
-            $markup .= '<div class="taxmod-tree-row" data-depth="' . $line->depth . '"' . ($stil === [] ? '' : ' style="' . implode(';', $stil) . '"') . '>'
-                . '<span class="taxmod-tree-indent" style="width:' . number_format($line->depth * self::TREE_STEP, 2, '.', '') . 'em"></span>'
+            $markup .= '<div class="taxmod-tree-row' . $zustand . '" data-depth="' . $line->depth . '">'
+                . '<span class="taxmod-tree-indent" style="--taxmod-indent:' . number_format($line->depth * self::TREE_STEP, 2, '.', '') . 'em"></span>'
                 . self::fold($line)
                 . '<span class="taxmod-tree-cell">' . $this->draw($line->cell) . '</span>'
                 . '</div>';
@@ -917,7 +917,7 @@ final class EdgeDrawer implements Drawer
             return '<span class="taxmod-chooser-tree">' . $this->part($wahl->tree) . '</span>';
         }
 
-        return '<div class="taxmod-chooser taxmod-chooser-open"' . ($wahl->width === null ? '' : ' style="width:' . $wahl->width . 'ch"') . '>'
+        return '<div class="taxmod-chooser taxmod-chooser-open' . ($wahl->width === null ? '"' : ' taxmod-width-ch" style="--taxmod-width:' . $wahl->width . 'ch"') . '>'
             . '<div class="taxmod-chooser-tree">' . $this->part($wahl->tree) . '</div></div>';
     }
 
@@ -939,7 +939,7 @@ final class EdgeDrawer implements Drawer
             ValueKind::Dangling => '<span class="taxmod-value taxmod-dangling">' . self::e($text) . '</span>',
             ValueKind::Record   => self::valueSpan(self::patch($value->colour) . ($value->target === '' ? self::e($text) : \Taxmod\WordPress\Admin\Link::to($value->target, $text, 'taxmod-record-link')) . self::bands($value->bands)),
             ValueKind::Link     => self::valueSpan($value->target === '' || esc_url($value->target, ['http', 'https']) === '' ? self::e($text) : \Taxmod\WordPress\Admin\Link::to($value->target, $text, 'taxmod-field-link')),
-            ValueKind::LongText => '<span class="taxmod-value" style="white-space:pre-wrap">' . self::e($text) . '</span>',
+            ValueKind::LongText => '<span class="taxmod-value taxmod-pre-wrap">' . self::e($text) . '</span>',
             ValueKind::Code     => '<pre class="taxmod-value taxmod-code" data-taxmod-code="' . self::e($value->target) . '">' . self::e($text) . '</pre>',
             ValueKind::Text     => self::valueSpan(self::e($text)),
             ValueKind::Colour   => self::valueSpan($text === '' ? '' : self::patch($text) . self::e($text)),
@@ -1034,7 +1034,8 @@ final class EdgeDrawer implements Drawer
         };
 
         if ($wahl->width !== null && $wahl->width > 0) {
-            $merkmale['style'] = 'width:' . $wahl->width . 'ch';
+            $merkmale['class'] = trim(($merkmale['class'] ?? '') . ' taxmod-width-ch');
+            $merkmale['style'] = '--taxmod-width:' . $wahl->width . 'ch';
         }
 
         if ($wahl->hint !== null) {
@@ -1072,9 +1073,9 @@ final class EdgeDrawer implements Drawer
     /** The patch of a chosen colour; dashed where the colour is not one a browser draws. */
     private static function swatch(string $hex): string
     {
-        return '<span class="taxmod-swatch" style="display:inline-block;width:1em;height:1em;vertical-align:middle;margin-right:.3em;'
-            . (self::isPatchable($hex) ? 'border:1px solid #8c8f94;background:' . self::e($hex) : 'border:1px dashed #8c8f94')
-            . '"></span>';
+        return self::isPatchable($hex)
+            ? '<span class="taxmod-swatch taxmod-swatch-filled" style="--taxmod-swatch:' . self::e($hex) . '"></span>'
+            : '<span class="taxmod-swatch"></span>';
     }
 
     private static function mediaLink(MediaLink $link): string
@@ -1099,7 +1100,7 @@ final class EdgeDrawer implements Drawer
         $daten = ($knoepfe->addressField === '' ? '' : ' data-taxmod-address="' . self::e($knoepfe->addressField) . '"')
             . ($knoepfe->captionField === '' ? '' : ' data-taxmod-caption="' . self::e($knoepfe->captionField) . '"')
             . ' data-taxmod-newtab="' . ($knoepfe->newTab ? '1' : '0') . '"';
-        $knopf = static fn (string $klasse, string $symbol, string $wort): string => IconMarkup::lifted('<button type="button" class="button ' . ControlMarkup::ICON_ONLY . ' ' . $klasse . '" style="color:#1d2327"'
+        $knopf = static fn (string $klasse, string $symbol, string $wort): string => IconMarkup::lifted('<button type="button" class="button ' . ControlMarkup::ICON_ONLY . ' taxmod-ink ' . $klasse . '"'
             . ($wort === '' ? '' : ' title="' . self::e($wort) . '"') . $daten . '>' . IconMarkup::dashicon($symbol, $wort) . '</button>');
 
         return $knopf('taxmod-media-library', 'media-default', $knoepfe->libraryWord) . $knopf('taxmod-media-wplink', 'admin-links', $knoepfe->linkWord);
@@ -1146,13 +1147,12 @@ final class EdgeDrawer implements Drawer
         $stripes = '';
 
         foreach ($bands as $band) {
-            $stripes .= '<span class="taxmod-band" style="display:inline-block;width:.45em;height:1.1em;margin:0 .12em;vertical-align:middle;border:1px solid #8c8f94;background:'
-                . (self::isPatchable($band->colour) ? self::e($band->colour) : 'transparent') . '"></span>';
+            $stripes .= '<span class="taxmod-band" style="--taxmod-band:' . (self::isPatchable($band->colour) ? self::e($band->colour) : 'transparent') . '"></span>';
         }
 
         $names = implode(' · ', array_map(static fn (\Taxmod\Core\Converter\ColourBand $b): string => $b->name, $bands));
 
-        return ' <span class="taxmod-bands" role="img" aria-label="' . self::e($names) . '" title="' . self::e($names) . '" style="display:inline-block;padding:0 .3em;border-radius:.5em;background:#e8d7b5;vertical-align:middle">' . $stripes . '</span>';
+        return ' <span class="taxmod-bands" role="img" aria-label="' . self::e($names) . '" title="' . self::e($names) . '">' . $stripes . '</span>';
     }
 
     private static function isPatchable(string $colour): bool
@@ -1163,8 +1163,7 @@ final class EdgeDrawer implements Drawer
     private static function patch(string $colour): string
     {
         return self::isPatchable($colour)
-            ? '<span class="taxmod-swatch" style="display:inline-block;width:1em;height:1em;vertical-align:middle;margin-right:.3em;border:1px solid #8c8f94;background:'
-                . self::e($colour) . '"></span>'
+            ? '<span class="taxmod-swatch taxmod-swatch-filled" style="--taxmod-swatch:' . self::e($colour) . '"></span>'
             : '';
     }
 
@@ -1176,7 +1175,7 @@ final class EdgeDrawer implements Drawer
 
         foreach ($in->choices as $value => $word) {
             $value   = (string) $value;
-            $markup .= '<label' . ($in->lines ? ' style="display:block"' : '') . '>' . self::tag('input', [
+            $markup .= '<label' . ($in->lines ? ' class="taxmod-block"' : '') . '>' . self::tag('input', [
                 'type' => 'radio', 'name' => $in->name, 'form' => $in->form, 'value' => $value, 'checked' => $in->value === $value,
                 'disabled' => in_array($value, array_map('strval', $in->locked), true), 'aria-required' => $in->required ? 'true' : null,
             ]) . ' ' . self::e($word) . '</label>' . ($in->lines ? '' : ' ');

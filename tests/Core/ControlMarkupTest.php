@@ -153,8 +153,8 @@ final class ControlMarkupTest extends TestCase
     #[Test]
     public function a_destructive_button_is_red_and_a_plain_one_is_not(): void
     {
-        $this->assertStringContainsString('#b32d2e', ControlMarkup::button(new Control('do', 'trash', 'Delete', destroys: true, icon: 'trash')));
-        $this->assertStringNotContainsString('#b32d2e', ControlMarkup::button(new Control('do', 'copy', 'Copy', icon: 'admin-page')));
+        $this->assertStringContainsString('taxmod-ink-danger', ControlMarkup::button(new Control('do', 'trash', 'Delete', destroys: true, icon: 'trash')));
+        $this->assertStringNotContainsString('taxmod-ink-danger', ControlMarkup::button(new Control('do', 'copy', 'Copy', icon: 'admin-page')));
     }
 
     #[Test]

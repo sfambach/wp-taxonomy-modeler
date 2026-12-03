@@ -19,8 +19,11 @@ use Taxmod\Core\Description\Choosing;
  */
 final class SelectMarkup
 {
-    /** Wie ein gesperrtes Auswahlfeld aussieht — derselbe Wert wie seit D-380. */
-    public const GREYED = 'opacity:.55';
+    /**
+     * Wie ein gesperrtes Auswahlfeld aussieht — dieselbe Deckkraft wie seit D-380, als Klasse im Stylesheet (D-1068). Sie wirkt nur,
+     * solange es gesperrt ist: das Skript gibt ein Feld frei, indem es `disabled` nimmt (admin.js, auswahlZustand).
+     */
+    public const GREYED = 'taxmod-grey-when-disabled';
 
     /** Ob die Möglichkeiten alphabetisch stehen — am Rand aus der Konfiguration gesetzt, ohne WordPress an. */
     private static bool $alphabetical = true;
@@ -113,8 +116,8 @@ final class SelectMarkup
 
     public static function add(AddChosen $add, string $class): string
     {
-        return IconMarkup::lifted('<button type="button" class="button ' . ControlMarkup::ICON_ONLY . ' ' . self::e($class) . '"'
-            . ($add->operable ? ' style="color:#1d2327"' : ' disabled style="color:#1d2327;opacity:.35"') . '>'
+        return IconMarkup::lifted('<button type="button" class="button ' . ControlMarkup::ICON_ONLY . ' ' . self::e($class)
+            . ' taxmod-ink taxmod-dim-when-disabled"' . ($add->operable ? '' : ' disabled') . '>'
             . IconMarkup::dashicon('plus-alt2', $add->label) . '</button>');
     }
 
@@ -123,15 +126,14 @@ final class SelectMarkup
     public static function select(Choosing $wahl, array $attributes = [], array $locked = []): string
     {
         $now    = $wahl->now;
-        $klasse = trim('taxmod-choice ' . ($attributes['class'] ?? '') . ($wahl->unsatisfiable ? ' taxmod-unsatisfiable' : ''));
-        $stil   = trim(($attributes['style'] ?? '') . ($wahl->decided ? ';' . self::GREYED : ''), ';');
-        unset($attributes['class'], $attributes['style']);
+        $klasse = trim('taxmod-choice ' . ($attributes['class'] ?? '') . ($wahl->unsatisfiable ? ' taxmod-unsatisfiable' : '') . ($wahl->decided ? ' ' . self::GREYED : ''));
+        unset($attributes['class']);
 
+        // A caller's own `style` (pages of the modules still pass one) goes out with the other attributes, unchanged.
         $markup = '<select'
             . ($wahl->name === '' ? '' : ' name="' . self::e($wahl->name) . '"')
             . ($wahl->form === '' ? '' : ' form="' . self::e($wahl->form) . '"')
-            . ' class="' . self::e($klasse) . '"'
-            . ($stil === '' ? '' : ' style="' . self::e($stil) . '"');
+            . ' class="' . self::e($klasse) . '"';
 
         foreach ($attributes as $merkmal => $wert) {
             $markup .= ' ' . self::e($merkmal) . '="' . self::e($wert) . '"';

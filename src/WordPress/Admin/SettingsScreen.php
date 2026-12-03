@@ -159,7 +159,7 @@ final class SettingsScreen
             // ⚠️ *Sein Wunsch vom 2026-10-28 (D-1007): «der aufbau der module seiten soll möglicht gleich sein für alle also
             // gleiche breiche». A module's tab shows every part, an empty one with a line saying so.*
             $modul = $reiter[$tab]['source'] !== '' || $reiter[$tab]['reader'] !== null;
-            $form  = '<div' . ($guide === '' ? '' : ' style="flex:3 1 30em;min-width:0"') . '><form method="post" action="' . esc_url(admin_url('admin-post.php')) . '">'
+            $form  = '<div' . ($guide === '' ? '' : ' class="taxmod-settings-main"') . '><form method="post" action="' . esc_url(admin_url('admin-post.php')) . '">'
                 . '<input type="hidden" name="action" value="' . esc_attr(self::ACTION) . '">'
                 . '<input type="hidden" name="tab" value="' . esc_attr($tab) . '">'
                 . wp_nonce_field(self::ACTION, '_taxmod_nonce', true, false)
@@ -202,8 +202,8 @@ final class SettingsScreen
                     ? $form
                     // ⚠️ *Das Modul gibt fertiges, selbst escaptes HTML zurück (`CD-8`), auch für den Kasten.*
                     // ⚠️ *Sein Wunsch vom 2026-10-23: «schrift in der erklärbox ruhig größer aufteilung bildschirm 60% / 40%».*
-                    : '<div style="display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start">' . $form
-                        . '<aside class="postbox taxmod-guide" style="flex:2 1 20em;min-width:0;padding:0 16px 16px;margin-top:1em;font-size:1.15em;line-height:1.6"><h2>'
+                    : '<div class="taxmod-settings-beside-guide">' . $form
+                        . '<aside class="postbox taxmod-guide taxmod-settings-guide"><h2>'
                         . esc_html__('How to connect', 'taxmod') . '</h2>' . $guide . '</aside></div>')]], tabs: $this->tabBar($reiter, $tab));
         }
 

@@ -91,8 +91,7 @@ final class CompactRendererTest extends TestCase
         $markup = \Taxmod\WordPress\Draw\Markup::of($this->draw([$this->part(1, 'Wert', '«4k7»')]));
 
         self::assertStringContainsString('taxmod-compact-horizontal', $markup);
-        self::assertStringContainsString('flex-direction:row', $markup);
-        self::assertStringNotContainsString('flex-direction:column', $markup);
+        self::assertStringNotContainsString('taxmod-compact-vertical', $markup);
     }
 
     #[Test]
@@ -104,8 +103,7 @@ final class CompactRendererTest extends TestCase
         ));
 
         self::assertStringContainsString('taxmod-compact-vertical', $markup);
-        self::assertStringContainsString('flex-direction:column', $markup);
-        self::assertStringNotContainsString('flex-direction:row', $markup);
+        self::assertStringNotContainsString('taxmod-compact-horizontal', $markup);
     }
 
     #[Test]
@@ -119,7 +117,7 @@ final class CompactRendererTest extends TestCase
         ));
 
         self::assertStringContainsString('taxmod-compact-horizontal', $markup);
-        self::assertStringContainsString('flex-direction:row', $markup);
+        self::assertStringNotContainsString('taxmod-compact-vertical', $markup);
     }
 
     // ------------------------------------------------------------ the labels

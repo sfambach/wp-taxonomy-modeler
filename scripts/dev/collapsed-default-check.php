@@ -320,7 +320,7 @@ $dialogZeilen = static function (string $markup, string $feld): array {
     $stueck = substr($markup, $baum, $bis === false ? null : $bis - $baum);
     $zeilen = [];
 
-    foreach (explode('<div class="taxmod-tree-row"', $stueck) as $zeile) {
+    foreach (explode('<div class="taxmod-tree-row', $stueck) as $zeile) {
         if (! preg_match('/taxmod-choice-' . preg_quote($feld, '/') . '-(\d+)/', $zeile, $wer)) {
             continue;
         }
@@ -330,8 +330,10 @@ $dialogZeilen = static function (string $markup, string $feld): array {
         // damit «sichtbar», auch die ausgeblendete.*
         // ⚠️ **Geändert am 2026-09-15 mit [D-816](../../docs/NewConcept/90-decision-log.md), sichtbar:** *die Zeile trägt ihr `display:flex`
         // seither in der Klasse; inline steht nur noch `display:none`, wo sie verborgen ist. Sichtbar heisst also: am Anfang kein `display:none`.*
+        // ⚠️ **Geändert am 2026-12-03 mit dem Wächter G7 (D-1068), sichtbar:** *auch das `display:none` steht nicht mehr inline, eine
+        // verborgene Zeile traegt die Klasse `taxmod-tree-row-shut`. Sichtbar heisst also: am Anfang der Zeile diese Klasse nicht.*
         $zeilen[(int) $wer[1]] = [
-            'sichtbar' => preg_match('/^ data-depth="\d+"(?: style="(?![^"]*display:none)[^"]*")?>/', $zeile) === 1,
+            'sichtbar' => preg_match('/^(?![^"]*taxmod-tree-row-shut)[^"]*" data-depth="\d+">/', $zeile) === 1,
             'klapp'    => preg_match('/data-fold="(auf|zu)"/', $zeile, $k) === 1 ? $k[1] : '',
         ];
     }

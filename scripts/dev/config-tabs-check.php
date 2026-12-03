@@ -56,7 +56,8 @@ $pruefe(! str_contains((new SettingsScreen())->render(), 'Stock, version 9.8.7')
 update_option(\Taxmod\WordPress\Admin\NodesScreen::DEVELOPER_OPTION, '1', true);
 $pruefe(str_contains((new SettingsScreen())->render(), 'Stock, version 9.8.7'), 'in developer mode the module version stands under the tab bar');
 update_option(\Taxmod\WordPress\Admin\NodesScreen::DEVELOPER_OPTION, $entwickler, true);
-$pruefe(str_contains($seite, '<aside class="postbox taxmod-guide"') && str_contains($seite, '__ct-guide') && strpos($seite, '__ct-stock') < strpos($seite, '__ct-guide'), 'a module guide stands as a box beside the form');
+// G7 (2026-12-03, D-1068): the box is told apart by its class, further classes may follow (PR-9, named).
+$pruefe(str_contains($seite, '<aside class="postbox taxmod-guide') && str_contains($seite, '__ct-guide') && strpos($seite, '__ct-stock') < strpos($seite, '__ct-guide'), 'a module guide stands as a box beside the form');
 
 // ⚠️ *D-981: «als standard und vielleicht an der gleichen stelle überall … also zugangsdaten, intervalle und ander einstellungen».*
 $abruf = new class implements \Taxmod\Core\Import\FetchingSource {

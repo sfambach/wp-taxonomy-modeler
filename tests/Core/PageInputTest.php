@@ -34,7 +34,7 @@ final class PageInputTest extends TestCase
         self::assertSame(2, substr_count($html, 'type="radio"'));
         self::assertStringContainsString('name="below" value="0" checked>', $html);
         self::assertStringContainsString('name="below" value="1" disabled>', $html);
-        self::assertStringContainsString('<label style="display:block">', $html);
+        self::assertStringContainsString('<label class="taxmod-block">', $html);
     }
 
     #[Test]

@@ -1876,8 +1876,8 @@ final class NodesScreen
             // bleibt sein Träger, nachgeführt per replaceState).*
             . ' data-taxmod-live-links data-taxmod-fold-part="' . self::TREE_PANE . '" data-taxmod-carry="taxmod_collapsed taxmod_hidden ' . self::SCOPE . ' ' . self::HOST . '"'
             // ⚠️ *Automatisch speichern steht an der Seite (D-854); das Skript liest es dort, wie schon den Baumklick.*
-            . ' data-taxmod-autosave="' . (SettingsScreen::autosaves() ? 'on' : 'off') . '" style="'
-            . '--taxmod-icon:' . SettingsScreen::defaultIconSize() . 'px;'
+            . ' data-taxmod-autosave="' . (SettingsScreen::autosaves() ? 'on' : 'off') . '"'
+            . ' style="--taxmod-icon:' . SettingsScreen::defaultIconSize() . 'px;'
             . '--taxmod-font:' . SettingsScreen::defaultFontSize() . 'px"';
         $html = $this->notice() . ($selected === null ? '' : $this->movePendingForm($selected));
         // The owner's proportions: a third for the tree, two thirds for the detail.
@@ -1896,22 +1896,20 @@ final class NodesScreen
         // ⚠️ **Ersetzt: ein Rollbalken, der der Seite** ([D-807](../../../docs/NewConcept/90-decision-log.md)) — sein Wort: *«i think we should
         // reduce vertical scroll bars to one at the side an page»*. *Die Hälften rollen nicht mehr; `clip` statt `hidden`, weil `hidden` die
         // Hälfte wieder zu einem Rollbehälter machte und der mitlaufende Balken der Satztabelle an ihr statt am Fenster klebte.*
-        $pane = 'overflow-x:clip';
-
         // ⚠️ *`table-layout:fixed`, damit die rechte Zelle wirklich 73 % bleibt — sonst wächst sie mit dem breitesten Inhalt, und der Satzblock
         // hat nichts, woran er scrollen könnte. Sein Befund: «no scrollbar, and records are shrinked to size of the page».*
         // D-1610, his word 2026-12-01: «eine Ganzseitenbaumansicht» — a host that asks for it gets the tree over the whole width
         // while no node is chosen; choosing one gives the tree its usual third beside the node. One tree, two sizes.
         $big = $selected === null && $scope !== null && $this->hostOptions()['big_tree'];
 
-        $html .= '<table class="taxmod-node-layout' . ($big ? ' taxmod-tree-big' : '') . '" style="width:100%;border:0;table-layout:fixed"><tr style="vertical-align:top">'
+        $html .= '<table class="taxmod-node-layout' . ($big ? ' taxmod-tree-big' : '') . '"><tr class="taxmod-node-layout-row">'
             // ⚠️ *35 zu 65 — erst «mach mal die baumansicht etwas breiter» (40 %), dann «baum kann 2/3 so breit sein wie jetzt» (D-776, 27 %),
             // dann am 18.11. «der baum zu schmal» (D-1449, 35 %), und mit der Zeile je Knoten «noch ein bisschen schmaler» (D-1450, 31 %).*
-            . '<td style="width:' . ($big ? '100' : '31') . '%;padding:0 ' . ($big ? '0' : '1.5em') . ' 0 0">'
-            . '<div class="taxmod-tree-pane" id="' . self::TREE_PANE . '" style="' . $pane . ';padding-right:.6em">' . $left . '</div>'
+            . '<td class="' . ($big ? 'taxmod-tree-column-full' : 'taxmod-tree-column') . '">'
+            . '<div class="taxmod-tree-pane taxmod-pane-clip" id="' . self::TREE_PANE . '">' . $left . '</div>'
             . '</td>'
-            . ($big ? '' : '<td style="width:69%;padding:0">'
-            . '<div class="taxmod-detail-pane" style="' . $pane . ';padding-right:.6em">'
+            . ($big ? '' : '<td class="taxmod-detail-column">'
+            . '<div class="taxmod-detail-pane taxmod-pane-clip">'
             . ($nurBaum ? '' : $times->measure(__('Detail', 'taxmod'), fn (): string => $this->detail($selected, $rows, $root)))
             . '</div></td>')
             . '</tr></table>';
@@ -3370,7 +3368,7 @@ final class NodesScreen
             // ⚠️ *«Nothing selected» ist die **Meldung** und bleibt stehen; wie man daran etwas
             // ändert, ist die **Erklärung** und steht seit
             // [D-661](../../../docs/NewConcept/90-decision-log.md) hinter dem Fragezeichen.*
-            return '<h2 style="display:flex;align-items:center;gap:.3em">'
+            return '<h2 class="taxmod-heading-with-hint">'
                 . HintMarkup::behind(
                     esc_html__('Nothing selected', 'taxmod'),
                     __('Click a name in the tree and it appears here.', 'taxmod')
@@ -4242,7 +4240,7 @@ final class NodesScreen
     {
         // ⚠️ **Zugeklappt, also erst beim Öffnen gezeichnet** (Ladezeit S4). *Der Block steht seit je in einem geschlossenen `<details>`;
         // seine Abfragen liefen trotzdem bei jedem Knotenklick.*
-        return '<summary style="cursor:pointer">' . $this->heading(
+        return '<summary class="taxmod-pointer">' . $this->heading(
             __('Used by', 'taxmod'),
             __('Which attributes of other nodes are typed by this one. Everything going out of this node is in the attributes above; this is the direction that appears nowhere else, and it is what would break if this node were deleted.', 'taxmod'),
             'strong'
@@ -4637,7 +4635,7 @@ final class NodesScreen
         foreach ($uses as $use) {
             $owner = $owners[$use->fromNodeId] ?? null;
 
-            $liste .= '<span class="taxmod-trash-use" style="display:block">'
+            $liste .= '<span class="taxmod-trash-use taxmod-block">'
                 . '<code>' . esc_html($use->name) . '</code> '
                 . esc_html__('on', 'taxmod') . ' '
                 . ($owner === null
@@ -4651,10 +4649,10 @@ final class NodesScreen
             $switch,
             IconMarkup::dashicon('trash', __('Trash', 'taxmod')),
             '',
-            '<span class="taxmod-trash-uses" style="display:block">'
-                . '<span style="display:block">' . esc_html__('These fields are typed by it. Should they go into the trash as well?', 'taxmod') . '</span>'
+            '<span class="taxmod-trash-uses taxmod-block">'
+                . '<span class="taxmod-block">' . esc_html__('These fields are typed by it. Should they go into the trash as well?', 'taxmod') . '</span>'
                 . $liste
-                . '<span style="display:block"><em>' . esc_html__('If they stay, they point at nothing — which is allowed, and the field says so where it sits.', 'taxmod') . '</em></span>'
+                . '<span class="taxmod-block"><em>' . esc_html__('If they stay, they point at nothing — which is allowed, and the field says so where it sits.', 'taxmod') . '</em></span>'
                 . '</span>',
             ControlMarkup::button(new Control(
                 'do',
@@ -5054,21 +5052,21 @@ final class NodesScreen
             ? '<p><em>' . esc_html__('None yet.', 'taxmod') . '</em></p>'
             : '<table class="wp-list-table widefat striped"><thead><tr>'
                 // ⚠️ *Sein Wort: «das override tickfeld mal an den anfang der setting zeile und als richtige spalte».*
-                . (false ? '<th style="width:4em">' . esc_html__('override', 'taxmod') . '</th>' : '')
+                . (false ? '<th class="taxmod-width-4em">' . esc_html__('override', 'taxmod') . '</th>' : '')
                 . '<th>' . esc_html__('Name', 'taxmod') . '</th>'
                 // WICHTIG: "Type", nicht "Points at" -- auf sein Wort: "points at in type
                 // umbenennen". Die Spalte zeigt das Ziel des Feldes, und das ist sein Typ.
                 . '<th>' . esc_html__('Type', 'taxmod') . '</th>'
-                . '<th style="width:8em">' . esc_html__('Kind', 'taxmod') . '</th>'
-                . '<th style="width:5em">' . esc_html__('From', 'taxmod') . '</th>'
-                . '<th style="width:11em">' . esc_html__('How many', 'taxmod') . '</th>'
+                . '<th class="taxmod-width-8em">' . esc_html__('Kind', 'taxmod') . '</th>'
+                . '<th class="taxmod-width-5em">' . esc_html__('From', 'taxmod') . '</th>'
+                . '<th class="taxmod-width-11em">' . esc_html__('How many', 'taxmod') . '</th>'
                 // ⚠️ *Sein Wort am 2026-09-12: «den schalter unique (eindeutig) und readonly direkt an der kante» (D-735).*
-                . '<th style="width:4.5em">' . esc_html__('Read only', 'taxmod') . '</th>'
-                . '<th style="width:4.5em">' . esc_html__('Unique', 'taxmod') . '</th>'
+                . '<th class="taxmod-width-4-5em">' . esc_html__('Read only', 'taxmod') . '</th>'
+                . '<th class="taxmod-width-4-5em">' . esc_html__('Unique', 'taxmod') . '</th>'
                 // ⚠️ *Die Spalte, ohne die eine Einstellung nicht einzustellen war.* Nur bei
                 // den Einstellungen -- Felder haben seit seinem Wort keine mehr.
                 . (false ? '<th>' . esc_html__('Value', 'taxmod') . '</th>' : '')
-                . '<th style="width:3em"></th>'
+                . '<th class="taxmod-width-3em"></th>'
                 . '</tr></thead><tbody>' . $body . '</tbody></table>';
 
         // ⚠️ **Das Formular «Feld anlegen» und die geparkten Felder gehören unter die Felder, nicht
@@ -5696,7 +5694,7 @@ final class NodesScreen
         // ⚠️ **Erst beim Öffnen gelesen, und dann ohne Zahl davor** ([D-820](../../../docs/NewConcept/90-decision-log.md)) — *sein Wort
         // «2 a and b». Das Öffnen ist ein Seitenaufruf mit einem Umstand in der Adresse, wie das Aufklappen einer Feldzeile (D-666).*
         if ($this->circumstance(self::SHOW_REMOVED) === null) {
-            return '<p style="margin:.6em 0"><a href="' . esc_url($this->backTo($selected->id, [self::SHOW_REMOVED => '1'])) . '">'
+            return '<p class="taxmod-removed-fields"><a href="' . esc_url($this->backTo($selected->id, [self::SHOW_REMOVED => '1'])) . '">'
                 . esc_html__('Show removed fields', 'taxmod') . '</a></p>';
         }
 
@@ -5705,14 +5703,14 @@ final class NodesScreen
             . esc_html__('Hide removed fields', 'taxmod') . '</a>';
 
         if ($parked === []) {
-            return '<p style="margin:.6em 0">' . esc_html__('No removed fields.', 'taxmod') . ' ' . $zu . '</p>';
+            return '<p class="taxmod-removed-fields">' . esc_html__('No removed fields.', 'taxmod') . ' ' . $zu . '</p>';
         }
 
         $rows = '';
 
         foreach ($parked as $relation) {
-            $rows .= '<div style="display:flex;gap:.5em;align-items:center;opacity:.6;margin:.2em 0">'
-                . '<span style="flex:1"><s>' . esc_html($relation->name) . '</s> '
+            $rows .= '<div class="taxmod-removed-field-row">'
+                . '<span class="taxmod-fill"><s>' . esc_html($relation->name) . '</s> '
                 . '<span class="description">' . esc_html(sprintf(
                     /* translators: %d is the id of the act that removed it. */
                     __('removed by act #%d', 'taxmod'),
@@ -5726,7 +5724,7 @@ final class NodesScreen
                 . '</div>';
         }
 
-        return '<details open style="margin:.6em 0"><summary style="cursor:pointer">'
+        return '<details open class="taxmod-removed-fields"><summary class="taxmod-pointer">'
             . esc_html(sprintf(
                 /* translators: %d is how many attributes were removed. */
                 _n('%d removed field', '%d removed fields', count($parked), 'taxmod'),
@@ -5820,12 +5818,12 @@ final class NodesScreen
             // gesperrt: der Schalter selbst entscheidet das per Skript ({@see admin.js}).
             '<label class="taxmod-usename">' . ListPage::field(InputKind::Tick, 'use_node_name', '1') . ' '
             . esc_html__('Use the node name', 'taxmod') . '</label>'
-            . '<input type="text" name="name" placeholder="' . esc_attr__('Name of the field', 'taxmod') . '" style="flex:1">'
+            . '<input type="text" name="name" placeholder="' . esc_attr__('Name of the field', 'taxmod') . '" class="taxmod-fill">'
             // WICHTIG: Erst das Anzeigefeld, dann der Baumknopf -- auf sein Wort: "tree knop bei
             // der erstellung von feldern rechts vom anzeige feld". Dieselbe Reihenfolge wie jetzt
             // bei bestehenden Feldern ({@see FieldRowRenderer::targetCell()}).
-            . '<input type="text" class="taxmod-chosen" readonly tabindex="-1"'
-            . ' placeholder="' . esc_attr__('Nothing chosen yet', 'taxmod') . '" style="flex:1">'
+            . '<input type="text" class="taxmod-chosen taxmod-fill" readonly tabindex="-1"'
+            . ' placeholder="' . esc_attr__('Nothing chosen yet', 'taxmod') . '">'
             . $chooser
             // ⚠️ **Die Art wird angegeben, nicht geraten** ([D-618](../../../docs/NewConcept/90-decision-log.md),
             // TASK-053). *Sein Wort: «der benutzer legt fest». **Sie stand vorher nirgends auf der
@@ -6039,8 +6037,7 @@ final class NodesScreen
 
         // *Das eine Auswahlfeld (D-380); ohne Namen, es schickt nichts.*
         return \Taxmod\WordPress\Draw\SelectMarkup::of('', array_map('strval', $offered), (string) $gewaehlteSprache, false, '', [
-            'class'    => 'taxmod-locale',
-            'style'    => 'max-width:100%',
+            'class'    => 'taxmod-locale taxmod-max-full-width',
             'onchange' => 'location.href=' . wp_json_encode($pattern) . '.replace(' . wp_json_encode(self::LOCALE_MARKER) . ',encodeURIComponent(this.value))',
         ]);
     }
@@ -7999,7 +7996,7 @@ final class NodesScreen
 
         return $lines === ''
             ? ''
-            : '<ul class="taxmod-record-diagnostic-cells description" style="margin:.4em 0 0;opacity:.75">' . $lines . '</ul>';
+            : '<ul class="taxmod-record-diagnostic-cells description">' . $lines . '</ul>';
     }
 
     // ------------------------------------------------------------------ acting
@@ -8303,7 +8300,7 @@ final class NodesScreen
      */
     private function heading(string $text, string $hint, string $level = 'h3'): string
     {
-        return '<' . $level . ' style="display:flex;align-items:center;gap:.3em">'
+        return '<' . $level . ' class="taxmod-heading-with-hint">'
             // ⚠️ *Hier stand das Fragezeichen **von Hand hingeschrieben**, und es war die einzige
             // Stelle, die es hatte. Seit [D-661](../../../docs/NewConcept/90-decision-log.md) ist es
             // die allgemeine Lösung, also gehört das Wissen darüber, wie so ein Zeichen aussieht, in

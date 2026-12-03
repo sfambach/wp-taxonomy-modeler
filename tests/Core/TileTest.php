@@ -90,9 +90,9 @@ final class TileTest extends TestCase
     {
         $html = TileGrid::of([new Tile('X', '', '2', [], TileTone::Normal, [0.0, 4.0, 2.0], ['Sep', 'Okt', 'Nov'])]);
 
-        self::assertStringContainsString('<span class="taxmod-tile-bar" style="height:0%" title="Sep"></span>', $html);
-        self::assertStringContainsString('<span class="taxmod-tile-bar" style="height:100%" title="Okt"></span>', $html);
-        self::assertStringContainsString('<span class="taxmod-tile-bar is-current" style="height:50%" title="Nov"></span>', $html);
+        self::assertStringContainsString('<span class="taxmod-tile-bar" style="--taxmod-bar:0%" title="Sep"></span>', $html);
+        self::assertStringContainsString('<span class="taxmod-tile-bar" style="--taxmod-bar:100%" title="Okt"></span>', $html);
+        self::assertStringContainsString('<span class="taxmod-tile-bar is-current" style="--taxmod-bar:50%" title="Nov"></span>', $html);
     }
 
     #[Test]
