@@ -57,7 +57,7 @@ final class StatusBar
         $arrow = static fn (array $step): string => ($url === null ? '<span' : '<a') . ' class="taxmod-step' . ($step[0] === $active ? ' is-active' : '') . (($step[2] ?? null) === 0 ? ' is-empty' : '') . '"'
             . ($url === null ? '' : ' href="' . esc_url($url($step[0])) . '"')
             . ($step[0] === $active ? ' aria-current="step"' : '') . '><span class="taxmod-step-label">' . esc_html($step[1]) . '</span>'
-            . (isset($step[2]) ? '<span class="taxmod-step-count">' . esc_html(number_format_i18n((int) $step[2])) . '</span>' : '') . ($url === null ? '</span>' : '</a>');
+            . (isset($step[2]) ? '<span class="taxmod-step-count">' . esc_html(ListPage::count((int) $step[2])) . '</span>' : '') . ($url === null ? '</span>' : '</a>');
 
         foreach ($steps as $step) {
             $html .= is_array($step[0] ?? null)

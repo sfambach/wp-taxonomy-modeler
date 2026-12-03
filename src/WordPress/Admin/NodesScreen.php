@@ -9132,21 +9132,7 @@ final class NodesScreen
      */
     private function nodesWithRecords(array $nodeIds): array
     {
-        global $wpdb;
-
-        $nodeIds = array_values(array_unique(array_filter($nodeIds)));
-
-        if ($nodeIds === []) {
-            return [];
-        }
-
-        $ids = \Taxmod\WordPress\Persistence\Query::column('Knoten mit Sätzen', $wpdb->prepare(
-            'SELECT DISTINCT node_id FROM ' . \Taxmod\WordPress\Persistence\Schema::table('node_records') . ' WHERE relation_id = 0 AND node_id IN ('
-            . implode(',', array_fill(0, count($nodeIds), '%d')) . ')',
-            ...$nodeIds
-        ));
-
-        return array_fill_keys(array_map('intval', $ids), true);
+        return array_fill_keys((new \Taxmod\WordPress\Persistence\WpdbRecordRepository())->nodesWithRecords($nodeIds), true);
     }
 
     private function showsRoot(): bool

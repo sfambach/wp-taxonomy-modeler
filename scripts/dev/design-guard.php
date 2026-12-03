@@ -252,6 +252,8 @@ $rules = [
     'G23 page from old parts' => ['D-1665', static fn (string $f, string $c): int => preg_match(PAGE_DRAWERS, $f) ? 0 : oldPageParts($c)],
     // D-1665: no hand-written heading, tab or table on a page (print sheets aside, `// S5:`). A ceiling that only sinks.
     'G24 raw page markup' => ['D-1665', static fn (string $f, string $c): int => preg_match(PAGE_DRAWERS, $f) ? 0 : rawPageMarkup($c)],
+    // D-1680: which tab a link opens in is decided by Link::to alone (L2–L5), so no page writes its own `target=`. A ceiling that only sinks.
+    'G26 own link target' => ['D-1680', static fn (string $f, string $c): int => str_ends_with($f, '/src/WordPress/Admin/Link.php') ? 0 : preg_match_all('/\\btarget=\\\\?["\']/', $c)],
     'G7 style= attribute' =>['D-1068', static fn (string $f, string $c): int => preg_match_all('/style=\\\\?["\']/', $c)],
 ];
 
