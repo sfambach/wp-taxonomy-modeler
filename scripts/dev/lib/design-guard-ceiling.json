@@ -1,4 +1,4 @@
 {
     "_": "D-1654: rules that only sink. Lower the number when a finding is fixed, never raise it.",
-    "ceilings": {"G20": 11, "G21": 1, "G22": 0, "G23": 183, "G24": 99, "G26": 24, "G27": 9}
+    "ceilings": {"G20": 11, "G21": 1, "G22": 0, "G23": 183, "G24": 99, "G26": 14, "G27": 9}
 }
