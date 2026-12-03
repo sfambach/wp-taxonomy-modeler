@@ -1095,6 +1095,12 @@ final class ListPage
         return Table::plain($columns, $rows, $empty, $class);
     }
 
+    /** A count as the reader sees it, with the site's thousands sign — for heads and bars (D-1500). */
+    public static function count(int $value): string
+    {
+        return number_format_i18n($value);
+    }
+
     /**
      * A number as the reader sees it: the site's decimal sign (D-1175), no trailing zeros; a stored decimal (string) only
      * changes its sign. The one formatter of every module page (review 2026-11-17, R-2).
@@ -1402,7 +1408,7 @@ final class ListPage
      */
     public static function listHead(string $kinds, int $count, string $hint = ''): string
     {
-        return self::head(sprintf('%s (%s)', $kinds, number_format_i18n($count)), '', '', $hint);
+        return self::head(sprintf('%s (%s)', $kinds, self::count($count)), '', '', $hint);
     }
 
     /**
