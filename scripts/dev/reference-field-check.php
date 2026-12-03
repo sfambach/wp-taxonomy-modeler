@@ -47,14 +47,18 @@ $alone  = ListPage::referenceField($field);
 $js     = (string) file_get_contents(dirname(__DIR__, 2) . '/assets/admin.js');
 $css    = (string) file_get_contents(dirname(__DIR__, 2) . '/assets/admin.css');
 
-check('V1: field · tree · create · view in one line, in that order', strpos($empty, 'model_search') < strpos($empty, '>T<') && strpos($empty, '>T<') < strpos($empty, '>+<') && strpos($empty, '>+<') < strpos($empty, 'taxmod-reference-view') && str_starts_with($empty, '<span class="taxmod-reference-field">'));
+check('V1: field · tree · create · view in one line, in that order', strpos($empty, 'model_search') < strpos($empty, '>T<') && strpos($empty, '>T<') < strpos($empty, '>+<') && strpos($empty, '>+<') < strpos($empty, 'taxmod-reference-view') && str_starts_with($empty, '<span class="taxmod-ref">'));
 check('V3: nothing chosen — «view» waits hidden, knowing where to point', str_contains($empty, '<a hidden ') && str_contains($empty, 'data-taxmod-ref-input="model[7]"') && str_contains($empty, 'data-taxmod-ref-view="'));
 check('V3: waiting, «view» already knows the tab of the area it will open', str_contains($empty, 'target="taxmod-stock"'));
 check('V3: something chosen — «view» shows, pointing at it', ! str_contains($chosen, '<a hidden ') && str_contains($chosen, 'thing=42'));
 check('V3: «view» follows the link rule: another area opens its tab', str_contains($chosen, 'target="taxmod-stock"') && (str_contains($chosen, 'öffnet in neuem Tab') || str_contains($chosen, 'opens in a new tab')));
 check('V4: «view» is a square with its word as tooltip', str_contains($chosen, 'taxmod-square') && preg_match('/title="Ansehen|title="View/', $chosen) === 1);
-check('a field without functions stays just the field', $alone === '<span class="taxmod-reference-field">' . $field . '</span>');
+check('a field without functions stays just the field', $alone === '<span class="taxmod-ref">' . $field . '</span>');
+$proto = ListPage::referenceView($url, 'thing[');
+check('V3, a list: «view» is drawn once for the page, for the fields of one chooser', str_starts_with($proto, '<template data-taxmod-ref-proto="thing["') && str_contains($proto, 'data-taxmod-ref-view="') && str_contains($proto, 'target="taxmod-stock"'));
+check('the script copies the page\'s «view» into a field once something is chosen there', str_contains($js, 'template[data-taxmod-ref-proto]') && str_contains($js, 'cloneNode'));
 check('the script shows «view» on a choice and fills the address', str_contains($js, 'data-taxmod-ref-view') && str_contains($js, "replace( '%d'"));
-check('the stylesheet keeps the line together', str_contains($css, '.taxmod-reference-field {') && str_contains($css, 'display: inline-flex'));
+check('the script reads a record picker\'s checked radio, not its first', str_contains($js, '"]:checked\'') );
+check('the stylesheet keeps the line together', str_contains($css, '.taxmod-ref {') && str_contains($css, 'display: inline-flex'));
 
 exit($bad === 0 ? 0 : 1);
