@@ -81,6 +81,9 @@ final class EdgeDrawer implements Drawer
     /** How far one level of a tree indents, in em. */
     private const TREE_STEP = 1.4;
 
+    /** Depths whose indent admin.css derives from `data-depth`; a deeper line carries its indent as a custom property (G7). */
+    private const INDENT_IN_CSS = 30;
+
     /**
      * D-1614: the fold arrow's tooltip, in the site's language — handed in at the edge, since the drawer translates nothing.
      * Live-Check 81: it names what a click does, so a shut arrow says «unfold» and an open one «fold».
@@ -872,11 +875,11 @@ final class EdgeDrawer implements Drawer
 
         foreach ($tree->lines as $line) {
             // The constant shape is in the stylesheet (D-816), and so are a shut and a highlighted line; the script switches `display` inline,
-            // which outweighs the shut class. Only the depth's indent travels with the line, as a custom property.
+            // which outweighs the shut class. The indent follows from data-depth in admin.css; only a very deep line carries its own.
             $zustand = ($line->shut ? ' taxmod-tree-row-shut' : '') . ($line->highlighted ? ' taxmod-tree-row-highlighted' : '');
 
             $markup .= '<div class="taxmod-tree-row' . $zustand . '" data-depth="' . $line->depth . '">'
-                . '<span class="taxmod-tree-indent" style="--taxmod-indent:' . number_format($line->depth * self::TREE_STEP, 2, '.', '') . 'em"></span>'
+                . '<span class="taxmod-tree-indent"' . ($line->depth <= self::INDENT_IN_CSS ? '' : ' style="--taxmod-indent:' . number_format($line->depth * self::TREE_STEP, 2, '.', '') . 'em"') . '></span>'
                 . self::fold($line)
                 . '<span class="taxmod-tree-cell">' . $this->draw($line->cell) . '</span>'
                 . '</div>';

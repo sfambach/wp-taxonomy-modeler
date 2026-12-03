@@ -4020,11 +4020,44 @@ a.taxmod-plain-link.taxmod-plain-link:is(:hover, :focus, :active) { text-decorat
 .taxmod-tree-tail { margin-left: auto; display: flex; gap: .4em; align-items: center; }
 
 
-/* A tree line's state and depth. admin.js and tree-show.js set `display` inline and so still open a shut line. The indent arrives
-   as --taxmod-indent; the logistics shell's own `!important` width still wins, as it did over the inline width. */
+/* A tree line's state and depth. admin.js and tree-show.js set `display` inline and so still open a shut line. The indent is read
+   from the line's data-depth (1.4em a level, EdgeDrawer::TREE_STEP); only a line deeper than the list below carries --taxmod-indent
+   itself (EdgeDrawer::INDENT_IN_CSS). The logistics shell's own `!important` width still wins. A big tree had one style
+   attribute per line (Sichtprüfung 03.12.: 1126 left on the node page). */
 .taxmod-tree-row.taxmod-tree-row-shut { display: none; }
 .taxmod-tree-row.taxmod-tree-row-highlighted { background: #e8f0fb; }
-.taxmod-tree-indent { width: var(--taxmod-indent); }
+.taxmod-tree-indent { width: var(--taxmod-indent, 0); }
+.taxmod-tree-row[data-depth="0"] { --taxmod-indent: 0.00em; }
+.taxmod-tree-row[data-depth="1"] { --taxmod-indent: 1.40em; }
+.taxmod-tree-row[data-depth="2"] { --taxmod-indent: 2.80em; }
+.taxmod-tree-row[data-depth="3"] { --taxmod-indent: 4.20em; }
+.taxmod-tree-row[data-depth="4"] { --taxmod-indent: 5.60em; }
+.taxmod-tree-row[data-depth="5"] { --taxmod-indent: 7.00em; }
+.taxmod-tree-row[data-depth="6"] { --taxmod-indent: 8.40em; }
+.taxmod-tree-row[data-depth="7"] { --taxmod-indent: 9.80em; }
+.taxmod-tree-row[data-depth="8"] { --taxmod-indent: 11.20em; }
+.taxmod-tree-row[data-depth="9"] { --taxmod-indent: 12.60em; }
+.taxmod-tree-row[data-depth="10"] { --taxmod-indent: 14.00em; }
+.taxmod-tree-row[data-depth="11"] { --taxmod-indent: 15.40em; }
+.taxmod-tree-row[data-depth="12"] { --taxmod-indent: 16.80em; }
+.taxmod-tree-row[data-depth="13"] { --taxmod-indent: 18.20em; }
+.taxmod-tree-row[data-depth="14"] { --taxmod-indent: 19.60em; }
+.taxmod-tree-row[data-depth="15"] { --taxmod-indent: 21.00em; }
+.taxmod-tree-row[data-depth="16"] { --taxmod-indent: 22.40em; }
+.taxmod-tree-row[data-depth="17"] { --taxmod-indent: 23.80em; }
+.taxmod-tree-row[data-depth="18"] { --taxmod-indent: 25.20em; }
+.taxmod-tree-row[data-depth="19"] { --taxmod-indent: 26.60em; }
+.taxmod-tree-row[data-depth="20"] { --taxmod-indent: 28.00em; }
+.taxmod-tree-row[data-depth="21"] { --taxmod-indent: 29.40em; }
+.taxmod-tree-row[data-depth="22"] { --taxmod-indent: 30.80em; }
+.taxmod-tree-row[data-depth="23"] { --taxmod-indent: 32.20em; }
+.taxmod-tree-row[data-depth="24"] { --taxmod-indent: 33.60em; }
+.taxmod-tree-row[data-depth="25"] { --taxmod-indent: 35.00em; }
+.taxmod-tree-row[data-depth="26"] { --taxmod-indent: 36.40em; }
+.taxmod-tree-row[data-depth="27"] { --taxmod-indent: 37.80em; }
+.taxmod-tree-row[data-depth="28"] { --taxmod-indent: 39.20em; }
+.taxmod-tree-row[data-depth="29"] { --taxmod-indent: 40.60em; }
+.taxmod-tree-row[data-depth="30"] { --taxmod-indent: 42.00em; }
 
 
 /* The node page: tree a third, detail the rest, each half clipped sideways. The pane rule beats `.taxmod-tree-pane { padding }` (0,1,0). */
