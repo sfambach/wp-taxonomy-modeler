@@ -204,6 +204,20 @@ final class RecordTreeTest extends TestCase
         self::assertSame(2, substr_count($html, 'value="5"'), 'a preferred record can be picked on top and in the tree');
     }
 
+    /** Stefan 03.12. «Wählen: Bauteile» on the place chooser of «Umbuchen»: the caller names what is chosen (D-1436). */
+    #[Test]
+    public function theCallerNamesWhatTheDialogChooses(): void
+    {
+        $rows = RecordTree::walk([new RecordInTree(1, null, 'Bauteile'), new RecordInTree(2, 1, 'Box Motor')]);
+        $dialog = \Taxmod\Core\Renderer\ChooserRenderer::asDialog();
+
+        $named = \Taxmod\WordPress\Draw\Markup::of($this->rendering()->recordChooser($rows, 'location', null, [], '', '', \Taxmod\Core\Renderer\Level::Admin, '', $dialog, 'Ziel-Lagerort'));
+        self::assertStringContainsString('Ziel-Lagerort', $named, 'the caller\'s word names the dialog');
+
+        $plain = \Taxmod\WordPress\Draw\Markup::of($this->rendering()->recordChooser($rows, 'location', null, [], '', '', \Taxmod\Core\Renderer\Level::Admin, '', $dialog));
+        self::assertStringNotContainsString('Ziel-Lagerort', $plain, 'without a word the first row still names it');
+    }
+
     private function rendering(): Rendering
     {
         $relations = new InMemoryRelations();

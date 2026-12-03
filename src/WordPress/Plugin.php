@@ -107,7 +107,7 @@ final class Plugin
     /**
      * `apply_filters(RECORD_CHOOSER_FILTER, '', ['name', 'node', 'parent_field', 'label_field', 'root', 'exclude' => [], 'unpickable' => [], 'preselected', 'form'])`:
      * the records of one node as a tree, in the node chooser's dialog (D-1084). With `inline` the tree stands on the page instead,
-     * `pick_url` (with `{id}`) opens a record on click, `drag` lets records be dropped on records, `suffix` (id → text) follows a word (D-1090), `preferred` (record ids) stand on top in a group «Preferred» (D-1360).
+     * `pick_url` (with `{id}`) opens a record on click, `drag` lets records be dropped on records, `suffix` (id → text) follows a word (D-1090), `preferred` (record ids) stand on top in a group «Preferred» (D-1360), `title` names what is chosen in the dialog's title (D-1436).
      */
     public const RECORD_CHOOSER_FILTER = 'taxmod_record_chooser';
 
@@ -417,7 +417,9 @@ final class Plugin
                 // *D-1095: the module's own order of siblings — record → rank; with it a row also takes «before»/«after» drops.*
                 array_map('intval', array_filter(is_array($args['rank'] ?? null) ? $args['rank'] : [], 'is_numeric')),
                 ! empty($args['rank_drop']),
-                ! empty($args['shared'])
+                ! empty($args['shared']),
+                // Stefan 03.12. «Wählen: Bauteile»: what the module's chooser chooses, for the dialog's title (D-1436).
+                sanitize_text_field((string) ($args['title'] ?? ''))
             );
         }, 10, 2);
 
