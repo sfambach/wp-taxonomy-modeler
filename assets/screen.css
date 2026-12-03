@@ -61,7 +61,7 @@
 	font-weight: 400;
 }
 .taxmod-page .taxmod-masthead .taxmod-messages {
-	flex: 1 1 280px;
+	flex: 1 1 120px;
 	min-width: 0;
 	margin: 0;
 }
@@ -290,8 +290,17 @@
 	gap: 6px;
 	margin: 14px 0 0;
 }
+.taxmod-page .taxmod-record-bar {
+	flex-wrap: nowrap;
+	align-items: flex-start;
+}
 .taxmod-page .taxmod-record-bar > .taxmod-toolbar {
+	flex: 1 1 auto;
+	min-width: 0;
 	margin: 0;
+}
+.taxmod-page .taxmod-record-panel:empty {
+	display: none;
 }
 .taxmod-page .taxmod-record-bar > .button:first-child {
 	border-color: var(--taxmod-blue);
@@ -361,4 +370,10 @@
 	cursor: pointer;
 	font-size: 15px;
 	font-weight: 600;
+}
+
+/* D-1671: «← Zurück» stands out as the way back, blue frame and text. */
+.taxmod-page .taxmod-record-bar > .button.taxmod-button:first-child:not(.button-primary) {
+	border-color: var(--taxmod-blue);
+	color: var(--taxmod-blue);
 }
