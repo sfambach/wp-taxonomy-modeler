@@ -234,11 +234,11 @@ final class ImportChangeListTest extends TestCase
 
     public function testMoneyRoundTrip(): void
     {
-        self::assertSame(123400, Money::toUnits('12.34'));
-        self::assertSame(1235, Money::toUnits('0.12345'));
+        self::assertSame(123_400_000_000, Money::toUnits('12.34'));
+        self::assertSame(1_234_500_000, Money::toUnits('0.12345'));
         self::assertSame('12.3', Money::format(Money::toUnits('12.30')));
-        self::assertSame('-0.05', Money::format(-500));
-        self::assertSame('3', Money::format(30000));
+        self::assertSame('-0.05', Money::format(-500_000_000));
+        self::assertSame('3', Money::format(30_000_000_000));
     }
 
     public function testAModelAmountWithMorePlacesStaysAsWrittenInsteadOfRefusing(): void
@@ -251,6 +251,20 @@ final class ImportChangeListTest extends TestCase
         $proposal = new OrderProposal('eBay', '18-1', ProposalKind::Ordered, '2026-09-28 10:00:00', 'EUR', total: '0.2197');
 
         self::assertSame(['model' => '0.219667 EUR', 'source' => '0.2197 EUR', 'conflict' => true], OrderComparison::between($proposal, $existing)['total']);
+    }
+
+    public function testAnAmountIsReadWithAnyNumberOfPlaces(): void
+    {
+        // D-1663: the price each of purchases 49857/79644 that broke the inbox on 2026-12-02.
+        self::assertSame('0.219667', Money::format(Money::toUnits('0.219667')));
+        self::assertSame('0.123456789', Money::format(Money::toUnits('0.1234567890000')));
+        self::assertSame('0.0000000001', Money::format(Money::toUnits('0.00000000005')), 'beyond the ten stored places is rounded, never refused');
+        self::assertSame('-1.5', Money::format(Money::toUnits('-1.50')));
+        self::assertSame('0.219667 EUR', OrderComparison::amount('0.219667', 'eur'));
+
+        $proposal = new OrderProposal('eBay', '18-1', ProposalKind::Ordered, '2026-09-28 10:00:00', 'EUR', shippingCost: '1',
+            lines: [new ProposalLine('A', 3, '0.219667'), new ProposalLine('B', 1, '0.340999')]);
+        self::assertSame(['0.439334', '0.681998'], ChangeListBuilder::landedUnitPrices($proposal), 'compared and calculated at full precision');
     }
 
     public function testCompletionFillsEmptyFieldsAndOnlyPickedConflicts(): void
