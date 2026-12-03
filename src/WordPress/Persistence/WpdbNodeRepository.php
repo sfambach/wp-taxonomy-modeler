@@ -132,23 +132,10 @@ final class WpdbNodeRepository implements NodeRepository
     {
         global $wpdb;
 
-        if (Query::isRemembering()) {
-            // Review 2026-11-17 (Befund 8): the statement is prepared once per locale and the rows are laid out by id once per
-            // answer, instead of rebuilding 3 KB of SQL and walking every row on each call. A write makes the memory forget,
-            // so a new answer arrives as a different array and is laid out anew.
-            $args = $this->nameArgs();
-            $key  = implode("\0", $args);
-            $sql  = $this->allNodesSql[$key] ??= (string) $wpdb->prepare($this->selectNodes('WHERE 1 = %d'), ...[...$args, 1]);
-            $rows = Query::rows('Alle Knoten lesen', $sql);
+        $all = $this->rememberedRows();
 
-            if ($this->nodeRows !== $rows) {
-                $this->nodeRowById = array_column($rows, null, 'id');
-            }
-
-            // Kept even when equal, so the next call meets the same array and compares in no time.
-            $this->nodeRows = $rows;
-
-            $row = $this->nodeRowById[$id] ?? null;
+        if ($all !== null) {
+            $row = $all[$id] ?? null;
 
             return $row === null ? null : $this->hydrate($row);
         }
@@ -159,6 +146,64 @@ final class WpdbNodeRepository implements NodeRepository
         ));
 
         return $row === null ? null : $this->hydrate($row);
+    }
+
+    /**
+     * While remembering: every node in one query, laid out by id; null outside, where nothing would keep it.
+     *
+     * Review 2026-11-17 (Befund 8): the statement is prepared once per locale and the rows are laid out by id once per answer,
+     * instead of rebuilding 3 KB of SQL and walking every row on each call. A write makes the memory forget, so a new answer
+     * arrives as a different array and is laid out anew.
+     *
+     * ⚠️ *D-1644 S2, profiled 02.12. on the order page (Earth test system): 108 of 466 statements read nodes — by ids, children,
+     * visible children, subtree — each with the ancestry expression; `Tree->rowsUnder` alone 38.6 ms. While a page is drawn they
+     * all answer from this one read.*
+     *
+     * @return array<int, array<string, mixed>>|null
+     */
+    private function rememberedRows(): ?array
+    {
+        global $wpdb;
+
+        if (! Query::isRemembering()) {
+            return null;
+        }
+
+        $args = $this->nameArgs();
+        $key  = implode("\0", $args);
+        $sql  = $this->allNodesSql[$key] ??= (string) $wpdb->prepare($this->selectNodes('WHERE 1 = %d'), ...[...$args, 1]);
+        $rows = Query::rows('Alle Knoten lesen', $sql);
+
+        if ($this->nodeRows !== $rows) {
+            $this->nodeRowById = array_column($rows, null, 'id');
+        }
+
+        // Kept even when equal, so the next call meets the same array and compares in no time.
+        $this->nodeRows = $rows;
+
+        return $this->nodeRowById;
+    }
+
+    /**
+     * The remembered rows that pass `$keep`, in the order the statement would have given.
+     *
+     * @param \Closure(array<string, mixed>): bool                       $keep
+     * @param \Closure(array<string, mixed>, array<string, mixed>): int  $order
+     * @param array<int, array<string, mixed>>                           $all
+     * @return list<array<string, mixed>>
+     */
+    private static function rowsWhere(array $all, \Closure $keep, \Closure $order): array
+    {
+        $rows = array_values(array_filter($all, $keep));
+        usort($rows, $order);
+
+        return $rows;
+    }
+
+    /** `ORDER BY sort_order, id` */
+    private static function bySortOrder(array $a, array $b): int
+    {
+        return [(int) $a['sort_order'], (int) $a['id']] <=> [(int) $b['sort_order'], (int) $b['id']];
     }
 
     /**
@@ -205,6 +250,18 @@ final class WpdbNodeRepository implements NodeRepository
 
         // ⚠️ The ids are cast to int above, but the placeholders are still built rather than
         // interpolated — `CD-6` has no exception for values that look safe.
+        $all = $this->rememberedRows();
+
+        if ($all !== null) {
+            $found = [];
+
+            foreach ($ids as $id) {
+                isset($all[(int) $id]) && $found[(int) $id] = $this->hydrate($all[(int) $id]);
+            }
+
+            return $found;
+        }
+
         $slots = implode(',', array_fill(0, count($ids), '%d'));
 
         $rows = Query::rows('Knoten nach Ids lesen', $wpdb->prepare(
@@ -435,6 +492,18 @@ final class WpdbNodeRepository implements NodeRepository
         // Aufrufer denselben `?? []` schreiben, und einer würde ihn vergessen.*
         $kinder = array_fill_keys($ids, []);
 
+        $all = $this->rememberedRows();
+
+        if ($all !== null) {
+            $wanted = array_flip($ids);
+
+            foreach (self::rowsWhere($all, static fn (array $row): bool => (int) $row['hide'] === 0 && isset($wanted[(int) $row['parent_node_id']]), self::bySortOrder(...)) as $row) {
+                $kinder[(int) $row['parent_node_id']][] = $this->hydrate($row);
+            }
+
+            return $kinder;
+        }
+
         $platzhalter = implode(',', array_fill(0, count($ids), '%d'));
 
         // ⚠️ *Kein Join mehr, seit die Einordnung eine Spalte ist* (TASK-018,
@@ -464,6 +533,12 @@ final class WpdbNodeRepository implements NodeRepository
         // der Pfad ist die daraus abgeleitete Abkürzung ([D-014](../../../docs/NewConcept/90-decision-log.md))
         // und bleibt es. Bis TASK-018 stand die Wahrheit in den Vererbungskanten und dieser Leser
         // war ein Join.*
+        $all = $this->rememberedRows();
+
+        if ($all !== null) {
+            return array_map($this->hydrate(...), self::rowsWhere($all, static fn (array $row): bool => (int) $row['parent_node_id'] === $parent->id, self::bySortOrder(...)));
+        }
+
         $rows = Query::rows('Kinder lesen', $wpdb->prepare(
             $this->selectNodes(
                 'WHERE n.parent_node_id = %d ORDER BY n.sort_order ASC, n.id ASC'
@@ -539,6 +614,15 @@ final class WpdbNodeRepository implements NodeRepository
         // ⚠️ *`a.path` und nicht `n.path` — der Weg kommt aus {@see Ancestry::paths()}, seit die
         // Spalte gefallen ist (TASK-001). **Die Bedingung ist dieselbe geblieben**: alles, dessen Weg
         // mit dem der Wurzel und einem Punkt beginnt.*
+        $all = $this->rememberedRows();
+
+        if ($all !== null) {
+            $prefix = $root->path . '.';
+
+            return array_map($this->hydrate(...), self::rowsWhere($all, static fn (array $row): bool => str_starts_with((string) $row['path'], $prefix),
+                static fn (array $a, array $b): int => strcmp((string) $a['path'], (string) $b['path'])));
+        }
+
         $rows = Query::rows('Teilbaum lesen', $wpdb->prepare(
             $this->selectNodes('WHERE a.path LIKE %s ORDER BY a.path ASC'),
             ...[...$this->nameArgs(), $wpdb->esc_like($root->path . '.') . '%']
