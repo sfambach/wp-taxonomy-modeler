@@ -51,7 +51,7 @@ use Taxmod\WordPress\Persistence\WpdbRelationRepository;
  */
 final class Plugin
 {
-    public const VERSION     = '0.2.318';
+    public const VERSION     = '0.2.321';
 
     /** `apply_filters(RECORD_EDITOR_FILTER, '', $recordId, $returnTo, $toolbar, $roots)`: the record's edit form for a module's page (D-1025); `$toolbar` = the module's own button groups (escaped HTML), placed after «Save» in the one toolbar (D-1308); `$roots` = relation id → the roots its choice offers, from the module's structure setting (D-1546). */
     public const RECORD_EDITOR_FILTER = 'taxmod_record_editor';
@@ -477,6 +477,7 @@ final class Plugin
         add_action('init', static fn () => Draw\EdgeDrawer::foldWords(__('Expand', 'taxmod'), __('Collapse', 'taxmod')), 2);
 
         // ⚠️ **Ein Satz aus dem Modell im Beitrag** ([D-912](../../docs/NewConcept/90-decision-log.md)).
+        add_action('init', [Stylesheets::class, 'register'], 5);
         add_action('init', static fn () => (new RecordBlock($plugin->screen(...), $plugin->file))->register());
         add_action('rest_api_init', static fn () => (new RecordBlock($plugin->screen(...), $plugin->file))->registerRoutes());
         // D-1612: ▶/⏸ of a duration field are an event to the server, not a new page.
@@ -895,6 +896,10 @@ final class Plugin
             // person clicking Reload expects. It becomes `self::VERSION` when the screen settles.*
             (string) (@filemtime($this->path('assets/admin.css')) ?: self::VERSION)
         );
+        // D-1668, D-1670–D-1677: the look of the page — cards, head with log line, process bar, tiles, tabs, bar, table. A file of
+        // its own after admin.css, so it overrides the older look without touching it.
+        wp_enqueue_style('taxmod-screen', plugins_url('assets/screen.css', WP_PLUGIN_DIR . '/' . basename(dirname($this->file)) . '/' . basename($this->file)),
+            ['taxmod-admin'], (string) (@filemtime($this->path('assets/screen.css')) ?: self::VERSION));
 
         // D-1269 (D-397, D-495): the icon size he picks reaches every page with this stylesheet, a module's page too, not
         // only the modeller's own wrapper — before, a module page fell back to the file's 17px whatever he had chosen.

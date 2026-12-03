@@ -176,7 +176,7 @@ final class InboxScreen
 
             foreach ($box as $index) {
                 [$groupDetails, $groupButtons] = $this->group($groups[$index], $model, $intake, true);
-                $details .= $groupDetails . '<p style="text-align:right">' . $groupButtons . '</p>';
+                $details .= $groupDetails . '<p class="taxmod-right">' . $groupButtons . '</p>';
             }
 
             // ⚠️ *A box is taken in order of its messages (D-980): its checkbox carries each order's ids apart, «;» between orders.*
@@ -328,7 +328,7 @@ final class InboxScreen
 
     private static function button(string $action, string $source, string $label, string $before = '', string $confirm = ''): string
     {
-        return '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" style="display:inline-block;margin:0 .5em .25em 0"'
+        return '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" class="taxmod-inbox-button-form"'
             . ($confirm === '' ? '' : \Taxmod\WordPress\Admin\ListPage::confirm($confirm)) . '>'
             . '<input type="hidden" name="action" value="' . esc_attr($action) . '"><input type="hidden" name="source" value="' . esc_attr($source) . '">'
             . wp_nonce_field($action, '_wpnonce', true, false) . $before
@@ -347,7 +347,7 @@ final class InboxScreen
         $sources = Sources::all();
         $labels = array_unique(array_map(static fn (array $row): string => isset($sources[$row['source']]) ? $sources[$row['source']]->label() : (string) $row['source'], $rows));
 
-        $html = '<div style="border-top:1px solid #dcdcde;padding-top:4px;min-width:0"><h4 style="margin:.5em 0">' . esc_html(trim($proposal->platform . ' ' . $proposal->orderNumber))
+        $html = '<div class="taxmod-inbox-group"><h4 class="taxmod-inbox-group-title">' . esc_html(trim($proposal->platform . ' ' . $proposal->orderNumber))
             . ' <small>· ' . esc_html(implode(', ', $labels)) . ' · ' . esc_html(self::kindLabel($proposal->kind)) . '</small></h4>'
             . ($inBox && count($rows) === 1 ? '' : self::timeline($rows, false));
 
@@ -448,7 +448,7 @@ final class InboxScreen
             return $note;
         }
 
-        $html = '<table class="widefat striped" style="margin-bottom:.5em"><caption class="screen-reader-text">' . esc_html__('Model against source', 'taxmod') . '</caption><thead><tr>'
+        $html = '<table class="widefat striped taxmod-space-below-half"><caption class="screen-reader-text">' . esc_html__('Model against source', 'taxmod') . '</caption><thead><tr>'
             . '<th scope="col">' . esc_html__('Take', 'taxmod') . '</th><th scope="col">' . esc_html__('Field', 'taxmod') . '</th>'
             . '<th scope="col">' . esc_html__('Model', 'taxmod') . '</th><th scope="col">' . esc_html__('Source', 'taxmod') . '</th></tr></thead><tbody>';
 
@@ -478,7 +478,7 @@ final class InboxScreen
             return $units === null || $quantity === null ? null : Money::format((int) round($units * $quantity));
         };
 
-        $html = '<table class="widefat striped" style="margin:.5em 0"><caption class="screen-reader-text">' . esc_html__('Items', 'taxmod') . '</caption><thead><tr>'
+        $html = '<table class="widefat striped taxmod-space-y-half"><caption class="screen-reader-text">' . esc_html__('Items', 'taxmod') . '</caption><thead><tr>'
             . ($pick === null ? '' : '<th scope="col">' . esc_html__('Take', 'taxmod') . '</th>')
             . '<th scope="col">' . esc_html__('Item', 'taxmod') . '</th>'
             . ($matched === [] ? '' : '<th scope="col">' . esc_html__('Fills in the model', 'taxmod') . '</th>')
@@ -540,7 +540,7 @@ final class InboxScreen
             $items .= '<li><small>' . esc_html(implode(' · ', array_filter($parts, static fn (string $part): bool => $part !== ''))) . '</small></li>';
         }
 
-        return '<ol style="margin:.25em 0 .5em 1.5em">' . $items . '</ol>';
+        return '<ol class="taxmod-inbox-timeline">' . $items . '</ol>';
     }
 
     /** An invoice without an amount of its own takes the order total the group read (D-1024). */

@@ -77,7 +77,7 @@ final class TileGrid
         foreach ($tile->bars as $i => $value) {
             $height = $value == 0 ? 0 : max(4, (int) round(abs($value) / $max * 100));
             $title  = $tile->barLabels[$i] ?? '';
-            $html  .= '<span class="taxmod-tile-bar' . ($i === $last ? ' is-current' : '') . '" style="height:' . $height . '%"'
+            $html  .= '<span class="taxmod-tile-bar' . ($i === $last ? ' is-current' : '') . '" style="--taxmod-bar:' . $height . '%"'
                 . ($title === '' ? '' : ' title="' . self::text($title) . '"') . '></span>';
         }
 
@@ -107,7 +107,7 @@ final class TileGrid
             . '.taxmod-tile-trend{font-size:13px;font-weight:400;color:#646970}'
             . '.taxmod-tile-line{font-size:12px;color:#646970}'
             . '.taxmod-tile-bars{display:flex;align-items:flex-end;gap:2px;height:32px;margin-top:6px}'
-            . '.taxmod-tile-bar{flex:1;min-width:4px;background:#c5d9ed}.taxmod-tile-bar.is-current{background:#2271b1}'
+            . '.taxmod-tile-bar{flex:1;min-width:4px;height:var(--taxmod-bar);background:#c5d9ed}.taxmod-tile-bar.is-current{background:#2271b1}'
             . '.taxmod-tile-actions{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;margin-top:8px}'
             . '.taxmod-tile.is-empty{border-left-color:#c3c4c7;color:#646970;min-width:120px}.taxmod-tile.is-empty .taxmod-tile-figure{font-size:20px}'
             . '.taxmod-tile.is-alert{border-left-color:#d63638}.taxmod-tile.is-alert .taxmod-tile-figure{color:#d63638}'

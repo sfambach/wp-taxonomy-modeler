@@ -157,13 +157,13 @@ final class RecordTreeTest extends TestCase
 
         self::assertStringContainsString('taxmod-dialog', $html);
         self::assertStringContainsString('taxmod-tree-filter', $html);
-        self::assertSame(4, substr_count($html, 'class="taxmod-tree-row"'));
+        self::assertSame(4, preg_match_all('~class="taxmod-tree-row[ "]~', $html));
         self::assertStringNotContainsString('Garage', $html);
         self::assertMatchesRegularExpression('~<input type="radio" name="lager\[ort\]" value="3" checked form="lager-form"~', $html);
         self::assertStringNotContainsString('value="1"', $html, 'Haus is shown but cannot be picked');
         self::assertStringContainsString('taxmod-chooser-fixed', $html);
-        self::assertMatchesRegularExpression('~data-depth="3" style="display:none"~', $html, 'Kiste lies under the chosen, closed Regal');
-        self::assertDoesNotMatchRegularExpression('~data-depth="2" style="display:none"~', $html, 'the way to the chosen record stands open');
+        self::assertMatchesRegularExpression('~taxmod-tree-row-shut" data-depth="3"~', $html, 'Kiste lies under the chosen, closed Regal');
+        self::assertDoesNotMatchRegularExpression('~taxmod-tree-row-shut" data-depth="2"~', $html, 'the way to the chosen record stands open');
         // His report 2026-11-04: «nach auswahl wird platzart nicht angezeigt aber gesetzt wird es» — the opener shows the choice, so the script writes a new one into it.
         self::assertStringContainsString('taxmod-dialog-open ' . ChooserRenderer::SHOWS_CHOICE . '"', $html);
         // D-1163, his word 2026-11-04: «bei einfacher auswahl ein ausgegrautes feld … und recht daneben … das baum symbol das öffnet den dialog».

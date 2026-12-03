@@ -615,11 +615,51 @@ final class ListPage
      */
     public static function heading(string $screen, string $version = Plugin::VERSION, string $plugin = 'Taxonomy Modeller', string $hint = ''): string
     {
-        $title = esc_html($plugin) . ' › ' . esc_html($screen);
+        // D-1675 (1): the head of every page — «Modul › Seite» left, the log line in the middle over the remaining width, the
+        // version right. The module is the menu the page hangs under, so a module needs to say nothing (Logistik, not «Taxmod Stock»).
+        $module = self::menuTitle($plugin);
+        $title  = '<span class="taxmod-masthead-module">' . esc_html($module) . '</span><span class="taxmod-masthead-sep" aria-hidden="true">›</span>'
+            . '<span class="taxmod-masthead-screen">' . esc_html($screen) . '</span>';
 
-        return '<h1 class="wp-heading-inline" style="font-size:1.8em">' . ($hint === '' ? $title : HintMarkup::behind($title, $hint)) . '</h1>'
-            . ' <span class="taxmod-version">v' . esc_html($version) . '</span>'
-            . self::messages() . '<hr class="wp-header-end">';
+        return '<div class="taxmod-masthead"><h1 class="wp-heading-inline taxmod-masthead-title">' . ($hint === '' ? $title : HintMarkup::behind($title, $hint)) . '</h1>'
+            . self::messages() . '<span class="taxmod-version">' . esc_html($module . ' · ' . $version) . '</span></div><hr class="wp-header-end">';
+    }
+
+    /**
+     * The module a page belongs to: the name a module passes, else the menu entry of the page (Logistik), else the menu it hangs
+     * under; `$fallback` outside a menu.
+     */
+    private static function menuTitle(string $fallback): string
+    {
+        global $menu, $submenu, $plugin_page;
+
+        if ($fallback !== 'Taxonomy Modeller') {
+            return $fallback;
+        }
+
+        // A module whose pages hang in the modeller's menu names itself here, `(string $module, string $page)`.
+        $named = trim((string) apply_filters('taxmod_page_module', '', (string) $plugin_page));
+
+        if ($named !== '') {
+            return $named;
+        }
+
+        $parent = function_exists('get_admin_page_parent') ? (string) get_admin_page_parent() : '';
+        $clean  = static fn (string $title): string => trim(wp_strip_all_tags((string) preg_replace('/<span.*$/s', '', $title)));
+
+        foreach (is_array($submenu[$parent] ?? null) ? $submenu[$parent] : [] as $item) {
+            if (isset($item[0], $item[2]) && $item[2] === $plugin_page && $item[2] !== $parent && $clean((string) $item[0]) !== '') {
+                return $clean((string) $item[0]);
+            }
+        }
+
+        foreach (is_array($menu) ? $menu : [] as $item) {
+            if ($parent !== '' && isset($item[0], $item[2]) && $item[2] === $parent && $clean((string) $item[0]) !== '') {
+                return $clean((string) $item[0]);
+            }
+        }
+
+        return $fallback;
     }
 
     /**
@@ -697,6 +737,7 @@ final class ListPage
         // Built from the plugin folder, not the real path: the plugin may reach wp-content through a junction (see RecordPick).
         $base = WP_PLUGIN_DIR . '/' . basename(dirname(__DIR__, 3)) . '/x.php';
         wp_enqueue_style('taxmod-admin', plugins_url('assets/admin.css', $base), ['dashicons', 'buttons'], Plugin::VERSION);
+        wp_enqueue_style('taxmod-screen', plugins_url('assets/screen.css', $base), ['taxmod-admin'], Plugin::VERSION);
         wp_enqueue_script('taxmod-view-dialog', plugins_url('assets/view-dialog.js', $base), [], Plugin::VERSION, true);
         wp_enqueue_script('taxmod-shown-by', plugins_url('assets/shown-by.js', $base), [], Plugin::VERSION, true);
     }
@@ -948,14 +989,18 @@ final class ListPage
      * @param list<\Taxmod\Core\Tile\Tile>        $tiles
      * @param list<array{title?: string, html: string}> $sections `html` already escaped (CD-8)
      * @param string $attributes further attributes of the page element, already escaped — the node page carries its script switches there
+     * @param string $top        escaped HTML inside the first card, below the head (a record, D-1675 (2))
      */
-    public static function page(string $screen, array $tiles, array $sections, string $version = Plugin::VERSION, string $plugin = 'Taxonomy Modeller', string $hint = '', string $tabs = '', string $attributes = ''): string
+    public static function page(string $screen, array $tiles, array $sections, string $version = Plugin::VERSION, string $plugin = 'Taxonomy Modeller', string $hint = '', string $tabs = '', string $attributes = '', string $top = ''): string
     {
-        $html = '<div class="wrap taxmod-page"' . $attributes . '>' . self::heading($screen, $version, $plugin, $hint) . $tabs . ($tiles === [] ? '' : Tiles::grid($tiles));
+        // D-1668 (2), D-1675: white cards — the first holds the head, the bar at the top and the tiles (and a record, `$top`);
+        // every section below is a card of its own.
+        $html = '<div class="wrap taxmod-page"' . $attributes . '><div class="taxmod-card taxmod-page-top">' . self::heading($screen, $version, $plugin, $hint)
+            . $tabs . ($tiles === [] ? '' : Tiles::grid($tiles)) . $top . '</div>';
 
         foreach ($sections as $section) {
             $title = (string) ($section['title'] ?? '');
-            $html .= '<section class="taxmod-page-section">' . ($title === '' ? '' : '<h2>' . esc_html($title) . '</h2>') . $section['html'] . '</section>';
+            $html .= '<section class="taxmod-page-section taxmod-card">' . ($title === '' ? '' : '<h2>' . esc_html($title) . '</h2>') . $section['html'] . '</section>';
         }
 
         return $html . '</div>';

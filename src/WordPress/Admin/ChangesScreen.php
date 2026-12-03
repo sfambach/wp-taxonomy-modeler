@@ -111,7 +111,7 @@ final class ChangesScreen
             ? sprintf(/* translators: %s: change number */ __('taken back by %s', 'taxmod'), $act['undone_by'])
             : '';
         // *A plain POST form (D-1408 updates the page in place); taken back already, the row offers nothing — its undo is the newer row.*
-        $button = $act['undone_by'] !== null ? '' : '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" style="display:inline">'
+        $button = $act['undone_by'] !== null ? '' : '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" class="taxmod-inline">'
             . '<input type="hidden" name="action" value="' . esc_attr(self::ACTION) . '">'
             . '<input type="hidden" name="act" value="' . esc_attr((string) (int) $act['act']) . '">'
             . wp_nonce_field(self::ACTION, '_wpnonce', true, false)

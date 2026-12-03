@@ -10,9 +10,9 @@ use Taxmod\WordPress\Plugin;
  *
  * ```mermaid
  * flowchart TB
- *   F[frame: heading · messages] --> U[overview: tiles]
+ *   F["first card: head Modul › Seite · log line · version"] --> U[overview: tiles]
  *   F --> L[list: bar at the top? · per list: head «What (n)» · bar · table]
- *   F --> S[record: head ← Kind – Name · status · bar · details · sections]
+ *   F --> S[record: summary · status · bar ← Zurück · tiles · tabs · details · section cards]
  *   F --> E[settings: views · bar 💾 · form]
  * ```
  *
@@ -49,18 +49,63 @@ final class Screen
     }
 
     /**
-     * A record page: the head «← Kind – Name» (D-1526), the record's status ({@see StatusBar::status()}), its bar
-     * ({@see Bar::buttons()}: ← back, 💾, the acts, forward →; D-1308, D-1376), its details, then its sections.
+     * A record page (D-1675 (2), D-1676, D-1677): the head «Modul › Kind – Name» with the log line, then in the first card the
+     * record's summary (picture, number, path, description, chips), its status ({@see StatusBar::status()}), the bar
+     * («← Zurück» always first, D-1671, then the module's buttons, {@see Bar::buttons()}), the key-figure tiles, the view tabs
+     * ({@see self::recordViews()}) and the details below them. Each section follows as a card of its own — a list in a record
+     * reads like every list (D-1675 (4)); a section not open is folded.
      *
-     * @param array{kind: string, name: string, back: string, backLabel?: string, hint?: string, status?: string, bar?: string, details: string,
+     * ```mermaid
+     * flowchart TB
+     *   H[head: Modul › Kind – Name · log · version] --> S[summary] --> B["bar: ← Zurück · buttons"] --> T[tiles] --> V[tabs + details]
+     *   V --> C[section cards]
+     * ```
+     *
+     * @param array{kind: string, name: string, back: string, backLabel?: string, hint?: string, summary?: string, status?: string,
+     *              bar?: string, tiles?: list<\Taxmod\Core\Tile\Tile>, views?: string, details: string,
      *              sections?: list<array{title: string, html: string, open?: bool}>} $record HTML parts escaped, `title` plain text
      */
     public static function record(string $screen, array $record, string $version = Plugin::VERSION, string $plugin = 'Taxonomy Modeller'): string
     {
-        $html = ListPage::recordHead($record['kind'], $record['name'], $record['back'], $record['backLabel'] ?? '', $record['hint'] ?? '')
-            . self::block('', $record['status'] ?? '', $record['bar'] ?? '', $record['details'], $record['sections'] ?? []);
+        $name  = $record['name'] === '' ? $record['kind'] : $record['kind'] . ' – ' . $record['name'];
+        $back  = $record['back'] === '' ? '' : ListPage::button(($record['backLabel'] ?? '') === '' ? __('Back', 'taxmod') : (string) $record['backLabel'], $record['back'], icon: 'arrow-left-alt2');
+        $bar   = $back . ($record['bar'] ?? '');
+        $tiles = $record['tiles'] ?? [];
+        $views = $record['views'] ?? '';
 
-        return ListPage::page($screen, [], [['html' => $html]], $version, $plugin);
+        $top = ($record['summary'] ?? '') . ($record['status'] ?? '')
+            . ($bar === '' ? '' : '<div class="taxmod-record-bar">' . $bar . '</div>')
+            . ($tiles === [] ? '' : Tiles::grid($tiles))
+            . ($views === '' ? '<div class="taxmod-record-details">' . $record['details'] . '</div>'
+                : '<div class="taxmod-record-tabbed">' . $views . '<div class="taxmod-record-panel">' . $record['details'] . '</div></div>');
+
+        $sections = [];
+
+        foreach ($record['sections'] ?? [] as $section) {
+            $sections[] = ['html' => ($section['open'] ?? true)
+                ? '<h2>' . esc_html($section['title']) . '</h2>' . $section['html']
+                : '<details class="taxmod-record-section"><summary>' . esc_html($section['title']) . '</summary>' . $section['html'] . '</details>'];
+        }
+
+        return ListPage::page($name, [], $sections, $version, $plugin, $record['hint'] ?? '', '', '', $top);
+    }
+
+    /**
+     * The view tabs of a record (D-1674 (3), D-1675 (3) T1): index cards, the open one joined to the content below with a blue
+     * line on top. Each tab is a link, so every view has its own address.
+     *
+     * @param list<array{0: string, 1: string}> $tabs slug, label
+     * @param callable(string): string $url the address of a tab
+     */
+    public static function recordViews(array $tabs, string $active, callable $url): string
+    {
+        $html = '<nav class="taxmod-record-views" aria-label="' . esc_attr__('Views', 'taxmod') . '">';
+
+        foreach ($tabs as $tab) {
+            $html .= '<a class="taxmod-record-view' . ($tab[0] === $active ? ' is-active" aria-current="page' : '') . '" href="' . esc_url($url($tab[0])) . '">' . esc_html($tab[1]) . '</a>';
+        }
+
+        return $html . '</nav>';
     }
 
     /**

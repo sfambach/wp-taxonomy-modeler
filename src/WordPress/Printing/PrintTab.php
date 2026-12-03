@@ -199,7 +199,7 @@ final class PrintTab
         $rows = '';
         foreach ($settings['services'] as $key => $service) {
             $name = PrintService::nameOf($service);
-            $rows .= '<tr><td>' . esc_html(self::serviceState($service)) . '</td><td style="text-align:right;white-space:nowrap">'
+            $rows .= '<tr><td>' . esc_html(self::serviceState($service)) . '</td><td class="taxmod-right taxmod-nowrap">'
                 . ListPage::dialogAction(
                     'taxmod-print-pair-' . $key,
                     __('Pairing code', 'taxmod'),
@@ -246,18 +246,18 @@ final class PrintTab
             ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)) . '</textarea>';
 
         $pairing = $code === '' ? '' : '<p><strong>' . esc_html__('Pairing code — enter it in «Taxmod Druckdienst» on that computer within 15 minutes:', 'taxmod') . '</strong> '
-            . '<code style="font-size:1.4em;letter-spacing:.1em">' . esc_html($code) . '</code></p>';
+            . '<code class="taxmod-pairing-code">' . esc_html($code) . '</code></p>';
 
         return self::message() . $pairing
             . '<table class="widefat striped taxmod-print-service"><tbody>' . $rows
-            . '<tr><td>' . ($rows === '' ? esc_html(self::status()) : '') . '</td><td style="text-align:right;white-space:nowrap">' . $add . '</td></tr>'
+            . '<tr><td>' . ($rows === '' ? esc_html(self::status()) : '') . '</td><td class="taxmod-right taxmod-nowrap">' . $add . '</td></tr>'
             . '</tbody></table>' . $config;
     }
 
     /** The setup of the print service at home, step by step, in the box beside the tab (D-963, D-1116). */
     public static function guide(): string
     {
-        $code = static fn (string $text): string => '<pre style="white-space:pre-wrap;font-size:.85em;background:#f6f7f7;padding:.5em">' . esc_html($text) . '</pre>';
+        $code = static fn (string $text): string => '<pre class="taxmod-guide-code">' . esc_html($text) . '</pre>';
         $release = 'https://github.com/sfambach/taxmod_printservice/releases/latest';
         $steps = [
             esc_html__('Labels print through the browser without any of this. The print service is a small program on a Linux PC with CUPS: it fetches the jobs and prints them with the right size and orientation, without a print dialog. Each PC with printers runs its own and fetches only the jobs for its own printers (D-1336).', 'taxmod'),

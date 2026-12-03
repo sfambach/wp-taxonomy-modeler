@@ -4394,7 +4394,8 @@
 			return;
 		}
 
-		kaestchen.style.background = /^#[0-9a-fA-F]{6}$/.test( hex ) ? hex : '';
+		// 'none', not '': the server's colour stands in the stylesheet as `--taxmod-swatch`, and clearing the inline value would bring it back.
+		kaestchen.style.background = /^#[0-9a-fA-F]{6}$/.test( hex ) ? hex : 'none';
 		kaestchen.style.border     = /^#[0-9a-fA-F]{6}$/.test( hex ) ? '1px solid #8c8f94' : '1px dashed #8c8f94';
 	} );
 }() );
