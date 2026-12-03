@@ -1666,9 +1666,10 @@ final class ListPage
             . self::untitledIcon('arrow-left-alt', $label === '' ? __('Back', 'taxmod') : $label) . '</a>');
     }
 
-    public static function iconLink(string $icon, string $label, string $url): string
+    /** @param array<string, string> $attributes further attributes, unescaped values (e.g. `target`, `rel`, D-1661) */
+    public static function iconLink(string $icon, string $label, string $url, array $attributes = []): string
     {
-        return \Taxmod\WordPress\Draw\IconMarkup::lifted('<a class="button taxmod-square" href="' . esc_url($url) . '" title="' . esc_attr($label) . '">' . self::untitledIcon($icon, $label) . '</a>');
+        return \Taxmod\WordPress\Draw\IconMarkup::lifted('<a class="button taxmod-square" href="' . esc_url($url) . '" title="' . esc_attr($label) . '"' . self::attributes($attributes) . '>' . self::untitledIcon($icon, $label) . '</a>');
     }
 
     /**
@@ -1701,9 +1702,11 @@ final class ListPage
      * mit Tooltip») — a link when `$url` is given, else a submit button with `$name`/`$value`. `$disabled` names why it cannot act
      * now; the reason becomes the tooltip. `$action` makes it a script button (D-1661, see {@see self::button()}).
      *
+     * @param array<string, string> $attributes further attributes, unescaped values (e.g. `target` of a link, `data-*` a script reads, D-1661)
+     *
      * @throws \InvalidArgumentException without a word, because an icon alone has no tooltip (D-1661, his rule 01.12.)
      */
-    public static function iconButton(string $icon, string $label, string $url = '', string $name = '', string $value = '', string $form = '', string $disabled = '', string $formAction = '', string $action = ''): string
+    public static function iconButton(string $icon, string $label, string $url = '', string $name = '', string $value = '', string $form = '', string $disabled = '', string $formAction = '', string $action = '', array $attributes = []): string
     {
         if (trim($label) === '' && trim($disabled) === '') {
             throw new \InvalidArgumentException('An icon button needs its word as tooltip (D-1661): ' . $icon);
@@ -1715,16 +1718,16 @@ final class ListPage
 
         if ($action !== '' && $url === '') {
             return \Taxmod\WordPress\Draw\IconMarkup::lifted('<button type="button" class="button taxmod-square" title="' . esc_attr($label) . '"'
-                . ($form === '' ? '' : ' form="' . esc_attr($form) . '"') . self::action($action) . '>' . self::untitledIcon($icon, $label) . '</button>');
+                . ($form === '' ? '' : ' form="' . esc_attr($form) . '"') . self::action($action) . self::attributes($attributes) . '>' . self::untitledIcon($icon, $label) . '</button>');
         }
 
         return $url !== ''
-            ? self::iconLink($icon, $label, $url)
+            ? self::iconLink($icon, $label, $url, $attributes)
             : \Taxmod\WordPress\Draw\IconMarkup::lifted('<button type="submit" class="button taxmod-square" title="' . esc_attr($label) . '"'
                 . ($name === '' ? '' : ' name="' . esc_attr($name) . '" value="' . esc_attr($value) . '"')
                 . ($form === '' ? '' : ' form="' . esc_attr($form) . '"')
                 // A row's own button that sends the shared form to another address, e.g. naming its row (Fertigung 0.0.93).
-                . ($formAction === '' ? '' : ' formaction="' . esc_url($formAction) . '"') . '>' . self::untitledIcon($icon, $label) . '</button>');
+                . ($formAction === '' ? '' : ' formaction="' . esc_url($formAction) . '"') . self::attributes($attributes) . '>' . self::untitledIcon($icon, $label) . '</button>');
     }
 
     /** D-1661: the event name a script button announces; `assets/live.js` locks it until the act is done. */
