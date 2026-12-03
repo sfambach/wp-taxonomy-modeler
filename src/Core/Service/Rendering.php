@@ -8069,17 +8069,22 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
     private function withPresetPrefix(Node $ziel, Relation $traeger, array $felder, array $werte, array $erlaubt): array
     {
         $praefixe = $this->framework->anchor(\Taxmod\Core\Model\NodeClass\Anchor::Prefixes);
+        $einheiten = $this->framework->anchor(\Taxmod\Core\Model\NodeClass\Anchor::Units);
 
-        if ($this->resolver === null || $praefixe === null) {
+        if ($this->resolver === null || ($praefixe === null && $einheiten === null)) {
             return $werte;
         }
 
         foreach ($felder as $feld) {
-            if ($feld->toNodeId !== $praefixe->id || ! (($werte[$feld->id] ?? null)?->isNothing() ?? true)) {
+            $istPraefix = $praefixe !== null && $feld->toNodeId === $praefixe->id;
+            $istEinheit = $einheiten !== null && $feld->toNodeId === $einheiten->id;
+
+            if ((! $istPraefix && ! $istEinheit) || ! (($werte[$feld->id] ?? null)?->isNothing() ?? true)) {
                 continue;
             }
 
-            $vorgabe = $this->resolver->defaultPrefixOf($ziel, $traeger);
+            // D-1667: the unit is preset the same way — «Stück» for «Menge» — only while the part holds none.
+            $vorgabe = $istPraefix ? $this->resolver->defaultPrefixOf($ziel, $traeger) : $this->resolver->defaultUnitOf($ziel, $traeger);
 
             // *A unit without prefixes gets an empty list here, and a list that leaves the preset out wins over it.*
             if ($vorgabe === null || (isset($erlaubt[$feld->id]) && ! in_array((int) $vorgabe, $erlaubt[$feld->id], true))) {

@@ -35,7 +35,7 @@ use Taxmod\Core\Repository\TypeNodes;
  *
  * *Ein Betrag mit Einheit (Einheitenwert) rechnet mit seiner Zahl; das Ergebnis bekommt Einheit, Präfix und Kurs des ersten Summanden
  * (`+`, `−`) mit Einheit, ohne einen solchen des ersten Faktors. Stehen zwei Summanden in verschiedenen Einheiten, ist das Feld nicht
- * rechenbar und bleibt leer — umgerechnet wird nicht. Ein Faktor (`×`, `÷`) skaliert nur: «÷ Anzahl» in Stück teilt Euro (D-1667).*
+ * rechenbar und bleibt leer — umgerechnet wird nicht. Ein Faktor (`×`, `÷`) skaliert nur: «÷ Anzahl» in Stück teilt Euro (D-1669).*
  */
 final class CalculationWriter
 {
@@ -591,7 +591,7 @@ final class CalculationWriter
 
                 [$zahl, $teilId, $form] = $operand;
 
-                // D-1667 (Prüftor): only summands must share a unit — a factor of × or ÷ scales («÷ Anzahl» in Stück divides
+                // D-1669: only summands must share a unit — a factor of × or ÷ scales («÷ Anzahl» in Stück divides
                 // euros into euros per piece); its unit is the result's only where no summand brings one.
                 if ($teilId !== null && $zahl !== null) {
                     if ($art === CalculationOperation::Times || $art === CalculationOperation::DividedBy) {

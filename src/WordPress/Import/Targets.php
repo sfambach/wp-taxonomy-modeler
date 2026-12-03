@@ -153,7 +153,7 @@ final class Targets
     }
 
     /**
-     * D-1667: «Stück» when the purchase's quantity points at a unit value, else 0 — read from the model on every load like the
+     * D-1669: «Stück» when the purchase's quantity points at a unit value, else 0 — read from the model on every load like the
      * compositions, so the import follows the model act without a change in the «Import» tab. One read for the relation, one for
      * its target.
      */

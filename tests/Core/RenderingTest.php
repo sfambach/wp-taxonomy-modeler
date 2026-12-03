@@ -3807,6 +3807,48 @@ final class RenderingTest extends TestCase
         self::assertTrue($selected($markup(), $milli->id), 'the field presets «milli», the empty part shows it');
     }
 
+    /** D-1667, his word 2026-12-03: «aber stück sollte vorbeleter standard sein» — the data element presets its unit. */
+    #[Test]
+    public function an_empty_unit_value_shows_the_unit_its_element_presets(): void
+    {
+        $einheiten = $this->editor->createNode('Base units', $this->branchRoot['constants']->id);
+        $meter     = $this->editor->createNode('m', $einheiten->id, \Taxmod\Core\Model\NodeClass\Unit::class);
+        $stueck    = $this->editor->createNode('Stk', $einheiten->id, \Taxmod\Core\Model\NodeClass\Unit::class);
+        $praefixe  = $this->editor->createNode('Prefixes', $this->branchRoot['constants']->id);
+        $menge     = $this->editor->createNode('Menge', $this->branchRoot['compositions']->id, \Taxmod\Core\Model\NodeClass\UnitValue::class);
+        $this->editor->addField($menge->id, $this->type('Decimal')->id, 'zahl');
+        $this->editor->addField($menge->id, $praefixe->id, 'praefix', RelationKind::Aggregation);
+        $this->editor->addField($menge->id, $einheiten->id, 'einheit', RelationKind::Aggregation);
+        $feld      = $this->editor->addField($this->thing('Display')->id, $menge->id, 'anzahl');
+        $settings  = new SettingsEditor($this->settings, $this->nodes, $this->resolver, ShippedRenderers::registry(), ShippedConverters::registry());
+
+        $markup = function () use ($einheiten, $praefixe, $feld): string {
+            $this->resolver->forget();
+            $rendering = new Rendering(
+                $this->nodes,
+                new FixedFramework($this->wurzel, $this->nodes->byId($this->wurzel->id + 1), $this->branchRoot, self::INSTALLATION, self::ROLE_IDS, ['units' => $einheiten, 'prefixes' => $praefixe]),
+                ShippedRenderers::registry(),
+                $this->typeNodes,
+                new Labels($this->labelStore, 'en_US'),
+                ShippedConverters::registry(),
+                resolver: $this->resolver,
+                relations: $this->relations,
+                records: $this->records,
+            );
+
+            return \Taxmod\WordPress\Draw\Markup::of($rendering->fieldsFor([$feld], [], Purpose::Edit, 'v')[0]->result);
+        };
+
+        $selected = static fn (string $html, int $id): bool => (bool) preg_match('/<option[^>]*value="' . $id . '"[^>]*selected/', $html);
+
+        self::assertFalse($selected($markup(), $stueck->id), 'without a preset «Stk» is not chosen');
+
+        $settings->put($menge, \Taxmod\Core\Model\NodeClass\UnitValue::VORGABE_EINHEIT, (string) $stueck->id);
+
+        self::assertTrue($selected($markup(), $stueck->id), 'the element presets «Stk», the empty part shows it');
+        self::assertFalse($selected($markup(), $meter->id));
+    }
+
     /** D-1379: a group narrows a choice to its branches and presets one; a group without a word offers everything. */
     #[Test]
     public function a_group_offers_only_its_branches_of_a_choice_and_presets_one(): void
@@ -4420,7 +4462,7 @@ final class RenderingTest extends TestCase
         self::assertNull($rechner->rechnen([[$plus, 1]], [], []), 'ohne einen Wert nichts');
         self::assertNull($rechner->rechnen([[$plus, 1]], [1 => TypedValue::ofText('drei')], []), 'ein Text ist keine Zahl');
 
-        // D-1667: «÷ Anzahl» in Stück divides euros into euros — a factor's unit is not compared; two summand units still refuse.
+        // D-1669: «÷ Anzahl» in Stück divides euros into euros — a factor's unit is not compared; two summand units still refuse.
         $teil  = static fn (int $id, string $zahl, int $einheit): array => [
             new \Taxmod\Core\Model\RelationRecord($id, 4234, '', TypedValue::ofDecimal($zahl)),
             new \Taxmod\Core\Model\RelationRecord($id, 4236, '', TypedValue::ofReference($einheit)),

@@ -41,6 +41,16 @@ final class UnitValue implements NodeClass
     public const VORGABE_PRAEFIX = 'vorgabe_praefix';
 
     /**
+     * D-1667: welche Einheit in der Maske vorgewählt steht, solange der Teil keine trägt — wie {@see self::$vorgabe_praefix} nur
+     * gezeichnet, nicht gespeichert, und nur, wenn die Verwendungsstelle sie erlaubt. *Sein Wort 2026-12-03: «aber stück sollte
+     * vorbeleter standard sein».* Am Datenelement oder am Feld gesetzt; ein Kind erbt sie wie den Präfix.
+     */
+    #[Attribut(refersTo: Unit::class, from: Anchor::Units)]
+    public ?int $vorgabe_einheit = null;
+
+    public const VORGABE_EINHEIT = 'vorgabe_einheit';
+
+    /**
      * D-1612: the field of the same node that holds since when a stopwatch runs for this duration — set at the field (the use
      * site), never at the data element, which knows no node. Set: the duration shows ▶/⏸; empty: no stopwatch. *His word
      * 2026-12-01: «starten und dann die Zeit läuft und stoppen und dann hat er das in dem Feld».*

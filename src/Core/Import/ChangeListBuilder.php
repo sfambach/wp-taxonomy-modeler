@@ -511,7 +511,7 @@ final class ChangeListBuilder
     }
 
     /**
-     * D-1667: the quantity as the field takes it — the number while it holds plain numbers, a new part with the number and «Stück»
+     * D-1669: the quantity as the field takes it — the number while it holds plain numbers, a new part with the number and «Stück»
      * once it holds unit values (a source counts pieces). A sale's quantity stays a number: {@see TargetModel::forSales()} names no unit.
      *
      * @return string|array<string, array<string, string>>
