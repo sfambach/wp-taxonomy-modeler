@@ -56,6 +56,8 @@ $cases  = [
     'der Textknopf mit Symbol und Aktion'              => str_contains($text, 'type="button"') && str_contains($text, 'data-taxmod-action="print"')
         && str_contains($text, 'dashicons-printer') && str_contains($text, '> Drucken</button>'),
     'ein Textknopf ohne Aktion sendet wie bisher'      => str_contains(ListPage::button('Speichern'), 'type="submit"'),
+    'der Symbolknopf trägt weitere Attribute'          => str_contains(ListPage::iconButton('pdf', 'PDF', action: 'pick', attributes: ['data-x' => 'y']), 'data-x="y"')
+        && str_contains(ListPage::iconButton('external', 'Shop', 'https://example.org/', attributes: ['target' => '_blank']), 'target="_blank"'),
 ];
 
 try {
