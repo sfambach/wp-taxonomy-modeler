@@ -107,6 +107,21 @@ final class ImportChangeListTest extends TestCase
         );
     }
 
+    public function testAQuantityHoldingUnitValuesIsWrittenAsANewPartInPieces(): void
+    {
+        $base     = self::target();
+        $target   = new TargetModel(
+            $base->ordersNode, $base->purchasesNode, $base->originDocumented, $base->amountField, $base->unitField, $base->orderFields,
+            $base->purchaseFields, $base->currencies, $base->requiredParts, $base->rateField, quantityUnit: 4062,
+        );
+        $proposal = new OrderProposal('Reichelt', 'I-1', ProposalKind::Ordered, '2026-12-03', 'EUR', [new ProposalLine('Kabel', 2.5, '1.00')]);
+        $changes  = (new ChangeListBuilder($target))->newOrder($proposal, [0], '');
+
+        self::assertSame(['neu' => ['4234' => '2.5', '4236' => '4062']], $changes[2]['values']['203'], 'D-1669');
+        self::assertSame('2.5', (new ChangeListBuilder($base))->newOrder($proposal, [0], '')[2]['values']['203'], 'plain before the act');
+        self::assertSame(4062, $target->withPlatformFirms(null)->quantityUnit);
+    }
+
     public function testTheSourcesPictureGoesToTheNewPurchase(): void
     {
         $url = 'https://ae-pic-a1.aliexpress-media.com/kf/S0.jpg';

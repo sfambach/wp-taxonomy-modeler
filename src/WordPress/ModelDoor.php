@@ -453,6 +453,33 @@ final class ModelDoor
     }
 
     /**
+     * D-1667: fields of plain numbers join a unit-value data element that already exists — as {@see convertToUnitValues()}, without
+     * creating the element; its allowed units stay as they are. One act; `dry_run` writes nothing.
+     *
+     * @param list<array{node: int, field: int, unit: int, units: array<int, int>, prefixes: array<int, int>}> $fields
+     * @return array{act: int, fits: bool|null, refused: string}
+     */
+    public function convertIntoUnitValue(int $element, array $fields, bool $dryRun, bool $backup = false): array
+    {
+        $changes = [];
+
+        foreach ($fields as $field) {
+            $changes[] = ['op' => 'convert_to_unit_value', 'node' => $field['node'], 'field' => $field['field'], 'target' => $element, 'unit' => $field['unit'],
+                'units' => array_map('intval', $field['units']), 'prefixes' => array_map('intval', $field['prefixes'])];
+        }
+
+        if ($changes === []) {
+            return ['act' => 0, 'fits' => true, 'refused' => ''];
+        }
+
+        $this->read = [];
+        $this->trees = [];
+        $answer = $this->execute('taxmod/apply', ['changes' => $changes, 'dry_run' => $dryRun, 'brief' => true] + ($backup && ! $dryRun ? ['backup' => true] : []));
+
+        return ['act' => (int) ($answer['act'] ?? 0), 'fits' => isset($answer['fits']) ? (bool) $answer['fits'] : null, 'refused' => (string) ($answer['refused'] ?? $answer['first_refusal'] ?? '')];
+    }
+
+    /**
      * D-1474: how many values (records and settings) choose each of these nodes, in one query — a list page shows it per row.
      *
      * @param list<int> $nodes
