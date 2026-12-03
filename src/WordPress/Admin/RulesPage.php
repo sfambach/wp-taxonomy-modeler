@@ -144,10 +144,15 @@ final class RulesPage
         $removed = absint($_GET['entfernt'] ?? 0);
         $notice  = $removed === 0 ? '' : '<div class="notice notice-success inline"><p>' . esc_html(sprintf(/* translators: %d: number of rules */ _n('%d rule removed.', '%d rules removed.', $removed, 'taxmod'), $removed)) . '</p></div>';
 
-        return ListPage::page($types[$type], [], [['html' => $notice . ListPage::listHead($types[$type], count($rules), $hint)
-            . Bar::bulk(self::BULK_FORM, self::ACTION, ['remove' => __('Delete', 'taxmod')], '', '<div class="alignleft actions">' . $this->createButton($type) . '</div><input type="hidden" form="' . esc_attr(self::BULK_FORM) . '" name="typ" value="' . esc_attr((string) $type) . '">', false, route: self::ACTION)
+        return Screen::list($types[$type], [[
+            'kinds'  => $types[$type],
+            'count'  => count($rules),
+            'hint'   => $hint,
+            'notice' => $notice,
+            'bar'    => Bar::bulk(self::BULK_FORM, self::ACTION, ['remove' => __('Delete', 'taxmod')], '', '<div class="alignleft actions">' . $this->createButton($type) . '</div><input type="hidden" form="' . esc_attr(self::BULK_FORM) . '" name="typ" value="' . esc_attr((string) $type) . '">', false, route: self::ACTION),
             // Live-Check 7: four squares (up, down, open, delete) need no 21em; the rule's name shares the rest.
-            . Table::list($columns, $this->rows($type, $rules, array_keys($own), $words), '', false, self::ACTIONS_WIDTH)]], $this->version, $this->plugin, tabs: $tabs);
+            'table'  => Table::list($columns, $this->rows($type, $rules, array_keys($own), $words), '', false, self::ACTIONS_WIDTH),
+        ]], $tabs, $this->version, $this->plugin);
     }
 
     /** admin-post «Neue Regel», «Löschen» and ▲/▼: capability → nonce → validate → act (CD-5, D-1254). */

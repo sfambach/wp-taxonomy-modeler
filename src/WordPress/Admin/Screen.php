@@ -34,14 +34,15 @@ final class Screen
      * A list page: the bar at the top (a process from {@see StatusBar::process()} or views from {@see StatusBar::views()}), then each
      * list with its head «What (n)» (D-1526), its one bar ({@see Bar::bulk()} or {@see Bar::list()}) and its table ({@see Table::list()}).
      *
-     * @param list<array{kinds: string, count: int, bar: string, table: string, hint?: string}> $lists `bar` and `table` escaped HTML
+     * @param list<array{kinds: string, count: int, bar: string, table: string, hint?: string, notice?: string}> $lists `bar`, `table` and
+     *        `notice` (a message above the head) escaped HTML
      */
     public static function list(string $screen, array $lists, string $statusBar = '', string $version = Plugin::VERSION, string $plugin = 'Taxonomy Modeller', string $hint = ''): string
     {
         $sections = [];
 
         foreach ($lists as $list) {
-            $sections[] = ['html' => ListPage::listHead($list['kinds'], $list['count'], $list['hint'] ?? '') . $list['bar'] . $list['table']];
+            $sections[] = ['html' => ($list['notice'] ?? '') . ListPage::listHead($list['kinds'], $list['count'], $list['hint'] ?? '') . $list['bar'] . $list['table']];
         }
 
         return ListPage::page($screen, [], $sections, $version, $plugin, $hint, $statusBar);
