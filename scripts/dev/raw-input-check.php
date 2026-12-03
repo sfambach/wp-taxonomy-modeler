@@ -134,7 +134,7 @@ foreach ($repos as $name => $dir) {
         $path     = (string) $file;
         $relative = substr($path, strlen($dir) + 1);
 
-        if (! str_ends_with($path, '.php') || ($name === 'wp-taxonomy-modeler' && preg_match('#^src/(WordPress/Draw/|Core/Renderer/|WordPress/Admin/ListPage\.php$)#', $relative) === 1)) {
+        if (! str_ends_with($path, '.php') || ($name === 'wp-taxonomy-modeler' && preg_match('#^src/(WordPress/Draw/|Core/Renderer/|WordPress/Admin/(ListPage|Screen|Bar|StatusBar|Table)\.php$)#', $relative) === 1)) {
             continue;
         }
 

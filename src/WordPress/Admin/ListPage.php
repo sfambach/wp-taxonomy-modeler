@@ -46,9 +46,6 @@ final class ListPage
     /** Below this width of its container a list leaves its secondary columns out (Live-Check 7: 706 px beside the navigation). */
     public const NARROW = '800px';
 
-    /** Numbers the lists of one page that leave columns out, for their own id. */
-    private static int $ranked = 0;
-
     /** Whether this page already carries the loader of lazy details. */
     private static bool $loaderSent = false;
 
@@ -667,27 +664,10 @@ final class ListPage
         return '<div class="taxmod-beside"><div class="taxmod-beside-facts">' . $facts . '</div><div class="taxmod-beside-main">' . $main . '</div></div>';
     }
 
-    /**
-     * D-1308: the one bar of buttons above a form or a page — left-aligned, grouped by what the buttons do, a divider between
-     * the groups. ⚠️ *His word, 2026-11-11: «im Grunde ist das auf jeder Seite, dass man die Buttons oben wie so eine Toolbar
-     * arrangiert. Und nicht mehr unten … ganz lieber oben links», «Jede neue Funktion reiht sich dann praktisch in diese Toolbar
-     * ein».* Saving comes first, with the diskette (`Control::saving`).
-     *
-     * @param list<string|list<string>> $groups escaped HTML; each entry one group (a string or a list of buttons), empty groups fall away
-     */
+    /** @see Bar::buttons() — D-1665: the one place; this name stays for the modules until they have moved. */
     public static function toolbar(array $groups): string
     {
-        $parts = [];
-
-        foreach ($groups as $group) {
-            $html = is_array($group) ? implode(' ', array_filter($group, static fn (string $one): bool => trim($one) !== '')) : $group;
-
-            if (trim($html) !== '') {
-                $parts[] = '<span class="taxmod-toolbar-group">' . $html . '</span>';
-            }
-        }
-
-        return $parts === [] ? '' : '<div class="taxmod-toolbar" role="toolbar">' . implode('<span class="taxmod-toolbar-sep" aria-hidden="true"></span>', $parts) . '</div>';
+        return Bar::buttons($groups);
     }
 
     /**
@@ -774,7 +754,7 @@ final class ListPage
         }
 
         // D-1308: the buttons stand above the fields, as the toolbar.
-        return '<div class="taxmod-form">' . self::toolbar([$actions]) . $out . '</div>';
+        return '<div class="taxmod-form">' . Bar::buttons([$actions]) . $out . '</div>';
     }
 
     /**
@@ -793,7 +773,7 @@ final class ListPage
             $out .= self::formRow($row, $hint === '' ? '' : '<span class="taxmod-form-explain">' . esc_html($hint) . '</span>');
         }
 
-        return '<div class="taxmod-form taxmod-form-settings">' . ($actions === '' ? '' : self::toolbar([$actions])) . $out . '</div>';
+        return '<div class="taxmod-form taxmod-form-settings">' . ($actions === '' ? '' : Bar::buttons([$actions])) . $out . '</div>';
     }
 
     /** @param array{label: string, control: string, for?: string} $row */
@@ -996,124 +976,23 @@ final class ListPage
         return ! is_array($actions[$value]) || current_user_can($actions[$value][1]);
     }
 
-    /**
-     * Bulk actions on the left, «Expand all» beside them, the count on the right. The form stands alone, because each
-     * row's details may hold a form of their own and forms do not nest; each row's checkbox joins it through `form=`.
-     *
-     * @param array<string, string|array{0: string, 1: string}> $actions action value => label, or => [label, right]: an action
-     *                                                     whose right the person lacks is not drawn (D-1586); the handler asks
-     *                                                     {@see self::mayAct()} with the same list, so both read one right
-     * @param string $filters from {@see self::filters()}, beside the bulk actions
-     * @param bool $expandable false for a list whose rows open their own view instead (D-1183): no «Expand all»
-     * @param array<string, array{0: string, 1: string, 2?: bool}> $asking dialog switch → choice label, the dialog ({@see self::dialogAction()} joining
-     *                                                     `$formId`): chosen and run, the dialog opens for the rows ticked; with `true` third
-     *                                                     the dialog opens at once and its own form counts its rows (D-1403)
-     * @param string $search from {@see self::searchBox()}: the list's search, on the right of the same row (D-1462)
-     * @param string $route  the admin-post handler the bar posts to (D-1558): admin-post routes on «action», so the choice then
-     *                       travels as «bulk» and the handler's name stands in «action»; empty keeps the choice in «action»
-     */
+    /** @see Bar::bulk() — D-1665: the one place; this name stays for the modules until they have moved. */
     public static function bulkBar(string $formId, string $nonceAction, array $actions, string $count, string $filters = '', bool $expandable = true, array $asking = [], string $search = '', string $pages = '', string $route = ''): string
     {
-        // His word 2026-11-06: «-- , drucken ... und was wir noch für aktionen haben in das selekt und dann bulk ation asuführen
-        // button (nimmt nur selektierte einträge» — every action of the list stands in the one choice (D-1202).
-        $options = '<option value="">' . esc_html__('Bulk actions') . '</option>';
-        $dialogs = '';
-
-        foreach ($actions as $value => $label) {
-            if (! self::mayAct($actions, (string) $value)) {
-                continue;
-            }
-
-            $options .= '<option value="' . esc_attr((string) $value) . '">' . esc_html(is_array($label) ? $label[0] : $label) . '</option>';
-        }
-
-        foreach ($asking as $switch => $ask) {
-            [$label, $dialog] = $ask;
-            // D-1403: a dialog that submits another form (a receipt form with its own ticks) opens without the bar's count.
-            $options .= '<option value="ask:' . esc_attr($switch) . '" data-taxmod-ask="' . esc_attr($switch) . '"' . (($ask[2] ?? false) ? ' data-taxmod-own="1"' : '') . '>' . esc_html($label) . '</option>';
-            $dialogs .= $dialog;
-        }
-
-        // WordPress's own words, untranslated here, so the bar reads like every other admin list (D-1433 G).
-        // D-1462: one row — bulk actions, the page's filters, «Filter row», «Columns», expand and collapse as icons, the search on
-        // the right, the count last. Architecture gate 18.11.: «Gefordert sind eine Zeile und das Suchfeld rechts darin.»
-        return self::barRow('<form method="post" id="' . esc_attr($formId) . '" action="' . esc_url(admin_url('admin-post.php')) . '" class="alignleft actions bulkactions" onsubmit="' . esc_attr(self::confirmBulk($formId)) . '">'
-            . wp_nonce_field($nonceAction, '_wpnonce', true, false)
-            . '<label class="screen-reader-text" for="' . esc_attr($formId) . '-action">' . esc_html__('Select bulk action') . '</label>'
-            . '<select name="' . ($route === '' ? 'action' : 'bulk') . '" id="' . esc_attr($formId) . '-action">' . $options . '</select> '
-            . ($route === '' ? '' : '<input type="hidden" name="action" value="' . esc_attr($route) . '">')
-            . get_submit_button(__('Apply'), 'action', '', false) . '</form>'
-            . ($dialogs === '' ? '' : '<div class="taxmod-bulk-asks">' . $dialogs . '</div>'), $count, $filters, $expandable, $search, $pages);
+        return Bar::bulk($formId, $nonceAction, $actions, $count, $filters, $expandable, $asking, $search, $pages, $route);
     }
 
-    /**
-     * D-1500: the bar of a list that has nothing to do with ticked rows — the same one row as {@see self::bulkBar()} (the page's
-     * filters, the head's icons, the search on the right, the count last), only without the choice of actions. Every
-     * {@see self::table()} stands under one of the two, so no list draws a second kind of head (list-head.js builds its own row
-     * only where neither stands).
-     *
-     * @param string $filters from {@see self::filters()}
-     * @param string $search  from {@see self::searchBox()}
-     * @param string $buttons the page's own buttons («Neuer Arbeitsplatz»), first in the same row — D-1526: one row, never a
-     *                        toolbar above the bar; a list whose count stands in {@see self::listHead()} passes `$count` ''
-     */
+    /** @see Bar::list() — D-1665: the one place; this name stays for the modules until they have moved. */
     public static function listBar(string $count, string $filters = '', string $search = '', bool $expandable = false, string $buttons = '', string $pages = ''): string
     {
-        return self::barRow($buttons === '' ? '' : '<div class="alignleft actions taxmod-list-buttons">' . $buttons . '</div>', $count, $filters, $expandable, $search, $pages);
+        return Bar::list($count, $filters, $search, $expandable, $buttons, $pages);
     }
 
-    /** The one row of {@see self::bulkBar()} and {@see self::listBar()}: `$start` first, then filters, fold icons, search, count. */
-    private static function barRow(string $start, string $count, string $filters, bool $expandable, string $search, string $pages = ''): string
-    {
-        return '<div class="tablenav top taxmod-list-bar">' . $start
-            . $filters
-            . (! $expandable ? '' : '<div class="alignleft actions taxmod-list-fold">'
-            . \Taxmod\WordPress\Draw\IconMarkup::lifted('<button type="button" class="button" onclick="' . esc_attr(self::toggleAll(false)) . '">' . self::icon('arrow-down-alt2', __('Expand all', 'taxmod')) . '</button>') . ' '
-            . \Taxmod\WordPress\Draw\IconMarkup::lifted('<button type="button" class="button" onclick="' . esc_attr(self::toggleAll(true)) . '">' . self::icon('arrow-up-alt2', __('Collapse all', 'taxmod')) . '</button>') . '</div>')
-            . $search
-            . ($count === '' && $pages === '' ? '' : '<div class="tablenav-pages taxmod-list-pages' . ($pages === '' || ! str_contains($pages, 'pagination-links') ? ' one-page' : '') . '">'
-            . ($count === '' ? '' : '<span class="displaying-num">' . esc_html($count) . '</span>') . ($pages === '' ? '' : ' ' . $pages) . '</div>') . '<br class="clear"></div>';
-    }
 
-    /**
-     * The stages of a process as arrow tiles that grip into each other, in their order, each with its count (D-1197);
-     * views beside the process follow as plain tabs. The view over the whole process («all») closes the row: a tile with a straight
-     * end, set apart from the stages, marked like a stage when it is the open one (D-1530, changed by Stefan 2026-12-03).
-     *
-     * @param list<array{0: string, 1: string, 2?: int|null}|list<array{0: string, 1: string, 2?: int|null}>> $steps slug, label, optional
-     *        count — in process order; the last may be a list of steps, the ends a process can take side by side (half-high arrows
-     *        stacked, e.g. «done» and «cancelled», D-1346)
-     * @param list<array{0: string, 1: string, 2?: int|null}> $beside slug, label, optional count
-     * @param (callable(string): string)|null $url the address of a step or tab; null draws the arrows as a display of a
-     *        record's status, without links (D-1376)
-     * @param array{0: string, 1: string, 2?: int|null}|array{} $all slug, label, optional count of the view over every stage
-     */
+    /** @see StatusBar::process(), StatusBar::status() — D-1665: the one place; this name stays for the modules until they have moved. */
     public static function steps(array $steps, string $active, ?callable $url, array $beside = [], array $all = []): string
     {
-        // D-1530, changed 2026-12-03: «Alle» stays in the same row, but at its end. ⚠️ *His word: «mach mal "alle" immer ans ende
-        // mit graden strich bei allen seiten … hier startet der Balken also mit Projekte und hört mit alle auf».*
-        $all = $url === null ? [] : $all;
-
-        $html  = '<nav class="taxmod-steps' . ($url === null ? ' is-status' : '') . '" aria-label="' . esc_attr__('Process', 'taxmod') . '"><ol>';
-        $arrow = static fn (array $step): string => ($url === null ? '<span' : '<a') . ' class="taxmod-step' . ($step[0] === $active ? ' is-active' : '') . (($step[2] ?? null) === 0 ? ' is-empty' : '') . '"'
-            . ($url === null ? '' : ' href="' . esc_url($url($step[0])) . '"')
-            . ($step[0] === $active ? ' aria-current="step"' : '') . '><span class="taxmod-step-label">' . esc_html($step[1]) . '</span>'
-            . (isset($step[2]) ? '<span class="taxmod-step-count">' . esc_html(number_format_i18n((int) $step[2])) . '</span>' : '') . ($url === null ? '</span>' : '</a>');
-
-        foreach ($steps as $step) {
-            $html .= is_array($step[0] ?? null)
-                ? '<li class="taxmod-steps-ends">' . implode('', array_map($arrow, $step)) . '</li>'
-                : '<li>' . $arrow($step) . '</li>';
-        }
-
-        $html .= ($all === [] ? '' : '<li class="taxmod-steps-total">' . $arrow($all) . '</li>') . '</ol>';
-
-        foreach ($url === null ? [] : $beside as $tab) {
-            $html .= '<a class="nav-tab taxmod-steps-beside' . ($tab[0] === $active ? ' nav-tab-active' : '') . '" href="' . esc_url($url($tab[0])) . '">' . esc_html($tab[1])
-                . (isset($tab[2]) ? ' <span class="count">(' . (int) $tab[2] . ')</span>' : '') . '</a>';
-        }
-
-        return $html . '</nav>';
+        return $url === null ? StatusBar::status($steps, $active) : StatusBar::process($steps, $active, $url, $beside, $all);
     }
 
     /**
@@ -1137,20 +1016,8 @@ final class ListPage
      */
     public static function record(string $title, array $steps, string $active, string $back, string $forward, array $actions, string $details, array $sections = []): string
     {
-        $html = '<div class="taxmod-record-page">'
-            // An empty title leaves the heading out: a page with ListPage::recordHead names its record once (D-1526).
-            . ($title === '' ? '' : '<h2 class="taxmod-record-page-title">' . esc_html($title) . '</h2>')
-            . self::steps($steps, $active, null)
-            . self::toolbar([$back, $actions, $forward === '' ? '' : '<span class="taxmod-record-forward">' . $forward . '</span>'])
-            . $details;
-
-        foreach ($sections as $section) {
-            $html .= ($section['open'] ?? true)
-                ? '<section class="taxmod-record-section"><h3>' . esc_html($section['title']) . '</h3>' . $section['html'] . '</section>'
-                : '<details class="taxmod-record-section"><summary>' . esc_html($section['title']) . '</summary>' . $section['html'] . '</details>';
-        }
-
-        return $html . '</div>';
+        return Screen::block($title, StatusBar::status($steps, $active),
+            Bar::buttons([$back, $actions, $forward === '' ? '' : '<span class="taxmod-record-forward">' . $forward . '</span>']), $details, $sections);
     }
 
     /**
@@ -1169,22 +1036,10 @@ final class ListPage
                 . ($form === '' ? '' : ' form="' . esc_attr($form) . '"') . '>' . esc_html($text) . '</button>';
     }
 
-    /**
-     * Tabs with counts, as WordPress draws them.
-     *
-     * @param list<array{0: string, 1: string, 2?: int|null}> $tabs slug, label, optional count
-     * @param callable(string): string $url the address of a tab
-     */
+    /** @see StatusBar::views() — D-1665: the one place; this name stays for the modules until they have moved. */
     public static function tabs(array $tabs, string $active, callable $url): string
     {
-        $html = '<nav class="nav-tab-wrapper">';
-
-        foreach ($tabs as $tab) {
-            $html .= '<a class="nav-tab' . ($tab[0] === $active ? ' nav-tab-active' : '') . '" href="' . esc_url($url($tab[0])) . '">' . esc_html($tab[1])
-                . (isset($tab[2]) ? ' <span class="count">(' . (int) $tab[2] . ')</span>' : '') . '</a>';
-        }
-
-        return $html . '</nav>';
+        return StatusBar::views($tabs, $active, $url);
     }
 
     /**
@@ -1234,16 +1089,10 @@ final class ListPage
         return $html . '</div>';
     }
 
-    /**
-     * A read-only table — facts, a history, the lines of a form — in the one shape (plan-dubletten row 8); a list with selection
-     * and actions is {@see self::table()}.
-     *
-     * @param list<array{0: string, 1?: string}> $columns label and optionally `GridMarkup::NUMBER`
-     * @param list<list<string>>                 $rows    cells as escaped HTML
-     */
+    /** @see Table::plain() — D-1665. */
     public static function grid(array $columns, array $rows, string $empty = '', string $class = ''): string
     {
-        return \Taxmod\WordPress\Draw\GridMarkup::table($columns, $rows, $empty, $class);
+        return Table::plain($columns, $rows, $empty, $class);
     }
 
     /**
@@ -1486,96 +1335,10 @@ final class ListPage
         return $under === '' ? $name : $name . '<span class="taxmod-list-under">' . esc_html($under) . '</span>';
     }
 
-    /**
-     * The table: a checkbox column first, the given columns, the actions column last. A column with a sort address is
-     * sortable; its state says whether the list is sorted by it now.
-     *
-     * @param list<array{0: string, 1?: string|null, 2?: string, 3?: ''|'asc'|'desc', 4?: bool}> $columns label, CSS width or {@see self::FIT}, sort address, state, secondary (gives way when narrow)
-     * @param string $filterRow from {@see self::filterRow()}, under the heads
-     * @param bool   $complete  every row of the answer stands in `$rows` (no further page): the head may narrow and sort them on
-     *                          the page without asking the server (D-1462)
-     * @param string $actionsWidth CSS width of the actions column; empty: as wide as its buttons (D-1606), so the names get
-     *                          the room (his screenshots 2026-11-21 17:14 «boar eh was für ne anzeige» and 2026-11-30).
-     */
+    /** @see Table::list() — D-1665: the one place; this name stays for the modules until they have moved. */
     public static function table(array $columns, string $rows, string $filterRow = '', bool $complete = false, string $actionsWidth = self::ACTIONS_WIDTH): string
     {
-        $head = '<tr><td class="manage-column column-cb check-column"><input type="checkbox" aria-label="' . esc_attr__('Select all', 'taxmod') . '"></td>';
-
-        // D-1606: a head breaks after a slash too («Bestückt/» · «Fertig»), so a narrow column is not held wide by its head.
-        $words = static fn (string $label): string => str_replace('/', '/<wbr>', esc_html($label));
-
-        foreach ($columns as $column) {
-            $width = match ($column[1] ?? '') {
-                ''       => '',
-                self::FIT => ' style="width:1%"',
-                default  => ' style="width:' . esc_attr((string) $column[1]) . '"',
-            };
-
-            if (! isset($column[2]) || $column[2] === '') {
-                $head .= '<th scope="col" class="manage-column"' . $width . '>' . $words($column[0]) . '</th>';
-
-                continue;
-            }
-
-            $state = $column[3] ?? '';
-            $head .= '<th scope="col" class="manage-column ' . ($state === '' ? 'sortable desc' : 'sorted ' . $state) . '"' . $width . '><a href="' . esc_url($column[2]) . '"><span>'
-                . $words($column[0]) . '</span><span class="sorting-indicators"><span class="sorting-indicator asc" aria-hidden="true"></span><span class="sorting-indicator desc" aria-hidden="true"></span></span></a></th>';
-        }
-
-        $head .= '<th scope="col" class="manage-column" style="' . ($actionsWidth === '' ? '' : 'width:' . esc_attr($actionsWidth) . ';') . 'text-align:right">' . esc_html__('Actions', 'taxmod') . '</th></tr>';
-
-        // Live-Check 7 (21.11.2026): beside the navigation a list has 706 px. A secondary column gives way below NARROW — by its
-        // place in the row, so the head, the filter row and every row lose the same cell; the details row spans them all.
-        $ranked = '';
-        $table  = '';
-
-        $fit    = '';
-        $fitHead = '';
-
-        foreach (array_values($columns) as $at => $column) {
-            $cell = ':nth-child(' . ($at + 2) . ')';
-
-            if (($column[4] ?? false) === true) {
-                $table  = $table === '' ? 'taxmod-list-' . ++self::$ranked : $table;
-                $ranked .= ($ranked === '' ? '' : ',') . "#{$table}>thead>tr>{$cell},#{$table}>tbody>tr:not(.taxmod-list-details)>{$cell},#{$table}>tfoot>tr>{$cell}";
-            }
-
-            // D-1606: a short value never breaks inside itself — «9/9», a date —, only at its spaces; the head breaks too.
-            if (($column[1] ?? '') === self::FIT) {
-                $table = $table === '' ? 'taxmod-list-' . ++self::$ranked : $table;
-                $fit  .= ($fit === '' ? '' : ',') . "#{$table}>tbody>tr:not(.taxmod-list-details)>td{$cell}";
-                $fitHead .= ($fitHead === '' ? '' : ',') . "#{$table}>thead>tr>th{$cell},#{$table}>tfoot>tr>th{$cell}";
-            }
-        }
-
-        $ranked = ($ranked === '' ? '' : ":has(>#{$table}){container-type:inline-size}@container (max-width:" . self::NARROW . "){{$ranked}{display:none}}")
-            // Live-Check 30.11. (2): a value of a short column is not hyphenated («Be-reit-stel-lung», «No-vem-ber»); its head is.
-            . ($fit === '' ? '' : "{$fit}{overflow-wrap:normal;hyphens:manual}{$fitHead}{overflow-wrap:normal}");
-
-        // D-1227: every list sorts, groups and filters by the same head, drawn by one script over the rows drawn here.
-        wp_enqueue_script(Plugin::LIST_HEAD_SCRIPT);
-
-        return '<style>.taxmod-list-toggle{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;padding:0}.taxmod-list-toggle .dashicons{width:20px;height:20px;font-size:20px;line-height:1;transition:transform .15s}.taxmod-list-toggle[aria-expanded="true"] .dashicons{transform:rotate(180deg)}'
-            // D-1068: one height for every button in a list, his word 2026-11-01 «button höhen us sollten generell definiert werden damit sie übgerall gleich aussehen».
-            . '.wp-core-ui .taxmod-list .button{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;height:30px;min-height:30px;line-height:1;padding-top:0;padding-bottom:0;vertical-align:middle;font-size:13px}'
-            // D-1230: a row opened by its link (#id) stands out, e.g. a lot from the Platzbestand.
-            . '.taxmod-list tr:target > *{background:#fff8c5}'
-            // Live-Check 7: a long head word («Mindestbestand») breaks at its syllables instead of widening a narrow column.
-            . '.taxmod-list > thead th, .taxmod-list > tfoot th{hyphens:auto;overflow-wrap:break-word}'
-            // D-1606 (Live-Check 30.11.: «Atar/i/260/0», Projekt 46 px): a name breaks at its syllables, never inside a letter run —
-            // `anywhere` (Live-Check 17) let the columns of text shrink to a letter while short values and buttons took the room.
-            . '.taxmod-list > tbody > tr > td{hyphens:auto;overflow-wrap:break-word}'
-            // D-1606: the widths follow what the columns hold — the browser measures them (inside the Logistik frame since
-            // Lager's LogisticsShell, now in every list). The actions stand on one line where there is room and break between
-            // their buttons where there is not (Live-Check 30.11.: 395 px of buttons pushed «Alle» 195 px past its box).
-            . '.wp-list-table.taxmod-list{table-layout:auto}'
-            . '.taxmod-list > tbody > tr:not(.taxmod-list-details):not(.no-items) > td:last-child{white-space:normal}'
-            . '.taxmod-list > tbody > tr > td:last-child .button{white-space:nowrap;margin-bottom:2px}'
-            . '.taxmod-list-under{display:block;font-weight:400;color:#50575e}'
-            . self::detailsStyle() . $ranked . '</style>' . self::detailsScript()
-            . '<table' . ($table === '' ? '' : ' id="' . $table . '"') . ' class="wp-list-table widefat fixed striped table-view-list taxmod-list"' . ($complete ? ' data-taxmod-complete' : '') . '><thead>' . $head . $filterRow . '</thead><tbody>' . $rows . '</tbody>'
-            // His screenshot 2026-11-19 05:47: on a table with no rows the foot reads as the head twice; it repeats the head only below rows.
-            . (trim($rows) === '' || str_contains($rows, 'class="no-items') ? '' : '<tfoot>' . $head . '</tfoot>') . '</table>';
+        return Table::list($columns, $rows, $filterRow, $complete, $actionsWidth);
     }
 
     /**
@@ -1879,37 +1642,15 @@ final class ListPage
         return ' data-taxmod-confirm="' . esc_attr($message) . '"';
     }
 
-    /**
-     * Asks before a bulk action, naming how many entries it reaches: a row that stands for several («;» between them)
-     * counts each. ⚠️ *His report of 2026-10-25: «Diese Sammelaktion hat nicht nur die selektierten Einträge genommen,
-     * sondern alle» — the page now says the number before anything happens.*
-     */
-    private static function confirmBulk(string $formId): string
-    {
-        $message = (string) wp_json_encode(__('Apply «%1$s» to %2$d entries?', 'taxmod'));
-        $none = (string) wp_json_encode(__('Nothing selected.', 'taxmod'));
 
-        // A dialog's own confirm button has a name and has already asked; only the bar's button asks here.
-        return "if(this.dataset.taxmodOk||(event.submitter&&event.submitter.name)){delete this.dataset.taxmodOk;return true}var f=this,n=0;document.querySelectorAll('input[name=\"selected[]\"][form=\"" . esc_js($formId) . "\"]:checked').forEach(function(c){n+=c.value.split(';').length});"
-            . "var s=this.querySelector('select');if(!s.value){return false}"
-            // A dialog that only fills the ticked rows of a form ({@see self::fillAction()}) counts those rows itself.
-            . "var o=s.options[s.selectedIndex];if(o.dataset.taxmodAsk&&(o.dataset.taxmodOwn||document.querySelector('[data-taxmod-fill][for=\"'+o.dataset.taxmodAsk+'\"]'))){var w=document.getElementById(o.dataset.taxmodAsk);w.checked=true;w.dispatchEvent(new Event('change',{bubbles:true}));return false}"
-            . 'if(n===0){alert(' . $none . ');return false}'
-            . "if(o.dataset.taxmodAsk){var w=document.getElementById(o.dataset.taxmodAsk);w.checked=true;w.dispatchEvent(new Event('change',{bubbles:true}));return false}"
-            . 'taxmodConfirm(' . $message . ".replace('%1\$s',s.options[s.selectedIndex].text).replace('%2\$d',n),function(){f.dataset.taxmodOk=1;f.requestSubmit()});return false";
-    }
-
-    private static function toggleAll(bool $hidden): string
-    {
-        return "this.closest('.wrap').querySelectorAll('.taxmod-list-toggle').forEach(function(b){taxmodListShow(b," . ($hidden ? 'false' : 'true') . ')})';
-    }
 
     /**
      * D-1147: the details read as a panel under their row, the open row stands out, and the stripes count a row with its
      * details as one. ⚠️ *His word, 2026-11-04: «meist sieht es nicht so gut aus».* *Measured: with a details row after every
      * row, WordPress' `nth-child(odd)` striped every visible row alike.*
      */
-    private static function detailsStyle(): string
+    /** @internal for {@see Table::list()} */
+    public static function detailsStyle(): string
     {
         return '.taxmod-list.striped>tbody:has(>tr.taxmod-list-details)>tr{background:transparent}'
             . '.taxmod-list.striped>tbody:has(>tr.taxmod-list-details)>tr:nth-child(4n+1),.taxmod-list.striped>tbody:has(>tr.taxmod-list-details)>tr:nth-child(4n+2){background:#f6f7f7}'
@@ -1952,7 +1693,8 @@ final class ListPage
      * Opening a row, once for the page: a row's details drawn on opening are fetched then, at most four at a time, and their
      * scripts run (D-1147). Rows the page opens on its own («Automatisch aufklappen») load as soon as the page stands.
      */
-    private static function detailsScript(): string
+    /** @internal for {@see Table::list()} and the lazy details */
+    public static function detailsScript(): string
     {
         $failed = (string) wp_json_encode(__('The details could not be loaded.', 'taxmod'));
         $retry  = (string) wp_json_encode(__('Try again', 'taxmod'));

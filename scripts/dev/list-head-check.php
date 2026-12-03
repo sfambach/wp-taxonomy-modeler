@@ -15,6 +15,7 @@ $root     = dirname(__DIR__, 2);
 $script   = (string) @file_get_contents($root . '/assets/list-head.js');
 $plugin   = (string) @file_get_contents($root . '/src/WordPress/Plugin.php');
 $listPage = (string) @file_get_contents($root . '/src/WordPress/Admin/ListPage.php');
+$table    = (string) @file_get_contents($root . '/src/WordPress/Admin/Table.php'); // D-1665: the table renderer
 $live     = (string) @file_get_contents($root . '/assets/live.js');
 $failed   = 0;
 
@@ -69,10 +70,10 @@ $claims = [
     'the address holds the question, without loading (D-1462, D-1408)' => str_contains($script, 'history.replaceState') && str_contains($live, 'window.taxmodShow = show'),
     'a list put in place has its head again'             => str_contains($script, "'taxmod:replaced'"),
     'a column filter keeps the same rows in core and script (D-1462)' => $parity === true,
-    'the server marks a complete answer and number columns' => str_contains($listPage, 'data-taxmod-complete') && str_contains($listPage, 'data-taxmod-number') && str_contains($listPage, '$column->filterable'),
+    'the server marks a complete answer and number columns' => str_contains($table, 'data-taxmod-complete') && str_contains($listPage, 'data-taxmod-number') && str_contains($listPage, '$column->filterable'),
     'the plugin registers it under one handle'           => str_contains($plugin, "LIST_HEAD_SCRIPT = 'taxmod-list-head'") && str_contains($plugin, 'wp_register_script(') && str_contains($plugin, "'assets/list-head.js'"),
     'its words are translatable'                         => str_contains($plugin, 'window.taxmodListHeadWords'),
-    'every table of the template asks for it'            => preg_match('/function table\(.*?wp_enqueue_script\(Plugin::LIST_HEAD_SCRIPT\)/s', $listPage) === 1,
+    'every table of the template asks for it'            => preg_match('/function list\(.*?wp_enqueue_script\(Plugin::LIST_HEAD_SCRIPT\)/s', $table) === 1,
 ];
 
 foreach ($claims as $claim => $holds) {

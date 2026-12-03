@@ -11,7 +11,7 @@
  */
 
 $root   = dirname(__DIR__, 2);
-$page   = (string) file_get_contents($root . '/src/WordPress/Admin/ListPage.php');
+$page   = (string) file_get_contents($root . '/src/WordPress/Admin/ListPage.php') . file_get_contents($root . '/src/WordPress/Admin/Table.php') . file_get_contents($root . '/src/WordPress/Admin/Bar.php'); // D-1665: the table and its bar are drawn by Table/Bar now
 $column = (string) file_get_contents($root . '/src/Core/Listing/ListColumn.php');
 $rules  = (string) file_get_contents($root . '/src/WordPress/Admin/RulesPage.php');
 $css    = (string) file_get_contents($root . '/assets/admin.css');

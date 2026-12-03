@@ -41,6 +41,12 @@
  */
 
 /** Counted 2026-11-20 on main; only ever lowered. Each entry: a fixed word list, not a choice of records. */
+/** D-1665: ListPage and its parts — Screen, Bar, StatusBar, Table — are the renderer, where the blocks are made, not used. */
+function pageRenderer(string $name): bool
+{
+    return preg_match('#/src/WordPress/Admin/(ListPage|Screen|Bar|StatusBar|Table)\\.php$#', $name) === 1;
+}
+
 const SELECT_CEILINGS = [
     'wp-taxonomy-modeler/src/WordPress/Admin/SettingsScreen.php'      => 7, // fixed word lists: modes, intervals, languages, entries per list page, clock of the scheduled jobs (D-1623)
     'wp-taxonomy-modeler/src/WordPress/Admin/NodesScreen.php'         => 7, // fixed word lists: kinds, multiplicities, renderers
@@ -122,7 +128,7 @@ foreach ($repos as $repo) {
         $source = (string) file_get_contents($path);
 
         // The renderer's own drawers are where a select is made, not where one is used.
-        if (! str_contains($name, '/Draw/') && ! str_contains($name, '/src/Core/') && ! str_ends_with($name, '/ListPage.php')) {
+        if (! str_contains($name, '/Draw/') && ! str_contains($name, '/src/Core/') && ! pageRenderer($name)) {
             $count   = preg_match_all('/SelectMarkup::of\s*\(|<select\b/', $source);
             $ceiling = SELECT_CEILINGS[$name] ?? 0;
 
@@ -134,7 +140,7 @@ foreach ($repos as $repo) {
             }
         }
 
-        if (! str_ends_with($name, '/ListPage.php')) {
+        if (! pageRenderer($name)) {
             $back = preg_match(BACK_BUTTON, $source) === 1;
             if ($back && ! isset(BACK_PENDING[$name])) {
                 printf("FAIL %s: a back button of its own — the way back stands before the title in ListPage::head (D-1521)\n", $name);
@@ -219,7 +225,7 @@ foreach ($repos as $repo) {
         $path = (string) $file;
         $name = basename($repo) . substr($path, strlen($repo));
 
-        if (! str_ends_with($path, '.php') || str_ends_with($name, '/ListPage.php')) {
+        if (! str_ends_with($path, '.php') || pageRenderer($name)) {
             continue;
         }
 
@@ -280,7 +286,8 @@ if (preg_match('/(?:^|[},])\s*\.taxmod-form-row\s*>\s*\.taxmod-hint\s*\{[^}]*gri
 
 // Rule 5: the process bar has one owner and one look.
 const STEPS_CLASS = '/(?<![a-z0-9_-])taxmod-steps?(?:-[a-z]+)*(?![a-z0-9_-])/';
-const STEPS_OWNERS = ['wp-taxonomy-modeler/src/WordPress/Admin/ListPage.php', 'wp-taxonomy-modeler/assets/admin.css'];
+// D-1665: the process bar is drawn by StatusBar now; ListPage::steps calls it.
+const STEPS_OWNERS = ['wp-taxonomy-modeler/src/WordPress/Admin/ListPage.php', 'wp-taxonomy-modeler/src/WordPress/Admin/StatusBar.php', 'wp-taxonomy-modeler/assets/admin.css'];
 /** What a variant of the bar may set: its width and the cursor — nothing that changes how a tile looks. */
 const STEPS_VARIANT_MAY = ['cursor', 'margin', 'flex', 'flex-wrap', 'min-width'];
 
