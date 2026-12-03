@@ -5216,7 +5216,8 @@
 
 	// A field drawn without its own «view» takes a copy of the page's one for its chooser (ListPage::referenceView).
 	function adopt( box ) {
-		if ( box.querySelector( '[data-taxmod-ref-view]' ) ) {
+		// A field that draws its own «view» keeps it; the page's one is for fields without.
+		if ( box.querySelector( '[data-taxmod-ref-view], .taxmod-reference-view' ) ) {
 			return;
 		}
 		var named = box.querySelector( '[name]' );
