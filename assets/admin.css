@@ -534,6 +534,18 @@ details.taxmod-page-block > summary {
    ⚠️ *Der zweite Selektor wiegt schwerer als `.dashicons` von WordPress. Ohne ihn entschiede die
    Reihenfolge der Stylesheets — genau die Konstellation, die `--taxmod-icon` schon einmal still
    totgelegt hat (D-486).* */
+/* Stefan 03.12.: «Einlagern» is the counterpart of «Auslagern» (Dashicon `migrate`, an arrow out of the box): an arrow into the
+   box. No Dashicon draws it, so the glyph is a mask in the current colour — the button's colour, hover and disabled grey apply. */
+.dashicons-taxmod-store-in:before {
+    content: "";
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    background-color: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M11 3h7v14h-7v-3h4V6h-4z'/%3E%3Cpath d='M2 8h6V4.5L14 10l-6 5.5V12H2z'/%3E%3C/svg%3E") no-repeat center / contain;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M11 3h7v14h-7v-3h4V6h-4z'/%3E%3Cpath d='M2 8h6V4.5L14 10l-6 5.5V12H2z'/%3E%3C/svg%3E") no-repeat center / contain;
+}
+
 .taxmod-icon,
 .dashicons.taxmod-icon {
     --taxmod-icon-drawn: calc(var(--taxmod-icon, 17px) + var(--taxmod-icon-more, 0px));
@@ -3749,6 +3761,46 @@ details.taxmod-record-section > summary {
     width: var(--taxmod-control-height);
     min-width: var(--taxmod-control-height);
     padding: 0;
+}
+
+/* D-1684: a reference field and its functions in one line; the field takes the room, the squares keep theirs. */
+.taxmod-reference-field {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    max-width: 100%;
+}
+
+.taxmod-reference-field > :first-child {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.taxmod-reference-field > .taxmod-square,
+.taxmod-reference-field > .taxmod-lifted {
+    flex: none;
+}
+
+.taxmod-reference-field > [hidden] {
+    display: none;
+}
+
+/* D-1683: a position's main function — blue with a white icon; while it cannot be done, grey (the reason is its tooltip). */
+.button-primary.taxmod-square .dashicons,
+.button-primary.taxmod-square .taxmod-icon {
+    color: #fff;
+}
+
+.wp-core-ui .button-primary.taxmod-square:disabled,
+.wp-core-ui .button-primary.taxmod-square[disabled] {
+    background: #dcdcde !important;
+    border-color: #c3c4c7 !important;
+    color: #8c8f94 !important;
+}
+
+.wp-core-ui .button-primary.taxmod-square:disabled .dashicons,
+.wp-core-ui .button-primary.taxmod-square[disabled] .dashicons {
+    color: #8c8f94;
 }
 
 /* D-1527: an icon in a control box sits in its middle. ⚠️ *His word 2026-11-20: «das Filter-Icon ist immer noch verrutscht nach

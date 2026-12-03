@@ -61,6 +61,25 @@ final class Link
     }
 
     /**
+     * {@see self::to()} as an icon square: the word is its tooltip (D-1661), and a link leaving the tab says so in it (L5).
+     *
+     * @param array<string, string> $data `data-*` attributes (name without the prefix), values unescaped
+     */
+    public static function icon(string $url, string $icon, string $label, string $class = '', array $data = [], string $current = ''): string
+    {
+        $target     = $url === '' ? '' : self::target($url, $current === '' ? self::currentArea() : $current);
+        $title      = $target === '' ? $label : sprintf(/* translators: %s: what the link does */ __('%s (opens in a new tab)', 'taxmod'), $label);
+        $attributes = ['class' => $class] + ($target === '' ? [] : ['target' => $target, 'rel' => 'noopener']);
+
+        foreach ($data as $key => $value) {
+            $attributes['data-' . sanitize_key($key)] = $value;
+        }
+
+        // The square itself is the renderer's one icon link (D-1661); this block only decides its tab.
+        return ListPage::iconLink($icon, $title, $url === '' ? '#' : $url, $attributes);
+    }
+
+    /**
      * The `target` for `$url` seen from a page of `$current`: empty for the same tab, `_blank` for a foreign site, else the
      * name of the target's area, so a second jump there lands in the tab already open (L4).
      */
