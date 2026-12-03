@@ -491,6 +491,7 @@ return [
         'Open'                                                                           => 'Öffnen',
         'Open %1$d · taken %2$d · discarded %3$d'                                        => 'Offen %1$d · übernommen %2$d · verworfen %3$d',
         'Open fully'                                                                     => 'Ganz öffnen',
+        'Opens in a new tab'                                                             => 'Öffnet in neuem Tab',
         'Open in its module'                                                             => 'In seinem Modul öffnen',
         'Open in the modeller'                                                           => 'Im Modeller öffnen',
         'Open the choice in a dialog instead of showing the tree in place.'              => 'Die Auswahl in einem Dialog öffnen, statt den Baum an Ort und Stelle zu zeigen.',
