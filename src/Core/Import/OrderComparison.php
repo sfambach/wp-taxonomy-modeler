@@ -2,6 +2,8 @@
 
 namespace Taxmod\Core\Import;
 
+use Taxmod\Core\Exception\WriteRefused;
+
 /**
  * What a source says about an order the model already has, field by field (D-964): a field the model leaves empty is
  * filled, a field where both say something different is a conflict he decides.
@@ -95,10 +97,18 @@ final class OrderComparison
         return array_filter(self::between($proposal, $existing), static fn (array $side): bool => $side['conflict']) !== [];
     }
 
-    /** An amount in the form both sides are compared in. */
+    /**
+     * An amount in the form both sides are compared in. ⚠️ *An amount the model holds with more places than the import
+     * reads (a price each of «0.219667», found 2026-12-02) stays as written: it still counts as filled and still shows,
+     * and one such value no longer takes the whole inbox down. How many places a price each keeps is open.*
+     */
     public static function amount(?string $amount, string $currency): ?string
     {
-        $units = Money::toUnits($amount);
+        try {
+            $units = Money::toUnits($amount);
+        } catch (WriteRefused) {
+            return trim(trim((string) $amount) . ' ' . strtoupper(trim($currency)));
+        }
 
         return $units === null ? null : Money::format($units) . ' ' . strtoupper(trim($currency));
     }
