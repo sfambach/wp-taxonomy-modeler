@@ -76,7 +76,7 @@ $here   = \Taxmod\WordPress\Admin\ListPage::button('Zur Liste', admin_url('admin
 unset($_GET['page']);
 
 check('L1: a text button that is a link to another area opens that area\'s tab with ↗', str_contains($button, 'target="taxmod-stock"') && str_contains($button, 'dashicons-external'));
-check('L1: an icon square to another area opens that tab and says so in its tooltip', str_contains($square, 'target="taxmod-stock"') && str_contains($square, 'opens in a new tab'));
+check('L1: an icon square to another area opens that tab', str_contains($square, 'target="taxmod-stock"') && str_contains($square, 'rel="noopener"'));
 check('L1: a button to an act (admin-post) or into the same area stays in the tab', ! str_contains($act, 'target=') && ! str_contains($here, 'target='));
 
 exit($bad === 0 ? 0 : 1);

@@ -1474,10 +1474,9 @@ final class ListPage
     /** @param array<string, string> $attributes further attributes, unescaped values (e.g. `target`, `rel`, D-1661) */
     public static function iconLink(string $icon, string $label, string $url, array $attributes = []): string
     {
-        // D-1680 L1: a square leaving the tab says so, whoever draws it ({@see Link::icon()} has decided already).
-        if (! isset($attributes['target']) && ($leave = Link::leaving($url)) !== []) {
-            $attributes += $leave;
-            $label       = sprintf(/* translators: %s: what the link does */ __('%s (opens in a new tab)', 'taxmod'), $label);
+        // D-1680 L1: a square leaving the tab opens the target's tab, whoever draws it ({@see Link::icon()} has decided already).
+        if (! isset($attributes['target'])) {
+            $attributes += Link::leaving($url);
         }
 
         return \Taxmod\WordPress\Draw\IconMarkup::lifted('<a class="button taxmod-square' . self::hook($attributes) . '" href="' . esc_url($url) . '" title="' . esc_attr($label) . '"' . self::attributes($attributes) . '>' . self::untitledIcon($icon, $label) . '</a>');
