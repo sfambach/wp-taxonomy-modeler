@@ -159,12 +159,11 @@ final class CronClock
         }
 
         return sprintf(
-            '<div class="notice notice-warning"><p><strong>%s</strong> %s %s <a class="button" href="%s">%s</a></p></div>',
+            '<div class="notice notice-warning"><p><strong>%s</strong> %s %s %s</p></div>',
             esc_html__('Taxonomy Modeller:', 'taxmod'),
             esc_html__('The server cron has missed more than three beats, so WordPress runs the scheduled jobs on page views again.', 'taxmod'),
             esc_html(self::state($now)),
-            esc_url(add_query_arg(['page' => 'taxmod-settings'], admin_url('admin.php')) . '#taxmod-cron-clock'),
-            esc_html__('Change the clock', 'taxmod')
+            \Taxmod\WordPress\Admin\ListPage::button(__('Change the clock', 'taxmod'), add_query_arg(['page' => 'taxmod-settings'], admin_url('admin.php')) . '#taxmod-cron-clock')
         );
     }
 }

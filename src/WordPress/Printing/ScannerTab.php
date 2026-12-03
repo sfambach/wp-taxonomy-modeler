@@ -156,7 +156,7 @@ final class ScannerTab
         $buttons = '';
 
         foreach (array_reverse($links, true) as $label => $url) {
-            $buttons .= '<a class="button' . ($buttons === '' ? ' button-primary' : '') . '" href="' . esc_url($url) . '">' . esc_html($label) . '</a> ';
+            $buttons .= ListPage::button($label, $url, $buttons === '') . ' ';
         }
 
         try {

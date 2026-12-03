@@ -1669,7 +1669,7 @@ final class ListPage
     /** @param array<string, string> $attributes further attributes, unescaped values (e.g. `target`, `rel`, D-1661) */
     public static function iconLink(string $icon, string $label, string $url, array $attributes = []): string
     {
-        return \Taxmod\WordPress\Draw\IconMarkup::lifted('<a class="button taxmod-square" href="' . esc_url($url) . '" title="' . esc_attr($label) . '"' . self::attributes($attributes) . '>' . self::untitledIcon($icon, $label) . '</a>');
+        return \Taxmod\WordPress\Draw\IconMarkup::lifted('<a class="button taxmod-square' . self::hook($attributes) . '" href="' . esc_url($url) . '" title="' . esc_attr($label) . '"' . self::attributes($attributes) . '>' . self::untitledIcon($icon, $label) . '</a>');
     }
 
     /**
@@ -1681,11 +1681,11 @@ final class ListPage
      * `data-taxmod-action`, which `assets/live.js` turns into the event `taxmod:action` and locks against a second click until
      * `taxmod:done`, a failure or 8 s.
      *
-     * @param array<string, string> $attributes further attributes, unescaped values (e.g. `formtarget`, `title`, `disabled`); `type` replaces «submit» for a button that only scripts act on
+     * @param array<string, string> $attributes further attributes, unescaped values (e.g. `formtarget`, `title`, `disabled`); `type` replaces «submit» for a button that only scripts act on; `class` adds a script's hook class
      */
     public static function button(string $label, string $url = '', bool $primary = false, string $name = '', string $value = '', string $form = '', array $attributes = [], string $icon = '', string $action = ''): string
     {
-        $class = 'button taxmod-button' . ($primary ? ' button-primary' : '');
+        $class = 'button taxmod-button' . ($primary ? ' button-primary' : '') . self::hook($attributes);
         $type  = (string) ($attributes['type'] ?? ($action === '' ? 'submit' : 'button'));
         $face  = ($icon === '' ? '' : \Taxmod\WordPress\Draw\IconMarkup::dashicon($icon) . ' ') . esc_html($label);
         unset($attributes['type']);
@@ -1713,17 +1713,17 @@ final class ListPage
         }
 
         if ($disabled !== '') {
-            return \Taxmod\WordPress\Draw\IconMarkup::lifted('<button type="button" class="button taxmod-square" disabled title="' . esc_attr($disabled) . '">' . self::icon($icon, $disabled) . '</button>');
+            return \Taxmod\WordPress\Draw\IconMarkup::lifted('<button type="button" class="button taxmod-square' . self::hook($attributes) . '" disabled title="' . esc_attr($disabled) . '">' . self::icon($icon, $disabled) . '</button>');
         }
 
         if ($action !== '' && $url === '') {
-            return \Taxmod\WordPress\Draw\IconMarkup::lifted('<button type="button" class="button taxmod-square" title="' . esc_attr($label) . '"'
+            return \Taxmod\WordPress\Draw\IconMarkup::lifted('<button type="button" class="button taxmod-square' . self::hook($attributes) . '" title="' . esc_attr($label) . '"'
                 . ($form === '' ? '' : ' form="' . esc_attr($form) . '"') . self::action($action) . self::attributes($attributes) . '>' . self::untitledIcon($icon, $label) . '</button>');
         }
 
         return $url !== ''
             ? self::iconLink($icon, $label, $url, $attributes)
-            : \Taxmod\WordPress\Draw\IconMarkup::lifted('<button type="submit" class="button taxmod-square" title="' . esc_attr($label) . '"'
+            : \Taxmod\WordPress\Draw\IconMarkup::lifted('<button type="submit" class="button taxmod-square' . self::hook($attributes) . '" title="' . esc_attr($label) . '"'
                 . ($name === '' ? '' : ' name="' . esc_attr($name) . '" value="' . esc_attr($value) . '"')
                 . ($form === '' ? '' : ' form="' . esc_attr($form) . '"')
                 // A row's own button that sends the shared form to another address, e.g. naming its row (Fertigung 0.0.93).
@@ -1736,10 +1736,17 @@ final class ListPage
         return $action === '' ? '' : ' data-taxmod-action="' . esc_attr($action) . '"';
     }
 
+    /** @param array<string, string> $attributes `class` is the hook a script finds the button by, added to the building block's own classes */
+    private static function hook(array $attributes): string
+    {
+        return ($attributes['class'] ?? '') === '' ? '' : ' ' . esc_attr($attributes['class']);
+    }
+
     /** @param array<string, string> $attributes */
     private static function attributes(array $attributes): string
     {
         $html = '';
+        unset($attributes['class']);
 
         foreach ($attributes as $key => $value) {
             $html .= ' ' . esc_attr($key) . ($value === '' ? '' : '="' . esc_attr($value) . '"');

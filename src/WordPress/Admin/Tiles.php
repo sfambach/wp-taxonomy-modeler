@@ -126,20 +126,20 @@ final class Tiles
      */
     public static function periodBar(Period $period, string $base): string
     {
-        $link = static fn (PeriodSpan $span, string $day): string => esc_url(add_query_arg([self::SPAN => $span->value, self::DAY => $day], $base));
+        $link = static fn (PeriodSpan $span, string $day): string => add_query_arg([self::SPAN => $span->value, self::DAY => $day], $base);
         $html = TileGrid::style() . '<nav class="taxmod-period" aria-label="' . esc_attr__('Period', 'taxmod') . '">';
 
         $words = ['day' => __('Day', 'taxmod'), 'month' => __('Month', 'taxmod'), 'year' => __('Year', 'taxmod')];
 
         foreach (PeriodSpan::cases() as $span) {
-            $html .= '<a class="button' . ($span === $period->span ? ' is-chosen' : '') . '" href="' . $link($span, $period->start()) . '"'
-                . ($span === $period->span ? ' aria-current="true"' : '') . '>' . esc_html($words[$span->value]) . '</a>';
+            // The chosen span is the primary button (D-1661: the one button, no look of its own).
+            $html .= ListPage::button($words[$span->value], $link($span, $period->start()), $span === $period->span, attributes: $span === $period->span ? ['aria-current' => 'true'] : []);
         }
 
-        $html .= '<a class="button" href="' . $link($period->span, $period->previous()->start()) . '" aria-label="' . esc_attr__('Earlier', 'taxmod') . '">‹</a>'
+        $html .= ListPage::iconButton('arrow-left-alt2', __('Earlier', 'taxmod'), $link($period->span, $period->previous()->start()))
             . '<span class="taxmod-period-name">' . esc_html(self::periodName($period)) . '</span>'
-            . '<a class="button" href="' . $link($period->span, $period->next()->start()) . '" aria-label="' . esc_attr__('Later', 'taxmod') . '">›</a>'
-            . '<a class="button" href="' . $link($period->span, current_time('Y-m-d')) . '">' . esc_html__('Today', 'taxmod') . '</a>';
+            . ListPage::iconButton('arrow-right-alt2', __('Later', 'taxmod'), $link($period->span, $period->next()->start()))
+            . ListPage::button(__('Today', 'taxmod'), $link($period->span, current_time('Y-m-d')));
 
         return $html . '</nav>';
     }

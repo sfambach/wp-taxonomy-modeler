@@ -28,6 +28,7 @@ use Taxmod\Core\Model\SimpleType;
 use Taxmod\Core\Model\TypedValue;
 use Taxmod\Core\Renderer\Control;
 use Taxmod\WordPress\Draw\ControlMarkup;
+use Taxmod\WordPress\Draw\DialogMarkup;
 use Taxmod\WordPress\Draw\Html;
 use Taxmod\Core\Renderer\ChooserRenderer;
 use Taxmod\WordPress\Draw\ConflictDialog;
@@ -651,7 +652,7 @@ final class NodesScreen
         foreach ($relations as $relation) {
             $rows .= '<p class="taxmod-claimed-field"><strong>' . esc_html($relation->name) . ':</strong> '
                 . esc_html((string) ($words[$relation->id][$recordId] ?? '—'))
-                . ($claimed[$relation->id]['url'] === '' ? '' : ' <a class="button" href="' . esc_url($claimed[$relation->id]['url']) . '">' . esc_html($claimed[$relation->id]['label']) . '</a>') . '</p>';
+                . ($claimed[$relation->id]['url'] === '' ? '' : ' ' . ListPage::button($claimed[$relation->id]['label'], $claimed[$relation->id]['url'])) . '</p>';
         }
 
         return '<div class="taxmod-claimed-fields">' . $rows . '</div>';
@@ -2891,7 +2892,7 @@ final class NodesScreen
 
             foreach ($similar as $element) {
                 $html .= '<span class="taxmod-similar-row"><span>' . esc_html($element->name) . ' <code>#' . (int) $element->id . '</code></span>'
-                    . '<a class="button" href="' . esc_url(add_query_arg(['page' => 'taxmod', 'taxmod_node' => $element->id], admin_url('admin.php'))) . '">' . esc_html__('Use', 'taxmod') . '</a></span>';
+                    . ListPage::button(__('Use', 'taxmod'), add_query_arg(['page' => 'taxmod', 'taxmod_node' => $element->id], admin_url('admin.php'))) . '</span>';
             }
 
             $html .= '<label class="taxmod-dialog-field">' . ListPage::field(InputKind::Tick, 'create_anyway', '1') . '<span>' . esc_html__('Create anyway', 'taxmod') . '</span></label>';
@@ -4609,33 +4610,17 @@ final class NodesScreen
                 . '</span>';
         }
 
-        return '<span class="taxmod-chooser">'
-            // Ohne `name`, damit es nie mitgeschickt wird — dasselbe wie beim Baumdialog.
-            . '<input type="checkbox" class="taxmod-dialog-switch" id="' . esc_attr($switch) . '">'
-            . '<label class="button taxmod-icon-button taxmod-dialog-open" for="' . esc_attr($switch) . '"'
-            . ' title="' . esc_attr__('Trash this node and everything under it — it is used, so this asks first', 'taxmod') . '"'
-            . ' aria-label="' . esc_attr__('Trash', 'taxmod') . '">'
-            . IconMarkup::dashicon('trash')
-            . '</label>'
-            . '<span class="taxmod-dialog">'
-            . '<label class="taxmod-dialog-shade" for="' . esc_attr($switch) . '"></label>'
-            . '<span class="taxmod-dialog-panel">'
-            . '<span class="taxmod-dialog-head">'
-            // D-1436: the title bar says what this dialog does.
-            . '<span class="taxmod-dialog-title" role="heading" aria-level="2">' . esc_html(sprintf(
-                /* translators: %s: the name of the node being trashed. */
-                __('Trash «%s» — it is used', 'taxmod'),
-                $selected->name
-            )) . '</span>'
-            . '<label class="taxmod-dialog-close" for="' . esc_attr($switch) . '">&times;</label>'
-            . '</span>'
-            . '<span class="taxmod-trash-uses" style="display:block">'
-            . '<span style="display:block">' . esc_html__('These fields are typed by it. Should they go into the trash as well?', 'taxmod') . '</span>'
-            . $liste
-            . '<span style="display:block"><em>' . esc_html__('If they stay, they point at nothing — which is allowed, and the field says so where it sits.', 'taxmod') . '</em></span>'
-            . '</span>'
-            . '<span class="taxmod-dialog-foot">'
-            . ControlMarkup::button(new Control(
+        // D-1661: the opener and the frame are the shared dialog's (D-804), so the trash looks and closes like every other dialog.
+        return DialogMarkup::of(
+            $switch,
+            IconMarkup::dashicon('trash', __('Trash', 'taxmod')),
+            '',
+            '<span class="taxmod-trash-uses" style="display:block">'
+                . '<span style="display:block">' . esc_html__('These fields are typed by it. Should they go into the trash as well?', 'taxmod') . '</span>'
+                . $liste
+                . '<span style="display:block"><em>' . esc_html__('If they stay, they point at nothing — which is allowed, and the field says so where it sits.', 'taxmod') . '</em></span>'
+                . '</span>',
+            ControlMarkup::button(new Control(
                 'do',
                 'trash_with_uses',
                 __('Trash it and its uses', 'taxmod'),
@@ -4646,8 +4631,7 @@ final class NodesScreen
                 '',
                 true,
                 address: Address::ofNode($selected->id)
-            ))
-            . ControlMarkup::button(new Control(
+            )) . ControlMarkup::button(new Control(
                 'do',
                 'trash',
                 __('Trash it only', 'taxmod'),
@@ -4655,9 +4639,12 @@ final class NodesScreen
                 true,
                 true,
                 address: Address::ofNode($selected->id)
-            ))
-            . '</span>'
-            . '</span></span></span>';
+            )),
+            cancel: __('Cancel', 'taxmod'),
+            openerTitle: __('Trash this node and everything under it — it is used, so this asks first', 'taxmod'),
+            /* translators: %s: the name of the node being trashed. */
+            title: sprintf(__('Trash «%s» — it is used', 'taxmod'), $selected->name)
+        );
     }
 
     /**
@@ -5011,16 +4998,18 @@ final class NodesScreen
 
         if ($geerbtZu) {
             $body = '<tr class="taxmod-inherited-toggle"><td colspan="8">'
-                . '<a class="button" href="' . esc_url($this->backTo($selected->id, [self::SHOW_INHERITED => '1'])) . '"'
-                . ' data-taxmod-inherited="' . esc_url(add_query_arg([
-                    'action'        => self::INHERITED_ACTION,
-                    'id'            => $selected->id,
-                    '_taxmod_nonce' => wp_create_nonce(self::ACTION . '_' . $selected->id),
-                    ...array_filter($this->circumstances()),
-                ], admin_url('admin-post.php'))) . '">'
-                /* translators: %d: the number of inherited fields. */
-                . esc_html(sprintf(_n('Show %d inherited field', 'Show %d inherited fields', count($geerbt), 'taxmod'), count($geerbt)))
-                . '</a></td></tr>' . $body;
+                . ListPage::button(
+                    /* translators: %d: the number of inherited fields. */
+                    sprintf(_n('Show %d inherited field', 'Show %d inherited fields', count($geerbt), 'taxmod'), count($geerbt)),
+                    $this->backTo($selected->id, [self::SHOW_INHERITED => '1']),
+                    attributes: ['data-taxmod-inherited' => esc_url_raw(add_query_arg([
+                        'action'        => self::INHERITED_ACTION,
+                        'id'            => $selected->id,
+                        '_taxmod_nonce' => wp_create_nonce(self::ACTION . '_' . $selected->id),
+                        ...array_filter($this->circumstances()),
+                    ], admin_url('admin-post.php')))]
+                )
+                . '</td></tr>' . $body;
         }
 
         $html .= $this->heading(...$this->fieldBlockHeading(false));
@@ -5511,12 +5500,13 @@ final class NodesScreen
         string $label,
         ?Address $address = null,
     ): string {
-        $form = $formId === '' ? '' : ' form="' . esc_attr($formId) . '"';
-
         // ⚠️ *Der Öffner selbst ist an einer Stelle gebaut ({@see PickOpenerMarkup}) — der Kern braucht ihn ebenso für einen Verweis auf
-        // einen ganzen Baum; hier kommen nur das Icon mit Wort und der Akt dahinter dazu.*
-        return PickOpenerMarkup::of(new \Taxmod\Core\Description\PickOpener($field, $formId, $chosen, $initial, $barred, $open, $title, \Taxmod\Core\Description\Icon::named($icon, $label)))
-            . ($act === '' ? '' : '<button type="submit" name="do" value="' . esc_attr($act) . '" class="taxmod-pick-submit" hidden' . ($address === null ? '' : ' data-taxmod-address="' . esc_attr($address->token()) . '"') . $form . '>' . esc_html($label) . '</button>');
+        // einen ganzen Baum; mit einem Akt dahinter zeichnet ihn der gemeinsame Knopf samt verstecktem Abschicken (D-1574, D-1661).*
+        $opener = new \Taxmod\Core\Description\PickOpener($field, $formId, $chosen, $initial, $barred, $open, $title, \Taxmod\Core\Description\Icon::named($icon, $label));
+
+        return $act === ''
+            ? PickOpenerMarkup::of($opener)
+            : ControlMarkup::button(new Control('do', $act, $label, form: $formId, address: $address, picks: $opener));
     }
 
     /** @var list<int>|null Einmal je Seite ({@see barredTargets()}), nicht je Feldzeile. */
@@ -7519,16 +7509,10 @@ final class NodesScreen
             return '';
         }
 
-        // ⚠️ *Ein Symbol ohne Rahmen und mit Namen, wie jeder Symbolknopf dieser Seite — `icon-button-check`
-        // hat die erste Fassung mit «, ‹ als nackten Zeichen in `button`-Kästen rot gemeldet.*
-        $link = static function (string $ziel, string $icon, string $titel, bool $moeglich): string {
-            // Live-Check 19: the name on the link, the shape mute.
-            $gesicht = IconMarkup::dashicon($icon);
-
-            return $moeglich
-                ? '<a class="button ' . ControlMarkup::ICON_ONLY . '" href="' . esc_url($ziel) . '" title="' . esc_attr($titel) . '" aria-label="' . esc_attr($titel) . '">' . $gesicht . '</a>'
-                : '<span class="button disabled ' . ControlMarkup::ICON_ONLY . '" aria-disabled="true" title="' . esc_attr($titel) . '" aria-label="' . esc_attr($titel) . '">' . $gesicht . '</span>';
-        };
+        // D-1661: the icon square of the one button; where it cannot go, its word says why.
+        $link = static fn (string $ziel, string $icon, string $titel, bool $moeglich): string => $moeglich
+            ? ListPage::iconButton($icon, $titel, $ziel)
+            : ListPage::iconButton($icon, '', disabled: $titel);
         $nach = fn (int $blatt): string => $this->backTo($selected->id, [self::RECORD_PAGE => (string) $blatt]);
 
         return '<p class="taxmod-record-pager">'
@@ -7744,8 +7728,7 @@ final class NodesScreen
         $home = $satzId > 0 ? $this->recordHome($satzId, $knotenId) : null;
 
         // *Ein Icon-Quadrat mit Tooltip wie die anderen Knöpfe der Toolbar (seine Regel 18.11.: «Buttons einheitliche Größe, Icon-Quadrate mit Tooltip»).*
-        return $home === null ? '' : ' ' . IconMarkup::lifted('<a class="button taxmod-icon-button taxmod-record-home" href="' . esc_url($home) . '" title="' . esc_attr__('Open in its module', 'taxmod') . '">'
-            . ListPage::icon('external', __('Open in its module', 'taxmod')) . '</a>');
+        return $home === null ? '' : ' ' . ListPage::iconLink('external', __('Open in its module', 'taxmod'), $home, ['class' => 'taxmod-record-home']);
     }
 
     /**

@@ -113,7 +113,7 @@ final class TileGrid
             . '.taxmod-tile.is-alert{border-left-color:#d63638}.taxmod-tile.is-alert .taxmod-tile-figure{color:#d63638}'
             . '.taxmod-period{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:16px}'
             . '.taxmod-period-name{font-size:1.3em;font-weight:600;margin:0 8px}'
-            . '.taxmod-period .button.is-chosen{background:#2271b1;border-color:#2271b1;color:#fff}'
+
             . '.taxmod-chart{margin:16px 0 0;padding:12px 16px;background:#fff;border:1px solid #c3c4c7;max-width:960px}'
             . '.taxmod-chart svg{display:block;width:100%;height:160px}.taxmod-chart text{font-size:10px;fill:#646970;text-anchor:middle}'
             . '.taxmod-chart .s0{fill:#2271b1}.taxmod-chart .s1{fill:#d63638}.taxmod-chart .is-mark{fill:#f0f6fc}'

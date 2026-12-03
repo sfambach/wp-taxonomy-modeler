@@ -169,7 +169,7 @@ final class InboxScreen
                     . '<input type="hidden" name="proposals" value="' . esc_attr(implode(',', $boxIds)) . '">'
                     . '<input type="hidden" name="groups" value="' . esc_attr(implode(';', array_map(static fn (int $index): string => implode(',', self::ids($groups[$index])), $box))) . '">'
                     . wp_nonce_field(self::nonceAction($boxIds), '_wpnonce', true, false) . '</form>';
-                $buttons = '<button class="button button-primary" form="' . esc_attr($boxForm) . '" name="action" value="' . esc_attr(self::TAKE_BOX) . '">' . esc_html__('Take all in order', 'taxmod') . '</button>';
+                $buttons = ListPage::button(__('Take all in order', 'taxmod'), '', true, 'action', self::TAKE_BOX, $boxForm);
             }
 
             foreach ($box as $index) {
@@ -418,8 +418,8 @@ final class InboxScreen
 
         // ⚠️ *His word of 2026-10-25: «Die Button möglichst immer rechts, Annehmen in der Tabelle» — the buttons stand in the
         // row and reach this form through `form=`, so the ticks in the details still go with them.*
-        $buttons = ($canTake ? '<button class="button button-primary" form="' . esc_attr($form) . '" name="action" value="' . esc_attr(self::TAKE) . '">' . esc_html__('Take', 'taxmod') . '</button> ' : '')
-            . '<button class="button" form="' . esc_attr($form) . '" name="action" value="' . esc_attr(self::DISCARD) . '">' . esc_html__('Discard', 'taxmod') . '</button>';
+        $buttons = ($canTake ? ListPage::button(__('Take', 'taxmod'), '', true, 'action', self::TAKE, $form) . ' ' : '')
+            . ListPage::button(__('Discard', 'taxmod'), '', false, 'action', self::DISCARD, $form);
 
         return [$html . '</form></div>', $buttons];
     }
