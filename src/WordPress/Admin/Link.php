@@ -80,6 +80,26 @@ final class Link
     }
 
     /**
+     * The tab attributes a button or square of the renderer takes for `$url` (L1: every link, not only those drawn here): none
+     * for the same tab, and none for an address that is no page — a download or an act through `admin-post.php` stays where it is.
+     *
+     * @return array<string, string>
+     */
+    public static function leaving(string $url, string $current = ''): array
+    {
+        $host = (string) wp_parse_url($url, PHP_URL_HOST);
+        $page = str_contains((string) wp_parse_url($url, PHP_URL_QUERY), 'page=');
+
+        if ($url === '' || str_starts_with($url, '#') || (! $page && ($host === '' || strcasecmp($host, (string) wp_parse_url(admin_url(), PHP_URL_HOST)) === 0))) {
+            return [];
+        }
+
+        $target = self::target($url, $current === '' ? self::currentArea() : $current);
+
+        return $target === '' ? [] : ['target' => $target, 'rel' => 'noopener'];
+    }
+
+    /**
      * The `target` for `$url` seen from a page of `$current`: empty for the same tab, `_blank` for a foreign site, else the
      * name of the target's area, so a second jump there lands in the tab already open (L4).
      */
@@ -96,6 +116,11 @@ final class Link
         }
 
         $area = self::area($url);
+
+        // Drawn outside any page (a script's request, a check): where it lands is unknown, so it stays in the tab it lands in.
+        if ($current === '' && $area !== '') {
+            return '';
+        }
 
         // An address of no Taxmod area (the site, a post editor) leaves Taxmod: a new tab, like a foreign site.
         return $area === '' ? self::FOREIGN : ($area === $current ? '' : $area);

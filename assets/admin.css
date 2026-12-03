@@ -3764,24 +3764,24 @@ details.taxmod-record-section > summary {
 }
 
 /* D-1684: a reference field and its functions in one line; the field takes the room, the squares keep theirs. */
-.taxmod-reference-field {
+.taxmod-ref {
     display: inline-flex;
     align-items: center;
     gap: 4px;
     max-width: 100%;
 }
 
-.taxmod-reference-field > :first-child {
+.taxmod-ref > :first-child {
     flex: 1 1 auto;
     min-width: 0;
 }
 
-.taxmod-reference-field > .taxmod-square,
-.taxmod-reference-field > .taxmod-lifted {
+.taxmod-ref > .taxmod-square,
+.taxmod-ref > .taxmod-lifted {
     flex: none;
 }
 
-.taxmod-reference-field > [hidden] {
+.taxmod-ref > [hidden] {
     display: none;
 }
 

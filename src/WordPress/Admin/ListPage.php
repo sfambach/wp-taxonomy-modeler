@@ -1417,7 +1417,19 @@ final class ListPage
             $view = $viewUrl === '' ? str_replace('<a ', '<a hidden ', $view) : $view;
         }
 
-        return '<span class="taxmod-reference-field">' . $field . $tree . $create . $view . '</span>';
+        return '<span class="taxmod-ref">' . $field . $tree . $create . $view . '</span>';
+    }
+
+    /**
+     * D-1684: «view» for every reference field of a page whose chooser is named `$inputPrefix…`, drawn once instead of once per row
+     * (a list of fifty rows would carry fifty hidden links). The script puts a copy into each such field once something is chosen
+     * there, pointing to `$viewTemplate` with `%d` for the choice.
+     */
+    public static function referenceView(string $viewTemplate, string $inputPrefix, string $viewLabel = ''): string
+    {
+        return '<template data-taxmod-ref-proto="' . esc_attr($inputPrefix) . '">'
+            . Link::icon(str_replace('%d', '0', $viewTemplate), self::ICON_OPEN, $viewLabel === '' ? __('View', 'taxmod') : $viewLabel, 'taxmod-reference-view', ['taxmod-ref-view' => $viewTemplate])
+            . '</template>';
     }
 
     /** D-1683: the class of a position's main function, set only through {@see self::iconButton()} (G27). */
@@ -1507,6 +1519,11 @@ final class ListPage
     /** @param array<string, string> $attributes further attributes, unescaped values (e.g. `target`, `rel`, D-1661) */
     public static function iconLink(string $icon, string $label, string $url, array $attributes = []): string
     {
+        // D-1680 L1: a square leaving the tab opens the target's tab, whoever draws it ({@see Link::icon()} has decided already).
+        if (! isset($attributes['target'])) {
+            $attributes += Link::leaving($url);
+        }
+
         return \Taxmod\WordPress\Draw\IconMarkup::lifted('<a class="button taxmod-square' . self::hook($attributes) . '" href="' . esc_url($url) . '" title="' . esc_attr($label) . '"' . self::attributes($attributes) . '>' . self::untitledIcon($icon, $label) . '</a>');
     }
 
@@ -1525,7 +1542,11 @@ final class ListPage
     {
         $class = 'button taxmod-button' . ($primary ? ' button-primary' : '') . self::hook($attributes);
         $type  = (string) ($attributes['type'] ?? ($action === '' ? 'submit' : 'button'));
-        $face  = ($icon === '' ? '' : \Taxmod\WordPress\Draw\IconMarkup::dashicon($icon) . ' ') . esc_html($label);
+        $leave = $url === '' || isset($attributes['target']) ? [] : Link::leaving($url);
+        // D-1680 L1/L5: a button that is a link leaving the tab opens the target's tab and carries ↗.
+        $face  = ($icon === '' ? '' : \Taxmod\WordPress\Draw\IconMarkup::dashicon($icon) . ' ') . esc_html($label)
+            . ($leave === [] ? '' : ' ' . self::icon('external', __('Opens in a new tab', 'taxmod')));
+        $attributes += $leave;
         unset($attributes['type']);
 
         return $url !== ''
