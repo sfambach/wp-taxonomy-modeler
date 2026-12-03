@@ -4419,6 +4419,18 @@ final class RenderingTest extends TestCase
         self::assertNull($rechner->rechnen([[$plus, 1], [$durch, 2]], [1 => TypedValue::ofInt(1), 2 => TypedValue::ofInt(0)], []), 'durch null');
         self::assertNull($rechner->rechnen([[$plus, 1]], [], []), 'ohne einen Wert nichts');
         self::assertNull($rechner->rechnen([[$plus, 1]], [1 => TypedValue::ofText('drei')], []), 'ein Text ist keine Zahl');
+
+        // D-1667: «÷ Anzahl» in Stück divides euros into euros — a factor's unit is not compared; two summand units still refuse.
+        $teil  = static fn (int $id, string $zahl, int $einheit): array => [
+            new \Taxmod\Core\Model\RelationRecord($id, 4234, '', TypedValue::ofDecimal($zahl)),
+            new \Taxmod\Core\Model\RelationRecord($id, 4236, '', TypedValue::ofReference($einheit)),
+        ];
+        $teile = [901 => $teil(901, '6', 8571), 902 => $teil(902, '3', 4062), 903 => $teil(903, '1', 8571), 904 => $teil(904, '2', 4038)];
+        $wert  = static fn (int $teilId): TypedValue => TypedValue::ofRecordReference($teilId);
+
+        self::assertSame(['units' => 30000, 'shape' => 901], $rechner->rechnen([[$plus, 1], [$durch, 2], [$plus, 3]], [1 => $wert(901), 2 => $wert(902), 3 => $wert(903)], $teile));
+        self::assertNull($rechner->rechnen([[$plus, 1], [$plus, 4]], [1 => $wert(901), 4 => $wert(904)], $teile), 'zwei Summanden, zwei Einheiten');
+        self::assertSame(['units' => 60000, 'shape' => 902], $rechner->rechnen([[$plus, 1], [$mal, 2]], [1 => TypedValue::ofInt(2), 2 => $wert(902)], $teile), 'ohne Summanden-Einheit die des Faktors');
     }
 
     /** D-1477: a field choosing a constant offers its target («all») and every level below, with the way from the target. */

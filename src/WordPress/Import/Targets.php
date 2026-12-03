@@ -6,6 +6,7 @@ use Taxmod\Core\Import\TargetModel;
 use Taxmod\Core\Model\RelationKind;
 use Taxmod\WordPress\Persistence\UnitScaffold;
 use Taxmod\WordPress\Persistence\WpdbRelationRepository;
+use Taxmod\WordPress\Persistence\WpdbNodeRepository;
 
 /**
  * Where taken proposals go — once for every source (D-953, S5): node and relation ids, never names. Stored in an
@@ -146,7 +147,22 @@ final class Targets
             $ids((array) $merged['invoice_fields']),
             $ids((array) $merged['invoice_states']),
             self::compositionsAmong([$orderFields['lines'] ?? 0, $saleFields['lines'] ?? 0]),
+            null,
+            self::quantityUnit((int) ($merged['purchase_fields']['quantity'] ?? 0)),
         );
+    }
+
+    /**
+     * D-1667: «Stück» when the purchase's quantity points at a unit value, else 0 — read from the model on every load like the
+     * compositions, so the import follows the model act without a change in the «Import» tab. One read for the relation, one for
+     * its target.
+     */
+    private static function quantityUnit(int $field): int
+    {
+        $relation = $field === 0 ? null : ((new WpdbRelationRepository())->byIds([$field])[$field] ?? null);
+        $target   = $relation === null ? null : ((new WpdbNodeRepository())->byIds([$relation->toNodeId])[$relation->toNodeId] ?? null);
+
+        return $target?->klasse === \Taxmod\Core\Model\NodeClass\UnitValue::class ? (int) UnitScaffold::nodeId('Stück') : 0;
     }
 
     /**

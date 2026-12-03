@@ -317,7 +317,7 @@ final class ChangeListBuilder
         // (D-977). The landed price of a sale would be the selling price plus shipping — not his cost.*
         foreach ([
             'title'             => $line->title,
-            'quantity'          => $line->quantity === null ? null : self::quantity($line->quantity),
+            'quantity'          => $line->quantity === null ? null : $this->quantityValue(self::quantity($line->quantity)),
             'article_number'    => $line->articleNumber,
             'unit_price'        => $this->amount('unit_price', $line->unitPrice, $currency, $rate),
             'total_price'       => $unit === null || $line->quantity === null ? null : $this->amount('total_price', Money::format((int) round($unit * $line->quantity)), $currency, $rate),
@@ -508,6 +508,18 @@ final class ChangeListBuilder
         $space = mb_strrpos($cut, ' ');
 
         return rtrim($space === false ? $cut : mb_substr($cut, 0, $space), ' -–,/') . ' …';
+    }
+
+    /**
+     * D-1667: the quantity as the field takes it — the number while it holds plain numbers, a new part with the number and «Stück»
+     * once it holds unit values (a source counts pieces). A sale's quantity stays a number: {@see TargetModel::forSales()} names no unit.
+     *
+     * @return string|array<string, array<string, string>>
+     */
+    private function quantityValue(string $number): string|array
+    {
+        return $this->target->quantityUnit === 0 ? $number
+            : ['neu' => [(string) $this->target->amountField => $number, (string) $this->target->unitField => (string) $this->target->quantityUnit]];
     }
 
     private static function quantity(float $quantity): string
