@@ -3,7 +3,6 @@
 namespace Taxmod\WordPress\Admin;
 
 use Taxmod\Core\Renderer\SummaryRenderer;
-use Taxmod\WordPress\Draw\IconMarkup;
 
 /**
  * The modeller's record choice for a module that draws its own form: greyed field, tree icon, dialog with the tree on the left,
@@ -76,8 +75,8 @@ final class RecordPick
         }
 
         return '<span class="taxmod-record-pick taxmod-record-browse-only"' . ($chips === [] ? '' : ' data-chips="' . esc_attr((string) wp_json_encode(array_values($chips), JSON_UNESCAPED_UNICODE)) . '"') . $data . '>'
-            . '<button type="button" class="button taxmod-record-browse"' . ($tooltip === '' ? '' : ' title="' . esc_attr($tooltip) . '"') . '>'
-            . IconMarkup::dashicon('networking') . ' ' . esc_html($label) . '</button></span>' . self::words();
+            . ListPage::button($label, attributes: ['type' => 'button', 'class' => 'taxmod-record-browse'] + ($tooltip === '' ? [] : ['title' => $tooltip]), icon: 'networking')
+            . '</span>' . self::words();
     }
 
     /**

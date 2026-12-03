@@ -139,7 +139,7 @@ final class FullScreen
     {
         return '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '">'
             . wp_nonce_field(self::ACTION, '_wpnonce', true, false) . '<input type="hidden" name="action" value="' . esc_attr(self::ACTION) . '">'
-            . '<input type="hidden" name="return" value="' . esc_attr($back) . '"><button type="submit" class="button-link">'
-            . (self::isOn() ? esc_html__('With WordPress bars', 'taxmod') : esc_html__('Full screen', 'taxmod')) . '</button></form>';
+            . '<input type="hidden" name="return" value="' . esc_attr($back) . '">'
+            . ListPage::button(self::isOn() ? __('With WordPress bars', 'taxmod') : __('Full screen', 'taxmod')) . '</form>';
     }
 }
