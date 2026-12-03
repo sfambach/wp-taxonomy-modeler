@@ -35,6 +35,8 @@ const PAGING_PENDING = [
 const BOUNDED = [
     'wp-taxonomy-modeler/src/WordPress/Admin/ChangesScreen.php' => 'the latest changes only, a fixed number',
     'wp-taxonomy-modeler/src/WordPress/Admin/ListPage.php'      => 'the building block itself',
+    'wp-taxonomy-modeler/src/WordPress/Admin/Bar.php'           => 'names Table::list in its docblock only, draws no list (D-1665)',
+    'wp-taxonomy-modeler/src/WordPress/Admin/Screen.php'        => 'the page building block; the caller brings the paged table (D-1665)',
     'wp-taxonomy-modeler/src/WordPress/Plugin.php'              => 'names the script handle only, draws no list',
 ];
 
