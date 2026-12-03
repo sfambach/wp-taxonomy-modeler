@@ -31,8 +31,8 @@ if ($repos === []) {
 $repos = sameCheckoutOnce($repos);
 
 /**
- * A renamed repository can stand beside its old clone (wp_tax_ebay → wp_tax_api_ebay): both check out the same commit, and
- * counting both would count every finding twice. The first directory of a commit is measured, the others are skipped.
+ * A renamed repository can stand beside its old clone (wp_tax_ebay → wp_tax_api_ebay): both share one history, and counting
+ * both would count every finding twice. The first directory of a history (its first commit) is measured, the others are skipped.
  *
  * @param list<string> $repos
  * @return list<string>
@@ -42,7 +42,7 @@ function sameCheckoutOnce(array $repos): array
     $seen = [];
 
     return array_values(array_filter($repos, static function (string $repo) use (&$seen): bool {
-        $head = trim((string) shell_exec('git -C ' . escapeshellarg($repo) . ' rev-parse HEAD 2>/dev/null'));
+        $head = trim((string) shell_exec('git -C ' . escapeshellarg($repo) . ' rev-list --max-parents=0 HEAD 2>/dev/null'));
 
         if ($head === '') {
             return true;
