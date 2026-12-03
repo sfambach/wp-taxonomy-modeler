@@ -1522,8 +1522,15 @@ final class ModelAbilities
 
                 // ⚠️ *A field of parts takes {part key: {inner field: value}}. A list of record ids there was skipped part by part and the op
                 // reported success with nothing written (Prüftor 21.11., act 608123 at rule 87580): refused by name instead (CD-10).*
-                foreach ($screen->fieldsWithTypes($record->nodeId) as ['relation' => $feld, 'type' => $typ]) {
+                foreach ($screen->fieldsWithTypes($record->nodeId) as ['relation' => $feld, 'type' => $typ, 'addons' => $zusaetze]) {
                     $teile = $values[$feld->id] ?? null;
+
+                    // ⚠️ *A calculated field is read-only (D-1022): the follow-up writes it anew after every write, so a value sent here was
+                    // dropped again — silently, or with «There is no record …» when the part it had just created was removed under the save
+                    // (Set-Stückpreise 03.12., «Wert je Stück» at a lot). Refused by name before anything is written (CD-10).*
+                    if (array_key_exists($feld->id, $values) && in_array(\Taxmod\Core\Addon\CalculationStep::NAME, $zusaetze, true)) {
+                        throw new \InvalidArgumentException(sprintf('«%s» is calculated (D-1022) and read-only: every write calculates it anew from its steps. Write the field its steps read instead.', $feld->name));
+                    }
 
                     if ($typ === null && $feld->kind === RelationKind::Composition && is_array($teile) && ! isset($teile['values'])
                         && array_filter($teile, static fn (mixed $teil): bool => ! is_array($teil)) !== []) {
