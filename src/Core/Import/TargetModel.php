@@ -39,6 +39,8 @@ final class TargetModel
      *        time (D-1097) — read, never configured: the kind belongs to the relation
      * @param PlatformFirms|null $platformFirms the firms «platform» points at when it is a reference (D-1487); `null` while it is
      *        text — read from the model like the compositions, never configured
+     * @param int $quantityUnit D-1669: the unit a purchase's «quantity» is written with once that field holds unit values («Stück»);
+     *        0 while it holds plain numbers — read from the model like the compositions, never configured
      */
     public function __construct(
         public readonly int $ordersNode,
@@ -61,6 +63,7 @@ final class TargetModel
         public readonly array $paidStates = [],
         public readonly array $compositions = [],
         public readonly ?PlatformFirms $platformFirms = null,
+        public readonly int $quantityUnit = 0,
     ) {
     }
 
@@ -88,6 +91,7 @@ final class TargetModel
             $this->paidStates,
             $this->compositions,
             $firms,
+            $this->quantityUnit,
         );
     }
 

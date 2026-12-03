@@ -358,14 +358,25 @@ final class SettingsResolver
      */
     public function defaultPrefixOf(Node $element, ?Relation $edge = null): ?int
     {
-        $own = $this->referenceAt($element, UnitValue::VORGABE_PRAEFIX, $edge);
+        return $this->presetOf($element, UnitValue::VORGABE_PRAEFIX, $edge);
+    }
+
+    /** D-1667: the unit preselected for a data element — the same walk as {@see self::defaultPrefixOf()}. */
+    public function defaultUnitOf(Node $element, ?Relation $edge = null): ?int
+    {
+        return $this->presetOf($element, UnitValue::VORGABE_EINHEIT, $edge);
+    }
+
+    private function presetOf(Node $element, string $attribut, ?Relation $edge): ?int
+    {
+        $own = $this->referenceAt($element, $attribut, $edge);
 
         if ($own !== null || $element->klasse !== UnitValue::class) {
             return $own;
         }
 
         foreach ($this->unitValueAncestors($element) as $ancestor) {
-            $theirs = $this->referenceAt($ancestor, UnitValue::VORGABE_PRAEFIX);
+            $theirs = $this->referenceAt($ancestor, $attribut);
 
             if ($theirs !== null) {
                 return $theirs;

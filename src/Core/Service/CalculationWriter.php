@@ -33,8 +33,9 @@ use Taxmod\Core\Repository\TypeNodes;
  *   R --> E["geschrieben, nur wenn es sich ändert; nicht rechenbar heisst leer"]
  * ```
  *
- * *Ein Betrag mit Einheit (Einheitenwert) rechnet mit seiner Zahl; das Ergebnis bekommt Einheit, Präfix und Kurs des ersten Betrags.
- * Stehen zwei Beträge in verschiedenen Einheiten, ist das Feld nicht rechenbar und bleibt leer — umgerechnet wird nicht.*
+ * *Ein Betrag mit Einheit (Einheitenwert) rechnet mit seiner Zahl; das Ergebnis bekommt Einheit, Präfix und Kurs des ersten Summanden
+ * (`+`, `−`) mit Einheit, ohne einen solchen des ersten Faktors. Stehen zwei Summanden in verschiedenen Einheiten, ist das Feld nicht
+ * rechenbar und bleibt leer — umgerechnet wird nicht. Ein Faktor (`×`, `÷`) skaliert nur: «÷ Anzahl» in Stück teilt Euro (D-1669).*
  */
 final class CalculationWriter
 {
@@ -551,6 +552,7 @@ final class CalculationWriter
         $summe = 0;
         $muster = null;
         $einheit = null;
+        $faktorMuster = null;
         $gesehen = false;
 
         foreach ($schritte as $schritt) {
@@ -589,13 +591,19 @@ final class CalculationWriter
 
                 [$zahl, $teilId, $form] = $operand;
 
+                // D-1669: only summands must share a unit — a factor of × or ÷ scales («÷ Anzahl» in Stück divides
+                // euros into euros per piece); its unit is the result's only where no summand brings one.
                 if ($teilId !== null && $zahl !== null) {
-                    if ($einheit !== null && $einheit !== $form) {
-                        return null;
-                    }
+                    if ($art === CalculationOperation::Times || $art === CalculationOperation::DividedBy) {
+                        $faktorMuster ??= $teilId;
+                    } else {
+                        if ($einheit !== null && $einheit !== $form) {
+                            return null;
+                        }
 
-                    $einheit ??= $form;
-                    $muster ??= $teilId;
+                        $einheit ??= $form;
+                        $muster ??= $teilId;
+                    }
                 }
 
                 // *Nur ein Summand trägt das Ergebnis — eine Anzahl allein ist kein Preis.*
@@ -620,7 +628,7 @@ final class CalculationWriter
             }
         }
 
-        return $gesehen ? ['units' => $summe, 'shape' => $muster] : null;
+        return $gesehen ? ['units' => $summe, 'shape' => $muster ?? $faktorMuster] : null;
     }
 
     /**
