@@ -90,6 +90,17 @@ if ($apply === null || $model === 0 || $text === 0) {
         $say($anweisungen(static fn (): array => ModelDoor::shared()->fields($knoten)) === 0, 'nach einem Satz-Schreiben fragt fields() nicht neu (CD-7)');
         $apply->execute(['changes' => [['op' => 'add_field', 'node' => $knoten, 'name' => '__sd Zweites', 'target' => $text, 'kind' => 'composition', 'multiplicity' => '0..1']]]);
         $say(in_array('__sd Zweites', array_column(ModelDoor::shared()->fields($knoten), 'name'), true), 'nach einem neuen Feld kennt fields() es');
+
+        // D-1644 S2: in einem Akt bleiben Knoten über Satz-Schreiben hinweg bekannt; der Satz selbst wird neu gelesen.
+        $imAkt = ModelDoor::inAct(static function () use ($anweisungen, $knoten, $satz, $feld): array {
+            $knoten_ = new \Taxmod\WordPress\Persistence\WpdbNodeRepository();
+            $knoten_->find($knoten);
+            ModelDoor::shared()->write([['op' => 'set_values', 'record' => $satz, 'values' => [(string) $feld => 'im Akt']]]);
+
+            return [$anweisungen(static fn (): mixed => $knoten_->find($knoten)), ModelDoor::shared()->table($knoten)->first($satz, $feld)];
+        })['result'];
+        $say($imAkt[0] === 0, 'im Akt liest ein Knoten nach einem Satz-Schreiben nicht neu (' . $imAkt[0] . ' Anweisungen)');
+        $say($imAkt[1] === 'im Akt', 'im Akt zeigt die Tür nach dem Schreiben den neuen Wert');
     }
 }
 

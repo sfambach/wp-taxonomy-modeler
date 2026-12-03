@@ -1596,9 +1596,8 @@ final class ModelDoor
      */
     public function write(array $changes): array
     {
+        // Fields and trees follow the count of writes to the model's shape ({@see fresh()}); a record write keeps them.
         $this->read = [];
-        $this->narrow = [];
-        $this->trees = [];
 
         return $this->execute('taxmod/write-data', ['changes' => $changes]);
     }
@@ -1630,7 +1629,9 @@ final class ModelDoor
         $changelog->beginAct();
 
         try {
-            $result = Persistence\Transaction::whole('taxmod_module_act', $work);
+            // D-1644 S2 (as D-1633 for recalculating): an act writes records, not the model's shape — what it read of nodes and
+            // fields stays known across its writes. Measured 02.12. live: «Bestücken und abschließen» read single nodes 5 614 times.
+            $result = Persistence\Query::whileModelHolds(static fn (): mixed => Persistence\Transaction::whole('taxmod_module_act', $work));
             $act    = $changelog->currentAct();
         } finally {
             $changelog->endAct();
