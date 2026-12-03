@@ -68,4 +68,15 @@ check('L2: a link in the same tab has no target and no ↗', ! str_contains($sam
 check('L4: a link to another area names its tab', str_contains($other, 'target="taxmod-stock"') && str_contains($other, 'rel="noopener"'));
 check('L5: a link leaving the tab carries ↗ with its tooltip', str_contains($other, 'dashicons-external') && str_contains($other, 'title="'));
 
+$_GET['page'] = 'taxmod-fertigung';
+$button = \Taxmod\WordPress\Admin\ListPage::button('Nachbestellen', $material, true);
+$square = \Taxmod\WordPress\Admin\ListPage::iconLink('hammer', 'Fertigung', $material);
+$act    = \Taxmod\WordPress\Admin\ListPage::button('Herunterladen', admin_url('admin-post.php?action=taxmod_export'));
+$here   = \Taxmod\WordPress\Admin\ListPage::button('Zur Liste', admin_url('admin.php?page=taxmod-fertigung&tab=boxes'));
+unset($_GET['page']);
+
+check('L1: a text button that is a link to another area opens that area\'s tab with ↗', str_contains($button, 'target="taxmod-stock"') && str_contains($button, 'dashicons-external'));
+check('L1: an icon square to another area opens that tab and says so in its tooltip', str_contains($square, 'target="taxmod-stock"') && str_contains($square, 'opens in a new tab'));
+check('L1: a button to an act (admin-post) or into the same area stays in the tab', ! str_contains($act, 'target=') && ! str_contains($here, 'target='));
+
 exit($bad === 0 ? 0 : 1);
