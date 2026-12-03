@@ -4217,7 +4217,7 @@ body[data-taxmod-busy] label.taxmod-label-link { cursor: pointer; color: #2271b1
 .taxmod-faded { opacity: .75; }
 
 /* The check steps of a test, numbered, indented less than WordPress's `ol { margin-left: 2em }` (0,0,1). */
-.taxmod-step-list { margin: 0 0 0 1.5em; }
+.taxmod-check-steps { margin: 0 0 0 1.5em; }
 
 /* An order's own page: name and description at the top, then its facts table beside the material pictures. */
 .taxmod-order-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1em; flex-wrap: wrap; }
