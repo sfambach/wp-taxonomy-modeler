@@ -1,0 +1,373 @@
+/*
+ * The look of a Taxmod page (D-1668, D-1670–D-1677): white cards, the head with the log line, the process bar, key-figure tiles,
+ * record tabs, the bar of buttons and the one table. Loaded after admin.css and overrides its older look; every rule is scoped to
+ * `.taxmod-page`, so nothing outside a Taxmod page changes.
+ * Drawings: /mnt/project-files/taxmod-review/seitenbau/seite/final-liste.png, final-datensatz-lesen.png, final-datensatz-bearbeiten.png
+ */
+
+.taxmod-page {
+	--taxmod-blue: #2271b1;
+	--taxmod-blue-pale: #f0f6fc;
+	--taxmod-line: #e2e4e7;
+	--taxmod-grey: #f0f0f1;
+	--taxmod-ink: #1d2327;
+	--taxmod-mute: #646970;
+	--taxmod-red: #d63638;
+	color: var(--taxmod-ink);
+}
+
+/* D-1668 (2): sections as white cards with round corners. */
+.taxmod-page .taxmod-card {
+	margin: 16px 0 0;
+	padding: 16px 20px;
+	border: 1px solid var(--taxmod-line);
+	border-radius: 8px;
+	background: #fff;
+	box-shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 2px 8px rgba(0, 0, 0, .04);
+}
+.taxmod-page .taxmod-page-top {
+	margin-top: 10px;
+}
+.taxmod-page .taxmod-page-section > :first-child {
+	margin-top: 0;
+}
+.taxmod-page .taxmod-page-section > :last-child {
+	margin-bottom: 0;
+}
+
+/* D-1675 (1): the head — «Modul › Seite» left, the log line over the remaining width, the version right. */
+.taxmod-page .taxmod-masthead {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 20px;
+	margin: 0 0 14px;
+}
+.taxmod-page .taxmod-masthead-title {
+	margin: 0;
+	padding: 0;
+	font-size: 22px;
+	font-weight: 600;
+	line-height: 1.3;
+	white-space: nowrap;
+}
+.taxmod-page .taxmod-masthead-module {
+	color: var(--taxmod-mute);
+	font-weight: 400;
+}
+.taxmod-page .taxmod-masthead-sep {
+	margin: 0 .35em;
+	color: var(--taxmod-mute);
+	font-weight: 400;
+}
+.taxmod-page .taxmod-masthead .taxmod-messages {
+	flex: 1 1 120px;
+	min-width: 0;
+	margin: 0;
+}
+.taxmod-page .taxmod-masthead .taxmod-messages-last {
+	width: 100%;
+	max-width: none;
+	height: 34px;
+	padding: 0 12px 0 28px;
+	border: 1px solid var(--taxmod-line);
+	border-radius: 6px;
+	background: #f6f7f7;
+	color: var(--taxmod-ink);
+	line-height: 32px;
+}
+.taxmod-page .taxmod-masthead .taxmod-messages-last::before {
+	content: "";
+	top: 13px;
+	left: 12px;
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: #c3c4c7;
+}
+.taxmod-page .taxmod-masthead .taxmod-messages.is-ok .taxmod-messages-last::before { background: #00a32a; }
+.taxmod-page .taxmod-masthead .taxmod-messages.is-bad .taxmod-messages-last::before { background: var(--taxmod-red); }
+.taxmod-page .taxmod-masthead .taxmod-messages.is-info .taxmod-messages-last::before { background: var(--taxmod-blue); }
+.taxmod-page .taxmod-masthead .taxmod-messages-list {
+	width: 100%;
+	max-width: none;
+	top: 38px;
+}
+.taxmod-page .taxmod-masthead > .notice {
+	flex-basis: 100%;
+	margin: 0;
+}
+.taxmod-page .taxmod-version {
+	margin: 0;
+	padding: 0;
+	border-radius: 0;
+	background: none;
+	color: #8c8f94;
+	font-size: 12px;
+	font-weight: 400;
+	white-space: nowrap;
+}
+
+/* D-1668 (6), D-1670, D-1674 (2): the process bar — full width, square, no frame; the open stage dark blue, big numbers. */
+.taxmod-page .taxmod-steps {
+	margin: 0;
+}
+.taxmod-page .taxmod-steps ol {
+	flex: 1 1 100%;
+	flex-wrap: nowrap;
+	gap: 0;
+}
+.taxmod-page .taxmod-steps li {
+	flex: 1 1 0;
+	min-width: 0;
+	margin: 0 -6px 0 0;
+}
+.taxmod-page .taxmod-step {
+	align-items: center;
+	min-width: 0;
+	min-height: 84px;
+	padding: 10px 24px 10px 26px;
+	background: var(--taxmod-grey);
+	text-align: center;
+	clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 50%, calc(100% - 18px) 100%, 0 100%, 18px 50%);
+}
+.taxmod-page .taxmod-steps li:first-child .taxmod-step {
+	padding-left: 14px;
+	clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 50%, calc(100% - 18px) 100%, 0 100%);
+}
+.taxmod-page .taxmod-step:hover,
+.taxmod-page .taxmod-step:focus {
+	background: #e5eef7;
+	color: var(--taxmod-ink);
+}
+.taxmod-page .taxmod-step.is-active,
+.taxmod-page .taxmod-step.is-active:hover {
+	background: var(--taxmod-blue);
+	color: #fff;
+}
+.taxmod-page .taxmod-step-label {
+	font-size: 13px;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	max-width: 100%;
+}
+.taxmod-page .taxmod-step-count {
+	font-size: 34px;
+	font-weight: 700;
+	line-height: 1.15;
+}
+.taxmod-page .taxmod-step.is-empty .taxmod-step-count {
+	color: #a7aaad;
+	opacity: 1;
+}
+.taxmod-page .taxmod-step.is-active.is-empty .taxmod-step-count {
+	color: #fff;
+}
+/* D-1670: the split ends — word left, number right, straight at their right edge. */
+.taxmod-page .taxmod-steps-ends {
+	min-height: 84px;
+	gap: 3px;
+	clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 18px 50%);
+}
+.taxmod-page .taxmod-steps-ends .taxmod-step {
+	min-height: 0;
+	justify-content: space-between;
+	padding: 2px 16px 2px 28px;
+	text-align: left;
+}
+.taxmod-page .taxmod-steps-ends .taxmod-step-count {
+	font-size: 20px;
+}
+/* D-1670: «Alle» a straight box after a small gap, narrower; never blue. */
+.taxmod-page .taxmod-steps li.taxmod-steps-total {
+	flex: 0 0 120px;
+	margin: 0 0 0 12px;
+}
+.taxmod-page .taxmod-steps-total .taxmod-step,
+.taxmod-page .taxmod-steps-total .taxmod-step.is-active {
+	padding: 10px 12px;
+	border: 0;
+	border-radius: 0;
+	background: var(--taxmod-grey);
+	color: var(--taxmod-ink);
+	clip-path: none;
+}
+.taxmod-page .taxmod-steps-total .taxmod-step.is-active {
+	box-shadow: inset 0 -4px 0 var(--taxmod-ink);
+}
+
+/* D-1672 (1) K3: key-figure tiles — white, grey frame, coloured stripe left (blue, red on a warning), left-aligned. */
+.taxmod-page .taxmod-tiles {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+	gap: 12px;
+	margin: 14px 0 0;
+}
+.taxmod-page .taxmod-tile {
+	min-width: 0;
+	max-width: none;
+	padding: 12px 18px;
+	border: 1px solid var(--taxmod-line);
+	border-left: 4px solid var(--taxmod-blue);
+	border-radius: 4px;
+	background: #fff;
+}
+.taxmod-page .taxmod-tile-label {
+	font-size: 13px;
+	font-weight: 400;
+}
+.taxmod-page .taxmod-tile-figure {
+	font-size: 32px;
+	font-weight: 700;
+}
+.taxmod-page .taxmod-tile.is-empty {
+	min-width: 0;
+	border-left-color: #c3c4c7;
+}
+.taxmod-page .taxmod-tile.is-empty .taxmod-tile-figure {
+	font-size: 32px;
+	color: #a7aaad;
+}
+.taxmod-page .taxmod-tile.is-alert {
+	border-left-color: var(--taxmod-red);
+}
+
+/* D-1675 (3) T1: record tabs as index cards, the open one joined to its content, a blue line on top. */
+.taxmod-page .taxmod-record-tabbed {
+	margin: 16px 0 0;
+}
+.taxmod-page .taxmod-record-views {
+	display: flex;
+	flex-wrap: wrap;
+	border-bottom: 1px solid #c3c4c7;
+}
+.taxmod-page .taxmod-record-view {
+	margin: 0 4px -1px 0;
+	padding: 9px 18px;
+	border: 1px solid #c3c4c7;
+	border-bottom: 0;
+	border-radius: 6px 6px 0 0;
+	background: var(--taxmod-grey);
+	color: #50575e;
+	font-size: 14px;
+	text-decoration: none;
+}
+.taxmod-page .taxmod-record-view:hover,
+.taxmod-page .taxmod-record-view:focus {
+	background: #fff;
+	color: var(--taxmod-blue);
+}
+.taxmod-page .taxmod-record-view.is-active {
+	padding-top: 7px;
+	border-top: 3px solid var(--taxmod-blue);
+	border-bottom: 1px solid #fff;
+	background: #fff;
+	color: var(--taxmod-ink);
+	font-weight: 600;
+}
+.taxmod-page .taxmod-record-panel {
+	padding: 16px 20px;
+	border: 1px solid #c3c4c7;
+	border-top: 0;
+	border-radius: 0 0 6px 6px;
+}
+.taxmod-page .taxmod-record-details {
+	margin: 16px 0 0;
+}
+
+/* D-1671: the bar — buttons white with a grey frame, corners 6 px, icon + text; «← Zurück» first. */
+.taxmod-page .taxmod-record-bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	margin: 14px 0 0;
+}
+.taxmod-page .taxmod-record-bar {
+	flex-wrap: nowrap;
+	align-items: flex-start;
+}
+.taxmod-page .taxmod-record-bar > .taxmod-toolbar {
+	flex: 1 1 auto;
+	min-width: 0;
+	margin: 0;
+}
+.taxmod-page .taxmod-record-panel:empty {
+	display: none;
+}
+.taxmod-page .taxmod-record-bar > .button:first-child {
+	border-color: var(--taxmod-blue);
+	color: var(--taxmod-blue);
+}
+.taxmod-page :is(.taxmod-record-bar, .taxmod-toolbar, .taxmod-list-bar) .button:not(.button-primary) {
+	min-height: 34px;
+	border-color: #c3c4c7;
+	border-radius: 6px;
+	background: #fff;
+	color: var(--taxmod-ink);
+	line-height: 32px;
+}
+.taxmod-page :is(.taxmod-record-bar, .taxmod-toolbar, .taxmod-list-bar) .button.button-primary {
+	min-height: 34px;
+	border-radius: 6px;
+	line-height: 32px;
+}
+.taxmod-page :is(.taxmod-record-bar, .taxmod-toolbar, .taxmod-list-bar) :is(select, input[type="search"]) {
+	min-height: 34px;
+	border-color: #c3c4c7;
+	border-radius: 6px;
+}
+.taxmod-page .taxmod-toolbar-sep {
+	background: var(--taxmod-line);
+}
+
+/* D-1526, D-1672 (2): the head of a list «Was (n)». */
+.taxmod-page .taxmod-page-head h2 {
+	margin: 0 0 10px;
+	font-size: 16px;
+	font-weight: 600;
+}
+
+/* D-1672 (2), D-1673: the one table — no frame, no stripes, small grey capitals in the head, the row under the pointer pale blue. */
+.taxmod-page table.wp-list-table.taxmod-list {
+	border: 0;
+	box-shadow: none;
+}
+.taxmod-page table.wp-list-table.taxmod-list > :is(thead, tfoot) > tr > :is(th, td) {
+	border-bottom: 1px solid var(--taxmod-line);
+	color: var(--taxmod-mute);
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: .04em;
+	text-transform: uppercase;
+}
+.taxmod-page table.wp-list-table.taxmod-list > tfoot > tr > :is(th, td) {
+	border-top: 1px solid var(--taxmod-line);
+	border-bottom: 0;
+}
+.taxmod-page table.wp-list-table.taxmod-list > tbody > tr {
+	background: #fff;
+}
+.taxmod-page table.wp-list-table.taxmod-list > tbody > tr > :is(th, td) {
+	padding-top: 10px;
+	padding-bottom: 10px;
+	border-bottom: 1px solid var(--taxmod-grey);
+	vertical-align: middle;
+}
+.taxmod-page table.wp-list-table.taxmod-list > tbody > tr:hover > :is(th, td) {
+	background: var(--taxmod-blue-pale);
+}
+
+/* A folded section of a record. */
+.taxmod-page details.taxmod-record-section > summary {
+	cursor: pointer;
+	font-size: 15px;
+	font-weight: 600;
+}
+
+/* D-1671: «← Zurück» stands out as the way back, blue frame and text. */
+.taxmod-page .taxmod-record-bar > .button.taxmod-button:first-child:not(.button-primary) {
+	border-color: var(--taxmod-blue);
+	color: var(--taxmod-blue);
+}

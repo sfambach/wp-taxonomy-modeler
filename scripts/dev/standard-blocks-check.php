@@ -288,7 +288,8 @@ if (preg_match('/(?:^|[},])\s*\.taxmod-form-row\s*>\s*\.taxmod-hint\s*\{[^}]*gri
 // Rule 5: the process bar has one owner and one look.
 const STEPS_CLASS = '/(?<![a-z0-9_-])taxmod-steps?(?:-[a-z]+)*(?![a-z0-9_-])/';
 // D-1665: the process bar is drawn by StatusBar now; ListPage::steps calls it.
-const STEPS_OWNERS = ['wp-taxonomy-modeler/src/WordPress/Admin/ListPage.php', 'wp-taxonomy-modeler/src/WordPress/Admin/StatusBar.php', 'wp-taxonomy-modeler/assets/admin.css'];
+// D-1670: its look V2 stands in the Modeller's page stylesheet screen.css, the second file of the one owner.
+const STEPS_OWNERS = ['wp-taxonomy-modeler/src/WordPress/Admin/ListPage.php', 'wp-taxonomy-modeler/src/WordPress/Admin/StatusBar.php', 'wp-taxonomy-modeler/assets/admin.css', 'wp-taxonomy-modeler/assets/screen.css'];
 /** What a variant of the bar may set: its width and the cursor — nothing that changes how a tile looks. */
 const STEPS_VARIANT_MAY = ['cursor', 'margin', 'flex', 'flex-wrap', 'min-width'];
 
@@ -314,7 +315,8 @@ foreach ($repos as $repo) {
     }
 }
 
-$css = (string) file_get_contents($root . '/wp-taxonomy-modeler/assets/admin.css');
+// D-1670: a variant is held to the same limit in both stylesheets of the owner.
+$css = (string) file_get_contents($root . '/wp-taxonomy-modeler/assets/admin.css') . (string) @file_get_contents($root . '/wp-taxonomy-modeler/assets/screen.css');
 preg_match_all('/([^{}]+)\{([^{}]*)\}/', (string) preg_replace('#/\*.*?\*/#s', '', $css), $rules, PREG_SET_ORDER);
 
 foreach ($rules as [, $selector, $body]) {
