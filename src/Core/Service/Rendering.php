@@ -8058,7 +8058,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
     }
 
     /**
-     * D-1680: true when the use site names its allowed units and not one of them takes a prefix (`mit_praefix`) — the currencies of a
+     * D-1678: true when the use site names its allowed units and not one of them takes a prefix (`mit_praefix`) — the currencies of a
      * money field. Nothing named means every unit, and some take one. The units are read in one go (`CD-7`).
      */
     private function noAllowedUnitTakesAPrefix(Node $ziel, Relation $traeger): bool
@@ -9394,7 +9394,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
             return null;
         }
 
-        // D-1680: a field none of whose allowed units takes a prefix (money) offers no prefix choice at all.
+        // D-1678: a field none of whose allowed units takes a prefix (money) offers no prefix choice at all.
         if ($purpose === Purpose::Edit && $this->noAllowedUnitTakesAPrefix($ziel, $relation)) {
             $praefixe = $this->framework->anchor(\Taxmod\Core\Model\NodeClass\Anchor::Prefixes);
             $innen    = array_values(array_filter($innen, static fn (Relation $e): bool => $e->toNodeId !== $praefixe?->id));

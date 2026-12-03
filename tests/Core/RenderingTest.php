@@ -3807,7 +3807,7 @@ final class RenderingTest extends TestCase
         self::assertTrue($selected($markup(), $milli->id), 'the field presets «milli», the empty part shows it');
     }
 
-    /** D-1680, his word 2026-12-03: «wärung hat kein präfix» — a money field offers no prefix choice. */
+    /** D-1678, his word 2026-12-03: «wärung hat kein präfix» — a money field offers no prefix choice. */
     #[Test]
     public function a_unit_value_whose_allowed_units_take_no_prefix_draws_no_prefix_choice(): void
     {
