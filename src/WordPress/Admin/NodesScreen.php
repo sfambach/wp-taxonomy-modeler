@@ -484,7 +484,7 @@ final class NodesScreen
         return '<div class="taxmod-preview-side taxmod-record-editor" id="taxmod-preview-edit">'
             . self::reviewNote($recordId)
             // D-1308: the save above the form, as the toolbar.
-            . '<div class="taxmod-preview-acts">' . ListPage::toolbar([ControlMarkup::actsForm(
+            . '<div class="taxmod-preview-acts">' . Bar::buttons([ControlMarkup::actsForm(
                 $formId,
                 new Submission(
                     admin_url('admin-post.php'),
@@ -2933,7 +2933,7 @@ final class NodesScreen
                 PageSlot::Display->value => new Section('', $this->block(__('Labels', 'taxmod'), fn (): string => $this->labelsPanel($selected))),
             ]))
             . '<div class="taxmod-page-block taxmod-scoped-tabs">'
-            . ListPage::tabs(array_map(static fn (array $tab): array => [(string) $tab['key'], (string) $tab['label'], is_int($tab['count']) ? $tab['count'] : null], array_values($tabs)), $active,
+            . StatusBar::views(array_map(static fn (array $tab): array => [(string) $tab['key'], (string) $tab['label'], is_int($tab['count']) ? $tab['count'] : null], array_values($tabs)), $active,
                 fn (string $key): string => $this->backTo($selected->id, [self::SCOPED_TAB => $key]))
             . '<div class="taxmod-scoped-tab" data-taxmod-tab="' . esc_attr($active) . '">' . $tabs[$active]['html'] . '</div></div>';
     }
@@ -2973,11 +2973,11 @@ final class NodesScreen
         $belowRows = implode('', array_map(static fn (Node $child): string => $row($nameOf($child)), $below));
 
         return ListPage::listHead(__('Fields', 'taxmod'), count($fields), '')
-            . ListPage::table([[__('Name', 'taxmod'), ''], [__('Type', 'taxmod'), ''], [__('Multiplicity', 'taxmod'), '8em']], $fieldRows === '' ? $empty(3, __('No fields.', 'taxmod')) : $fieldRows)
+            . Table::list([[__('Name', 'taxmod'), ''], [__('Type', 'taxmod'), ''], [__('Multiplicity', 'taxmod'), '8em']], $fieldRows === '' ? $empty(3, __('No fields.', 'taxmod')) : $fieldRows)
             . ListPage::listHead(__('Used by', 'taxmod'), count($usedBy), '')
-            . ListPage::table([[__('Field', 'taxmod'), ''], [__('On node', 'taxmod'), '']], $useRows === '' ? $empty(2, __('Nothing uses it.', 'taxmod')) : $useRows)
+            . Table::list([[__('Field', 'taxmod'), ''], [__('On node', 'taxmod'), '']], $useRows === '' ? $empty(2, __('Nothing uses it.', 'taxmod')) : $useRows)
             . ListPage::listHead(__('Below it', 'taxmod'), count($below), '')
-            . ListPage::table([[__('Name', 'taxmod'), '']], $belowRows === '' ? $empty(1, __('Nothing below it.', 'taxmod')) : $belowRows);
+            . Table::list([[__('Name', 'taxmod'), '']], $belowRows === '' ? $empty(1, __('Nothing below it.', 'taxmod')) : $belowRows);
     }
 
     /**
@@ -3981,7 +3981,7 @@ final class NodesScreen
         $satz = $this->data->find($recordId);
 
         // D-1308: one toolbar — save | the kind of record | a new record | what the modules offer.
-        return '<div class="taxmod-preview-acts">' . ListPage::toolbar([
+        return '<div class="taxmod-preview-acts">' . Bar::buttons([
             ControlMarkup::actsForm(
                 $formId,
                 new Submission(

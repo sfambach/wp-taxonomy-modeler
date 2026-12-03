@@ -59,7 +59,8 @@ foreach ($repos as $repo) {
         $source = (string) file_get_contents($path);
         $seen[$name] = true;
 
-        if (! str_contains($source, 'ListPage::table(') || isset(BOUNDED[$name])) {
+        // D-1665: a list is drawn by Table::list, or still by ListPage::table until its page has moved.
+        if ((! str_contains($source, 'ListPage::table(') && ! str_contains($source, 'Table::list(')) || isset(BOUNDED[$name])) {
             continue;
         }
 

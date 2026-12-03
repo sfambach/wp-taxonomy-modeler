@@ -207,7 +207,8 @@ foreach ($repos as $repo) {
 
 // Rules 6–8 (D-1526): the eye opens, one bar above a list, the head says what the page is.
 const OPEN_OTHER_ICON = '/(?:iconButton|iconLink)\s*\(\s*(?!ListPage::ICON_OPEN|self::ICON_OPEN|[\'"]visibility[\'"])[^,]+,\s*__\(\s*[\'"](?:Öffnen|Open)[\'"]|dashicon\(\s*[\'"](?!visibility)[a-z0-9-]+[\'"]\s*,\s*\$[a-z]+->openWord/u';
-const TOOLBAR_OVER_BAR = '/ListPage::toolbar\([^;]{0,800}?\.\s*ListPage::(?:listBar|bulkBar)\(/s';
+// D-1665: the same with the names of Bar (buttons, list, bulk).
+const TOOLBAR_OVER_BAR = '/(?:ListPage::toolbar|Bar::buttons)\([^;]{0,800}?\.\s*(?:ListPage::(?:listBar|bulkBar)|Bar::(?:list|bulk))\(/s';
 const OWN_HEAD = '/ListPage::head\s*\(/';
 
 /** Known when D-1526 came; each falls out with its module's next release, and turns red when fixed but still listed. */
