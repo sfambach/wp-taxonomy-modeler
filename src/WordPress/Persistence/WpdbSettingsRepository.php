@@ -55,6 +55,12 @@ final class WpdbSettingsRepository implements SettingsRepository
             return [];
         }
 
+        $alle = self::rememberedObjects();
+
+        if ($alle !== null) {
+            return array_intersect_key($alle, array_flip(array_map(intval(...), $ids)));
+        }
+
         $rows = Query::rows('Einstellungsobjekte lesen', $wpdb->prepare(
             'SELECT id, version, klasse FROM ' . Schema::table('settings_object')
             . ' WHERE id IN (' . implode(',', array_fill(0, count($ids), '%d')) . ')',
@@ -361,6 +367,69 @@ final class WpdbSettingsRepository implements SettingsRepository
      * @param  list<int> $ids
      * @return array<int, list<SettingsValue>>
      */
+    /** @var array{0: list<array<string, mixed>>, 1: array<string, array<int, list<SettingsValue>>>}|null the remembered rows, by node and by object */
+    private static ?array $values = null;
+
+    /** @var array{0: list<array<string, mixed>>, 1: array<int, SettingsObject>}|null */
+    private static ?array $objects = null;
+
+    /**
+     * D-1644 S2: while a page is drawn, every settings row in one read — by node and by object — instead of a wave per
+     * preload. Profiled 03.12. live: 30–40 waves of two statements per page at ≈ 0.9 ms each; the table held 2 138 rows
+     * (0.27 MB). A write to it is a shape write and makes the memory read anew ({@see Query::forgetAfter()}).
+     *
+     * @return array<string, array<int, list<SettingsValue>>>|null column → id → its rows, in the order of the single reads
+     */
+    private function rememberedValues(): ?array
+    {
+        if (! Query::isRemembering()) {
+            return null;
+        }
+
+        $rows = Query::rows('Alle Einstellungszeilen lesen', 'SELECT ' . self::VALUE_COLUMNS . ' FROM ' . Schema::table('settings_value') . ' ORDER BY klasse, attribut, position, id');
+
+        // The same array while nothing was written; compared by identity first, so a page pays the hydration once.
+        if (self::$values === null || self::$values[0] !== $rows) {
+            $by = ['node_id' => [], 'settings_object_id' => []];
+
+            foreach ($rows as $row) {
+                $value = $this->hydrate($row);
+
+                foreach (array_keys($by) as $column) {
+                    if ($row[$column] !== null) {
+                        $by[$column][(int) $row[$column]][] = $value;
+                    }
+                }
+            }
+
+            self::$values = [$rows, $by];
+        }
+
+        return self::$values[1];
+    }
+
+    /** @return array<int, SettingsObject>|null D-1644 S2: every settings object in one read while a page is drawn */
+    private static function rememberedObjects(): ?array
+    {
+        if (! Query::isRemembering()) {
+            return null;
+        }
+
+        $rows = Query::rows('Alle Einstellungsobjekte lesen', 'SELECT id, version, klasse FROM ' . Schema::table('settings_object'));
+
+        if (self::$objects === null || self::$objects[0] !== $rows) {
+            $all = [];
+
+            foreach ($rows as $row) {
+                $all[(int) $row['id']] = SettingsObject::fromStorage((int) $row['id'], (int) $row['version'], (string) $row['klasse']);
+            }
+
+            self::$objects = [$rows, $all];
+        }
+
+        return self::$objects[1];
+    }
+
     private function valuesWhere(string $column, array $ids): array
     {
         global $wpdb;
@@ -368,6 +437,16 @@ final class WpdbSettingsRepository implements SettingsRepository
         $aus = array_fill_keys(array_map(intval(...), $ids), []);
 
         if ($ids === []) {
+            return $aus;
+        }
+
+        $alle = $this->rememberedValues();
+
+        if ($alle !== null) {
+            foreach (array_keys($aus) as $id) {
+                $aus[$id] = $alle[$column][$id] ?? [];
+            }
+
             return $aus;
         }
 
