@@ -5195,3 +5195,40 @@
 		}
 	} );
 }() );
+
+/* D-1684: «Ansehen» beside a reference field appears once something is chosen and points at it. */
+( function () {
+	function refresh( view ) {
+		var box = view.closest( '.taxmod-reference-field' );
+		var input = box ? box.querySelector( '[name="' + view.getAttribute( 'data-taxmod-ref-input' ) + '"]' ) : null;
+		var id = input ? parseInt( input.value, 10 ) : 0;
+
+		if ( id > 0 ) {
+			view.href = view.getAttribute( 'data-taxmod-ref-view' ).replace( '%d', String( id ) );
+			view.hidden = false;
+		} else {
+			view.hidden = true;
+		}
+	}
+
+	function all() {
+		document.querySelectorAll( '[data-taxmod-ref-view]' ).forEach( refresh );
+	}
+
+	document.addEventListener( 'change', function ( event ) {
+		var box = event.target.closest && event.target.closest( '.taxmod-reference-field' );
+		if ( box ) {
+			box.querySelectorAll( '[data-taxmod-ref-view]' ).forEach( refresh );
+		}
+	} );
+	// A chooser that sets its hidden input by script announces it with an input event or not at all: look again after each click.
+	document.addEventListener( 'click', function () {
+		window.setTimeout( all, 0 );
+	} );
+
+	if ( document.readyState === 'loading' ) {
+		document.addEventListener( 'DOMContentLoaded', all );
+	} else {
+		all();
+	}
+}() );

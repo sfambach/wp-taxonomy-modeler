@@ -3763,6 +3763,28 @@ details.taxmod-record-section > summary {
     padding: 0;
 }
 
+/* D-1684: a reference field and its functions in one line; the field takes the room, the squares keep theirs. */
+.taxmod-reference-field {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    max-width: 100%;
+}
+
+.taxmod-reference-field > :first-child {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.taxmod-reference-field > .taxmod-square,
+.taxmod-reference-field > .taxmod-lifted {
+    flex: none;
+}
+
+.taxmod-reference-field > [hidden] {
+    display: none;
+}
+
 /* D-1683: a position's main function — blue with a white icon; while it cannot be done, grey (the reason is its tooltip). */
 .button-primary.taxmod-square .dashicons,
 .button-primary.taxmod-square .taxmod-icon {

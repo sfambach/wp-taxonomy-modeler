@@ -1352,6 +1352,29 @@ final class ListPage
      * 2026-11-08: «generell drucken knopf durch icon drucker ersetzten wie löschen durch papierkorb und vielleicht gibts ja auch was
      * für umbuchen zwei gegenläufige pfeile», «dann gleich noch ein icon für ausbuchen». Dashicon keys without their prefix.
      */
+    /**
+     * D-1684: a reference field with its functions in one line — field · tree · create (+) · view (👁). The module brings the field
+     * (its chooser, which may carry its own tree button), the tree and the create control; this block lines them up and adds «view»:
+     * shown at once when `$viewUrl` names what is chosen, else hidden until the field's `$input` holds a value, then pointing to
+     * `$viewTemplate` with `%d` for it. «View» follows the link rule (D-1680/D-1682).
+     *
+     * @param string $field, $tree, $create escaped HTML
+     */
+    public static function referenceField(string $field, string $tree = '', string $create = '', string $viewUrl = '', string $viewTemplate = '', string $input = '', string $viewLabel = ''): string
+    {
+        $label = $viewLabel === '' ? __('View', 'taxmod') : $viewLabel;
+        $view  = '';
+
+        if ($viewUrl !== '' || ($viewTemplate !== '' && $input !== '')) {
+            // Waiting for a choice, the tab is decided from the template: its area is the area of whatever will be chosen.
+            $view = Link::icon($viewUrl !== '' ? $viewUrl : str_replace('%d', '0', $viewTemplate), self::ICON_OPEN, $label, 'taxmod-reference-view', $viewTemplate === '' ? [] : ['taxmod-ref-view' => $viewTemplate, 'taxmod-ref-input' => $input]);
+            // Hidden until something is chosen: the script shows it and points it at the choice.
+            $view = $viewUrl === '' ? str_replace('<a ', '<a hidden ', $view) : $view;
+        }
+
+        return '<span class="taxmod-reference-field">' . $field . $tree . $create . $view . '</span>';
+    }
+
     /** D-1683: the class of a position's main function, set only through {@see self::iconButton()} (G27). */
     public const PRIMARY = 'button-primary';
 
