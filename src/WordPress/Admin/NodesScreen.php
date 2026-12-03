@@ -934,8 +934,9 @@ final class NodesScreen
      * alle ausser diesen (D-1214).*
      *
      * @param list<int> $fields
+     * @param ?\Closure  $links  Where a referenced record leads; null draws no links into the administration (the block, the scanner).
      */
-    public function recordForReaders(int $recordId, int $onlyField, string $locale, array $fields = [], bool $except = false): string
+    public function recordForReaders(int $recordId, int $onlyField, string $locale, array $fields = [], bool $except = false, ?\Closure $links = null): string
     {
         $satz   = $this->data->find($recordId) ?? throw new \InvalidArgumentException("No record {$recordId}.");
         $knoten = $this->editor->find($satz->nodeId) ?? throw new \InvalidArgumentException("No node {$satz->nodeId}.");
@@ -962,7 +963,7 @@ final class NodesScreen
             $gezeigte = array_values(array_filter($gezeigte, static fn (Relation $r): bool => in_array($r->id, $fields, true) !== $except));
         }
 
-        return \Taxmod\WordPress\Draw\Markup::of($this->rendering->nodeAsForm(
+        return \Taxmod\WordPress\Draw\Markup::of(($links === null ? $this->rendering : $this->rendering->withRecordLinks($links))->nodeAsForm(
             $knoten,
             $gezeigte,
             $this->rendering->previewValuesFor($felder, $resolved, $held),
@@ -975,6 +976,41 @@ final class NodesScreen
             self::rankedParts($this->rendering->partsOfRecord($recordId, $felder)),
             recordId: $recordId
         ));
+    }
+
+    /**
+     * A record as a reader sees it, on a module's page (D-1666): the drawing of {@see recordForReaders}, but a referenced record is
+     * a link — to the page of the module that keeps it (D-1483), else back to the host's page with the record named, never to the
+     * modeller's.
+     *
+     * ```mermaid
+     * flowchart LR
+     *   V["Satz-Verweis"] --> H{"taxmod_record_home"}
+     *   H -->|"ein Modul hält ihn"| M["Seite des Moduls"]
+     *   H -->|"sonst"| G["Seite des Gastgebers, taxmod_open_record"]
+     * ```
+     */
+    public function recordView(int $recordId, string $hostUrl): string
+    {
+        return $this->recordForReaders($recordId, 0, $this->localeFromRequest(), links: $this->hostLinks($hostUrl));
+    }
+
+    /** «Referred to by» of a record on a module's page (D-1666, D-902), linked like {@see recordView}; drawn when its section is opened. */
+    public function recordViewReferrers(int $recordId, string $hostUrl): string
+    {
+        return $this->referrersLine($recordId, $this->hostLinks($hostUrl));
+    }
+
+    private function hostLinks(string $hostUrl): \Closure
+    {
+        return fn (int $satz, int $knoten = 0, int $eigener = 0): string
+            => $this->recordHome($satz, $knoten, $eigener) ?? add_query_arg([self::OPEN_RECORD => (string) $satz], $hostUrl);
+    }
+
+    /** The query argument a host's page reads to show a record (D-1666) — the modeller's own word for it, so links agree. */
+    public static function openRecordArgument(): string
+    {
+        return self::OPEN_RECORD;
     }
 
     /**
@@ -7649,7 +7685,7 @@ final class NodesScreen
      * gezogen: «Which records point at a record is a different question and belongs to a record's own screen» — hier ist sie. Ein
      * Teil (ein Anschluss einer Karte) wird durch den Satz ersetzt, der ihn hält: gemeint ist die Karte, nicht ihre Zeile.*
      */
-    private function referrersLine(int $satzId): string
+    private function referrersLine(int $satzId, ?\Closure $links = null): string
     {
         if ($satzId === 0) {
             return '';
@@ -7694,21 +7730,22 @@ final class NodesScreen
         foreach ($gruppen as $kante => $saetze) {
             $relation = $kanten[$kante] ?? null;
             $wo       = $relation === null ? '#' . $kante : (($besitzer[$relation->fromNodeId] ?? null)?->name ?? '#' . $relation->fromNodeId) . ' · ' . $relation->name;
-            $links    = [];
+            $verweise = [];
 
             foreach (array_slice(array_values($saetze), 0, self::VERWEISE_HOECHSTENS) as $satz) {
                 $wort    = trim((string) ($worte[$kante][$satz] ?? ''));
-                $links[] = '<a class="taxmod-record-link" href="' . esc_url($this->recordAddress($satz, $relation?->fromNodeId ?? 0)) . '">' . esc_html($wort === '' ? '#' . $satz : $wort) . '</a>';
+                $address = $links === null ? $this->recordAddress($satz, $relation?->fromNodeId ?? 0) : $links($satz, $relation?->fromNodeId ?? 0);
+                $verweise[] = '<a class="taxmod-record-link" href="' . esc_url($address) . '">' . esc_html($wort === '' ? '#' . $satz : $wort) . '</a>';
             }
 
             $rest = count($saetze) - self::VERWEISE_HOECHSTENS;
 
             if ($rest > 0) {
                 /* translators: %d: how many more records point here. */
-                $links[] = esc_html(sprintf(__('and %d more', 'taxmod'), $rest));
+                $verweise[] = esc_html(sprintf(__('and %d more', 'taxmod'), $rest));
             }
 
-            $teile[] = '<span class="taxmod-referrers-where">' . esc_html($wo) . ':</span> ' . implode(', ', $links);
+            $teile[] = '<span class="taxmod-referrers-where">' . esc_html($wo) . ':</span> ' . implode(', ', $verweise);
         }
 
         // *Je Feld eine Zeile: ein Satzwort trägt selbst oft ein « · » (die Zusammenfassung), in einer Zeile liefen die Gruppen ineinander.*

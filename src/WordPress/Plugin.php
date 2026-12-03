@@ -56,6 +56,9 @@ final class Plugin
     /** `apply_filters(RECORD_EDITOR_FILTER, '', $recordId, $returnTo, $toolbar, $roots)`: the record's edit form for a module's page (D-1025); `$toolbar` = the module's own button groups (escaped HTML), placed after «Save» in the one toolbar (D-1308); `$roots` = relation id → the roots its choice offers, from the module's structure setting (D-1546). */
     public const RECORD_EDITOR_FILTER = 'taxmod_record_editor';
 
+    /** `apply_filters(RECORD_VIEW_FILTER, '', $recordId, $hostUrl, $part)`: the record as a reader sees it (`$part` 'record'), or which records point at it ('referrers'), for a module's page; a referenced record links to the module that keeps it, else to `$hostUrl` with `taxmod_open_record` (D-1666). */
+    public const RECORD_VIEW_FILTER = 'taxmod_record_view';
+
     /** `apply_filters(NODE_SCREEN_FILTER, '', $scopeRoot, $hostSlug)`: the node page scoped to one branch, for a module's page `$hostSlug` (a `taxmod-…` admin page) whose links and acts come back to it (D-1574). */
     public const NODE_SCREEN_FILTER = 'taxmod_node_screen';
 
@@ -311,6 +314,21 @@ final class Plugin
 
             return $plugin->screen()->recordEditor($recordId, $returnTo, array_values(array_filter($toolbar, static fn (mixed $group): bool => is_string($group) || is_array($group))), $roots);
         }, 10, 5);
+
+        // D-1666: a record to look at on a module's page — read-only; changing it stays with the record editor and its right.
+        add_filter(self::RECORD_VIEW_FILTER, static function (mixed $html, int $recordId = 0, string $hostUrl = '', string $part = 'record') use ($plugin): string {
+            if ($recordId <= 0 || $hostUrl === '' || ! current_user_can(Rights::VIEW)) {
+                return is_string($html) ? $html : '';
+            }
+
+            $plugin->enqueueStyle();
+
+            try {
+                return $part === 'referrers' ? $plugin->screen()->recordViewReferrers($recordId, $hostUrl) : $plugin->screen()->recordView($recordId, $hostUrl);
+            } catch (\InvalidArgumentException) {
+                return is_string($html) ? $html : '';
+            }
+        }, 10, 4);
 
         // D-1574, Live-Check 15: the Materialgruppen live in the module's template — the node page, scoped, drawn on its page.
         add_filter(self::NODE_SCREEN_FILTER, static function (mixed $html, int $scopeRoot = 0, string $host = '') use ($plugin): string {
