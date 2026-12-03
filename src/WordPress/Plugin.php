@@ -51,7 +51,7 @@ use Taxmod\WordPress\Persistence\WpdbRelationRepository;
  */
 final class Plugin
 {
-    public const VERSION     = '0.2.321';
+    public const VERSION     = '0.2.324';
 
     /** `apply_filters(RECORD_EDITOR_FILTER, '', $recordId, $returnTo, $toolbar, $roots)`: the record's edit form for a module's page (D-1025); `$toolbar` = the module's own button groups (escaped HTML), placed after «Save» in the one toolbar (D-1308); `$roots` = relation id → the roots its choice offers, from the module's structure setting (D-1546). */
     public const RECORD_EDITOR_FILTER = 'taxmod_record_editor';
@@ -107,7 +107,7 @@ final class Plugin
     /**
      * `apply_filters(RECORD_CHOOSER_FILTER, '', ['name', 'node', 'parent_field', 'label_field', 'root', 'exclude' => [], 'unpickable' => [], 'preselected', 'form'])`:
      * the records of one node as a tree, in the node chooser's dialog (D-1084). With `inline` the tree stands on the page instead,
-     * `pick_url` (with `{id}`) opens a record on click, `drag` lets records be dropped on records, `suffix` (id → text) follows a word (D-1090), `preferred` (record ids) stand on top in a group «Preferred» (D-1360).
+     * `pick_url` (with `{id}`) opens a record on click, `drag` lets records be dropped on records, `suffix` (id → text) follows a word (D-1090), `preferred` (record ids) stand on top in a group «Preferred» (D-1360), `title` names what is chosen in the dialog's title (D-1436).
      */
     public const RECORD_CHOOSER_FILTER = 'taxmod_record_chooser';
 
@@ -417,7 +417,9 @@ final class Plugin
                 // *D-1095: the module's own order of siblings — record → rank; with it a row also takes «before»/«after» drops.*
                 array_map('intval', array_filter(is_array($args['rank'] ?? null) ? $args['rank'] : [], 'is_numeric')),
                 ! empty($args['rank_drop']),
-                ! empty($args['shared'])
+                ! empty($args['shared']),
+                // Stefan 03.12. «Wählen: Bauteile»: what the module's chooser chooses, for the dialog's title (D-1436).
+                sanitize_text_field((string) ($args['title'] ?? ''))
             );
         }, 10, 2);
 
