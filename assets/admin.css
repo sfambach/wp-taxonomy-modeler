@@ -4129,3 +4129,16 @@ span.description.taxmod-error,
 .taxmod-settings-main { flex: 3 1 30em; min-width: 0; }
 .postbox.taxmod-guide.taxmod-settings-guide { flex: 2 1 20em; min-width: 0; padding: 0 16px 16px; margin-top: 1em; font-size: 1.15em; line-height: 1.6; }
 
+
+/* The list's own parts (ListPage, Table), once inline (G7). Where WordPress's `.widefat th { text-align: left }` (0,1,1) or the striped
+ * rows' background would win, the selector is raised past it. A column's width comes from the caller as --taxmod-column-width. */
+details.taxmod-columns { position: relative; }
+.taxmod-columns-panel { position: absolute; z-index: 20; background: #fff; border: 1px solid #c3c4c7; padding: 8px 12px; margin-top: 4px; max-height: 60vh; overflow: auto; box-shadow: 0 2px 6px rgba(0, 0, 0, .15); }
+.taxmod-columns-acts { margin: 8px 0 0; white-space: nowrap; }
+.widefat tr.taxmod-filter-row.taxmod-filter-row,
+tr.taxmod-filter-row { background: #f6f7f7; }
+.taxmod-filter-row input.taxmod-filter-input { width: 100%; min-width: 4em; }
+.widefat th[data-taxmod-fit] { width: 1%; }
+.widefat th[data-taxmod-width] { width: var(--taxmod-column-width); }
+.widefat th.taxmod-actions-head { text-align: right; }
+.widefat td.taxmod-right { text-align: right; }

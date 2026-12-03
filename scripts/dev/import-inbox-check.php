@@ -178,7 +178,7 @@ $pruefe(str_contains($seite, 'class="wp-list-table') && str_contains($seite, 'va
 // ⚠️ *Sein Wunsch vom 2026-10-25 (D-989): «Die Button möglichst immer rechts, Annehmen in der Tabelle … eine große Überschrift»,
 // «unten drunter zum Ausklappen überall … oben noch die Möglichkeit, alle auszuklappen».*
 $pruefe(str_contains($seite, 'Taxonomy Modeller › Inbox') && str_contains($seite, 'Expand all') && str_contains($seite, 'class="taxmod-list-details" hidden')
-    && preg_match('/<td style="text-align:right[^"]*">.*?name="action" value="' . InboxScreen::DISCARD . '" form="taxmod-inbox-group-\d+"/s', $seite) === 1, 'the inbox uses the shared list page: heading, expand all, buttons right in the row, details below');
+    && preg_match('/<td class="taxmod-right">.*?name="action" value="' . InboxScreen::DISCARD . '" form="taxmod-inbox-group-\d+"/s', $seite) === 1, 'the inbox uses the shared list page: heading, expand all, buttons right in the row, details below');
 // ⚠️ *Sein Wunsch vom 2026-10-25 (D-990): «die Felder nebeneinander … Name, last run … Button» und «Start-Over-Buttons … in die Konfiguration».*
 $pruefe(str_contains($seite, 'class="taxmod-tiles"') && ! str_contains($seite, 'value="' . InboxScreen::RESTART . '"') && str_contains(InboxScreen::maintenance(Sources::find('__ib')), 'value="' . InboxScreen::RESTART . '"'), 'the inbox shows the sources as the shared tiles (D-1149); «Start over» sits in the configuration');
 // D-1462: a choice now asks on change (onchange on the select), so the check allows attributes between form and the options.

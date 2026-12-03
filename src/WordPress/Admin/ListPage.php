@@ -138,7 +138,7 @@ final class ListPage
                 continue;
             }
 
-            $boxes .= '<label style="display:block;white-space:nowrap"><input type="checkbox" name="columns[]" value="' . esc_attr($column->key) . '"'
+            $boxes .= '<label class="taxmod-block taxmod-nowrap"><input type="checkbox" name="columns[]" value="' . esc_attr($column->key) . '"'
                 . (in_array($column->key, $shown, true) ? ' checked' : '') . '> ' . esc_html($column->label) . '</label>';
         }
 
@@ -146,12 +146,12 @@ final class ListPage
             return '';
         }
 
-        return '<details class="taxmod-columns alignleft actions" style="position:relative"><summary class="button">' . esc_html__('Columns', 'taxmod') . '</summary>'
-            . '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" style="position:absolute;z-index:20;background:#fff;border:1px solid #c3c4c7;padding:8px 12px;margin-top:4px;max-height:60vh;overflow:auto;box-shadow:0 2px 6px rgba(0,0,0,.15)">'
+        return '<details class="taxmod-columns alignleft actions"><summary class="button">' . esc_html__('Columns', 'taxmod') . '</summary>'
+            . '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" class="taxmod-columns-panel">'
             . wp_nonce_field(self::COLUMNS_ACTION, '_wpnonce', true, false)
             . '<input type="hidden" name="action" value="' . esc_attr(self::COLUMNS_ACTION) . '"><input type="hidden" name="list" value="' . esc_attr($listId) . '">'
             . '<input type="hidden" name="return" value="' . esc_attr($returnUrl) . '">' . $boxes
-            . '<p style="margin:8px 0 0;white-space:nowrap">' . get_submit_button(__('Apply', 'taxmod'), 'primary small', 'apply', false) . ' '
+            . '<p class="taxmod-columns-acts">' . get_submit_button(__('Apply', 'taxmod'), 'primary small', 'apply', false) . ' '
             . get_submit_button(__('Starting set', 'taxmod'), 'small', 'reset', false) . '</p></form></details>';
     }
 
@@ -372,7 +372,7 @@ final class ListPage
     public static function filterRow(string $searchFormId, ListView $view): string
     {
         $active = $view->filters();
-        $html   = '<tr class="taxmod-filter-row"' . ($active === [] ? ' hidden' : '') . ' style="background:#f6f7f7"><td></td>';
+        $html   = '<tr class="taxmod-filter-row"' . ($active === [] ? ' hidden' : '') . '><td></td>';
 
         foreach ($view->visible() as $column) {
             // D-1462: a column with nothing to compare (a picture) has no box; a number column says what it reads.
@@ -385,7 +385,7 @@ final class ListPage
             $html .= '<td><input type="search" name="f[' . esc_attr($column->key) . ']" value="' . esc_attr($active[$column->key] ?? '') . '" form="' . esc_attr($searchFormId)
                 . '" aria-label="' . esc_attr(sprintf(/* translators: %s: column */ __('Filter %s', 'taxmod'), $column->label)) . '"'
                 . ($column->number ? ' data-taxmod-number placeholder="' . esc_attr__('2, >2, <2, 2-10', 'taxmod') . '" title="' . esc_attr__('A number: exactly 2, more than 2, less than 2, or from 2 to 10', 'taxmod') . '"' : '')
-                . ' style="width:100%;min-width:4em"></td>';
+                . ' class="taxmod-filter-input"></td>';
         }
 
         // D-1462: a box asks after a pause, Enter at once — the button stays for Enter and the screen reader, unseen.
@@ -1638,7 +1638,7 @@ final class ListPage
             $icon === '' ? esc_html($opener) : self::untitledIcon($icon, $opener),
             // Live-Check 79 (D-1614): a title on the icon inside would cover the opener's longer one.
             esc_html($title),
-            '<span class="taxmod-dialog-body" style="display:block;padding:.75em 1em;white-space:normal;text-align:left">' . $body . '</span>',
+            '<span class="taxmod-dialog-body taxmod-dialog-body-text">' . $body . '</span>',
             $submit,
             // D-1500: an opener drawn as its icon is an icon square like every other row action.
             $icon === '' ? 'button taxmod-dialog-open' : 'button taxmod-square taxmod-dialog-open',
@@ -1668,7 +1668,7 @@ final class ListPage
             $switch,
             esc_html($title),
             esc_html($title),
-            '<span class="taxmod-dialog-body" style="display:block;padding:.75em 1em;white-space:normal;text-align:left">' . $body . '</span>',
+            '<span class="taxmod-dialog-body taxmod-dialog-body-text">' . $body . '</span>',
             $fill,
             'button taxmod-dialog-open',
             '',
@@ -1697,10 +1697,10 @@ final class ListPage
         // His word 2026-11-05: «die aufklapp logik soll es nicht mehr geben sondern man klickt auf das item und bekommt eine
         // teilview des listeneintrags» — a row without details has no toggle; its link opens the entry's own view.
         if ($details === '') {
-            return $html . '<td style="text-align:right">' . $buttons . '</td></tr>';
+            return $html . '<td class="taxmod-right">' . $buttons . '</td></tr>';
         }
 
-        return $html . '<td style="text-align:right">'
+        return $html . '<td class="taxmod-right">'
             . '<button type="button" class="button taxmod-square taxmod-list-toggle" aria-expanded="' . ($expanded ? 'true' : 'false') . '" title="' . esc_attr__('Details', 'taxmod') . '" aria-label="' . esc_attr__('Details', 'taxmod') . '" onclick="taxmodListShow(this)">'
             // ⚠️ *His words: 2026-10-25 «als richtigen Button aber ruhig mit diesen Pfeil nach unten», 2026-10-28 «Der Pfeil im Button
             // ist immer noch komisch. Kannst du nicht irgendwie ein Icon nehmen?» — so the button is the icon alone; it turns when open.*
