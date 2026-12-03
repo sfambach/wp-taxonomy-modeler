@@ -312,8 +312,9 @@ $rules = [
     'G27 main function outside a position' => ['D-1683', static fn (string $f, string $c): int => ownPrimaries($f, $c)],
     // D-1068: how a page looks is said once, in the modeller's admin.css, by a named class. A value that comes from data (a colour
     // from the Stammdaten, a width from a number) is handed over as a CSS variable — `style="--taxmod-…:…"` — and is not counted.
+    // An attribute array's `'style' => 'width:…'` is the same inline style and is counted too.
     // A ceiling per repository that only sinks.
-    'G7 style= attribute' =>['D-1068', static fn (string $f, string $c): int => preg_match_all('/style=\\\\?["\'](?!--)/', $c)],
+    'G7 style= attribute' =>['D-1068', static fn (string $f, string $c): int => preg_match_all('/style=\\\\?["\'](?!--)|[\'"]style[\'"]\\s*=>\\s*[\'"](?!--)[a-z-]+\\s*:/', $c)],
 ];
 
 if ($only !== []) {
