@@ -9395,10 +9395,15 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         }
 
         // D-1678: a field none of whose allowed units takes a prefix (money) offers no prefix choice at all.
-        if ($purpose === Purpose::Edit && $this->noAllowedUnitTakesAPrefix($ziel, $relation)) {
-            $praefixe = $this->framework->anchor(\Taxmod\Core\Model\NodeClass\Anchor::Prefixes);
-            $innen    = array_values(array_filter($innen, static fn (Relation $e): bool => $e->toNodeId !== $praefixe?->id));
-        }
+        // ⚠️ *Je Zeile gefiltert, nach der Wahl der Felder: ein Teil, der noch unter einem anderen Knoten angelegt ist (e2e 03.12.: leerer
+        // Preis eines Kaufs), bringt seine eigenen Felder mit, und dort stand die Präfix-Wahl wieder.*
+        $ohnePraefix = $purpose === Purpose::Edit && $this->noAllowedUnitTakesAPrefix($ziel, $relation)
+            ? $this->framework->anchor(\Taxmod\Core\Model\NodeClass\Anchor::Prefixes)?->id
+            : null;
+        $praefixWeg  = static fn (array $felder): array => $ohnePraefix === null
+            ? $felder
+            : array_values(array_filter($felder, static fn (Relation $e): bool => $e->toNodeId !== $ohnePraefix));
+        $innen       = $praefixWeg($innen);
 
         // ⚠️ *Der Name des Feldes trägt den Weg: `v[<aussen>][<innen>]`. Damit ist die Adresse im
         // Formular dieselbe Kette von Kanten-Ids, die auch der Pfad im Datensatz ist.*
@@ -9463,11 +9468,11 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
             // ⚠️ *Ohne Teil sagt die Kette des **geltenden** Knotens, was hier steht — dieselbe
             // Auskunft wie mit Teil, nur ist die Quelle die Auflösung statt der Satz
             // ([D-684](../../../docs/NewConcept/90-decision-log.md)).*
-            $dieseFelder = $teil === null
+            $dieseFelder = $praefixWeg($teil === null
                 ? ($aufgeloest === 0
                     ? $innen
                     : $this->fieldsOfChosen(['nodeId' => $aufgeloest], $relation->toNodeId, $innen, $nurEchte))
-                : $this->fieldsOfChosen($teil, $relation->toNodeId, $innen, $nurEchte);
+                : $this->fieldsOfChosen($teil, $relation->toNodeId, $innen, $nurEchte));
 
             // ⚠️ **Ohne Teil kommen die Werte aus dem Einstellungssatz des Knotens** — sein Fund am
             // 2026-09-10 an `Prefixes`: `label_role` gespeichert, die Zeile darunter zeigte «leer». *Seit

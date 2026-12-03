@@ -3235,6 +3235,48 @@ final class RenderingTest extends TestCase
         self::assertStringNotContainsString('[' . $einstellung->id . ']', $markup, 'a setting is no input of the part');
     }
 
+    /** D-1678, e2e 03.12.: a part still stored under the parent element (empty price of a purchase) draws no prefix choice either. */
+    #[Test]
+    public function a_stored_part_of_the_parent_element_draws_no_prefix_where_no_unit_takes_one(): void
+    {
+        $einheiten = $this->editor->createNode('Base units', $this->branchRoot['constants']->id);
+        $euro      = $this->editor->createNode('Euro', $einheiten->id, \Taxmod\Core\Model\NodeClass\Unit::class);
+        $dollar    = $this->editor->createNode('US Dollar', $einheiten->id, \Taxmod\Core\Model\NodeClass\Unit::class);
+        $praefixe  = $this->editor->createNode('Prefixes', $this->branchRoot['constants']->id);
+        $this->editor->createNode('centi', $praefixe->id, \Taxmod\Core\Model\NodeClass\Constant::class);
+        $wertTyp   = $this->editor->createNode('Einheitenwert', $this->branchRoot['compositions']->id, \Taxmod\Core\Model\NodeClass\UnitValue::class);
+        $wert      = $this->editor->addField($wertTyp->id, $this->type('Decimal')->id, 'wert');
+        $praefix   = $this->editor->addField($wertTyp->id, $praefixe->id, 'praefix', RelationKind::Aggregation);
+        $this->editor->addField($wertTyp->id, $einheiten->id, 'einheit', RelationKind::Aggregation);
+        $preis     = $this->editor->createNode('Preis je Stück', $wertTyp->id, \Taxmod\Core\Model\NodeClass\UnitValue::class);
+        $kauf      = $this->thing('Käufe');
+        $feld      = $this->editor->addField($kauf->id, $preis->id, 'preis', RelationKind::Composition);
+        $einstellungen = new SettingsEditor($this->settings, $this->nodes, $this->resolver, ShippedRenderers::registry(), ShippedConverters::registry());
+        $einstellungen->setMembers($preis, \Taxmod\Core\Model\NodeClass\UnitValue::ERLAUBTE_EINHEITEN, [$euro->id, $dollar->id], $feld);
+        $teil = $this->records->add(new NodeRecord(0, $wertTyp->id, 1, '2026-12-03 19:00:00', RecordType::User));
+        $satz = $this->records->add(new NodeRecord(0, $kauf->id, 1, '2026-12-03 19:00:00', RecordType::User));
+        $this->records->putValue(RelationRecord::direct($satz, $feld->id, TypedValue::ofRecordReference($teil)));
+        $this->resolver->forget();
+        $rendering = new Rendering(
+            $this->nodes,
+            new FixedFramework($this->wurzel, $this->nodes->byId($this->wurzel->id + 1), $this->branchRoot, self::INSTALLATION, self::ROLE_IDS, ['units' => $einheiten, 'prefixes' => $praefixe]),
+            ShippedRenderers::registry(),
+            $this->typeNodes,
+            new Labels($this->labelStore, 'en_US'),
+            ShippedConverters::registry(),
+            resolver: $this->resolver,
+            relations: $this->relations,
+            records: $this->records,
+        );
+
+        $felder = $this->editor->fieldsOf($kauf->id);
+        $werte  = [$feld->id => TypedValue::ofRecordReference($teil)];
+        $markup = \Taxmod\WordPress\Draw\Markup::of($rendering->nodeAsForm($kauf, $felder, $werte, Purpose::Edit, 'v', '', \Taxmod\Core\Renderer\Level::Admin, true, '', $rendering->partsOfRecord($satz, $felder), recordId: $satz));
+
+        self::assertStringContainsString('[' . $wert->id . ']', $markup, 'the amount stays');
+        self::assertStringNotContainsString('[' . $praefix->id . ']', $markup, 'no prefix choice beside a currency');
+    }
+
     /** Live-Check 48255: a unit value inside a part is shown as its name, not as its fields joined by a comma. */
     #[Test]
     public function a_unit_value_inside_a_part_is_shown_as_its_name(): void
@@ -3845,8 +3887,7 @@ final class RenderingTest extends TestCase
 
         self::assertStringContainsString($praefixFeld, $markup(), 'nothing named: every unit, and some take a prefix');
 
-        $settings->put($preis, \Taxmod\Core\Model\NodeClass\UnitValue::ERLAUBTE_EINHEITEN, (string) $euro->id, $feld);
-        $settings->put($preis, \Taxmod\Core\Model\NodeClass\UnitValue::ERLAUBTE_EINHEITEN, (string) $dollar->id, $feld);
+        $settings->setMembers($preis, \Taxmod\Core\Model\NodeClass\UnitValue::ERLAUBTE_EINHEITEN, [$euro->id, $dollar->id], $feld);
 
         self::assertStringNotContainsString($praefixFeld, $markup(), 'only currencies allowed: no prefix choice');
 
