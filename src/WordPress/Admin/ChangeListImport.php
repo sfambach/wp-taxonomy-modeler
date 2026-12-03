@@ -59,7 +59,7 @@ final class ChangeListImport
             . '<input type="hidden" name="action" value="' . esc_attr(self::ACTION) . '">'
             . wp_nonce_field(self::ACTION, '_taxmod_nonce', true, false)
             . '<p>' . \Taxmod\WordPress\Admin\ListPage::field(\Taxmod\Core\Description\InputKind::Upload, 'taxmod_change_list', '', ['required' => true, 'note' => '.json,.zip,application/json,application/zip']) . '</p>'
-            . get_submit_button(__('Import change lists', 'taxmod'), 'primary', 'submit', false)
+            . ListPage::button(__('Import change lists', 'taxmod'), '', true, 'submit', __('Import change lists', 'taxmod'))
             . '</form>'
             . $this->continueForm();
     }
@@ -81,7 +81,7 @@ final class ChangeListImport
                 __('%s is not finished yet. The page continues by itself.', 'taxmod'),
                 (string) $pending['name']
             )) . '</p>'
-            . get_submit_button(__('Continue', 'taxmod'), 'secondary', 'submit', false)
+            . ListPage::button(__('Continue', 'taxmod'), '', false, 'submit', __('Continue', 'taxmod'))
             . '</form>'
             . '<script>setTimeout(function () { document.getElementById("taxmod-change-list-continue").submit(); }, 1500);</script>';
     }

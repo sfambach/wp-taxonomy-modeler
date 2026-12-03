@@ -47,7 +47,7 @@ final class BackupScreen
             . '<form method="post" action="' . $post . '">'
             . '<input type="hidden" name="action" value="' . esc_attr(self::DOWNLOAD_ACTION) . '">'
             . wp_nonce_field(self::DOWNLOAD_ACTION, '_taxmod_nonce', true, false)
-            . get_submit_button(__('Download backup', 'taxmod'), 'primary', 'submit', false)
+            . ListPage::button(__('Download backup', 'taxmod'), '', true, 'submit', __('Download backup', 'taxmod'))
             . '</form>'
             . '<h2>' . esc_html__('Restore', 'taxmod') . '</h2>'
             . '<p>' . esc_html__('Replaces the whole model on this site. The media files are added to the media library and the values are pointed at them. The current state is saved first into the folder uploads/taxmod-backups.', 'taxmod') . '</p>'
@@ -57,7 +57,7 @@ final class BackupScreen
             . '<p>' . \Taxmod\WordPress\Admin\ListPage::field(\Taxmod\Core\Description\InputKind::Upload, 'taxmod_backup', '', ['required' => true, 'note' => '.zip,application/zip']) . '</p>'
             . '<p><label>' . ListPage::field(InputKind::Tick, 'taxmod_confirm', '1', ['required' => true]) . ' '
             . esc_html__('Yes, replace the model on this site.', 'taxmod') . '</label></p>'
-            . get_submit_button(__('Restore backup', 'taxmod'), 'delete', 'submit', false)
+            . ListPage::button(__('Restore backup', 'taxmod'), '', false, 'submit', __('Restore backup', 'taxmod'))
             . '</form>' . $more]]);
     }
 

@@ -141,8 +141,8 @@ function ownControls(string $c): int
     return $count;
 }
 
-/** The renderer's own button drawers (D-1661): the only files that may write a button by hand. */
-const BUTTON_DRAWERS = '#/src/WordPress/(Admin/ListPage|Draw/ControlMarkup|Draw/IconMarkup)\\.php$#';
+/** The renderer (src/WordPress/Draw/, whose drawers are the building blocks themselves) and ListPage: the only files that may write a button by hand (D-1661). */
+const BUTTON_DRAWERS = '#/src/WordPress/(Admin/ListPage\\.php$|Draw/)#';
 
 /**
  * Buttons written by hand instead of by `ListPage::button` / `ListPage::iconButton` (D-1661, R12 «Ein Knopf»): one finding per
@@ -210,7 +210,7 @@ $rules = [
     // D-1501: a number a person typed is read by DecimalText::typed (trims spaces, non-breaking ones too, both decimal signs), never
     // by a module's own `str_replace(',', '.')`. Redundancy review R1 (02.12.). A ceiling that only sinks.
     'G21 hand-read number in module' => ['D-1501', static fn (string $f, string $c, bool $module): int => $module ? preg_match_all("/str_replace\\(\\s*['\"],['\"]\\s*,\\s*['\"]\\.['\"]/", $c) : 0],
-    // D-1661: every button comes from the renderer's building block. Measured first; a ceiling that only sinks once the modules moved.
+    // D-1661: every button comes from the renderer's building block. A ceiling that only sinks (modules at 0 since R12).
     'G22 own button' => ['D-1661', static fn (string $f, string $c): int => preg_match(BUTTON_DRAWERS, $f) ? 0 : ownButtons($c)],
     'G7 style= attribute' =>['D-1068', static fn (string $f, string $c): int => preg_match_all('/style=\\\\?["\']/', $c)],
 ];

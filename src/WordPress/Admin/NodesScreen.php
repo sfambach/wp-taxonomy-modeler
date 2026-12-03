@@ -10316,7 +10316,7 @@ final class NodesScreen
             . '<input type="hidden" name="id" value="' . esc_attr((string) $node) . '">'
             . '<input type="hidden" name="' . esc_attr(self::CONFLICT) . '" value="' . esc_attr($key) . '">'
             . wp_nonce_field(self::ACTION . '_' . $node, '_taxmod_nonce', true, false)
-            . '<button type="submit" class="button" name="do" value="save_record_anyway">' . esc_html__('Save my input anyway', 'taxmod') . '</button>'
+            . ListPage::button(__('Save my input anyway', 'taxmod'), '', false, 'do', 'save_record_anyway')
             . '</form>';
 
         return ConflictDialog::markup(
