@@ -1196,3 +1196,66 @@
 		}
 	} );
 } )();
+
+/**
+ * D-1661 (R12 «Ein Knopf»): a script button drawn by `ListPage::button(…, action:)` or `ListPage::iconButton(…, action:)` carries
+ * `data-taxmod-action`. A click announces `taxmod:action` {action, button, done} on the button and locks it — `aria-busy` and
+ * `disabled` — so a second click does nothing (the same promise D-1434 gives a sent form). The listener ends the lock with
+ * `detail.done()` or by sending `taxmod:done` on the button; a listener that fails never calls either, so 8 s end the lock in any case.
+ *
+ * ```mermaid
+ * flowchart LR
+ *   C[click] --> B{busy?} -- yes --> X[nothing]
+ *   B -- no --> L[lock] --> E[taxmod:action] --> D[done / taxmod:done / 8 s] --> U[unlock]
+ * ```
+ */
+( function () {
+	'use strict';
+
+	function unlock( button ) {
+		window.clearTimeout( button.taxmodActionTimer );
+		button.removeAttribute( 'aria-busy' );
+		button.disabled = false;
+	}
+
+	document.addEventListener( 'click', function ( event ) {
+		var button = event.target && event.target.closest ? event.target.closest( 'button[data-taxmod-action]' ) : null;
+
+		if ( ! button ) {
+			return;
+		}
+
+		event.preventDefault();
+
+		if ( button.disabled || button.getAttribute( 'aria-busy' ) === 'true' ) {
+			event.stopImmediatePropagation();
+
+			return;
+		}
+
+		button.setAttribute( 'aria-busy', 'true' );
+		button.disabled          = true;
+		button.taxmodActionTimer = window.setTimeout( function () {
+			unlock( button );
+		}, 8000 );
+
+		button.dispatchEvent( new CustomEvent( 'taxmod:action', {
+			bubbles: true,
+			detail: {
+				action: button.getAttribute( 'data-taxmod-action' ),
+				button: button,
+				done: function () {
+					unlock( button );
+				},
+			},
+		} ) );
+	}, true );
+
+	document.addEventListener( 'taxmod:done', function ( event ) {
+		var button = event.target && event.target.closest ? event.target.closest( 'button[data-taxmod-action]' ) : null;
+
+		if ( button ) {
+			unlock( button );
+		}
+	} );
+}() );

@@ -141,6 +141,31 @@ function ownControls(string $c): int
     return $count;
 }
 
+/** The renderer's own button drawers (D-1661): the only files that may write a button by hand. */
+const BUTTON_DRAWERS = '#/src/WordPress/(Admin/ListPage|Draw/ControlMarkup|Draw/IconMarkup)\\.php$#';
+
+/**
+ * Buttons written by hand instead of by `ListPage::button` / `ListPage::iconButton` (D-1661, R12 «Ein Knopf»): one finding per
+ * line with a `<button`, an element of class `button` or a `get_submit_button(`. Comment lines and a line that names its reason
+ * (`// G20: <Grund>, <Owner>`, the label editor) are not counted.
+ */
+function ownButtons(string $c): int
+{
+    $count = 0;
+
+    foreach (explode("\n", $c) as $line) {
+        $line = trim($line);
+
+        if (str_starts_with($line, '//') || str_starts_with($line, '*') || str_starts_with($line, '/*') || str_contains($line, '// G20:')) {
+            continue;
+        }
+
+        $count += preg_match('/<button\b|class=\\\\?[\'"](?:[^\'"]*\s)?button(?:\s|\\\\?[\'"])|\bget_submit_button\(/', $line) === 1 ? 1 : 0;
+    }
+
+    return $count;
+}
+
 /** Rules counted in a module's scripts too (assets/*.js), because a control made by script is still a control of its own. */
 const SCRIPT_RULES = ['G20 own control in module'];
 
@@ -185,6 +210,8 @@ $rules = [
     // D-1501: a number a person typed is read by DecimalText::typed (trims spaces, non-breaking ones too, both decimal signs), never
     // by a module's own `str_replace(',', '.')`. Redundancy review R1 (02.12.). A ceiling that only sinks.
     'G21 hand-read number in module' => ['D-1501', static fn (string $f, string $c, bool $module): int => $module ? preg_match_all("/str_replace\\(\\s*['\"],['\"]\\s*,\\s*['\"]\\.['\"]/", $c) : 0],
+    // D-1661: every button comes from the renderer's building block. Measured first; a ceiling that only sinks once the modules moved.
+    'G22 own button' => ['D-1661', static fn (string $f, string $c): int => preg_match(BUTTON_DRAWERS, $f) ? 0 : ownButtons($c)],
     'G7 style= attribute' =>['D-1068', static fn (string $f, string $c): int => preg_match_all('/style=\\\\?["\']/', $c)],
 ];
 

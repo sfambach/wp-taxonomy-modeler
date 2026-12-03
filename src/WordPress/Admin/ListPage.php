@@ -1676,30 +1676,46 @@ final class ListPage
      * (sent with `$form` when it stands outside its form). One height for all of them comes from the stylesheet
      * (`--taxmod-control-height`), so no page sizes its own. A button that acts on one row is an {@see self::iconButton()}.
      *
+     * D-1661 (R12 «Ein Knopf»): `$icon` sets a dashicon before the word; `$action` makes it a script button — `type="button"` with
+     * `data-taxmod-action`, which `assets/live.js` turns into the event `taxmod:action` and locks against a second click until
+     * `taxmod:done`, a failure or 8 s.
+     *
      * @param array<string, string> $attributes further attributes, unescaped values (e.g. `formtarget`, `title`, `disabled`); `type` replaces «submit» for a button that only scripts act on
      */
-    public static function button(string $label, string $url = '', bool $primary = false, string $name = '', string $value = '', string $form = '', array $attributes = []): string
+    public static function button(string $label, string $url = '', bool $primary = false, string $name = '', string $value = '', string $form = '', array $attributes = [], string $icon = '', string $action = ''): string
     {
         $class = 'button taxmod-button' . ($primary ? ' button-primary' : '');
-        $type  = (string) ($attributes['type'] ?? 'submit');
+        $type  = (string) ($attributes['type'] ?? ($action === '' ? 'submit' : 'button'));
+        $face  = ($icon === '' ? '' : \Taxmod\WordPress\Draw\IconMarkup::dashicon($icon) . ' ') . esc_html($label);
         unset($attributes['type']);
 
         return $url !== ''
-            ? '<a class="' . $class . '" href="' . esc_url($url) . '"' . self::attributes($attributes) . '>' . esc_html($label) . '</a>'
+            ? '<a class="' . $class . '" href="' . esc_url($url) . '"' . self::attributes($attributes) . '>' . $face . '</a>'
             : '<button type="' . esc_attr($type) . '" class="' . $class . '"'
                 . ($name === '' ? '' : ' name="' . esc_attr($name) . '" value="' . esc_attr($value) . '"')
-                . ($form === '' ? '' : ' form="' . esc_attr($form) . '"') . self::attributes($attributes) . '>' . esc_html($label) . '</button>';
+                . ($form === '' ? '' : ' form="' . esc_attr($form) . '"') . self::action($action) . self::attributes($attributes) . '>' . $face . '</button>';
     }
 
     /**
      * D-1500: an action as an icon square with its word as tooltip (his word 18.11.: «Buttons einheitliche Größe, Icon-Quadrate
      * mit Tooltip») — a link when `$url` is given, else a submit button with `$name`/`$value`. `$disabled` names why it cannot act
-     * now; the reason becomes the tooltip.
+     * now; the reason becomes the tooltip. `$action` makes it a script button (D-1661, see {@see self::button()}).
+     *
+     * @throws \InvalidArgumentException without a word, because an icon alone has no tooltip (D-1661, his rule 01.12.)
      */
-    public static function iconButton(string $icon, string $label, string $url = '', string $name = '', string $value = '', string $form = '', string $disabled = '', string $formAction = ''): string
+    public static function iconButton(string $icon, string $label, string $url = '', string $name = '', string $value = '', string $form = '', string $disabled = '', string $formAction = '', string $action = ''): string
     {
+        if (trim($label) === '' && trim($disabled) === '') {
+            throw new \InvalidArgumentException('An icon button needs its word as tooltip (D-1661): ' . $icon);
+        }
+
         if ($disabled !== '') {
             return \Taxmod\WordPress\Draw\IconMarkup::lifted('<button type="button" class="button taxmod-square" disabled title="' . esc_attr($disabled) . '">' . self::icon($icon, $disabled) . '</button>');
+        }
+
+        if ($action !== '' && $url === '') {
+            return \Taxmod\WordPress\Draw\IconMarkup::lifted('<button type="button" class="button taxmod-square" title="' . esc_attr($label) . '"'
+                . ($form === '' ? '' : ' form="' . esc_attr($form) . '"') . self::action($action) . '>' . self::untitledIcon($icon, $label) . '</button>');
         }
 
         return $url !== ''
@@ -1709,6 +1725,12 @@ final class ListPage
                 . ($form === '' ? '' : ' form="' . esc_attr($form) . '"')
                 // A row's own button that sends the shared form to another address, e.g. naming its row (Fertigung 0.0.93).
                 . ($formAction === '' ? '' : ' formaction="' . esc_url($formAction) . '"') . '>' . self::untitledIcon($icon, $label) . '</button>');
+    }
+
+    /** D-1661: the event name a script button announces; `assets/live.js` locks it until the act is done. */
+    private static function action(string $action): string
+    {
+        return $action === '' ? '' : ' data-taxmod-action="' . esc_attr($action) . '"';
     }
 
     /** @param array<string, string> $attributes */
