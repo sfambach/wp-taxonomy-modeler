@@ -3289,7 +3289,26 @@ pre.taxmod-code {
 	float: none;
 	margin: 0;
 }
-/* D-1530: «Alle» is the first stage of the row (ListPage::steps); the narrow bar under the stages (his wish 2026-11-09) is gone. */
+/* D-1530, changed 2026-12-03: «Alle» closes the row — no arrow, straight edges, set apart from the stages by a gap and a frame,
+ * so the view over everything never reads as one more stage. Open, it is blue like any stage. */
+.taxmod-steps li.taxmod-steps-total {
+	margin: 0 0 0 24px;
+}
+.taxmod-steps-total .taxmod-step {
+	padding: 7px 20px;
+	border: 1px solid #8c8f94;
+	border-radius: 4px;
+	background: #fff;
+	clip-path: none;
+}
+.taxmod-steps-total .taxmod-step:hover,
+.taxmod-steps-total .taxmod-step:focus {
+	background: #f0f6fc;
+}
+.taxmod-steps-total .taxmod-step.is-active {
+	border-color: #2271b1;
+	background: #2271b1;
+}
 
 /* D-1202: a bulk action that asks opens its dialog from the choice; its own opener is not shown. */
 .taxmod-bulk-asks > .alignleft > .taxmod-chooser > .taxmod-dialog-open,
