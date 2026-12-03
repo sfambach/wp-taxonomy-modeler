@@ -259,6 +259,21 @@
 
 	/** Puts `fresh` in place of `old` only where they differ; equal parts stay the same elements. Answers the node now in place. */
 	function morph( old, fresh ) {
+		// Stefan 03.12. «einmal geht und beim zweiten mal taucht es nicht in der suche auf»: *the body of a <template> is its content,
+		// not its children — morphing it kept the old body under the new key (the tree of another field). A shared body is named by
+		// its key (D-866): the same key is the same body and stays, loaded or not; another key takes the fresh template whole.*
+		if ( old.nodeType === 1 && old.tagName === 'TEMPLATE' && fresh.nodeType === 1 && fresh.tagName === 'TEMPLATE' ) {
+			if ( old.getAttribute( 'data-taxmod-body' ) !== null && old.getAttribute( 'data-taxmod-body' ) === fresh.getAttribute( 'data-taxmod-body' ) ) {
+				return old;
+			}
+
+			var body = document.importNode( fresh, true );
+
+			old.parentNode.replaceChild( body, old );
+
+			return body;
+		}
+
 		if ( old.isEqualNode( fresh ) || ( old.nodeType === 1 && old.matches( KEEP ) ) ) {
 			return old;
 		}
