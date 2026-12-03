@@ -31,6 +31,10 @@ function check(string $what, bool $passed, string $detail = ''): void
     $bad += $passed ? 0 : 1;
 }
 
+// The rules themselves, without what the active modules answer (their own checks test that).
+remove_all_filters(Link::AREAS);
+remove_all_filters(Link::AREA);
+
 $material = admin_url('admin.php?page=taxmod-stock&tab=material&thing=42&view=bestand');
 $order    = admin_url('admin.php?page=taxmod-lager-modul&module=taxmod-fertigung&auftrag=7');
 
@@ -44,6 +48,11 @@ check('L6: a module names the area of its pages', Link::area($material) === 'tax
 check('L2: two pages of one module give the same target \'\'', Link::target(admin_url('admin.php?page=taxmod-stock-einkauf'), Link::area($material)) === '');
 check('L3: from a module to the modeller opens the modeller\'s tab', Link::target(admin_url('admin.php?page=taxmod'), 'taxmod-lager') === 'taxmod');
 remove_all_filters(Link::AREAS);
+
+add_filter(Link::AREA, static fn (string $area, string $page, string $tab): string => $page === 'taxmod-stock' ? ($tab === 'material' ? 'stammdaten' : 'bestand') : $area, 10, 3);
+check('L6: a module can answer the area per tab (one page, two areas)', Link::area($material) === 'stammdaten' && Link::area(admin_url('admin.php?page=taxmod-stock&tab=verbrauch')) === 'bestand');
+check('L3: from one tab of a page to a tab in another area opens a tab', Link::target($material, 'bestand') === 'stammdaten');
+remove_all_filters(Link::AREA);
 
 check('L2: same area, same tab', Link::target($material, 'taxmod-stock') === '');
 check('L3/L4: another area opens in that area\'s named tab', Link::target($material, 'taxmod-fertigung') === 'taxmod-stock');

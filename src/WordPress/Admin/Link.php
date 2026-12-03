@@ -34,6 +34,12 @@ final class Link
      */
     public const AREAS = 'taxmod_link_areas';
 
+    /**
+     * Filter through which a module answers the area of one address itself, when one page holds several areas (a tab of a page
+     * in another menu area): `(string $area, string $page, string $tab, string $module)`. Empty leaves it to {@see self::AREAS}.
+     */
+    public const AREA = 'taxmod_link_area';
+
     /** The modeller's own pages: one area. */
     private const MODELLER_PAGES = ['taxmod', 'taxmod-settings', 'taxmod-cleanup', 'taxmod-backup', ChangesScreen::PAGE, \Taxmod\WordPress\Printing\PrintJobsScreen::PAGE, \Taxmod\WordPress\Plugin::INBOX_PAGE];
 
@@ -84,22 +90,28 @@ final class Link
     {
         parse_str((string) wp_parse_url($url, PHP_URL_QUERY), $query);
 
-        return self::areaOf((string) ($query['page'] ?? ''), (string) ($query['module'] ?? ''));
+        return self::areaOf((string) ($query['page'] ?? ''), (string) ($query['module'] ?? ''), (string) ($query['tab'] ?? ''));
     }
 
     /** The area of the request being answered. */
     public static function currentArea(): string
     {
         // Reading only, to compare with a link's target; nothing is acted on.
-        return self::areaOf(sanitize_key(wp_unslash((string) ($_GET['page'] ?? ''))), sanitize_key(wp_unslash((string) ($_GET['module'] ?? ''))));
+        return self::areaOf(sanitize_key(wp_unslash((string) ($_GET['page'] ?? ''))), sanitize_key(wp_unslash((string) ($_GET['module'] ?? ''))), sanitize_key(wp_unslash((string) ($_GET['tab'] ?? ''))));
     }
 
-    private static function areaOf(string $page, string $module): string
+    private static function areaOf(string $page, string $module, string $tab = ''): string
     {
         $slug = sanitize_key($module !== '' ? $module : $page);
 
         if ($slug === '') {
             return '';
+        }
+
+        $answered = sanitize_key((string) apply_filters(self::AREA, '', sanitize_key($page), sanitize_key($tab), sanitize_key($module)));
+
+        if ($answered !== '') {
+            return $answered;
         }
 
         /** @var array<string, string> $areas */
