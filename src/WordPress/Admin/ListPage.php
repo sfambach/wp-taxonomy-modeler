@@ -1077,8 +1077,8 @@ final class ListPage
 
     /**
      * The stages of a process as arrow tiles that grip into each other, in their order, each with its count (D-1197);
-     * views beside the process follow as plain tabs. The view over the whole process («all») is the first stage of the row,
-     * marked like a stage when it is the open one (D-1530; until then a narrow bar under the stages, his wish 2026-11-09).
+     * views beside the process follow as plain tabs. The view over the whole process («all») closes the row: a tile with a straight
+     * end, set apart from the stages, marked like a stage when it is the open one (D-1530, changed by Stefan 2026-12-03).
      *
      * @param list<array{0: string, 1: string, 2?: int|null}|list<array{0: string, 1: string, 2?: int|null}>> $steps slug, label, optional
      *        count — in process order; the last may be a list of steps, the ends a process can take side by side (half-high arrows
@@ -1090,12 +1090,9 @@ final class ListPage
      */
     public static function steps(array $steps, string $active, ?callable $url, array $beside = [], array $all = []): string
     {
-        // D-1530: «Alle» is the first stage of the same row, not a second bar under it. ⚠️ *His word 2026-11-20: «das sieht so ein
-        // bisschen blöd aus mit dem Alle … wenn man so eine doppelte Leiste da hat … Standardeinstellung ist alle».*
-        if ($all !== [] && $url !== null) {
-            array_unshift($steps, $all);
-            $all = [];
-        }
+        // D-1530, changed 2026-12-03: «Alle» stays in the same row, but at its end. ⚠️ *His word: «mach mal "alle" immer ans ende
+        // mit graden strich bei allen seiten … hier startet der Balken also mit Projekte und hört mit alle auf».*
+        $all = $url === null ? [] : $all;
 
         $html  = '<nav class="taxmod-steps' . ($url === null ? ' is-status' : '') . '" aria-label="' . esc_attr__('Process', 'taxmod') . '"><ol>';
         $arrow = static fn (array $step): string => ($url === null ? '<span' : '<a') . ' class="taxmod-step' . ($step[0] === $active ? ' is-active' : '') . (($step[2] ?? null) === 0 ? ' is-empty' : '') . '"'
@@ -1109,7 +1106,7 @@ final class ListPage
                 : '<li>' . $arrow($step) . '</li>';
         }
 
-        $html .= '</ol>';
+        $html .= ($all === [] ? '' : '<li class="taxmod-steps-total">' . $arrow($all) . '</li>') . '</ol>';
 
         foreach ($url === null ? [] : $beside as $tab) {
             $html .= '<a class="nav-tab taxmod-steps-beside' . ($tab[0] === $active ? ' nav-tab-active' : '') . '" href="' . esc_url($url($tab[0])) . '">' . esc_html($tab[1])

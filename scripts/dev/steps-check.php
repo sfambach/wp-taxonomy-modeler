@@ -2,7 +2,7 @@
 
 /**
  * The process arrows (`ListPage::steps()`, D-1197) as a failing check: the stages in their order, the open one marked, and
- * since his wish of 2026-11-09 the view over every stage as a narrow arrow under them, marked like a stage when it is open.
+ * the view over every stage («Alle») at the end of the same row, marked like a stage when it is open (D-1530, changed 2026-12-03).
  *
  *     php scripts/dev/steps-check.php [/path/to/wordpress]
  */
@@ -47,9 +47,15 @@ $check('the open stage is marked and named as the current step', str_contains($p
 $check('without a view over all, nothing is drawn under the stages', ! str_contains($plain, 'taxmod-steps-all') && ! str_contains($plain, 'taxmod-steps-process'));
 
 $all = ListPage::steps($steps, 'c', $url, [], ['x', 'All', 8]);
-// D-1530 replaces his wish of 2026-11-09 (a narrow bar under the stages): Stefan's card 20.11. 18:40 «'Alle' vorne in der Zeile».
-$check('D-1530: «Alle» is the first stage of the same row, with its count', preg_match('#<ol><li><a class="taxmod-step" href="https://example.test/\?tab=x"><span class="taxmod-step-label">All</span><span class="taxmod-step-count">8</span></a></li><li><a class="taxmod-step" href="https://example.test/\?tab=a">#', $all) === 1);
+// D-1530, changed 2026-12-03 (Stefan: «"alle" immer ans ende mit graden strich … startet der Balken also mit Projekte und hört
+// mit alle auf»): the row starts with the first stage and ends with «Alle» — this check said «first» until then, visibly changed.
+$check('D-1530: the row starts with the first stage, not with «Alle»', str_contains($all, '<ol><li><a class="taxmod-step" href="https://example.test/?tab=a">'));
+$check('D-1530: «Alle» closes the same row as a tile of its own, with its count', str_ends_with(substr($all, 0, (int) strpos($all, '</ol>') + 5), '<li class="taxmod-steps-total"><a class="taxmod-step" href="https://example.test/?tab=x"><span class="taxmod-step-label">All</span><span class="taxmod-step-count">8</span></a></li></ol>'));
 $check('D-1530: no second bar under the stages', ! str_contains($all, 'taxmod-steps-all') && ! str_contains($all, 'taxmod-steps-process'));
+$beside = ListPage::steps($steps, 'c', $url, [['y', 'Beside', 1]], ['x', 'All', 8]);
+$check('D-1530: tabs beside the process follow after «Alle»', strpos($beside, 'taxmod-steps-total') < strpos($beside, 'taxmod-steps-beside'));
+$css = (string) file_get_contents(dirname(__DIR__, 2) . '/assets/admin.css');
+$check('D-1530: «Alle» has straight edges and a frame, no arrow', preg_match('/\.taxmod-steps-total \.taxmod-step \{[^}]*border: 1px solid[^}]*clip-path: none;/', $css) === 1);
 $open = ListPage::steps($steps, 'x', $url, [], ['x', 'All']);
 $check('open, it is marked like a stage', str_contains($open, 'taxmod-step is-active" href="https://example.test/?tab=x" aria-current="step"'));
 $status = ListPage::steps($steps, 'a', null, [], ['x', 'All', 8]);
