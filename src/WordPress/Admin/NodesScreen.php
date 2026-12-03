@@ -7509,10 +7509,10 @@ final class NodesScreen
             return '';
         }
 
-        // D-1661: the icon square of the one button; where it cannot go, its word says why.
+        // D-1661: the icon square of the one button, borderless like every icon of this page (Live-Check 19); where it cannot go, its word says why.
         $link = static fn (string $ziel, string $icon, string $titel, bool $moeglich): string => $moeglich
-            ? ListPage::iconButton($icon, $titel, $ziel)
-            : ListPage::iconButton($icon, '', disabled: $titel);
+            ? ListPage::iconButton($icon, $titel, $ziel, attributes: ['class' => ControlMarkup::ICON_ONLY])
+            : ListPage::iconButton($icon, '', disabled: $titel, attributes: ['class' => ControlMarkup::ICON_ONLY]);
         $nach = fn (int $blatt): string => $this->backTo($selected->id, [self::RECORD_PAGE => (string) $blatt]);
 
         return '<p class="taxmod-record-pager">'
@@ -7728,7 +7728,7 @@ final class NodesScreen
         $home = $satzId > 0 ? $this->recordHome($satzId, $knotenId) : null;
 
         // *Ein Icon-Quadrat mit Tooltip wie die anderen Knöpfe der Toolbar (seine Regel 18.11.: «Buttons einheitliche Größe, Icon-Quadrate mit Tooltip»).*
-        return $home === null ? '' : ' ' . ListPage::iconLink('external', __('Open in its module', 'taxmod'), $home, ['class' => 'taxmod-record-home']);
+        return $home === null ? '' : ' ' . ListPage::iconLink('external', __('Open in its module', 'taxmod'), $home, ['class' => ControlMarkup::ICON_ONLY . ' taxmod-record-home']);
     }
 
     /**
