@@ -11,7 +11,7 @@
  */
 
 $root = dirname(__DIR__, 2);
-$page = (string) file_get_contents($root . '/src/WordPress/Admin/ListPage.php');
+$page = (string) file_get_contents($root . '/src/WordPress/Admin/ListPage.php') . file_get_contents($root . '/src/WordPress/Admin/Table.php'); // D-1665: the table and its bar are drawn by Table now
 $red  = 0;
 
 foreach ([
