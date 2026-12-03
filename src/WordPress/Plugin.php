@@ -895,6 +895,10 @@ final class Plugin
             // person clicking Reload expects. It becomes `self::VERSION` when the screen settles.*
             (string) (@filemtime($this->path('assets/admin.css')) ?: self::VERSION)
         );
+        // D-1668, D-1670–D-1677: the look of the page — cards, head with log line, process bar, tiles, tabs, bar, table. A file of
+        // its own after admin.css, so it overrides the older look without touching it.
+        wp_enqueue_style('taxmod-screen', plugins_url('assets/screen.css', WP_PLUGIN_DIR . '/' . basename(dirname($this->file)) . '/' . basename($this->file)),
+            ['taxmod-admin'], (string) (@filemtime($this->path('assets/screen.css')) ?: self::VERSION));
 
         // D-1269 (D-397, D-495): the icon size he picks reaches every page with this stylesheet, a module's page too, not
         // only the modeller's own wrapper — before, a module page fell back to the file's 17px whatever he had chosen.
