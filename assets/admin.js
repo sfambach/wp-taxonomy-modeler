@@ -5200,7 +5200,9 @@
 ( function () {
 	function refresh( view ) {
 		var box = view.closest( '.taxmod-reference-field' );
-		var input = box ? box.querySelector( '[name="' + view.getAttribute( 'data-taxmod-ref-input' ) + '"]' ) : null;
+		var name = view.getAttribute( 'data-taxmod-ref-input' );
+		// A record picker holds its choice in radio buttons: the checked one counts, not the first.
+		var input = box ? ( box.querySelector( '[name="' + name + '"]:checked' ) || box.querySelector( '[name="' + name + '"]:not([type="radio"])' ) ) : null;
 		var id = input ? parseInt( input.value, 10 ) : 0;
 
 		if ( id > 0 ) {

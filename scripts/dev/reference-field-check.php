@@ -55,6 +55,7 @@ check('V3: «view» follows the link rule: another area opens its tab', str_cont
 check('V4: «view» is a square with its word as tooltip', str_contains($chosen, 'taxmod-square') && preg_match('/title="Ansehen|title="View/', $chosen) === 1);
 check('a field without functions stays just the field', $alone === '<span class="taxmod-reference-field">' . $field . '</span>');
 check('the script shows «view» on a choice and fills the address', str_contains($js, 'data-taxmod-ref-view') && str_contains($js, "replace( '%d'"));
+check('the script reads a record picker\'s checked radio, not its first', str_contains($js, '"]:checked\'') );
 check('the stylesheet keeps the line together', str_contains($css, '.taxmod-reference-field {') && str_contains($css, 'display: inline-flex'));
 
 exit($bad === 0 ? 0 : 1);
