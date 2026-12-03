@@ -8058,6 +8058,34 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
     }
 
     /**
+     * D-1680: true when the use site names its allowed units and not one of them takes a prefix (`mit_praefix`) — the currencies of a
+     * money field. Nothing named means every unit, and some take one. The units are read in one go (`CD-7`).
+     */
+    private function noAllowedUnitTakesAPrefix(Node $ziel, Relation $traeger): bool
+    {
+        if ($this->resolver === null || $ziel->klasse !== \Taxmod\Core\Model\NodeClass\UnitValue::class) {
+            return false;
+        }
+
+        $erlaubt = array_values(array_map(
+            static fn ($glied): int => (int) $glied->reference,
+            array_filter($this->resolver->allowedUnitsOf($ziel, $traeger), static fn ($glied): bool => $glied->aktiv && $glied->reference !== null)
+        ));
+
+        if ($erlaubt === []) {
+            return false;
+        }
+
+        foreach ($this->gemerkteKnoten($erlaubt) as $einheit) {
+            if (($this->resolver->forNode($einheit)['mit_praefix'] ?? null)?->value->asBool() === true) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
      * The values of a part as the form draws them: an empty prefix shows the one the use site presets (D-1389), if the unit takes
      * prefixes and allows that one. Nothing is written — a part without a number is not created (see `withoutPresetUnit`).
      *
@@ -9359,6 +9387,12 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
 
         if ($ziel === null) {
             return null;
+        }
+
+        // D-1680: a field none of whose allowed units takes a prefix (money) offers no prefix choice at all.
+        if ($purpose === Purpose::Edit && $this->noAllowedUnitTakesAPrefix($ziel, $relation)) {
+            $praefixe = $this->framework->anchor(\Taxmod\Core\Model\NodeClass\Anchor::Prefixes);
+            $innen    = array_values(array_filter($innen, static fn (Relation $e): bool => $e->toNodeId !== $praefixe?->id));
         }
 
         // ⚠️ *Der Name des Feldes trägt den Weg: `v[<aussen>][<innen>]`. Damit ist die Adresse im

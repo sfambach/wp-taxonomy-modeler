@@ -3807,6 +3807,54 @@ final class RenderingTest extends TestCase
         self::assertTrue($selected($markup(), $milli->id), 'the field presets «milli», the empty part shows it');
     }
 
+    /** D-1680, his word 2026-12-03: «wärung hat kein präfix» — a money field offers no prefix choice. */
+    #[Test]
+    public function a_unit_value_whose_allowed_units_take_no_prefix_draws_no_prefix_choice(): void
+    {
+        $einheiten = $this->editor->createNode('Base units', $this->branchRoot['constants']->id);
+        $euro      = $this->editor->createNode('Euro', $einheiten->id, \Taxmod\Core\Model\NodeClass\Unit::class);
+        $dollar    = $this->editor->createNode('US Dollar', $einheiten->id, \Taxmod\Core\Model\NodeClass\Unit::class);
+        $praefixe  = $this->editor->createNode('Prefixes', $this->branchRoot['constants']->id);
+        $this->editor->createNode('kilo', $praefixe->id, \Taxmod\Core\Model\NodeClass\Constant::class);
+        $preis     = $this->editor->createNode('Preis', $this->branchRoot['compositions']->id, \Taxmod\Core\Model\NodeClass\UnitValue::class);
+        $this->editor->addField($preis->id, $this->type('Decimal')->id, 'betrag');
+        $praefix   = $this->editor->addField($preis->id, $praefixe->id, 'praefix', RelationKind::Aggregation);
+        $this->editor->addField($preis->id, $einheiten->id, 'einheit', RelationKind::Aggregation);
+        $kauf      = $this->thing('Kauf');
+        $feld      = $this->editor->addField($kauf->id, $preis->id, 'preis');
+        $settings  = new SettingsEditor($this->settings, $this->nodes, $this->resolver, ShippedRenderers::registry(), ShippedConverters::registry());
+
+        $markup = function (Purpose $purpose = Purpose::Edit) use ($einheiten, $praefixe, $feld): string {
+            $this->resolver->forget();
+            $rendering = new Rendering(
+                $this->nodes,
+                new FixedFramework($this->wurzel, $this->nodes->byId($this->wurzel->id + 1), $this->branchRoot, self::INSTALLATION, self::ROLE_IDS, ['units' => $einheiten, 'prefixes' => $praefixe]),
+                ShippedRenderers::registry(),
+                $this->typeNodes,
+                new Labels($this->labelStore, 'en_US'),
+                ShippedConverters::registry(),
+                resolver: $this->resolver,
+                relations: $this->relations,
+                records: $this->records,
+            );
+
+            return \Taxmod\WordPress\Draw\Markup::of($rendering->fieldsFor([$feld], [], $purpose, 'v')[0]->result);
+        };
+
+        $praefixFeld = '[' . $praefix->id . ']';
+
+        self::assertStringContainsString($praefixFeld, $markup(), 'nothing named: every unit, and some take a prefix');
+
+        $settings->put($preis, \Taxmod\Core\Model\NodeClass\UnitValue::ERLAUBTE_EINHEITEN, (string) $euro->id, $feld);
+        $settings->put($preis, \Taxmod\Core\Model\NodeClass\UnitValue::ERLAUBTE_EINHEITEN, (string) $dollar->id, $feld);
+
+        self::assertStringNotContainsString($praefixFeld, $markup(), 'only currencies allowed: no prefix choice');
+
+        $settings->put($dollar, 'mit_praefix', '1');
+
+        self::assertStringContainsString($praefixFeld, $markup(), 'one allowed unit takes a prefix: the choice stays');
+    }
+
     /** D-1379: a group narrows a choice to its branches and presets one; a group without a word offers everything. */
     #[Test]
     public function a_group_offers_only_its_branches_of_a_choice_and_presets_one(): void
