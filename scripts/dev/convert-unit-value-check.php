@@ -81,7 +81,12 @@ check('dry_run fits', is_array($dry) && ! empty($dry['fits']), json_encode($dry)
 check('and writes nothing', $plain() === $before && (new WpdbRelationRepository())->byId($field)?->toNodeId === $decimal?->id, json_encode($plain()));
 
 echo "\n== 2. Convert ==\n";
+global $wpdb;
+$statements = $wpdb->num_queries;
 $done = $apply->execute(['changes' => [$convert]]);
+$statements = $wpdb->num_queries - $statements;
+// Measured 03.12.: 97 statements a number while every put woke the follow-up — live 4 950 numbers ran past 60 s. Now about 17.
+check('the conversion writes its parts without a follow-up per value (statements for 2 numbers)', $statements < 100, (string) $statements);
 check('the conversion is one act', is_array($done) && (int) ($done['act'] ?? 0) > 0, is_wp_error($done) ? $done->get_error_message() : json_encode($done));
 $relation = (new WpdbRelationRepository())->byId($field);
 check('the field points at the element as a composition', $relation?->toNodeId === $element && $relation->kind->value === 'composition', json_encode([$relation?->toNodeId, $relation?->kind->value]));
