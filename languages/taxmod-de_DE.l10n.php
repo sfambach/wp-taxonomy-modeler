@@ -7,6 +7,8 @@ return [
     'plural-forms'       => 'nplurals=2; plural=(n != 1);',
     'messages'           => [
         // D-1623: the clock of the scheduled jobs.
+        // D-1675 (3): the view tabs of a record.
+        'Views' => 'Ansichten',
         'Clock of the scheduled jobs' => 'Taktgeber der geplanten Aufgaben',
         'WordPress (page views)' => 'WordPress (Seitenaufrufe)',
         'Server cron + WordPress' => 'Server-Cron + WordPress',
