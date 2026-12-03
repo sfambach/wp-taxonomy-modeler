@@ -53,17 +53,23 @@ final class UnitValueConversion
             $this->editor->setKind($ownerId, $fieldId, RelationKind::Composition);
         }
 
-        foreach ($numbers as $recordId => $values) {
-            foreach ($values as $number) {
-                $part = $this->entries->createPart($recordId, $fieldId);
-                $this->entries->put($part->id, $numberField, TypedValue::ofDecimal($number));
-                $this->entries->put($part->id, $unitField, TypedValue::ofReference($unitOf[$recordId] ?? $defaultUnit));
+        // ⚠️ *Gemessen 03.12. (live: dry_run über 60 s, 4 950 Zahlen): jedes put weckte den Nachlauf (Zusammenfassung, Rechenfelder)
+        // für seinen Teil — rund 97 Anweisungen je Zahl. Die Teile werden als Nachlauf geschrieben, die Halter danach einmal gebündelt
+        // nachgezogen (D-1633).*
+        $this->entries->asFollowUp(function () use ($numbers, $fieldId, $numberField, $unitField, $unitOf, $defaultUnit, $prefixField, $prefixOf): void {
+            foreach ($numbers as $recordId => $values) {
+                foreach ($values as $number) {
+                    $part = $this->entries->createPart($recordId, $fieldId);
+                    $this->entries->put($part->id, $numberField, TypedValue::ofDecimal($number));
+                    $this->entries->put($part->id, $unitField, TypedValue::ofReference($unitOf[$recordId] ?? $defaultUnit));
 
-                if ($prefixField !== 0 && isset($prefixOf[$recordId])) {
-                    $this->entries->put($part->id, $prefixField, TypedValue::ofReference($prefixOf[$recordId]));
+                    if ($prefixField !== 0 && isset($prefixOf[$recordId])) {
+                        $this->entries->put($part->id, $prefixField, TypedValue::ofReference($prefixOf[$recordId]));
+                    }
                 }
             }
-        }
+        });
+        $this->entries->rewriteDerivedOf(array_keys($numbers));
 
         return array_sum(array_map('count', $numbers));
     }

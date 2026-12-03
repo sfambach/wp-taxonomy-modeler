@@ -1466,8 +1466,11 @@ final class ModelAbilities
                     $this->node($named);
                 }
 
-                (new \Taxmod\Core\Service\UnitValueConversion($editor, $screen->entries(), new WpdbRecordRepository()))
-                    ->convert($at('node'), $at('field'), $this->node($at('target'))->id, $number, $unitField, $this->node($at('unit'))->id, $unitOf, $prefixField, $prefixOf);
+                // *Thousands of record writes after one shape write: the model read once is kept across them (D-1633).*
+                $conversion = new \Taxmod\Core\Service\UnitValueConversion($editor, $screen->entries(), new WpdbRecordRepository());
+                $target     = $this->node($at('target'))->id;
+                $unit       = $this->node($at('unit'))->id;
+                \Taxmod\WordPress\Persistence\Query::whileModelHolds(static fn (): int => $conversion->convert($at('node'), $at('field'), $target, $number, $unitField, $unit, $unitOf, $prefixField, $prefixOf));
 
                 return $at('field');
 
