@@ -241,6 +241,18 @@ final class ImportChangeListTest extends TestCase
         self::assertSame('3', Money::format(30000));
     }
 
+    public function testAModelAmountWithMorePlacesStaysAsWrittenInsteadOfRefusing(): void
+    {
+        // Found 2026-12-02: two purchases held a price each of «0.219667» and the whole inbox page broke off.
+        self::assertSame('0.219667 EUR', OrderComparison::amount('0.219667', 'eur'));
+        self::assertSame('0.2197 EUR', OrderComparison::amount('0.2197', 'EUR'));
+
+        $existing = new ExistingOrder(7, values: ['ordered_at' => '2026-09-28', 'total' => '0.219667 EUR']);
+        $proposal = new OrderProposal('eBay', '18-1', ProposalKind::Ordered, '2026-09-28 10:00:00', 'EUR', total: '0.2197');
+
+        self::assertSame(['model' => '0.219667 EUR', 'source' => '0.2197 EUR', 'conflict' => true], OrderComparison::between($proposal, $existing)['total']);
+    }
+
     public function testCompletionFillsEmptyFieldsAndOnlyPickedConflicts(): void
     {
         // The eBay case of 2026-10-21: no shipping and total in the model, a merchant that differs.
