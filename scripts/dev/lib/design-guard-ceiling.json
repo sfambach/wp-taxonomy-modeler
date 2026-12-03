@@ -1,4 +1,5 @@
 {
-    "_": "D-1654: rules that only sink. Lower the number when a finding is fixed, never raise it.",
-    "ceilings": {"G20": 11, "G21": 1, "G22": 0, "G23": 183, "G24": 99, "G26": 14, "G27": 9}
+    "_": "D-1654: rules that only sink. Lower the number when a finding is fixed, never raise it. A rule given per repository (G7) holds per repository; an unlisted repository stands at 0.",
+    "ceilings": {"G20": 11, "G21": 1, "G22": 0, "G23": 183, "G24": 99, "G26": 14, "G27": 9,
+        "G7": {"wp-taxonomy-modeler": 108, "wp_tax_stock": 151, "wp_tax_label": 42, "wp_tax_api_ebay": 25, "wp_tax_shipping": 15, "wp_tax_api_jlcpcb": 3, "wp_tax_api_dhl": 2, "wp_tax_mail": 1}}
 }
