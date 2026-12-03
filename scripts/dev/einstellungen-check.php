@@ -1367,7 +1367,8 @@ $markup = $screen->render();
 check('render() liefert Markup, mit Grössen, Baumklick und Autosave am Rahmen', (bool) preg_match('#^<div class="wrap taxmod-page" data-taxmod-tree-click="(?:stay|jump)"[^>]* data-taxmod-autosave="(?:on|off)" style="--taxmod-icon:\d+px;--taxmod-font:\d+px">#', $markup));
 // ⚠️ *Ein «+» mehr als Zeilen: das im Kopf der Seite (D-730, 2026-09-12); `add_child_here` ist darin aufgegangen.*
 // *Gezählt je Zeilenformular des Baums, nicht über die ganze Seite — der Kopf trägt sein eigenes «+» und seinen eigenen Papierkorb.*
-preg_match_all('/style="display:flex;gap:\.2em">(.*?)<\/form>/s', $markup, $zeilenFormulare);
+// ⚠️ *Seit dem Wächter G7 (2026-12-03, D-1068) traegt das Zeilenformular die Klasse `taxmod-tree-acts` statt eines Inline-Stils (PR-9, benannt).*
+preg_match_all('/class="taxmod-tree-acts">(.*?)<\/form>/s', $markup, $zeilenFormulare);
 $zeilenMitAkten = array_filter($zeilenFormulare[1], static fn (string $f): bool => str_contains($f, 'value="trash_node"'));
 $vollstaendig   = array_filter($zeilenMitAkten, static fn (string $f): bool => str_contains($f, 'value="add_child"') && str_contains($f, 'value="up"') && str_contains($f, 'value="down"'));
 check('der Baum wird von der Zelle gezeichnet, jede Zeile trägt dieselben vier Knöpfe, und was nicht geht, ist ausgegraut statt fort', str_contains($markup, 'taxmod-tree-node') && $zeilenMitAkten !== [] && count($vollstaendig) === count($zeilenMitAkten) && str_contains($markup, 'disabled'), count($vollstaendig) . ' von ' . count($zeilenMitAkten) . ' Zeilen');

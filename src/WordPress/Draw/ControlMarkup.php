@@ -92,7 +92,12 @@ final class ControlMarkup
         return '<button class="button' . ($control->leads && ! $bare ? ' button-primary' : '')
             . ($bare ? ' ' . self::ICON_ONLY : '')
             // *Der Speichern-Knopf ist erkennbar, damit die Seite ihn bei automatischem Speichern ausblenden kann (D-860).*
-            . ($control->glyph === Control::SAVE_GLYPH ? ' ' . self::SAVE : '') . '"'
+            . ($control->glyph === Control::SAVE_GLYPH ? ' ' . self::SAVE : '')
+            // ⚠️ **Red only where something is taken away**, and the fact arrives as `destroys`
+            // rather than as a colour — so the one control that must never be clicked by accident
+            // looks the same on every surface.
+            . ($control->destroys ? ' taxmod-ink-danger' : ' taxmod-ink')
+            . ($usable ? '' : ' taxmod-dimmed') . '"'
             . ($control->form === '' ? '' : ' form="' . Html::escape($control->form) . '"')
             . ' name="' . Html::escape($control->name) . '"'
             . ' value="' . Html::escape($control->value) . '"'
@@ -104,12 +109,7 @@ final class ControlMarkup
             // ⚠️ *Ein gesperrter Knopf bekommt keine Mausereignisse, also zeigt der Browser seinen Tooltip nie — er entfällt (D-869; gemessen an
             // «CPUs»: 141 gesperrte Knöpfe mit je rund 100 Zeichen). Der Name für den Vorleser steht weiter am Symbol.*
             . (! $usable || ($control->title !== '' ? $control->title : ($bare ? $control->label : '')) === '' ? '' : ' title="' . Html::escape($control->title !== '' ? $control->title : $control->label) . '"')
-            . ($usable ? '' : ' disabled')
-            // ⚠️ **Red only where something is taken away**, and the fact arrives as `destroys`
-            // rather than as a colour — so the one control that must never be clicked by accident
-            // looks the same on every surface.
-            . ' style="color:' . ($control->destroys ? '#b32d2e' : '#1d2327')
-            . ($usable ? '' : ';opacity:.35') . '">'
+            . ($usable ? '' : ' disabled') . '>'
             // ⚠️ **An icon replaces the label but never the accessible name** — the label is what a
             // screen reader is left with, and a button with neither is a shape with no meaning.
             . $face

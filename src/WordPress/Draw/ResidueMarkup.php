@@ -76,13 +76,13 @@ final class ResidueMarkup
         $markup = '';
 
         foreach ($group->entries as $entry) {
-            $markup .= '<li style="display:flex;align-items:center;gap:.8em;padding:.3em 0">'
-                . '<span style="flex:1;min-width:0">' . Html::escape($entry->what) . '</span>'
+            $markup .= '<li class="taxmod-residue-entry">'
+                . '<span class="taxmod-residue-what">' . Html::escape($entry->what) . '</span>'
                 . $this->form($entry)
                 . '</li>';
         }
 
-        return '<ul style="margin:.5em 0 1.5em">' . $markup . '</ul>';
+        return '<ul class="taxmod-residue-list">' . $markup . '</ul>';
     }
 
     /**
@@ -94,7 +94,7 @@ final class ResidueMarkup
         return Html::tag('form', [
                 'method' => 'post',
                 'action' => $entry->submits->action,
-                'style'  => 'margin:0;flex:none',
+                'class'  => 'taxmod-residue-form',
             ])
             . ControlMarkup::carried(\Taxmod\Core\Description\Carried::of($entry->submits))
             . ControlMarkup::button($entry->act)

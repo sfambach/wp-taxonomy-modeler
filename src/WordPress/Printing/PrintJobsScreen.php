@@ -171,7 +171,7 @@ final class PrintJobsScreen
             $buttons .= $this->button((int) $job['id'], 'again', __('Print again', 'taxmod'));
         }
 
-        $details = '<dl style="display:grid;grid-template-columns:max-content 1fr;gap:.25em 1em;margin:.5em 0">'
+        $details = '<dl class="taxmod-job-facts">'
             . '<dt>' . esc_html__('Second line', 'taxmod') . '</dt><dd>' . esc_html($job['subtitle'] !== '' ? $job['subtitle'] : '—') . '</dd>'
             . '<dt>' . esc_html__('Printer queue', 'taxmod') . '</dt><dd>' . esc_html(($job['queue'] ?? '') !== '' ? $job['queue'] : '—') . '</dd>'
             . '<dt>' . esc_html__('Fetched by the service', 'taxmod') . '</dt><dd>' . esc_html($job['claimed_at'] !== '' ? $job['claimed_at'] . ' UTC' . (($job['claimed_by'] ?? '') !== '' ? ' · ' . $job['claimed_by'] : '') : '—') . '</dd>'
@@ -197,7 +197,7 @@ final class PrintJobsScreen
             return '';
         }
 
-        return '<br><span class="description" style="color:#b32d2e">' . esc_html__('no print service for this queue', 'taxmod') . '</span>';
+        return '<br><span class="description taxmod-error">' . esc_html__('no print service for this queue', 'taxmod') . '</span>';
     }
 
     private function button(int $id, string $doing, string $label): string

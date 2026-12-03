@@ -94,7 +94,7 @@ final class ResidueRendererTest extends TestCase
             new ResidueGroup('t', 'w', 'nothing', [$this->entry('one', 'purge_node', 9)]),
         ]);
 
-        self::assertStringContainsString('#b32d2e', $markup);
+        self::assertStringContainsString('taxmod-ink-danger', $markup);
     }
 
     #[Test]

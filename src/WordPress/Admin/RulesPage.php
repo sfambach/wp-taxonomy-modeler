@@ -319,7 +319,7 @@ final class RulesPage
     /** D-1569: the modeller's own ▲/▼ of the sibling order (D-1511 rule 3), blocked at the first and the last rule. */
     private function moveButtons(int $type, int $id, bool $first, bool $last): string
     {
-        return '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" style="display:inline">' . $this->hidden($type)
+        return '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" class="taxmod-inline">' . $this->hidden($type)
             . '<input type="hidden" name="regel" value="' . esc_attr((string) $id) . '">'
             . ControlMarkup::button(new Control('do', 'up', __('Up', 'taxmod'), __('Move up among its siblings', 'taxmod'), ! $first, icon: 'arrow-up-alt2'))
             . ControlMarkup::button(new Control('do', 'down', __('Down', 'taxmod'), __('Move down among its siblings', 'taxmod'), ! $last, icon: 'arrow-down-alt2'))
@@ -328,7 +328,7 @@ final class RulesPage
 
     private function createButton(int $type): string
     {
-        return '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" style="display:inline">' . $this->hidden($type)
+        return '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" class="taxmod-inline">' . $this->hidden($type)
             . ListPage::button(__('New rule', 'taxmod'), '', false, 'do', 'create') . '</form>';
     }
 
@@ -355,7 +355,7 @@ final class RulesPage
 
         return $besideForm
             ? [$dialog, $form($fields, ' id="' . esc_attr($formId) . '" hidden')]
-            : [$form($fields . $dialog, ' style="display:inline"'), ''];
+            : [$form($fields . $dialog, ' class="taxmod-inline"'), ''];
     }
 
     /** A new rule of the type, behind the others where the type keeps a position. */
