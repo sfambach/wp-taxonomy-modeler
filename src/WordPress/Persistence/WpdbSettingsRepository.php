@@ -363,10 +363,6 @@ final class WpdbSettingsRepository implements SettingsRepository
         return (int) Query::value('Einstellungsobjekte zählen', 'SELECT COUNT(*) FROM ' . Schema::table('settings_object'));
     }
 
-    /**
-     * @param  list<int> $ids
-     * @return array<int, list<SettingsValue>>
-     */
     /** @var array{0: list<array<string, mixed>>, 1: array<string, array<int, list<SettingsValue>>>}|null the remembered rows, by node and by object */
     private static ?array $values = null;
 
@@ -430,6 +426,10 @@ final class WpdbSettingsRepository implements SettingsRepository
         return self::$objects[1];
     }
 
+    /**
+     * @param  list<int> $ids
+     * @return array<int, list<SettingsValue>>
+     */
     private function valuesWhere(string $column, array $ids): array
     {
         global $wpdb;
