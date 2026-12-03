@@ -2971,6 +2971,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
      * @param list<array{record: RecordInTree, depth: int, hasChildren: bool}> $walked
      * @param list<int>                                                        $unpickable Shown, not offered.
      * @param array<string, ResolvedSetting>                                   $settings   `dialog`, `display_size` — {@see ChooserRenderer::asDialog()}.
+     * @param string                                                           $chooses    What is chosen, for the dialog's title; empty: the first row.
      */
     public function recordChooser(
         array $walked,
@@ -2982,6 +2983,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         Level $level = Level::Admin,
         string $formId = '',
         array $settings = [],
+        string $chooses = '',
     ): RenderResult {
         $barred = array_fill_keys($unpickable, true);
         $offen  = [];
@@ -3059,7 +3061,9 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
             $level,
             '',
             '',
-            $settings
+            $settings,
+            // Stefan 03.12. «Wählen: Bauteile» on the place chooser of «Umbuchen»: the caller names what is chosen (D-1436).
+            $chooses
         );
     }
 

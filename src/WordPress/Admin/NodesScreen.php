@@ -5474,7 +5474,7 @@ final class NodesScreen
         return $bodies === [] ? '' : \Taxmod\WordPress\Draw\SharedTemplates::of($bodies, new \Taxmod\WordPress\Draw\EdgeDrawer(), $this->grosseKoerperAuslagern(...));
     }
 
-    public function recordChooserForModule(string $name, int $node, int $parentField, int|array $labelField = 0, int $root = 0, array $exclude = [], array $unpickable = [], ?int $preselected = null, string $formId = '', bool $inline = false, string $pickUrl = '', bool $drag = false, array $suffix = [], array $preferred = [], array $rank = [], bool $rankable = false, bool $shared = false): string
+    public function recordChooserForModule(string $name, int $node, int $parentField, int|array $labelField = 0, int $root = 0, array $exclude = [], array $unpickable = [], ?int $preselected = null, string $formId = '', bool $inline = false, string $pickUrl = '', bool $drag = false, array $suffix = [], array $preferred = [], array $rank = [], bool $rankable = false, bool $shared = false, string $chooses = ''): string
     {
         if ($node <= 0 || $this->editor->find($node) === null) {
             return '';
@@ -5504,7 +5504,8 @@ final class NodesScreen
             $this->localeFromRequest(),
             Level::Admin,
             $formId,
-            $inline ? [] : ChooserRenderer::asDialog()
+            $inline ? [] : ChooserRenderer::asDialog(),
+            $chooses
         ));
 
         if (! $inline) {
