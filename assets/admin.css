@@ -4135,6 +4135,9 @@ span.description.taxmod-error,
 details.taxmod-columns { position: relative; }
 .taxmod-columns-panel { position: absolute; z-index: 20; background: #fff; border: 1px solid #c3c4c7; padding: 8px 12px; margin-top: 4px; max-height: 60vh; overflow: auto; box-shadow: 0 2px 6px rgba(0, 0, 0, .15); }
 .taxmod-columns-acts { margin: 8px 0 0; white-space: nowrap; }
+/* «Group by» in the menu «Columns» (D-1462): its own line — WordPress floats `.tablenav .actions select`, and the boxes after it slid up beside it and out of the panel. */
+.taxmod-columns-panel .taxmod-list-head-group { display: block; margin-bottom: 8px; white-space: nowrap; }
+.tablenav .actions .taxmod-columns-panel select { float: none; }
 .widefat tr.taxmod-filter-row.taxmod-filter-row,
 tr.taxmod-filter-row { background: #f6f7f7; }
 .taxmod-filter-row input.taxmod-filter-input { width: 100%; min-width: 4em; }
