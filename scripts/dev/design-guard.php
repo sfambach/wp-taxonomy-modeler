@@ -29,7 +29,7 @@ if ($repos === []) {
 }
 
 /** The shared building blocks themselves: they are the one place that draws a heading, a dialog, a style. */
-const SHARED_BLOCKS = '#/src/WordPress/(Admin/(ListPage|Tiles)|Draw/TileGrid)\.php$#';
+const SHARED_BLOCKS = '#/src/WordPress/(Admin/(ListPage|Tiles|Screen|Bar|StatusBar|Table)|Draw/TileGrid)\.php$#'; // D-1665: Screen, Bar, StatusBar, Table are ListPage's parts
 
 /** Classes of the modeller allowed to hold SQL: the persistence layer and the one owner of each own table. */
 const MODELLER_DATA_ACCESS = '#/src/WordPress/(Persistence/|Import/(InboxTable|InboxSchema)\.php|Printing/(PrintJobs|PrintJobSchema)\.php|Currency/(EcbRates|RateSchema)\.php)#';
@@ -142,7 +142,7 @@ function ownControls(string $c): int
 }
 
 /** The renderer (src/WordPress/Draw/, whose drawers are the building blocks themselves) and ListPage: the only files that may write a button by hand (D-1661). */
-const BUTTON_DRAWERS = '#/src/WordPress/(Admin/ListPage\\.php$|Draw/)#';
+const BUTTON_DRAWERS = '#/src/WordPress/(Admin/(ListPage|Bar|StatusBar|Table|Screen)\\.php$|Draw/)#';
 
 /**
  * Buttons written by hand instead of by `ListPage::button` / `ListPage::iconButton` (D-1661, R12 «Ein Knopf»): one finding per
@@ -161,6 +161,42 @@ function ownButtons(string $c): int
         }
 
         $count += preg_match('/<button\b|class=\\\\?[\'"](?:[^\'"]*\s)?button(?:\s|\\\\?[\'"])|\bget_submit_button\(/', $line) === 1 ? 1 : 0;
+    }
+
+    return $count;
+}
+
+/** The page renderer's own files (D-1665): the four page kinds, the bars, the table and the drawers under them. */
+const PAGE_DRAWERS = '#/src/WordPress/(Admin/(ListPage|Screen|Bar|StatusBar|Table|Tiles)\\.php$|Draw/)#';
+
+/**
+ * A page put together from the old parts instead of a page kind (D-1665, G23): one finding per call of `ListPage::page`,
+ * `heading`, `head`, `listHead`, `recordHead`, `record`, `steps`, `tabs`, `toolbar`, `listBar`, `bulkBar`, `table` or `grid`
+ * outside the renderer. Comment lines are skipped.
+ */
+function oldPageParts(string $c): int
+{
+    $code = preg_replace('/^\s*(?:\*|\/\/|\/\*).*$/m', '', $c) ?? $c;
+
+    return preg_match_all('/ListPage::(?:page|heading|head|listHead|recordHead|record|steps|tabs|toolbar|listBar|bulkBar|table|grid)\(/', $code);
+}
+
+/**
+ * Page markup written by hand instead of by the renderer (D-1665, G24): one finding per line with `<h2`, `nav-tab`, `<table`,
+ * `wp-list-table` or `tablenav`. Comment lines and a print sheet that is its own document (a line naming `// S5:`) are skipped.
+ */
+function rawPageMarkup(string $c): int
+{
+    $count = 0;
+
+    foreach (explode("\n", $c) as $line) {
+        $line = trim($line);
+
+        if (str_starts_with($line, '//') || str_starts_with($line, '*') || str_starts_with($line, '/*') || str_contains($line, '// S5:')) {
+            continue;
+        }
+
+        $count += preg_match('/<h2\b|\bnav-tab\b|<table\b|\bwp-list-table\b|\btablenav\b/', $line) === 1 ? 1 : 0;
     }
 
     return $count;
@@ -212,6 +248,10 @@ $rules = [
     'G21 hand-read number in module' => ['D-1501', static fn (string $f, string $c, bool $module): int => $module ? preg_match_all("/str_replace\\(\\s*['\"],['\"]\\s*,\\s*['\"]\\.['\"]/", $c) : 0],
     // D-1661: every button comes from the renderer's building block. A ceiling that only sinks (modules at 0 since R12).
     'G22 own button' => ['D-1661', static fn (string $f, string $c): int => preg_match(BUTTON_DRAWERS, $f) ? 0 : ownButtons($c)],
+    // D-1665: a page is one of the four page kinds (Screen), its bar is Bar, the bar at the top StatusBar, its table Table. A ceiling that only sinks.
+    'G23 page from old parts' => ['D-1665', static fn (string $f, string $c): int => preg_match(PAGE_DRAWERS, $f) ? 0 : oldPageParts($c)],
+    // D-1665: no hand-written heading, tab or table on a page (print sheets aside, `// S5:`). A ceiling that only sinks.
+    'G24 raw page markup' => ['D-1665', static fn (string $f, string $c): int => preg_match(PAGE_DRAWERS, $f) ? 0 : rawPageMarkup($c)],
     'G7 style= attribute' =>['D-1068', static fn (string $f, string $c): int => preg_match_all('/style=\\\\?["\']/', $c)],
 ];
 
