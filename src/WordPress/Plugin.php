@@ -51,7 +51,7 @@ use Taxmod\WordPress\Persistence\WpdbRelationRepository;
  */
 final class Plugin
 {
-    public const VERSION     = '0.2.315';
+    public const VERSION     = '0.2.316';
 
     /** `apply_filters(RECORD_EDITOR_FILTER, '', $recordId, $returnTo, $toolbar, $roots)`: the record's edit form for a module's page (D-1025); `$toolbar` = the module's own button groups (escaped HTML), placed after «Save» in the one toolbar (D-1308); `$roots` = relation id → the roots its choice offers, from the module's structure setting (D-1546). */
     public const RECORD_EDITOR_FILTER = 'taxmod_record_editor';
@@ -142,7 +142,7 @@ final class Plugin
     /** D-1295: answers `ModelDoor` the words of one record for the fields a label names (D-1160, D-1222). */
     public const LABEL_VALUES_FILTER = 'taxmod_label_values';
 
-    /** D-1227: the script handle of the one table head (sort, group, filter) that `ListPage::table()` enqueues. */
+    /** D-1227: the script handle of the one table head (sort, group, filter) that `Admin\Table::list()` enqueues. */
     public const LIST_HEAD_SCRIPT = 'taxmod-list-head';
 
     /** D-1612: the shown time of a running stopwatch runs on in the page ({@see Admin\ListPage::duration()}). */
@@ -301,7 +301,7 @@ final class Plugin
         // A page of the modeller drawn in another plugin's frame (Logistik) asks for the stylesheet here: dialogs, list buttons.
         add_action(self::STYLE_ACTION, $plugin->enqueueStyle(...));
         add_action(self::STYLE_ACTION, [ListPage::class, 'pageScripts']);
-        // D-1227: the one table head of every list, registered here and enqueued by `ListPage::table()` where a list is drawn.
+        // D-1227: the one table head of every list, registered here and enqueued by `Admin\Table::list()` where a list is drawn.
         add_action('admin_enqueue_scripts', $plugin->registerListHead(...));
 
         // ⚠️ *Ein Satz zum Bearbeiten auf der Seite eines Moduls (D-1025): das Modul fragt den Filter, nicht die Klassen.*
@@ -1030,7 +1030,7 @@ final class Plugin
         );
     }
 
-    /** D-1227: sort, group and filter on every list, the script `ListPage::table()` asks for; beside it the side tree's (`ListPage::sideTree()`). */
+    /** D-1227: sort, group and filter on every list, the script `Admin\Table::list()` asks for; beside it the side tree's (`ListPage::sideTree()`). */
     public function registerListHead(): void
     {
         $this->registerTreeShow();

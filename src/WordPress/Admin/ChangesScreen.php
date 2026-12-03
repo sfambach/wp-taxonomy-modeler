@@ -52,8 +52,8 @@ final class ChangesScreen
 
         return ListPage::page(__('Changes', 'taxmod'), [], [['html' => self::notice()
             . '<p class="description">' . esc_html__('Every change made through the modeller, its modules and agents has a number. «Undo» takes it back as a new change, which can itself be undone. A change that another one wrote over since is refused; take the later one back first.', 'taxmod') . '</p>'
-            . ListPage::bulkBar(self::FORM, self::ACTION, [self::ACTION => __('Undo', 'taxmod')], sprintf(/* translators: %d: number of changes */ _n('the latest %d change', 'the latest %d changes', self::LIMIT, 'taxmod'), self::LIMIT), '', false)
-            . ListPage::table([
+            . Bar::bulk(self::FORM, self::ACTION, [self::ACTION => __('Undo', 'taxmod')], sprintf(/* translators: %d: number of changes */ _n('the latest %d change', 'the latest %d changes', self::LIMIT, 'taxmod'), self::LIMIT), '', false)
+            . Table::list([
                 [__('No.', 'taxmod'), '6em'],
                 [__('When', 'taxmod'), '11em'],
                 [__('Who', 'taxmod'), '10em'],
