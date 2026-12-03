@@ -2,6 +2,8 @@
 
 namespace Taxmod\WordPress\Printing;
 
+use Taxmod\WordPress\Admin\Table;
+use Taxmod\WordPress\Admin\Bar;
 use Taxmod\Core\Printing\PrintJobStatus;
 use Taxmod\WordPress\Admin\ListPage;
 use Taxmod\WordPress\Admin\Tiles;
@@ -97,12 +99,12 @@ final class PrintJobsScreen
         return ListPage::page(__('Print jobs', 'taxmod'), $this->tiles($counts, $active), [['html' => self::notice()
             . '<p class="description">' . esc_html__('Jobs for the print service at home. A job waits until the service fetches it; «Print again» sends a printed, failed or cancelled job once more.', 'taxmod') . '</p>'
             . $search
-            . ListPage::bulkBar(self::FORM, self::ACTION, [
+            . Bar::bulk(self::FORM, self::ACTION, [
                 self::ACTION . '_cancel' => __('Cancel', 'taxmod'),
                 self::ACTION . '_again'  => __('Print again', 'taxmod'),
             ], sprintf(/* translators: %d: number of jobs */ _n('%d job', '%d jobs', array_sum($counts), 'taxmod'), array_sum($counts)),
                 ListPage::filters('taxmod-print-jobs-filter', [['status', $options, $status, __('Status', 'taxmod')]]))
-            . ListPage::table([
+            . Table::list([
                 [__('No.', 'taxmod'), '5em'],
                 [__('Format', 'taxmod'), '9em'],
                 [__('Code', 'taxmod'), '10em'],

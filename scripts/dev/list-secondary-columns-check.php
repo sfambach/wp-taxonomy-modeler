@@ -27,7 +27,7 @@ foreach ([
     'the details toggle is no square'                        => str_contains($page, 'class="button taxmod-square taxmod-list-toggle"'),
     'the details toggle keeps its own padding'               => ! str_contains($page, 'vertical-align:middle;padding:0 6px}'),
     'a long head word does not break at its syllables'       => str_contains($page, '{hyphens:auto;overflow-wrap:break-word}'),
-    'the rules list keeps the 21em actions column'           => str_contains($rules, ", '', false, self::ACTIONS_WIDTH)]]"),
+    'the rules list keeps the 21em actions column'           => str_contains($rules, ", '', false, self::ACTIONS_WIDTH),"),
     // Live-Check 7: the choices in the bar shrank to 2 px and their selects overlapped.
     // Live-Check 81: where the bar has no room, it breaks into a second row instead of running past the list.
     'a bar without room breaks, it does not run past'        => str_contains($page, '.tablenav.taxmod-list-bar{display:flex;flex-wrap:wrap;row-gap:6px;'),

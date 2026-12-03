@@ -35,6 +35,8 @@ const PAGING_PENDING = [
 const BOUNDED = [
     'wp-taxonomy-modeler/src/WordPress/Admin/ChangesScreen.php' => 'the latest changes only, a fixed number',
     'wp-taxonomy-modeler/src/WordPress/Admin/ListPage.php'      => 'the building block itself',
+    'wp-taxonomy-modeler/src/WordPress/Admin/Bar.php'           => 'names Table::list in its docblock only, draws no list (D-1665)',
+    'wp-taxonomy-modeler/src/WordPress/Admin/Screen.php'        => 'the page building block; the caller brings the paged table (D-1665)',
     'wp-taxonomy-modeler/src/WordPress/Plugin.php'              => 'names the script handle only, draws no list',
 ];
 
@@ -59,7 +61,8 @@ foreach ($repos as $repo) {
         $source = (string) file_get_contents($path);
         $seen[$name] = true;
 
-        if (! str_contains($source, 'ListPage::table(') || isset(BOUNDED[$name])) {
+        // D-1665: a list is drawn by Table::list, or still by ListPage::table until its page has moved.
+        if ((! str_contains($source, 'ListPage::table(') && ! str_contains($source, 'Table::list(')) || isset(BOUNDED[$name])) {
             continue;
         }
 

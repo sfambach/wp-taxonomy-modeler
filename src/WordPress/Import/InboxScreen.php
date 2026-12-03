@@ -2,6 +2,8 @@
 
 namespace Taxmod\WordPress\Import;
 
+use Taxmod\WordPress\Admin\Table;
+use Taxmod\WordPress\Admin\Bar;
 use Taxmod\Core\Exception\ConcurrentChange;
 use Taxmod\Core\Exception\DomainError;
 use Taxmod\Core\Import\BacklogSource;
@@ -138,7 +140,7 @@ final class InboxScreen
 
         // D-1545: only one page of boxes is drawn; drawing a box is what costs.
         $paged = ListPage::paged('inbox', InboxBundles::of($described), static fn (array $change): string => add_query_arg(array_filter($change + ['page' => self::PAGE], static fn (string $value): bool => $value !== ''), admin_url('admin.php')));
-        $html .= ListPage::bulkBar(self::BULK_FORM, self::DISCARD_SELECTED, [self::TAKE_SELECTED => __('Take', 'taxmod'), self::DISCARD_SELECTED => __('Discard', 'taxmod')], $count,
+        $html .= Bar::bulk(self::BULK_FORM, self::DISCARD_SELECTED, [self::TAKE_SELECTED => __('Take', 'taxmod'), self::DISCARD_SELECTED => __('Discard', 'taxmod')], $count,
             pages: $paged['pages']);
 
         foreach ($paged['rows'] as $box) {
@@ -187,7 +189,7 @@ final class InboxScreen
             );
         }
 
-        return $html . ListPage::table([[__('Order', 'taxmod'), '16em'], [__('Received', 'taxmod'), '9em'], [__('Result', 'taxmod')]], $body, '', $paged['complete']);
+        return $html . Table::list([[__('Order', 'taxmod'), '16em'], [__('Received', 'taxmod'), '9em'], [__('Result', 'taxmod')]], $body, '', $paged['complete']);
     }
 
     /**

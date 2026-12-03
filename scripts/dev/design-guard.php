@@ -229,14 +229,14 @@ $rules = [
     // button label speaks of «the ticked ones» (a dialog title inside a bulk choice may). Measured, failing once the last finding is fixed.
     'G14 own button for ticked rows' => ['D-1403', static fn (string $f, string $c): int => preg_match(SHARED_BLOCKS, $f) ? 0 : preg_match_all("/(?:<button[^\\n]*?>'\\s*\\.\\s*esc_html|submit_button\\(\\s*(?:esc_html)?)__\\(\\s*'(?:Angehakte|Ausgewählte|Checked|Selected|Ticked)\\b/u", $c)],
     // D-1403: a list whose rows carry a tick has the one bar of the template — the bulk selection — in the same file.
-    'G15 ticked list without bulk bar' => ['D-1403', static fn (string $f, string $c): int => preg_match(SHARED_BLOCKS, $f) ? 0 : (preg_match('/check-column[^\n]*<input type=\\?"checkbox"/', $c) === 1 && ! str_contains($c, 'ListPage::bulkBar(') ? 1 : 0)],
+    'G15 ticked list without bulk bar' => ['D-1403', static fn (string $f, string $c): int => preg_match(SHARED_BLOCKS, $f) ? 0 : (preg_match('/check-column[^\n]*<input type=\\?"checkbox"/', $c) === 1 && ! str_contains($c, 'ListPage::bulkBar(') && ! str_contains($c, 'Bar::bulk(') ? 1 : 0)],
     // His word 16.11. «wir hatten ein seitentemplate festgelegt»: a module page is framed by ListPage::page (list pages) or
     // ListPage::record (a single record, D-1373), not by its own `<div class="wrap">`. Measured, failing once the last is moved.
     'G16 page without the template' => ['D-1373, D-1186', static fn (string $f, string $c, bool $module): int => $module && ! preg_match(SHARED_BLOCKS, $f) ? preg_match_all('/<div class=.?"wrap\b/', $c) : 0],
     // D-1500: every list stands under the one bar (ListPage::bulkBar or ListPage::listBar), so no page shows list-head.js's
     // second kind of head. Counted per file: tables beyond the bars drawn in it.
     'G17 table without the bar' => ['D-1500, D-1462', static fn (string $f, string $c): int => preg_match(SHARED_BLOCKS, $f) ? 0
-        : max(0, preg_match_all('/^(?!\s*(?:\*|\/\/|\/\*)).*ListPage::table\(/m', $c) - preg_match_all('/^(?!\s*(?:\*|\/\/|\/\*)).*ListPage::(bulkBar|listBar)\(/m', $c))],
+        : max(0, preg_match_all('/^(?!\s*(?:\*|\/\/|\/\*)).*(?:ListPage::table|Table::list)\(/m', $c) - preg_match_all('/^(?!\s*(?:\*|\/\/|\/\*)).*(?:ListPage::(bulkBar|listBar)|Bar::(?:bulk|list))\(/m', $c))],
     // D-1632: a module offers no action on the modeller's pages; its actions stand on its own page (D-1574).
     'G18 module action in modeller' => ['D-1632', static fn (string $f, string $c, bool $module): int => $module ? preg_match_all("/add_filter\\(\\s*'taxmod_record_actions'/", $c) : 0],
     // D-1632: no process word in the modeller's own strings, except the files PROCESS_KNOWN names.
