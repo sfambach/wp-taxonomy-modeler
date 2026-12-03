@@ -1372,7 +1372,19 @@ final class ListPage
             $view = $viewUrl === '' ? str_replace('<a ', '<a hidden ', $view) : $view;
         }
 
-        return '<span class="taxmod-reference-field">' . $field . $tree . $create . $view . '</span>';
+        return '<span class="taxmod-ref">' . $field . $tree . $create . $view . '</span>';
+    }
+
+    /**
+     * D-1684: «view» for every reference field of a page whose chooser is named `$inputPrefix…`, drawn once instead of once per row
+     * (a list of fifty rows would carry fifty hidden links). The script puts a copy into each such field once something is chosen
+     * there, pointing to `$viewTemplate` with `%d` for the choice.
+     */
+    public static function referenceView(string $viewTemplate, string $inputPrefix, string $viewLabel = ''): string
+    {
+        return '<template data-taxmod-ref-proto="' . esc_attr($inputPrefix) . '">'
+            . Link::icon(str_replace('%d', '0', $viewTemplate), self::ICON_OPEN, $viewLabel === '' ? __('View', 'taxmod') : $viewLabel, 'taxmod-reference-view', ['taxmod-ref-view' => $viewTemplate])
+            . '</template>';
     }
 
     /** D-1683: the class of a position's main function, set only through {@see self::iconButton()} (G27). */

@@ -5199,7 +5199,7 @@
 /* D-1684: «Ansehen» beside a reference field appears once something is chosen and points at it. */
 ( function () {
 	function refresh( view ) {
-		var box = view.closest( '.taxmod-reference-field' );
+		var box = view.closest( '.taxmod-ref' );
 		var name = view.getAttribute( 'data-taxmod-ref-input' );
 		// A record picker holds its choice in radio buttons: the checked one counts, not the first.
 		var input = box ? ( box.querySelector( '[name="' + name + '"]:checked' ) || box.querySelector( '[name="' + name + '"]:not([type="radio"])' ) ) : null;
@@ -5213,13 +5213,42 @@
 		}
 	}
 
+	// A field drawn without its own «view» takes a copy of the page's one for its chooser (ListPage::referenceView).
+	function adopt( box ) {
+		if ( box.querySelector( '[data-taxmod-ref-view]' ) ) {
+			return;
+		}
+		var named = box.querySelector( '[name]' );
+		var name = named ? named.getAttribute( 'name' ) : '';
+		var proto = null;
+		document.querySelectorAll( 'template[data-taxmod-ref-proto]' ).forEach( function ( t ) {
+			var prefix = t.getAttribute( 'data-taxmod-ref-proto' );
+			if ( ! proto && prefix !== '' && name.indexOf( prefix ) === 0 ) {
+				proto = t;
+			}
+		} );
+		if ( ! proto ) {
+			return;
+		}
+		var view = proto.content.firstElementChild.cloneNode( true );
+		view.setAttribute( 'data-taxmod-ref-input', name );
+		view.hidden = true;
+		box.appendChild( view );
+	}
+
 	function all() {
-		document.querySelectorAll( '[data-taxmod-ref-view]' ).forEach( refresh );
+		document.querySelectorAll( '.taxmod-ref' ).forEach( adopt );
+		document.querySelectorAll( '[data-taxmod-ref-view]' ).forEach( function ( view ) {
+			if ( view.closest( '.taxmod-ref' ) ) {
+				refresh( view );
+			}
+		} );
 	}
 
 	document.addEventListener( 'change', function ( event ) {
-		var box = event.target.closest && event.target.closest( '.taxmod-reference-field' );
+		var box = event.target.closest && event.target.closest( '.taxmod-ref' );
 		if ( box ) {
+			adopt( box );
 			box.querySelectorAll( '[data-taxmod-ref-view]' ).forEach( refresh );
 		}
 	} );
