@@ -36,6 +36,15 @@ $order    = admin_url('admin.php?page=taxmod-lager-modul&module=taxmod-fertigung
 
 check('L6: the area of a page is its page', Link::area($material) === 'taxmod-stock');
 check('L6: the area of a module page is its module', Link::area($order) === 'taxmod-fertigung');
+check('L6: two pages of the modeller are one area', Link::area(admin_url('admin.php?page=taxmod-inbox')) === Link::area(admin_url('admin.php?page=taxmod&taxmod_node=4')));
+check('L2: a jump between two pages of the modeller stays in the tab', Link::target(admin_url('admin.php?page=taxmod-inbox'), Link::area(admin_url('admin.php?page=taxmod'))) === '');
+
+add_filter(Link::AREAS, static fn (array $areas): array => $areas + ['taxmod-stock' => 'taxmod-lager', 'taxmod-stock-einkauf' => 'taxmod-lager']);
+check('L6: a module names the area of its pages', Link::area($material) === 'taxmod-lager');
+check('L2: two pages of one module give the same target \'\'', Link::target(admin_url('admin.php?page=taxmod-stock-einkauf'), Link::area($material)) === '');
+check('L3: from a module to the modeller opens the modeller\'s tab', Link::target(admin_url('admin.php?page=taxmod'), 'taxmod-lager') === 'taxmod');
+remove_all_filters(Link::AREAS);
+
 check('L2: same area, same tab', Link::target($material, 'taxmod-stock') === '');
 check('L3/L4: another area opens in that area\'s named tab', Link::target($material, 'taxmod-fertigung') === 'taxmod-stock');
 check('L5: a foreign site opens in a new tab', Link::target('https://example.invalid/item/1', 'taxmod-stock') === '_blank');

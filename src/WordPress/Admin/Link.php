@@ -24,6 +24,19 @@ final class Link
     /** The tab a foreign site opens in: always a new one (L5). */
     private const FOREIGN = '_blank';
 
+    /** The area of the modeller's own pages. */
+    public const MODELLER = 'taxmod';
+
+    /**
+     * Filter through which each module names the area of its pages (L6): `page or module slug => area`. The area is the module,
+     * never one of its pages, so a jump between two pages of one module stays in the tab (L2). A slug no module names is an
+     * area of its own.
+     */
+    public const AREAS = 'taxmod_link_areas';
+
+    /** The modeller's own pages: one area. */
+    private const MODELLER_PAGES = ['taxmod', 'taxmod-settings', 'taxmod-cleanup', 'taxmod-backup', ChangesScreen::PAGE, \Taxmod\WordPress\Printing\PrintJobsScreen::PAGE, \Taxmod\WordPress\Plugin::INBOX_PAGE];
+
     /**
      * A link to `$url` with the escaped `$label` as its text. `$class` and `$title` go onto the `<a>` as they are given.
      * `$current` is the area of the page that draws it; left empty it is the area of the request being answered.
@@ -64,8 +77,8 @@ final class Link
     }
 
     /**
-     * The area an admin address belongs to (L6): the module a module page names (`module=`), else the page itself (`page=`).
-     * An address that names neither belongs to no area.
+     * The area an admin address belongs to (L6): the module that owns the page (`module=`, else `page=`), as the modules name
+     * it through {@see self::AREAS}. An address that names neither belongs to no area.
      */
     public static function area(string $url): string
     {
@@ -83,6 +96,15 @@ final class Link
 
     private static function areaOf(string $page, string $module): string
     {
-        return sanitize_key($module !== '' ? $module : $page);
+        $slug = sanitize_key($module !== '' ? $module : $page);
+
+        if ($slug === '') {
+            return '';
+        }
+
+        /** @var array<string, string> $areas */
+        $areas = (array) apply_filters(self::AREAS, array_fill_keys(self::MODELLER_PAGES, self::MODELLER));
+
+        return sanitize_key((string) ($areas[$slug] ?? $slug));
     }
 }
