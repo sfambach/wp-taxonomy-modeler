@@ -12,12 +12,12 @@
  */
 
 $root = dirname(__DIR__, 2);
-$page = (string) file_get_contents($root . '/src/WordPress/Admin/ListPage.php');
+$page = (string) file_get_contents($root . '/src/WordPress/Admin/ListPage.php') . file_get_contents($root . '/src/WordPress/Admin/Table.php'); // D-1665: the table and its bar are drawn by Table now
 $red  = 0;
 
 foreach ([
     'there is no width for a column of short values'        => str_contains($page, "public const FIT = 'fit';"),
-    'a short column is not drawn as narrow as its values'   => str_contains($page, "self::FIT => ' style=\"width:1%\"'"),
+    'a short column is not drawn as narrow as its values'   => str_contains($page, "ListPage::FIT => ' style=\"width:1%\"'"),
     'a short value may break inside itself'                 => str_contains($page, '"{$fit}{overflow-wrap:normal;hyphens:manual}{$fitHead}{overflow-wrap:normal}"'),
     'a head does not break after a slash'                   => str_contains($page, "str_replace('/', '/<wbr>', esc_html(\$label))"),
     'the browser does not measure the columns'              => str_contains($page, '.wp-list-table.taxmod-list{table-layout:auto}'),
