@@ -1111,8 +1111,8 @@ final class RenderingTest extends TestCase
             submits: [$part->id => new Submission('https://example.test/post')]
         )[$part->id]);
 
-        self::assertStringContainsString('value="up" title="Move up" style="color:#1d2327"', $markup);
-        self::assertStringContainsString('value="trash_node" title="Park it" style="color:#b32d2e"', $markup);
+        self::assertStringContainsString('class="button taxmod-ink" name="do" value="up" title="Move up"', $markup);
+        self::assertStringContainsString('class="button taxmod-ink-danger" name="do" value="trash_node" title="Park it"', $markup);
     }
 
     #[Test]
@@ -1264,8 +1264,8 @@ final class RenderingTest extends TestCase
         self::assertStringContainsString('Resistor', \Taxmod\WordPress\Draw\Markup::of($tree));
 
         // The child is indented and the parent is not.
-        self::assertStringContainsString('width:1.40em', \Taxmod\WordPress\Draw\Markup::of($tree));
-        self::assertStringContainsString('width:0.00em', \Taxmod\WordPress\Draw\Markup::of($tree));
+        self::assertStringContainsString('--taxmod-indent:1.40em', \Taxmod\WordPress\Draw\Markup::of($tree));
+        self::assertStringContainsString('--taxmod-indent:0.00em', \Taxmod\WordPress\Draw\Markup::of($tree));
 
         // ⚠️ Not a table: a tree is one column at varying depth, and a table forces every row to
         // the height of its tallest cell.
@@ -1310,7 +1310,7 @@ final class RenderingTest extends TestCase
             highlight: $part->id
         );
 
-        self::assertSame(1, substr_count(\Taxmod\WordPress\Draw\Markup::of($tree), 'background:#e8f0fb'));
+        self::assertSame(1, substr_count(\Taxmod\WordPress\Draw\Markup::of($tree), 'taxmod-tree-row-highlighted'));
     }
 
     #[Test]
@@ -1759,7 +1759,7 @@ final class RenderingTest extends TestCase
         $markup = \Taxmod\WordPress\Draw\Markup::of($rows[0]->result);
 
         self::assertStringContainsString('taxmod_node=' . $position->id, $markup);
-        self::assertStringContainsString('class="taxmod-field-target-link taxmod-chosen"', $markup);
+        self::assertStringContainsString('class="taxmod-field-target-link taxmod-chosen taxmod-fill-min-8em"', $markup);
         // ⚠️ *The `&` of the query string has to arrive escaped — `htmlTag()` does that, and this is
         // the assertion that would fail if the cell were ever handed the URL as trusted markup.*
         self::assertStringContainsString('&amp;taxmod_node=', $markup);
@@ -3800,7 +3800,7 @@ final class RenderingTest extends TestCase
         $html = $gezeigt();
 
         self::assertMatchesRegularExpression('/title="gelb · violett · rot · gold"/', $html, '4.7 kΩ ±5 %');
-        self::assertStringContainsString('background:#ffff00', $html, 'the colour comes from the table');
+        self::assertStringContainsString('--taxmod-band:#ffff00', $html, 'the colour comes from the table');
         self::assertSame(4, substr_count($html, 'class="taxmod-band"'));
     }
 

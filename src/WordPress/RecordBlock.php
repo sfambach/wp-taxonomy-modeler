@@ -72,7 +72,7 @@ final class RecordBlock
         // *Sein Wunsch am 2026-10-19: «sichtbar machen das es noch nach rechts oder links geht» — the scrollbar is easy to miss.*
         wp_register_script(self::VIEW_SCRIPT, plugins_url('assets/record-block-view.js', $this->pluginFile), [], Plugin::VERSION, ['in_footer' => true, 'strategy' => 'defer']);
 
-        wp_register_style(self::SCRIPT, plugins_url('assets/record-block.css', $this->pluginFile), [], Plugin::VERSION);
+        wp_register_style(self::SCRIPT, plugins_url('assets/record-block.css', $this->pluginFile), [Stylesheets::DISPLAY], Plugin::VERSION);
 
         register_block_type(self::NAME, [
             'api_version'     => 3,

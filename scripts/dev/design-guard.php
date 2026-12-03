@@ -9,7 +9,7 @@
  *        (no repo: this repository plus every sibling directory named wp_tax_*)
  *
  * A rule listed in lib/design-guard-ceiling.json is a ceiling that only sinks (D-1654): with --fail it fails above its
- * number, not above zero.
+ * number, not above zero. A ceiling given as {repository: number} holds per repository (G7); an unlisted one stands at zero.
  */
 
 $fail  = in_array('--fail', $argv, true);
@@ -26,6 +26,33 @@ $repos = array_values(array_filter(array_slice($argv, 1), static fn (string $a):
 if ($repos === []) {
     $self  = dirname(__DIR__, 2);
     $repos = array_merge([$self], glob(dirname($self) . '/wp_tax_*', GLOB_ONLYDIR) ?: []);
+}
+
+$repos = sameCheckoutOnce($repos);
+
+/**
+ * A renamed repository can stand beside its old clone (wp_tax_ebay → wp_tax_api_ebay): both share one history, and counting
+ * both would count every finding twice. The first directory of a history (its first commit) is measured, the others are skipped.
+ *
+ * @param list<string> $repos
+ * @return list<string>
+ */
+function sameCheckoutOnce(array $repos): array
+{
+    $seen = [];
+
+    return array_values(array_filter($repos, static function (string $repo) use (&$seen): bool {
+        $head = trim((string) shell_exec('git -C ' . escapeshellarg($repo) . ' rev-list --max-parents=0 HEAD 2>/dev/null'));
+
+        if ($head === '') {
+            return true;
+        }
+
+        $first       = ! isset($seen[$head]);
+        $seen[$head] = true;
+
+        return $first;
+    }));
 }
 
 /** The shared building blocks themselves: they are the one place that draws a heading, a dialog, a style. */
@@ -283,7 +310,11 @@ $rules = [
     'G26 own link target' => ['D-1680', static fn (string $f, string $c): int => str_ends_with($f, '/src/WordPress/Admin/Link.php') ? 0 : preg_match_all('/\\btarget=\\\\?["\']/', $c)],
     // D-1683: the blue main function stands only on a position (ListPage::iconButton primary), never on a bar. A ceiling that only sinks.
     'G27 main function outside a position' => ['D-1683', static fn (string $f, string $c): int => ownPrimaries($f, $c)],
-    'G7 style= attribute' =>['D-1068', static fn (string $f, string $c): int => preg_match_all('/style=\\\\?["\']/', $c)],
+    // D-1068: how a page looks is said once, in the modeller's admin.css, by a named class. A value that comes from data (a colour
+    // from the Stammdaten, a width from a number) is handed over as a CSS variable — `style="--taxmod-…:…"` — and is not counted.
+    // An attribute array's `'style' => 'width:…'` is the same inline style and is counted too.
+    // A ceiling per repository that only sinks.
+    'G7 style= attribute' =>['D-1068', static fn (string $f, string $c): int => preg_match_all('/style=\\\\?["\'](?!--)|[\'"]style[\'"]\\s*=>\\s*[\'"](?!--)[a-z-]+\\s*:/', $c)],
 ];
 
 if ($only !== []) {
@@ -293,6 +324,7 @@ if ($only !== []) {
 $ceilings = json_decode((string) file_get_contents(__DIR__ . '/lib/design-guard-ceiling.json'), true)['ceilings'];
 $total    = 0;
 $byRule   = [];
+$byRepo   = [];
 $byBase   = [];
 $lines    = [];
 
@@ -346,17 +378,37 @@ foreach ($repos as $repo) {
     $lines[] = '## ' . $name;
 
     foreach ($counts as $rule => $n) {
+        $byRepo[$rule][$name] = $n;
+    }
+
+    foreach ($counts as $rule => $n) {
         if ($n > 0) {
             $lines[] = sprintf('  %-28s %4d  [%s]  %s', $rule, $n, $rules[$rule][0], implode(', ', array_slice($where[$rule], 0, 6)) . (count($where[$rule]) > 6 ? ', …' : ''));
             $byRule[$rule] = ($byRule[$rule] ?? 0) + $n;
-            $total        += $rule === 'G7 style= attribute' || isset($ceilings[strtok($rule, ' ')]) ? 0 : $n;
+            $total        += isset($ceilings[strtok($rule, ' ')]) ? 0 : $n;
         }
     }
 }
 
 foreach ($ceilings as $id => $ceiling) {
+    foreach ($byRepo as $rule => $perRepo) {
+        if (strtok($rule, ' ') !== $id || ! is_array($ceiling)) {
+            continue;
+        }
+
+        foreach ($perRepo as $repoName => $n) {
+            $own = $ceiling[$repoName] ?? 0; // a repository not listed has nothing to sink from
+
+            if ($n > 0 || $own > 0) {
+                $lines[] = sprintf('## %s in %s: %d (ceiling %d)%s', $rule, $repoName, $n, $own, $n > $own ? ' — ABOVE THE CEILING' : '');
+            }
+
+            $total += $n > $own ? 1 : 0;
+        }
+    }
+
     foreach ($byRule as $rule => $n) {
-        if (strtok($rule, ' ') === $id) {
+        if (strtok($rule, ' ') === $id && ! is_array($ceiling)) {
             $lines[] = sprintf('## %s: %d (ceiling %d)%s', $rule, $n, $ceiling, $n > $ceiling ? ' — ABOVE THE CEILING' : '');
             $total  += $n > $ceiling ? 1 : 0;
         }
@@ -392,6 +444,6 @@ foreach ($byBase as $base => $copies) {
     }
 }
 
-echo implode(PHP_EOL, $lines), PHP_EOL, PHP_EOL, 'findings (without G7): ', $total, PHP_EOL;
+echo implode(PHP_EOL, $lines), PHP_EOL, PHP_EOL, 'findings: ', $total, PHP_EOL;
 
 exit($fail && $total > 0 ? 1 : 0);

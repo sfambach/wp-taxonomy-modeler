@@ -672,9 +672,9 @@ final class TypedFieldsTest extends TestCase
         ]));
         $wahl = \Taxmod\WordPress\Draw\Markup::of(\Taxmod\Core\Description\Choosing::offer('v[]', [5 => 'Rot'], '5', true, '', \Taxmod\Core\Description\ChoicePurpose::ReferenceRow, swatches: [5 => '#ff0000']));
 
-        self::assertSame(1, substr_count($liste, 'background:#ff0000'));
+        self::assertSame(1, substr_count($liste, '--taxmod-swatch:#ff0000'));
         self::assertStringContainsString('taxmod-color-choice', $wahl);
-        self::assertStringContainsString('background:#ff0000', $wahl);
+        self::assertStringContainsString('--taxmod-swatch:#ff0000', $wahl);
     }
 
     #[Test]

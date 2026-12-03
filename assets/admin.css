@@ -3893,3 +3893,206 @@ details.taxmod-record-section > summary {
 .taxmod-form-optional .taxmod-record-clear {
     display: none !important;
 }
+
+
+/* D-1068 / Leitfaden S5 (design-guard G7): what the pages of the modeller and every module wrote as style="…", said once here by name (design-guard G7). A value from data goes in as a
+ * CSS variable (style="--taxmod-…:…"), the rule that uses it stands here. Order matters where classes combine (flush, then space). */
+.taxmod-inline { display: inline; }
+.taxmod-right { text-align: right; }
+.taxmod-nowrap { white-space: nowrap; }
+.taxmod-normal-weight { font-weight: normal; }
+.taxmod-full-width { width: 100%; }
+.taxmod-width-14em { width: 14em; }
+.taxmod-max-28em { max-width: 28em; }
+.taxmod-max-40em { max-width: 40em; }
+.taxmod-max-60em { max-width: 60em; }
+.taxmod-input-22em { width: 22em; max-width: 100%; }
+.taxmod-flush { margin: 0; }
+.taxmod-space-above { margin-top: 8px; }
+.taxmod-space-below { margin-bottom: 8px; }
+.taxmod-space-below-1em { margin-bottom: 1em; }
+.taxmod-space-right { margin-right: .5em; }
+.taxmod-bullets { list-style: disc; margin-left: 1.5em; }
+.taxmod-side-by-side { display: inline-flex; gap: 4px; white-space: nowrap; }
+
+/* Words that warn: the colours WordPress uses for them. */
+.taxmod-alert { color: #d63638; }
+.taxmod-error,
+p.description.taxmod-error { color: #b32d2e; }
+.taxmod-quiet { color: #646970; }
+.taxmod-late { color: #b26200; }
+
+/* A field in a dialog: name above, control below; or name in a fixed column beside it. */
+.taxmod-stacked { display: block; margin-bottom: .5em; }
+.taxmod-stacked-name { display: block; font-weight: 600; }
+.taxmod-block-note,
+.description.taxmod-block-note { display: block; margin-top: .5em; }
+.description.taxmod-block { display: block; }
+.taxmod-dialog-line { display: block; margin: .3em 0; }
+.taxmod-dialog-line-label { display: inline-block; width: 9em; }
+.taxmod-dialog-body.taxmod-dialog-body-text { display: block; padding: .75em 1em; white-space: normal; text-align: left; }
+
+/* A settings form with its guide beside it. */
+.taxmod-guide-beside { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+.taxmod-guide-main { flex: 1 1 40em; min-width: 0; }
+.postbox.taxmod-guide { flex: 0 1 24em; padding: 0 16px 8px; }
+
+/* A parcel opened in its row: address, facts, tools side by side; the carrier's history below its newest line. */
+.taxmod-parcel-columns { display: flex; gap: 32px; flex-wrap: wrap; padding-top: 8px; }
+.taxmod-parcel-address { flex: 0 1 16em; font-style: normal; }
+.taxmod-parcel-facts { flex: 0 1 18em; }
+.taxmod-parcel-tools { flex: 1 1 24em; }
+.taxmod-history { margin: 6px 0 0 1.2em; font-size: 12px; }
+
+/* Label dialog: the preview sheet. */
+.taxmod-label-preview-sheet { display: block; width: 100%; height: 320px; border: 1px solid #c3c4c7; background: #fff; }
+
+/* Logistics menu: an entry indents by its depth (--taxmod-depth from the page). */
+.taxmod-shell-nav a.taxmod-shell-indent { padding-left: calc(24px + 12px * var(--taxmod-depth, 0)); }
+
+/* The modeller's own screens and drawers. Where a stylesheet rule set the same property, the selector is raised past it and the
+ * rule it beats is named. Reader-visible rules (swatches, colour rings, compact values, page blocks) stand in display.css. */
+
+/* Ink of an icon button, plain or taking something away. Must beat `.wp-core-ui .button` / `.button-primary` (0,2,0) and their
+   :hover/:focus (0,3,0), which the inline colour did; disabled stays WordPress's `!important` grey as before. */
+.button.taxmod-ink.taxmod-ink,
+.button.taxmod-ink.taxmod-ink:is(:hover, :focus, :active) { color: #1d2327; }
+.button.taxmod-ink-danger.taxmod-ink-danger,
+.button.taxmod-ink-danger.taxmod-ink-danger:is(:hover, :focus, :active) { color: #b32d2e; }
+
+
+/* A control drawn unusable by the server (ControlMarkup): faint for as long as it is drawn. */
+.taxmod-dimmed { opacity: .35; }
+
+
+/* Faint only while disabled: admin.js frees these (list arrows, the «+» beside a select) by dropping `disabled` and the inline opacity. */
+.taxmod-dim-when-disabled:disabled { opacity: .35; }
+
+
+/* A select whose one answer is decided (D-380, SelectMarkup::GREYED): grey only while disabled, for the same script. */
+.taxmod-grey-when-disabled:disabled { opacity: .55; }
+
+
+/* Something present but not offered: a mail kind the module cannot read. */
+.taxmod-greyed { opacity: .55; }
+
+
+/* A width in characters from the model (D-659), arriving as --taxmod-width. Beats `.taxmod-setting select` and
+   `.taxmod-switch-add select` (0,1,1), which set width as well. */
+select.taxmod-width-ch.taxmod-width-ch,
+.taxmod-chooser.taxmod-width-ch { width: var(--taxmod-width); }
+
+
+/* A select that may use the whole column. Beats `.wp-core-ui select` (max-width 25rem) and `.taxmod-toolbar select` (0,1,1). */
+.wp-core-ui select.taxmod-max-full-width,
+select.taxmod-max-full-width.taxmod-max-full-width { max-width: 100%; }
+
+
+/* Takes the rest of a flex line. */
+.taxmod-fill { flex: 1; }
+.taxmod-fill-min-8em { flex: 1; min-width: 8em; }
+
+
+/* A field row's target: the shown target and its chooser on one line. */
+.taxmod-field-target-line { display: flex; align-items: center; gap: .3em; }
+
+
+/* The labels panel: a slot is its role above its input; short slots stand side by side, the long ones below. */
+.taxmod-label-role { font-size: .9em; }
+.taxmod-label-slot { display: flex; flex-direction: column; gap: .15em; }
+.taxmod-label-slot-wide { flex: 1 1 8em; min-width: 7em; }
+.taxmod-label-slot-narrow { flex: 0 0 5em; }
+.taxmod-label-slot-locale { flex: 0 0 8em; }
+.taxmod-label-slots { display: flex; gap: .8em; align-items: flex-end; flex-wrap: wrap; margin: .4em 0; }
+.taxmod-label-slots-gap { height: .7em; }
+.taxmod-label-acts { display: flex; gap: .2em; margin-top: .5em; }
+
+
+/* A node's name in the tree is a link that reads as text. Beats `.taxmod-tree-node-hidden a` (0,1,1) and `a:hover` — the
+   inline colour did, so a hidden node's name keeps the colour it had. */
+a.taxmod-plain-link.taxmod-plain-link,
+a.taxmod-plain-link.taxmod-plain-link:is(:hover, :focus, :active) { text-decoration: none; color: inherit; }
+
+
+/* A tree line: the node's own buttons, what it writes, and the tail that holds both at the right. */
+.taxmod-tree-acts { display: flex; gap: .2em; }
+.taxmod-tree-writes { opacity: .55; }
+.taxmod-tree-tail { margin-left: auto; display: flex; gap: .4em; align-items: center; }
+
+
+/* A tree line's state and depth. admin.js and tree-show.js set `display` inline and so still open a shut line. The indent arrives
+   as --taxmod-indent; the logistics shell's own `!important` width still wins, as it did over the inline width. */
+.taxmod-tree-row.taxmod-tree-row-shut { display: none; }
+.taxmod-tree-row.taxmod-tree-row-highlighted { background: #e8f0fb; }
+.taxmod-tree-indent { width: var(--taxmod-indent); }
+
+
+/* The node page: tree a third, detail the rest, each half clipped sideways. The pane rule beats `.taxmod-tree-pane { padding }` (0,1,0). */
+.taxmod-node-layout { width: 100%; border: 0; table-layout: fixed; }
+.taxmod-node-layout-row { vertical-align: top; }
+.taxmod-tree-column { width: 31%; padding: 0 1.5em 0 0; }
+.taxmod-tree-column-full { width: 100%; padding: 0; }
+.taxmod-detail-column { width: 69%; padding: 0; }
+.taxmod-tree-pane.taxmod-pane-clip,
+.taxmod-detail-pane.taxmod-pane-clip { overflow-x: clip; padding-right: .6em; }
+
+
+/* A heading with its «?» beside it. */
+.taxmod-heading-with-hint { display: flex; align-items: center; gap: .3em; }
+
+
+/* Fixed column widths of the field table. */
+.taxmod-width-3em { width: 3em; }
+.taxmod-width-4em { width: 4em; }
+.taxmod-width-4-5em { width: 4.5em; }
+.taxmod-width-5em { width: 5em; }
+.taxmod-width-8em { width: 8em; }
+.taxmod-width-11em { width: 11em; }
+
+
+/* The removed (parked) fields of a node, and one line of them. */
+.taxmod-removed-fields { margin: .6em 0; }
+.taxmod-removed-field-row { display: flex; gap: .5em; align-items: center; opacity: .6; margin: .2em 0; }
+
+
+/* A record's diagnostic cells under it. Beats WordPress's `.description` margin. */
+ul.taxmod-record-diagnostic-cells.description { margin: .4em 0 0; opacity: .75; }
+
+
+/* The inbox: a proposal group, its title, its buttons, its tables and the timeline of its mails. The title beats
+   `.taxmod-list-panel h4` (0,1,1); a table beats WordPress's `.widefat { margin: 0 }` (0,1,0). */
+.taxmod-inbox-group { border-top: 1px solid #dcdcde; padding-top: 4px; min-width: 0; }
+.taxmod-inbox-group > h4.taxmod-inbox-group-title { margin: .5em 0; }
+.taxmod-inbox-button-form { display: inline-block; margin: 0 .5em .25em 0; }
+.widefat.taxmod-space-below-half { margin-bottom: .5em; }
+.widefat.taxmod-space-y-half { margin: .5em 0; }
+.taxmod-inbox-timeline { margin: .25em 0 .5em 1.5em; }
+
+
+/* Print service: the pairing code to type in, and the commands in its guide. */
+.taxmod-pairing-code { font-size: 1.4em; letter-spacing: .1em; }
+.taxmod-guide-code { white-space: pre-wrap; font-size: .85em; background: #f6f7f7; padding: .5em; }
+
+
+/* A print job's facts, name beside value. */
+.taxmod-job-facts { display: grid; grid-template-columns: max-content 1fr; gap: .25em 1em; margin: .5em 0; }
+
+
+/* A warning in a list cell. Beats WordPress's `.description` colour where it is scoped to a table. */
+span.description.taxmod-error,
+.widefat td .description.taxmod-error { color: #b32d2e; }
+
+
+/* What is lying around (residue): one line per thing, its words taking the room, its one form at the end. */
+.taxmod-residue-list { margin: .5em 0 1.5em; }
+.taxmod-residue-entry { display: flex; align-items: center; gap: .8em; padding: .3em 0; }
+.taxmod-residue-what { flex: 1; min-width: 0; }
+.taxmod-residue-form { margin: 0; flex: none; }
+
+
+/* Configuration with its guide beside it (60 / 40). The guide beats klassen.css `.postbox.taxmod-guide` (0,2,0), which sets other
+   flex and padding values, and WordPress's `.postbox { min-width: 255px }`. */
+.taxmod-settings-beside-guide { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+.taxmod-settings-main { flex: 3 1 30em; min-width: 0; }
+.postbox.taxmod-guide.taxmod-settings-guide { flex: 2 1 20em; min-width: 0; padding: 0 16px 16px; margin-top: 1em; font-size: 1.15em; line-height: 1.6; }
+

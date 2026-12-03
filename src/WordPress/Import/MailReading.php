@@ -89,7 +89,7 @@ final class MailReading
 
         foreach (self::KINDS as $kind) {
             $reads = in_array($kind, $reader->kinds(), true);
-            $items .= '<li' . ($reads ? '' : ' style="opacity:.55"') . '><label><input type="checkbox" name="' . esc_attr(self::FIELD) . '[kinds][' . esc_attr($kind->value) . ']" value="1"'
+            $items .= '<li' . ($reads ? '' : ' class="taxmod-greyed"') . '><label><input type="checkbox" name="' . esc_attr(self::FIELD) . '[kinds][' . esc_attr($kind->value) . ']" value="1"'
                 . ($reads ? checked(! in_array($kind, $unwanted, true), true, false) : ' disabled') . '> ' . esc_html(InboxScreen::kindLabel($kind))
                 . ($reads ? '' : ' <span class="description">' . esc_html__('(not supported by this module)', 'taxmod') . '</span>') . '</label></li>';
         }

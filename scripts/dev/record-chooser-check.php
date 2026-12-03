@@ -99,8 +99,9 @@ $frage = static fn (array $args): string => (string) apply_filters(Plugin::RECOR
 
 $tiefe = static function (string $html, int $satz): ?int {
     // *Each row carries its depth; the radio of a record sits in its row.*
-    foreach (explode('<div class="taxmod-tree-row"', $html) as $zeile) {
-        if (preg_match('~value="' . $satz . '"~', $zeile) === 1 && preg_match('~^ data-depth="(\d+)"~', $zeile, $m) === 1) {
+    // *Since G7 (2026-12-03, D-1068) a row's state is a class beside `taxmod-tree-row`, so the class attribute is read up to its end.*
+    foreach (explode('<div class="taxmod-tree-row', $html) as $zeile) {
+        if (preg_match('~value="' . $satz . '"~', $zeile) === 1 && preg_match('~^[^"]*" data-depth="(\d+)"~', $zeile, $m) === 1) {
             return (int) $m[1];
         }
     }
@@ -112,7 +113,7 @@ $html = $frage(['exclude' => [$r['garage']], 'preselected' => $r['regal'], 'unpi
 
 $pruefe(str_contains($html, 'taxmod-dialog'), 'a dialog, as in the node chooser');
 $pruefe(str_contains($html, 'taxmod-tree-filter'), 'with the search field at the tree');
-$pruefe(substr_count($html, 'class="taxmod-tree-row"') >= 7 && str_contains($html, 'taxmod-chooser-row'), 'the node chooser\'s own rows and cells');
+$pruefe(preg_match_all('~class="taxmod-tree-row[ "]~', $html) >= 7 && str_contains($html, 'taxmod-chooser-row'), 'the node chooser\'s own rows and cells');
 $pruefe([$tiefe($html, $r['keller']), $tiefe($html, $r['regal']), $tiefe($html, $r['kiste'])] === [1, 2, 3], 'arranged by the «Übergeordnet» field: Keller 1, Regal 2, Kiste 3');
 $pruefe(str_contains($html, '__rc Kiste') && str_contains($html, '__rc Haus'), 'the word comes from the label field');
 $pruefe(! str_contains($html, '__rc Garage') && ! str_contains($html, '__rc Werkbank'), 'an excluded record is left out with its subtree');
