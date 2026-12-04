@@ -3,6 +3,7 @@
 namespace Taxmod\WordPress\Admin;
 
 use Taxmod\Core\Service\PageTimes;
+use Taxmod\Core\Service\PerformanceTargets;
 use Taxmod\WordPress\Persistence\Query;
 
 /**
@@ -60,6 +61,8 @@ final class PageTimesLog
     public static function register(): void
     {
         add_action('shutdown', [self::class, 'record']);
+        // D-1692: whether an action wrote decides whether it is a booking — the count only sees writes after it starts watching.
+        Query::modelWrites();
 
         // D-1482: where the time went. A call of 58 s with 139 statements and 12 MB said that it was slow and not why.
         add_action('admin_init', static function (): void { self::$at['b'] = self::sinceStart(); }, PHP_INT_MIN);
@@ -130,6 +133,8 @@ final class PageTimesLog
 
         $ms = (int) round((microtime(true) - $started) * 1000);
 
+        self::countDay($page, $switches, $ms - (int) self::$at['b']);
+
         if ($ms >= self::HEAVY_MS || Query::asked() >= self::HEAVY_QUERIES) {
             self::writeDetail($page, $ms);
         }
@@ -154,6 +159,35 @@ final class PageTimesLog
         $kept   = array_slice([...(is_array($before) ? array_values($before) : []), $entry], -self::DETAIL_KEEP);
 
         update_option(self::DETAIL_OPTION, $kept, false);
+    }
+
+    /** D-1692: the counts per day, page and kind that the targets are judged on — seven days, where the ring holds 200 calls. */
+    public const DAYS_OPTION = 'taxmod_page_times_days';
+
+    /** One call into the days' counts, under the kind of {@see PerformanceTargets::kindOf()}; an action that only read is not counted. */
+    private static function countDay(string $page, string $switches, int $netMs): void
+    {
+        $kind = PerformanceTargets::kindOf($page, $switches, Query::modelWrites() > 0);
+
+        if ($kind === null) {
+            return;
+        }
+
+        $before = get_option(self::DAYS_OPTION, []);
+
+        update_option(self::DAYS_OPTION, PageTimes::withDay(is_array($before) ? $before : [], current_time('Y-m-d'), $page, $kind, $netMs), false);
+    }
+
+    /**
+     * The pages that break their target of D-1692 over the last seven days — for the cockpit tile «Langsame Seiten (7 Tage)».
+     *
+     * @return list<array{page: string, kind: string, calls: int, median_ms: int, target_ms: int}>
+     */
+    public static function slowPages(): array
+    {
+        $days = get_option(self::DAYS_OPTION, []);
+
+        return PageTimes::slowPages(is_array($days) ? $days : []);
     }
 
     /** @return list<array<string, mixed>> the heavy calls with their details, oldest first; `mixed`: the shape of {@see self::writeDetail()} */

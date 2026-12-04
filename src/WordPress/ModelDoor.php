@@ -1626,7 +1626,10 @@ final class ModelDoor
         // Fields and trees follow the count of writes to the model's shape ({@see fresh()}); a record write keeps them.
         $this->read = [];
 
-        return $this->execute('taxmod/write-data', ['changes' => $changes]);
+        // D-1692 (booking ≤ 500 ms): a write outside an act held nothing of the model either — measured 03.12. on Earth, one
+        // «Umbuchen» read single nodes 349 times (556 with «Quelle leer»), each after a record write had emptied the memory. A
+        // write to the model's shape still forgets everything ({@see Persistence\Query::whileModelHolds()}).
+        return Persistence\Query::whileModelHolds(fn (): array => $this->execute('taxmod/write-data', ['changes' => $changes]));
     }
 
     /** Plugin boot hands in its one changelog; a second copy could not hold the act open for the first (D-1419). */
