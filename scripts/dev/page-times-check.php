@@ -120,7 +120,7 @@ if ($ability !== null && $node !== null) {
 
     $answer = $ability->execute(['limit' => 1, 'page' => 'taxmod-probe/b']);
 
-    $say(is_array($answer) && array_keys($answer) === ['environment', 'pages', 'calls', 'heavy'], 'sie antwortet mit Umgebung, Seiten, Aufrufen und den schweren Aufrufen (D-1644, S0)');
+    $say(is_array($answer) && array_keys($answer) === ['environment', 'pages', 'calls', 'slow', 'heavy'], 'sie antwortet mit Umgebung, Seiten, Aufrufen, den langsamen Seiten (D-1692) und den schweren Aufrufen (D-1644, S0)');
     $say(is_array($answer) && count($answer['calls']) === 1 && $answer['calls'][0]['page'] === 'taxmod-probe/b', 'limit und page greifen');
     $say(is_array($answer) && isset($answer['pages']['taxmod-probe/a']['median_ms'], $answer['environment']['opcache']), 'je Seite die Mitte, dazu OPcache an oder aus');
     $say(is_array($answer) && ($answer['environment']['db_round_trip_us'] ?? 0) > 0 && isset($answer['calls'][0]['loaded_ms'], $answer['calls'][0]['drawn_ms'], $answer['calls'][0]['http_ms'], $answer['calls'][0]['db_ms'], $answer['calls'][0]['stream_ms']), 'wohin die Zeit ging: geladen, gezeichnet, fremde Server, und was eine leere Abfrage kostet');
