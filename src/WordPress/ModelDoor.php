@@ -1595,6 +1595,17 @@ final class ModelDoor
     }
 
     /**
+     * A call that must not act twice (A23, as D-1434 for forms): the first call with `$key` under `$scope` runs `$work`, a
+     * repeat answers what the first answered. For a module's booking abilities and filters that carry `request_key`.
+     *
+     * @return mixed `mixed`: the work's answer or the first call's
+     */
+    public static function once(string $scope, string $key, callable $work): mixed
+    {
+        return Admin\OnceMark::answerOnce($scope, $key, $work);
+    }
+
+    /**
      * The modeller's read memory around one drawn page (D-814): the same statement asked twice while `$work` runs is answered
      * once, and any write makes it forget. A module draws its pages inside it instead of reaching into the persistence layer
      * (D-1186, design guard G5).
@@ -1656,6 +1667,85 @@ final class ModelDoor
         $this->read = [];
 
         return $this->execute('taxmod/write-data', ['changes' => $changes]);
+    }
+
+    /**
+     * The versions of these records as a module's form carries them (D-1148, A22): `12:3,40:1`, for a hidden field and for
+     * {@see writeExpecting()} when the form comes back. One query for all (CD-7).
+     *
+     * @param list<int> $records
+     */
+    public static function stamp(array $records): string
+    {
+        $records = array_values(array_filter(array_map('intval', $records), static fn (int $id): bool => $id > 0));
+
+        return $records === [] ? '' : (new \Taxmod\Core\Model\RecordStamp((new WpdbRecordRepository())->versionsOf($records)))->text();
+    }
+
+    /**
+     * {@see write()} for a form that read its records first (D-1148, A22): when one of the stamped records moved on since, nothing
+     * is written and {@see \Taxmod\Core\Exception\ConcurrentChange} names it — the module shows {@see conflictDialog()}. An empty
+     * stamp writes as {@see write()}.
+     *
+     * @param list<array<string, mixed>> $changes
+     * @return array<string, mixed>
+     * @throws \Taxmod\Core\Exception\ConcurrentChange
+     */
+    public function writeExpecting(array $changes, string $stamp): array
+    {
+        $expect = [];
+
+        foreach (\Taxmod\Core\Model\RecordStamp::parse($stamp)->versions as $record => $version) {
+            $expect[] = ['record' => $record, 'version' => $version];
+        }
+
+        if ($expect === []) {
+            return $this->write($changes);
+        }
+
+        $this->read = [];
+        $ability    = function_exists('wp_get_ability') ? wp_get_ability('taxmod/write-data') : null;
+
+        if ($ability === null) {
+            throw ModelDoorRefused::because('taxmod/write-data is not available — is the Taxonomy Modeller active?');
+        }
+
+        $result = $ability->execute(['changes' => $changes, 'expect' => $expect]);
+
+        if (is_wp_error($result) && $result->get_error_code() === 'taxmod_conflict') {
+            $data = $result->get_error_data();
+
+            throw \Taxmod\Core\Exception\ConcurrentChange::onRecords(is_array($data) && is_array($data['records'] ?? null) ? $data['records'] : []);
+        }
+
+        if (is_wp_error($result)) {
+            throw ModelDoorRefused::because($result->get_error_message());
+        }
+
+        return is_array($result) ? $result : [];
+    }
+
+    /**
+     * The one conflict dialog (D-1148) on a module's page, in the modeller's words: nothing was written, the page shows the
+     * current state, and `$anyway` — the module's own form with its kept input — writes it anyway; empty where there is none.
+     */
+    public static function conflictDialog(string $anyway = ''): string
+    {
+        return Draw\ConflictDialog::markup(
+            __('Saved by somebody else', 'taxmod'),
+            __('This record was changed by somebody else after you opened it. Nothing of yours was written. The page now shows the current state; your input is kept for an hour.', 'taxmod'),
+            $anyway,
+            __('Show the current state', 'taxmod')
+        );
+    }
+
+    /**
+     * The courtesy notice «also editing» over a module's form for this record (D-089, A22): advisory, renewed by the heartbeat,
+     * hidden while nobody else has it open.
+     */
+    public static function presence(int $record): string
+    {
+        return Admin\EditPresence::notice($record);
     }
 
     /** Plugin boot hands in its one changelog; a second copy could not hold the act open for the first (D-1419). */

@@ -4263,3 +4263,8 @@ textarea.taxmod-cart-list { width: 100%; max-width: 480px; font-family: monospac
 .taxmod-dialog-what { font-style: italic; }
 .taxmod-dialog-rows { margin: 0 0 0 1.2em; max-height: 16em; overflow-y: auto; list-style: disc; }
 .taxmod-dialog-rows .taxmod-dialog-more { list-style: none; color: #50575e; }
+
+/* A22, D-089: the «also editing» notice is hidden while nobody else is there — WordPress's .notice would show it anyway. */
+.taxmod-presence[hidden] {
+	display: none;
+}

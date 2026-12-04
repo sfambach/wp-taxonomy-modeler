@@ -51,7 +51,7 @@ use Taxmod\WordPress\Persistence\WpdbRelationRepository;
  */
 final class Plugin
 {
-    public const VERSION     = '0.2.329';
+    public const VERSION     = '0.2.330';
 
     /** `apply_filters(RECORD_EDITOR_FILTER, '', $recordId, $returnTo, $toolbar, $roots)`: the record's edit form for a module's page (D-1025); `$toolbar` = the module's own button groups (escaped HTML), placed after «Save» in the one toolbar (D-1308); `$roots` = relation id → the roots its choice offers, from the module's structure setting (D-1546). */
     public const RECORD_EDITOR_FILTER = 'taxmod_record_editor';
@@ -492,6 +492,8 @@ final class Plugin
         add_action('init', [Stylesheets::class, 'register'], 5);
         add_action('init', static fn () => (new RecordBlock($plugin->screen(...), $plugin->file))->register());
         add_action('rest_api_init', static fn () => (new RecordBlock($plugin->screen(...), $plugin->file))->registerRoutes());
+        // A22, D-089: «also editing» over a record's form, renewed by the heartbeat (admin pages and admin-ajax alike).
+        \Taxmod\WordPress\Admin\EditPresence::wire($plugin->file);
         // D-1612: ▶/⏸ of a duration field are an event to the server, not a new page.
         add_action('rest_api_init', static fn () => (new StopwatchRest())->registerRoutes());
         add_action('rest_api_init', static fn () => (new TimeLogRest())->registerRoutes());

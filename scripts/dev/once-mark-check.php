@@ -178,6 +178,24 @@ $say(OnceMark::FIELD === '_taxmod_once', 'Skript und Server nennen dasselbe Feld
 // Ein Server, der länger braucht als die Sperre, fängt den zweiten Klick an derselben Marke: eine neue gibt es nur im anderen Fenster.
 $say(str_contains($skript, 'unlock( form, elsewhere );') && ! str_contains($skript, "unlock( form, true );\n\t\t\t\t}, 8000 );"), 'nach der Sperre behält das Formular seine Marke, außer es ging in ein anderes Fenster');
 
+echo "\n== ein Anfrage-Schlüssel ohne Formular: einmal gebucht, dieselbe Antwort (A23) ==\n";
+$vorher  = $kinder();
+$schl    = 'om-' . wp_generate_password(12, false);
+$erste   = OnceMark::answerOnce('__om/test', $schl, static fn (): array => ['angelegt' => $anlegen()]);
+$zweite  = OnceMark::answerOnce('__om/test', $schl, static fn (): array => ['angelegt' => $anlegen()]);
+$say($kinder() === $vorher + 1, 'derselbe Schlüssel legt einmal an');
+$say(is_array($erste) && $erste === $zweite, 'und die Wiederholung bekommt die erste Antwort');
+$say(\Taxmod\WordPress\ModelDoor::once('__om/test', $schl, static fn (): array => ['angelegt' => $anlegen()]) === $erste, 'ModelDoor::once ist derselbe Speicher');
+OnceMark::answerOnce('__om/anders', $schl, static fn (): array => ['angelegt' => $anlegen()]);
+$say($kinder() === $vorher + 2, 'derselbe Schlüssel an einer anderen Stelle ist ein anderer Aufruf');
+$vorher = $kinder();
+$schl   = 'om-' . wp_generate_password(12, false);
+$abgel  = OnceMark::answerOnce('__om/test', $schl, static fn (): \WP_Error => new \WP_Error('nein', 'nein'));
+OnceMark::answerOnce('__om/test', $schl, static fn (): array => ['angelegt' => $anlegen()]);
+$say($abgel instanceof \WP_Error && $kinder() === $vorher + 1, 'eine Ablehnung gibt den Schlüssel zurück: der zweite Versuch wirkt');
+$falsch = OnceMark::answerOnce('__om/test', "x'; DROP", static fn (): array => ['angelegt' => $anlegen()]);
+$say($falsch instanceof \WP_Error && $falsch->get_error_code() === 'taxmod_request_key_invalid' && $kinder() === $vorher + 1, 'ein fremder Schlüssel wird abgewiesen, nichts gebucht');
+
 printf("\n%s\n", $failed === 0 ? 'all green' : sprintf('%d FEHLER', $failed));
 
 exit($failed === 0 ? 0 : 1);

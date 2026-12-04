@@ -32,6 +32,11 @@ final class OnceMark
 
     private const RUNNING = '';
 
+    /** A key's answer that could not be written as JSON: the call ran, a second one books nothing and says so. */
+    private const DONE_UNKEPT = 'done';
+
+    private const KEY_PATTERN = '/^[A-Za-z0-9._:-]{8,128}$/';
+
     /** How long a second request waits for the first one still running, in tenths of a second — as long as a booking waits for the lock ({@see \Taxmod\WordPress\Persistence\WriteLock::WAIT_SECONDS}). */
     private const WAIT_TENTHS = 100;
 
@@ -233,6 +238,108 @@ final class OnceMark
         $value = $wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", self::name($mark)));
 
         return is_string($value) ? (string) substr($value, 11) : null;
+    }
+
+    /**
+     * The request key of a call without a form (A23): a booking asked for over MCP or through a module's filter carries
+     * `request_key`; the first call with it runs `$work`, every later one with the same key — a retry after a broken
+     * connection, a second click — gets the first one's answer and books nothing. Kept like a form's mark: the same option
+     * table, one `INSERT IGNORE`, two days. A refusal gives the key back, so the same call may try again.
+     *
+     * ```mermaid
+     * flowchart LR
+     *   K["call with key"] --> C{"claim"}
+     *   C -->|new| W["work"] -->|answer| S["keep the answer"]
+     *   W -->|WP_Error / throws| F["release: a retry may act"]
+     *   C -->|known| A["the first one's answer"]
+     * ```
+     *
+     * @param string $scope what is asked — an ability's or a filter's name; the same key at another one is another call
+     * @param callable(): mixed $work
+     * @return mixed `mixed`: the work's own answer, or the first call's, read back from JSON
+     */
+    public static function answerOnce(string $scope, string $key, callable $work): mixed
+    {
+        global $wpdb;
+
+        $key = trim($key);
+
+        if (preg_match(self::KEY_PATTERN, $key) !== 1) {
+            return new \WP_Error('taxmod_request_key_invalid', __('The request key must be 8 to 128 letters, digits, dots, colons, underscores or dashes.', 'taxmod'), ['status' => 400]);
+        }
+
+        self::prune();
+
+        $name     = self::answerName($scope, $key);
+        $inserted = $wpdb->query($wpdb->prepare(
+            "INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %s, 'no')",
+            $name,
+            self::value(self::RUNNING)
+        ));
+
+        if ($inserted !== 1) {
+            return self::earlierAnswer($name);
+        }
+
+        try {
+            $answer = $work();
+        } catch (\Throwable $e) {
+            $wpdb->delete($wpdb->options, ['option_name' => $name]);
+
+            throw $e;
+        }
+
+        if ($answer instanceof \WP_Error) {
+            $wpdb->delete($wpdb->options, ['option_name' => $name]);
+
+            return $answer;
+        }
+
+        $kept = wp_json_encode(['answer' => $answer]);
+        $wpdb->update($wpdb->options, ['option_value' => self::value(is_string($kept) ? $kept : self::DONE_UNKEPT)], ['option_name' => $name]);
+
+        return $answer;
+    }
+
+    /** The answer of the first call with this key, after waiting while it still runs. */
+    private static function earlierAnswer(string $name): mixed
+    {
+        for ($i = 0; $i < self::WAIT_TENTHS; $i++) {
+            $went = self::storedUnder($name);
+
+            if ($went === null) {
+                // *The first call was refused and gave the key back while this one waited: nothing was booked, nothing to hand on.*
+                return new \WP_Error('taxmod_request_key_released', __('The first call with this request key was refused. Nothing was booked; send it again.', 'taxmod'), ['status' => 409]);
+            }
+
+            if ($went !== self::RUNNING) {
+                $kept = json_decode($went, true);
+
+                return is_array($kept) && array_key_exists('answer', $kept)
+                    ? $kept['answer']
+                    : new \WP_Error('taxmod_request_key_used', __('This request key was used already; its answer was not kept. Nothing was booked a second time.', 'taxmod'), ['status' => 409]);
+            }
+
+            usleep(100_000);
+        }
+
+        return new \WP_Error('taxmod_request_key_running', __('A call with this request key is still running. Nothing was booked a second time; ask again shortly.', 'taxmod'), ['status' => 409]);
+    }
+
+    /** Null: unknown; empty: still running; else what was kept. */
+    private static function storedUnder(string $name): ?string
+    {
+        global $wpdb;
+
+        $value = $wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", $name));
+
+        return is_string($value) ? (string) substr($value, 11) : null;
+    }
+
+    /** A key belongs to the person who sent it and to what was asked. */
+    private static function answerName(string $scope, string $key): string
+    {
+        return self::PREFIX . md5('answer|' . get_current_user_id() . '|' . $scope . '|' . $key);
     }
 
     /** A mark belongs to the person who sent it. */
