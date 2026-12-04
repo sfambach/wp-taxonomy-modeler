@@ -87,7 +87,7 @@ final class ModelAbilities
         'merge_constant' => '{from, into} — a doubled constant: every value (records and settings) that chose from chooses into, a value that would then stand twice in the same field falls, from goes to the trash; one change number, so undo_act takes it back. Refused if from has children, is a field target, or a field holding it cannot choose into (retarget_field first) (D-1458)',
         'merge_field' => '{node, field, into, under?, first?} — moves the values of the field onto another field with the same target and parks it; refused if a record would end up outside «into» or already holds values there; with under only records below that node, and the field stays; with first the values go to the front of the other field\'s list, its own values move back and a value already there stands only once (D-1205)',
         'create_record' => '{node, record_type?, values?, locale?} — values as for set_values, written in the same act',
-        'set_values' => '{record, values: {relation_id or @ref: text or @ref, or {values: [text, ...]} for a field taking several, or {part key: {inner relation_id: text}} for parts — key \"0\" fills the part the record already holds there, any other non-numeric key adds a new part; a list of record ids is refused there, an existing part joins with move_part}, own_value?, record_type?, locale?}',
+        'set_values' => '{record, values: {relation_id or @ref: text or @ref, or {values: [text, ...]} or a plain list for a field taking several (a list of exactly one for a field taking one; any other list is refused), or {part key: {inner relation_id: text}} for parts — key \"0\" fills the part the record already holds there, any other non-numeric key adds a new part; a list of record ids is refused there, an existing part joins with move_part}, own_value?, record_type?, locale?}',
         'undo_act' => '{act} — takes back change number act (the "act" of an earlier answer) as a new change: what it created is removed, what it changed or deleted gets its state from before, labels their text. Refused, naming the change, if another change wrote the same data since — take that back first; nothing is undone in part. Through write-data only a change that wrote records alone (D-1410)',
         'remove_record' => '{record} — removes the record with its own parts, nested ones included; refused while a record outside it references one of its parts, naming who',
         'reorder_values' => '{record, field, order: [record or node ids]} — stores the references the field holds in this order (e.g. pin rows by pin number); order must name exactly what the field holds, each once (D-1404)',
@@ -1639,6 +1639,10 @@ final class ModelAbilities
                         && array_filter($teile, static fn (mixed $teil): bool => ! is_array($teil)) !== []) {
                         throw new \InvalidArgumentException(sprintf('«%s» holds parts: write each as {part key: {inner field: value}} — "0" the part held there, any other key a new part; to hang an existing part onto this record use move_part.', $feld->name));
                     }
+
+                    if (($typ !== null || $feld->kind === RelationKind::Aggregation) && $feld->kind !== RelationKind::Setting && is_array($teile) && ! isset($teile['values'])) {
+                        $values[$feld->id] = $this->asValueList($feld, $typ, $teile, $recordId);
+                    }
                 }
 
                 $values   = $this->intoHeldParts($recordId, $record->nodeId, $values);
@@ -1955,6 +1959,43 @@ final class ModelAbilities
      *
      * @param array<string, int> $refs
      */
+    /**
+     * A list sent to a field holding values, not parts: its rows for a field taking several, its one entry for a field taking one.
+     *
+     * ⚠️ *e2e 04.12. (eBay-Angebote): {feld: ["Text4"]} and {feld: {"0": "Text5"}} at a text field went to the parts path, which skips
+     * what is no part — «applied», nothing written. Anything that is not such a list is refused naming field, record and form (CD-10).*
+     *
+     * @param  array<array-key, mixed> $liste
+     * @return string|array{values: list<string>}
+     */
+    private function asValueList(\Taxmod\Core\Model\Relation $feld, ?SimpleType $typ, array $liste, int $recordId): string|array
+    {
+        $mehrere = $feld->multiplicity->allowsMany();
+        $form    = $mehrere ? 'text, a list of texts or {values: [text, ...]}' : 'text, or a list of exactly one text';
+        $flach   = array_filter(array_keys($liste), static fn (int|string $k): bool => ! is_int($k) && ! ctype_digit($k)) === []
+            && array_filter($liste, static fn (mixed $w): bool => ! is_scalar($w) && $w !== null) === [];
+
+        if (! $flach) {
+            if ($typ === null) {
+                return $liste;
+            }
+
+            throw new \InvalidArgumentException(sprintf('«%s» (field %d) of record %d holds a value, not parts: write it as %s.', $feld->name, $feld->id, $recordId, $form));
+        }
+
+        $zeilen = array_map(static fn (mixed $w): string => (string) $w, array_values($liste));
+
+        if ($mehrere) {
+            return ['values' => $zeilen];
+        }
+
+        if (count($zeilen) > 1) {
+            throw new \InvalidArgumentException(sprintf('«%s» (field %d) of record %d takes one value, %d were sent: write it as %s.', $feld->name, $feld->id, $recordId, count($zeilen), $form));
+        }
+
+        return $zeilen[0] ?? '';
+    }
+
     private function resolveValues(mixed $wert, array $refs): mixed
     {
         if (is_array($wert)) {
