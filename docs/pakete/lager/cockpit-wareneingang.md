@@ -233,7 +233,16 @@ verschrottet werden.»*
 
 ## WC11 — Zurücknehmen
 
-[D-1009](../../NewConcept/90-decision-log.md). Jede Stufe geht zurück in die vorige: Versendet → Bestellt (Sendungsnummer entfernen), Angekommen → Versendet («Zurück»), Eingebucht → Angekommen («Zurück» mit Rückfrage: Bestandsposten und Wareneingangs-Vorgang werden gelöscht; verweigert, wenn ein Posten seither verbraucht oder gezählt wurde). Offen: Testbefund zurücksetzen.
+[D-1009](../../NewConcept/90-decision-log.md), für den Schritt «Eingebucht → Angekommen» ersetzt durch [D-1036](../../NewConcept/90-decision-log.md) («Storno statt Löschen»). Jede Stufe geht zurück in die vorige: Versendet → Bestellt (Sendungsnummer entfernen), Angekommen → Versendet («Zurück»), Eingebucht → Angekommen («Zurück» mit Rückfrage).
+
+Eingebucht → Angekommen ist ein **Storno**, nichts wird gelöscht (Lager, Paket Idealbild W1-01): ein Vorgang «Wareneingang» derselben Bestellung mit je Posten einer Gegenzeile «−Menge», die ihre Eingangszeile nennt («Storno von») — an jedem Ort, an dem der Posten jetzt liegt. Der Posten bleibt mit 0 stehen, Umbuchungen bleiben im Protokoll; der Kauf steht wieder unter «Angekommen». Verweigert, solange auf dem Posten eine andere Folgebuchung aufsetzt (Verbrauch, Inventur, Reservierung, Verkauf): die Meldung nennt die Folgebuchungen in der Reihenfolge, in der sie zu stornieren sind. Offen: Testbefund zurücksetzen.
+
+```mermaid
+flowchart LR
+  E["Eingang +n Posten P"] --> U["Umbuchung −n A / +n B"]
+  E -.->|"Storno von"| S["Storno −n an B"]
+  P2["Verbrauch auf P"] -->|"Folgebuchung"| X["verweigert, nennt Kette"]
+```
 
 ## Namen
 
