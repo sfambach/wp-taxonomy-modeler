@@ -5,7 +5,8 @@
  *     php scripts/dev/daily-backup-check.php [path/to/wordpress]
  *
  * Writes one nightly copy into uploads/taxmod-backups and removes it again; the model is not touched.
- * Also: `taxmod/backup-latest` and its download route hand that copy out to administrators only (D-1657).
+ * Also: `taxmod/backup-latest` and its download route hand that copy out to administrators only (D-1657), and the
+ * backup pull at home notes its pickup through `backup-latest/received` (3-2-1, Idealbild W1-05).
  *
  * @see docs/NewConcept/90-decision-log.md
  */
@@ -86,6 +87,33 @@ try {
         $loose = LatestNightlyCopy::describe();
         check('without strict it warns instead', is_array($loose) && $loose['stale'] === true && $loose['warning'] !== null);
         touch($newest['file'], $mtime);
+
+        // 3-2-1: the pull at home says the copy arrived; the note is the site's own and survives a restore.
+        check('the pickup route is registered and wants an application password', isset($routes['/' . LatestNightlyCopy::ROUTES . LatestNightlyCopy::RECEIVED_ROUTE]));
+        $noteBefore = get_option(LatestNightlyCopy::PICKUP_OPTION, null);
+        $pickup     = static function (array $body): mixed {
+            $request = new WP_REST_Request('POST', '/' . LatestNightlyCopy::ROUTES . LatestNightlyCopy::RECEIVED_ROUTE);
+            foreach ($body as $key => $value) {
+                $request->set_param($key, $value);
+            }
+            return LatestNightlyCopy::received($request);
+        };
+        try {
+            $bad400 = $pickup(['file' => '../wp-config.php', 'sha256' => str_repeat('a', 64)]);
+            check('a pickup naming no nightly copy is refused', is_wp_error($bad400) && ($bad400->get_error_data()['status'] ?? 0) === 400);
+            $gone = $pickup(['file' => 'taeglich-19990101-000000-x.zip', 'sha256' => str_repeat('a', 64)]);
+            check('a pickup of a copy no longer on the server is refused', is_wp_error($gone) && ($gone->get_error_data()['status'] ?? 0) === 404);
+            $noted = $pickup(['file' => wp_basename($newest['file']), 'sha256' => hash_file('sha256', $newest['file']), 'copies' => ['strato', 'local', 'second', 'evil'], 'agent' => 'check']);
+            check('a matching pickup is noted with its places only', is_array($noted) && $noted['matches'] === true && $noted['copies'] === ['strato', 'local', 'second']);
+            $told = LatestNightlyCopy::describe();
+            check('describe names the last pickup', is_array($told) && ($told['last_pickup']['file'] ?? '') === wp_basename($newest['file']));
+            $wrong = $pickup(['file' => wp_basename($newest['file']), 'sha256' => str_repeat('0', 64)]);
+            check('a wrong sha256 is noted as not matching and said on the page', is_array($wrong) && $wrong['matches'] === false && str_contains(LatestNightlyCopy::pickupLine(), __('The sha256 did not match.', 'taxmod')));
+            $ref = new ReflectionClassConstant(\Taxmod\WordPress\Persistence\Backup::class, 'OPTIONS_KEPT');
+            check('a restore keeps the pickup note of this site', in_array(LatestNightlyCopy::PICKUP_OPTION, (array) $ref->getValue(), true));
+        } finally {
+            $noteBefore === null ? delete_option(LatestNightlyCopy::PICKUP_OPTION) : update_option(LatestNightlyCopy::PICKUP_OPTION, $noteBefore, false);
+        }
     }
     check('without a copy the ability is warned', DailyBackup::warning(null) !== null);
     check('a copy of two days ago is warned about', DailyBackup::warning(['file' => 'x', 'at' => gmdate('c', time() - 2 * DAY_IN_SECONDS)]) !== null);
