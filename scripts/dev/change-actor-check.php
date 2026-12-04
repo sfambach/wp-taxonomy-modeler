@@ -111,7 +111,7 @@ $_GET['actor'] = 'ai';
 $page = (new ChangesScreen())->render();
 check('the filter «AI» lists the AI change', str_contains($page, '<td>' . $ai . '</td>'));
 check('…and not the person\'s', ! str_contains($page, '<td>' . $person . '</td>'));
-check('the actor column names adapter and missing confirmation', str_contains($page, 'mcp · taxmod/apply') && str_contains($page, 'not confirmed by a person'));
+check('the actor column names adapter and missing confirmation', str_contains($page, 'mcp · taxmod/apply') && str_contains($page, esc_html__('not confirmed by a person', 'taxmod')));
 $_GET['actor'] = 'human';
 $page = (new ChangesScreen())->render();
 check('the filter «Person» lists the person\'s change and not the AI\'s', str_contains($page, '<td>' . $person . '</td>') && ! str_contains($page, '<td>' . $ai . '</td>'));
