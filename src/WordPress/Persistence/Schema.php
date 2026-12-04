@@ -473,7 +473,13 @@ final class Schema
      * allein gefragt. Reine Index-Arbeit: `dbDelta` legt die neuen an, {@see self::dropOutgrownKeys()} nimmt die alten weg; es wandert
      * keine Zeile.*
      */
-    public const VERSION = 60;
+    /**
+     * ⚠️ **Fassung 61: das Änderungsbuch sagt, wer hinter einer Änderung steht** ([D-1698](../../../docs/NewConcept/90-decision-log.md), Idealbild «Ehrliche Automatik») —
+     * *`actor_kind` (human · ai · process), `actor_via` (Cron-Hook, CLI-Befehl, KI-Adapter und Ability, Anwendungspasswort) und
+     * `confirmed_by` (wer sie übernahm). Reine Ergänzung: `dbDelta` legt die Spalten an. **Der Bestand bleibt `NULL`** — welche Art
+     * eine alte Zeile hatte, ist nicht mehr festzustellen, und geraten wird nicht (D-296).*
+     */
+    public const VERSION = 61;
 
     /**
      * Das Wort, das die Kantentabelle für den Baum benutzt hat, bis Fassung 28 (TASK-018).
@@ -4918,8 +4924,12 @@ final class Schema
                 version int(10) unsigned DEFAULT NULL,
                 before_state mediumtext DEFAULT NULL,
                 after_state mediumtext DEFAULT NULL,
+                actor_kind varchar(10) DEFAULT NULL,
+                actor_via varchar(100) DEFAULT NULL,
+                confirmed_by bigint(20) unsigned DEFAULT NULL,
                 PRIMARY KEY  (id),
                 KEY change_group_id (change_group_id),
+                KEY actor_kind (actor_kind),
                 KEY owner (owner_id,owner_kind),
                 KEY at (at)
             ) {$charset};",

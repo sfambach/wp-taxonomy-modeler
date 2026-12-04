@@ -188,6 +188,11 @@ if (is_wp_error($rest)) {
 
     $einer = $apply->execute(['changes' => [['op' => 'create_record', 'ref' => 'voll', 'node' => $lager['refs']['unter']]]]);
     $ab    = is_wp_error($einer) ? '' : $seite();
+
+    // *Fails only in a full run on the gate's track 3 (2026-12-04, #568): say why the record at the threshold was refused.*
+    if (is_wp_error($einer)) {
+        $pruefe(false, 'the record at the threshold is made — ' . $einer->get_error_message());
+    }
     $pruefe(str_contains($ab, $fern), $schwelle . ' records: the picker searches, with the target as its root');
     $pruefe($dialoge($ab) === 0 && $knoepfe($ab) === 2 && str_contains($ab, 'name="' . esc_attr($feld) . '" value="' . (int) $lager['refs']['gewaehlt'] . '" checked'), 'no loaded tree stands in the page, of the records only the chosen one');
     $pruefe($ab !== '' && strlen($ab) < strlen($darunter), 'the page is smaller than with the offer — ' . strlen($darunter) . ' bytes, then ' . strlen($ab));
