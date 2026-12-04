@@ -537,7 +537,7 @@ final class ModelAbilities
         // D-1657: the test system fetches the night's copy before each data package instead of an SQL export.
         wp_register_ability('taxmod/backup-latest', [
             'label'               => __('Describe the newest nightly backup', 'taxmod'),
-            'description'         => __('The newest nightly full copy of the model (uploads/taxmod-backups, without media, D-1407): file name, time (at), size in bytes, sha256, stale (older than 36 hours) with a warning, and the download address. Makes no copy and reads no table. The file itself comes from that address with GET and an application password of an administrator, streamed as ZIP; strict true answers 409 instead when the copy is older than 36 hours. Administrators only.', 'taxmod'),
+            'description'         => __('The newest nightly full copy of the model (uploads/taxmod-backups, without media, D-1407): file name, time (at), size in bytes, sha256, stale (older than 36 hours) with a warning, and the download address. Makes no copy and reads no table. The file itself comes from that address with GET and an application password of an administrator, streamed as ZIP; strict true answers 409 instead when the copy is older than 36 hours. last_pickup names when a copy last left the server (time, file, whether its sha256 matched, copies), as the backup pull at home reports it through POST …/backup-latest/received; null when none did. Administrators only.', 'taxmod'),
             'category'            => self::CATEGORY,
             'input_schema'        => [
                 'type'                 => 'object',

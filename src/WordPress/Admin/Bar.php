@@ -2,15 +2,26 @@
 
 namespace Taxmod\WordPress\Admin;
 
+use Taxmod\WordPress\Rights;
+
 /**
  * The one bar of a Taxmod page (D-1665): the buttons of a page or a record — ← back, 💾 save first, the acts, forward → (D-1308,
  * D-1376) — and the one row over a list — bulk choice, filters, fold icons, search on the right, count last (D-1462, D-1500).
  * Replaces `ListPage::toolbar/listBar/bulkBar`, which now call it.
  *
  * @see docs/gestaltung-und-architektur.md
+ * @see docs/pakete/rechte/storno-massen.md
  */
 final class Bar
 {
+    /** The fields the bulk form carries for {@see self::refuseWithoutRight()}: marker, the seeing actions, their signature. */
+    private const MARK = 'taxmod_bulk_form';
+    private const SEEING = 'taxmod_bulk_seeing';
+    private const SIGNED = 'taxmod_bulk_signed';
+
+    /** D-1693 (3): the preview names at most this many rows, the rest only counted. */
+    private const PREVIEW_ROWS = 20;
+
     /**
      * D-1308: the one bar of buttons above a form or a page — left-aligned, grouped by what the buttons do, a divider between
      * the groups. ⚠️ *His word, 2026-11-11: «im Grunde ist das auf jeder Seite, dass man die Buttons oben wie so eine Toolbar
@@ -43,9 +54,10 @@ final class Bar
      *                                                     {@see ListPage::mayAct()} with the same list, so both read one right
      * @param string $filters from {@see ListPage::filters()}, beside the bulk actions
      * @param bool $expandable false for a list whose rows open their own view instead (D-1183): no «Expand all»
-     * @param array<string, array{0: string, 1: string, 2?: bool}> $asking dialog switch → choice label, the dialog ({@see ListPage::dialogAction()} joining
+     * @param array<string, array{0: string, 1: string, 2?: bool, 3?: string}> $asking dialog switch → choice label, the dialog ({@see ListPage::dialogAction()} joining
      *                                                     `$formId`): chosen and run, the dialog opens for the rows ticked; with `true` third
-     *                                                     the dialog opens at once and its own form counts its rows (D-1403)
+     *                                                     the dialog opens at once and its own form counts its rows (D-1403); with
+     *                                                     {@see Rights::VIEW} fourth it only sees (printing) and needs no right to change many (D-1693)
      * @param string $search from {@see ListPage::searchBox()}: the list's search, on the right of the same row (D-1462)
      * @param string $route  the admin-post handler the bar posts to (D-1558): admin-post routes on «action», so the choice then
      *                       travels as «bulk» and the handler's name stands in «action»; empty keeps the choice in «action»
@@ -56,16 +68,35 @@ final class Bar
         // button (nimmt nur selektierte einträge» — every action of the list stands in the one choice (D-1202).
         $options = '<option value="">' . esc_html__('Bulk actions') . '</option>';
         $dialogs = '';
+        $seeing  = [];
 
         foreach ($actions as $value => $label) {
             if (! ListPage::mayAct($actions, (string) $value)) {
                 continue;
             }
 
-            $options .= '<option value="' . esc_attr((string) $value) . '">' . esc_html(is_array($label) ? $label[0] : $label) . '</option>';
+            if (self::onlySees($label)) {
+                $seeing[] = (string) $value;
+            }
+
+            // D-1693 (3): «what happens», the module's sentence beside the action, shown in the preview.
+            $what     = is_array($label) ? (string) ($label[2] ?? '') : '';
+            $options .= '<option value="' . esc_attr((string) $value) . '"' . ($what === '' ? '' : ' data-taxmod-what="' . esc_attr($what) . '"') . '>' . esc_html(is_array($label) ? $label[0] : $label) . '</option>';
         }
 
         foreach ($asking as $switch => $ask) {
+            // D-1693 (2): a dialog of the bar changes records — without the right to change many it is not drawn, unless it
+            // names «see» fourth (printing); then its choice joins the seeing actions the server lets through.
+            $sees = ($ask[3] ?? '') === Rights::VIEW;
+
+            if (! $sees && ! current_user_can(Rights::BULK)) {
+                continue;
+            }
+
+            if ($sees) {
+                $seeing[] = 'ask:' . $switch;
+            }
+
             [$label, $dialog] = $ask;
             // D-1403: a dialog that submits another form (a receipt form with its own ticks) opens without the bar's count.
             $options .= '<option value="ask:' . esc_attr($switch) . '" data-taxmod-ask="' . esc_attr($switch) . '"' . (($ask[2] ?? false) ? ' data-taxmod-own="1"' : '') . '>' . esc_html($label) . '</option>';
@@ -80,8 +111,56 @@ final class Bar
             . '<label class="screen-reader-text" for="' . esc_attr($formId) . '-action">' . esc_html__('Select bulk action') . '</label>'
             . '<select name="' . ($route === '' ? 'action' : 'bulk') . '" id="' . esc_attr($formId) . '-action">' . $options . '</select> '
             . ($route === '' ? '' : '<input type="hidden" name="action" value="' . esc_attr($route) . '">')
+            . self::marks($seeing)
             . get_submit_button(__('Apply'), 'action', '', false) . '</form>'
             . ($dialogs === '' ? '' : '<div class="taxmod-bulk-asks">' . $dialogs . '</div>'), $count, $filters, $expandable, $search, $pages);
+    }
+
+    /**
+     * Whether an action of a bulk bar only sees — its right is «see» (printing belongs there, D-1585). Everything else changes
+     * records and is a mass change (D-1693 (2)), an action without a right of its own too.
+     *
+     * @param string|array{0: string, 1: string, 2?: string} $action
+     */
+    public static function onlySees(string|array $action): bool
+    {
+        return is_array($action) && ($action[1] ?? '') === Rights::VIEW;
+    }
+
+    /**
+     * `admin_init`: a bulk form sent by a person without {@see Rights::BULK} runs only an action the bar offered as seeing — the
+     * list it was drawn with travels signed for this person, so it cannot be widened (D-1693 (2)). A form button that sends no
+     * choice is a row's own button and passes; every module's bulk handler is covered without a line of its own.
+     */
+    public static function refuseWithoutRight(): void
+    {
+        if (! isset($_POST[self::MARK]) || current_user_can(Rights::BULK)) {
+            return;
+        }
+
+        // The choice travels as «bulk» when the bar posts to a route (D-1558) — or a module renamed the select to it.
+        $field  = isset($_POST['bulk']) ? 'bulk' : 'action';
+        $chosen = sanitize_text_field(wp_unslash((string) ($_POST[$field] ?? '')));
+        $seeing = sanitize_text_field(wp_unslash((string) ($_POST[self::SEEING] ?? '')));
+        $signed = sanitize_text_field(wp_unslash((string) ($_POST[self::SIGNED] ?? '')));
+
+        if ($field === 'bulk' && $chosen === '') {
+            return;
+        }
+
+        if (wp_verify_nonce($signed, self::MARK . '|' . $seeing) === false || ! in_array($chosen, explode(',', $seeing), true)) {
+            wp_die(esc_html__('You may not change many records at once.', 'taxmod'), '', ['response' => 403, 'back_link' => true]);
+        }
+    }
+
+    /** @param list<string> $seeing */
+    private static function marks(array $seeing): string
+    {
+        $list = implode(',', $seeing);
+
+        return '<input type="hidden" name="' . self::MARK . '" value="1">'
+            . '<input type="hidden" name="' . self::SEEING . '" value="' . esc_attr($list) . '">'
+            . '<input type="hidden" name="' . self::SIGNED . '" value="' . esc_attr(wp_create_nonce(self::MARK . '|' . $list)) . '">';
     }
 
     /**
@@ -116,12 +195,14 @@ final class Bar
     /**
      * Asks before a bulk action, naming how many entries it reaches: a row that stands for several («;» between them)
      * counts each. ⚠️ *His report of 2026-10-25: «Diese Sammelaktion hat nicht nur die selektierten Einträge genommen,
-     * sondern alle» — the page now says the number before anything happens.*
+     * sondern alle» — the page now says the number before anything happens.* D-1693 (3): and shows the preview — the
+     * module's sentence «what happens» and the rows reached, from one row on.
      */
     private static function confirmBulk(string $formId): string
     {
         $message = (string) wp_json_encode(__('Apply «%1$s» to %2$d entries?', 'taxmod'));
         $none = (string) wp_json_encode(__('Nothing selected.', 'taxmod'));
+        $more = (string) wp_json_encode(__('… and %d more', 'taxmod'));
 
         // A dialog's own confirm button has a name and has already asked; only the bar's button asks here.
         return "if(this.dataset.taxmodOk||(event.submitter&&event.submitter.name)){delete this.dataset.taxmodOk;return true}var f=this,n=0;document.querySelectorAll('input[name=\"selected[]\"][form=\"" . esc_js($formId) . "\"]:checked').forEach(function(c){n+=c.value.split(';').length});"
@@ -130,7 +211,9 @@ final class Bar
             . "var o=s.options[s.selectedIndex];if(o.dataset.taxmodAsk&&(o.dataset.taxmodOwn||document.querySelector('[data-taxmod-fill][for=\"'+o.dataset.taxmodAsk+'\"]'))){var w=document.getElementById(o.dataset.taxmodAsk);w.checked=true;w.dispatchEvent(new Event('change',{bubbles:true}));return false}"
             . 'if(n===0){alert(' . $none . ');return false}'
             . "if(o.dataset.taxmodAsk){var w=document.getElementById(o.dataset.taxmodAsk);w.checked=true;w.dispatchEvent(new Event('change',{bubbles:true}));return false}"
-            . 'taxmodConfirm(' . $message . ".replace('%1\$s',s.options[s.selectedIndex].text).replace('%2\$d',n),function(){f.dataset.taxmodOk=1;f.requestSubmit()});return false";
+            . "var r=window.taxmodBulkRows?taxmodBulkRows('" . esc_js($formId) . "'," . self::PREVIEW_ROWS . "):{rows:[],rest:0};"
+            . 'taxmodConfirm(' . $message . ".replace('%1\$s',s.options[s.selectedIndex].text).replace('%2\$d',n),function(){f.dataset.taxmodOk=1;f.requestSubmit()},"
+            . "{what:o.dataset.taxmodWhat||'',rows:r.rows,more:r.rest>0?" . $more . ".replace('%d',r.rest):''});return false";
     }
 
     private static function toggleAll(bool $hidden): string

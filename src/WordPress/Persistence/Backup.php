@@ -51,6 +51,7 @@ final class Backup
      * sind Bildschirmeinstellungen dessen, der die Website betreibt.*
      */
     private const OPTIONS_KEPT = [
+        LatestNightlyCopy::PICKUP_OPTION,
         'taxmod_schema_version',
         'taxmod_installed_at_schema',
         'taxmod_developer',

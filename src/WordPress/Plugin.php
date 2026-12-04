@@ -51,7 +51,7 @@ use Taxmod\WordPress\Persistence\WpdbRelationRepository;
  */
 final class Plugin
 {
-    public const VERSION     = '0.2.327';
+    public const VERSION     = '0.2.329';
 
     /** `apply_filters(RECORD_EDITOR_FILTER, '', $recordId, $returnTo, $toolbar, $roots)`: the record's edit form for a module's page (D-1025); `$toolbar` = the module's own button groups (escaped HTML), placed after «Save» in the one toolbar (D-1308); `$roots` = relation id → the roots its choice offers, from the module's structure setting (D-1546). */
     public const RECORD_EDITOR_FILTER = 'taxmod_record_editor';
@@ -447,6 +447,8 @@ final class Plugin
         add_filter('user_has_cap', [Rights::class, 'grant']);
         // D-1632: the roles follow the modeller and the modules; a module's role needs no modeller release. One stored option when nothing changed.
         add_action('admin_init', [Rights::class, 'ensureRoles']);
+        // D-1693 (2): a bulk action that changes records needs the right to change many — one check for every module's handler.
+        add_action('admin_init', [\Taxmod\WordPress\Admin\Bar::class, 'refuseWithoutRight'], 0);
         // D-1585 step 2: one full-screen frame for every taxmod page, and the taxmod user who never leaves it.
         add_action('admin_menu', [\Taxmod\WordPress\Admin\FullScreen::class, 'capture'], PHP_INT_MAX);
         add_action('admin_head', static fn () => print \Taxmod\WordPress\Admin\FullScreen::style());

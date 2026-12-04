@@ -1,0 +1,9 @@
+[Unit]
+Description=Taxmod backup pull (nightly copy from the live site, encrypted, 3-2-1)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 %h/.local/share/taxmod-backup-pull/taxmod_backup_pull.py --config %h/.config/taxmod-backup/config.json
+ExecStartPost=/usr/bin/python3 %h/.local/share/taxmod-backup-pull/taxmod_backup_pull.py --config %h/.config/taxmod-backup/config.json --verify
