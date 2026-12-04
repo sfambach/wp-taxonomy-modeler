@@ -60,5 +60,10 @@ check('the script copies the page\'s «view» into a field once something is cho
 check('the script shows «view» on a choice and fills the address', str_contains($js, 'data-taxmod-ref-view') && str_contains($js, "replace( '%d'"));
 check('the script reads a record picker\'s checked radio, not its first', str_contains($js, '"]:checked\'') );
 check('the stylesheet keeps the line together', str_contains($css, '.taxmod-ref {') && str_contains($css, 'display: inline-flex'));
+// Sichtprüfung Earth 03.12. (0.2.323): two eyes on a chosen row, an eye on an empty row, no tree beside a choice, a row wider than its card.
+check('a field that draws its own «view» gets no second one from the page', str_contains($js, "'[data-taxmod-ref-view], .taxmod-reference-view'"));
+check('a hidden «view» stays hidden although a square sets its display', str_contains($css, ".taxmod-ref [hidden] {\n    display: none !important;"));
+check('V1: the tree stays beside a chosen record', str_contains($css, '.taxmod-ref .taxmod-record-taken > .taxmod-record-browse[hidden]'));
+check('the line breaks before it widens its table', str_contains($css, "flex-wrap: wrap;\n    align-items: center;\n    gap: 4px;"));
 
 exit($bad === 0 ? 0 : 1);
