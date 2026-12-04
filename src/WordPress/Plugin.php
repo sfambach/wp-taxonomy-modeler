@@ -51,7 +51,7 @@ use Taxmod\WordPress\Persistence\WpdbRelationRepository;
  */
 final class Plugin
 {
-    public const VERSION     = '0.2.324';
+    public const VERSION     = '0.2.327';
 
     /** `apply_filters(RECORD_EDITOR_FILTER, '', $recordId, $returnTo, $toolbar, $roots)`: the record's edit form for a module's page (D-1025); `$toolbar` = the module's own button groups (escaped HTML), placed after «Save» in the one toolbar (D-1308); `$roots` = relation id → the roots its choice offers, from the module's structure setting (D-1546). */
     public const RECORD_EDITOR_FILTER = 'taxmod_record_editor';
@@ -138,6 +138,13 @@ final class Plugin
 
     /** D-1558: the words of rule filters, {@see \Taxmod\Core\Service\Rendering::filterWords()}. */
     public const FILTER_WORDS_FILTER = 'taxmod_filter_words';
+
+    /**
+     * `apply_filters(SIMILAR_RECORDS_FILTER, [], $root, $values, $identifierFields, $nameFields, $options = [])`: the records under
+     * `$root` that look like the one about to be made, as {@see ModelDoor::similarRecords()} — for a module that does not name the
+     * door's class (Idealbild W1-06, item 4). `$options`: `exclude`, `threshold`, `limit`. A refusal answers a `WP_Error`.
+     */
+    public const SIMILAR_RECORDS_FILTER = 'taxmod_similar_records';
 
     /** D-1295: answers `ModelDoor` the words of one record for the fields a label names (D-1160, D-1222). */
     public const LABEL_VALUES_FILTER = 'taxmod_label_values';
@@ -281,6 +288,7 @@ final class Plugin
             array_values(array_map('intval', $records)),
             array_values((new WpdbRelationRepository())->byIds(array_map('intval', $relations)))
         ), 10, 3);
+        add_filter(self::SIMILAR_RECORDS_FILTER, self::similarRecords(...), 10, 6);
         add_filter(self::FILTER_WORDS_FILTER, static fn (array $answer, array $filters): array => $plugin->screen()->filterWords($filters), 10, 2);
         add_action('admin_init', \Taxmod\WordPress\Printing\PrintJobSchema::upgrade(...));
         // D-1514: what a field held before it became confidential is sealed in batches; without the data key a warning says how.
@@ -749,6 +757,34 @@ final class Plugin
         // auf einer deutschen Website mit `de_DE` statt `en_US`, und jeder Knoten hiess dort leer, bis zur nächsten Fassung (die
         // Knotensuche des Datensatzblocks fand nichts). Gemessen im Grenzlauf 2026-11-17 ([D-1427](../../docs/NewConcept/90-decision-log.md)).*
         Schema::buildTheReadableViews();
+    }
+
+    /**
+     * The answer of {@see SIMILAR_RECORDS_FILTER}: the door's list, or the refusal as a `WP_Error` (`CD-10`) — an empty list
+     * would read as «no duplicate» when the question was never answered.
+     *
+     * @param mixed                $answer  `mixed`: what an earlier filter answered, replaced
+     * @param array<int, string|list<string>> $values
+     * @param list<int>            $identifierFields
+     * @param list<int>            $nameFields
+     * @param array<string, mixed> $options `mixed`: exclude (list<int>), threshold (float), limit (int)
+     * @return list<array<string, mixed>>|\WP_Error
+     */
+    public static function similarRecords(mixed $answer, int $root, array $values, array $identifierFields = [], array $nameFields = [], array $options = []): array|\WP_Error
+    {
+        try {
+            return ModelDoor::shared()->similarRecords(
+                $root,
+                $values,
+                array_values(array_map('intval', $identifierFields)),
+                array_values(array_map('intval', $nameFields)),
+                array_values(array_map('intval', (array) ($options['exclude'] ?? []))),
+                isset($options['threshold']) ? (float) $options['threshold'] : null,
+                (int) ($options['limit'] ?? 20)
+            );
+        } catch (\Taxmod\Core\Exception\ModelDoorRefused $e) {
+            return new \WP_Error('taxmod_refused', $e->getMessage());
+        }
     }
 
     /** Moves the maintenance pages — Cleanup, Backup, Configuration — to the foot of the one Taxmod menu, after every module's pages (D-1028). */

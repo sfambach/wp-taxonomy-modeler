@@ -637,6 +637,35 @@ final class ModelDoor
     }
 
     /**
+     * The records under `$root` that look like the one about to be made (Idealbild W1-06, item 4) — through `taxmod/similar-records`,
+     * the one rule the MCP asks too. The module names which of its fields identify a record and which make up its name; the
+     * modeller knows none of them by meaning.
+     *
+     * @param array<int, string|list<string>> $values           field id → what was typed for the new record
+     * @param list<int>                       $identifierFields fields compared by their normalised value (one pool)
+     * @param list<int>                       $nameFields       fields whose first values, joined, are compared as a name
+     * @param list<int>                       $exclude          records left out, e.g. the one being edited
+     * @return list<array{record: int, node: int, title: string, reason: string, score: float, field: int, value: string}>
+     *         identifier matches first, then names best first
+     * @throws ModelDoorRefused when the ability refuses (no right, unknown root, no fields named)
+     */
+    public function similarRecords(int $root, array $values, array $identifierFields, array $nameFields, array $exclude = [], ?float $threshold = null, int $limit = 20): array
+    {
+        // `mixed` below: a module may hand a number where text was typed; it is compared as its text.
+        $answer = $this->execute('taxmod/similar-records', array_filter([
+            'root'              => $root,
+            'values'            => array_map(static fn (mixed $v): string|array => is_array($v) ? array_values(array_map('strval', $v)) : (string) $v, $values),
+            'identifier_fields' => array_values(array_map('intval', $identifierFields)),
+            'name_fields'       => array_values(array_map('intval', $nameFields)),
+            'exclude'           => array_values(array_map('intval', $exclude)),
+            'threshold'         => $threshold,
+            'limit'             => $limit,
+        ], static fn (mixed $v): bool => $v !== null));
+
+        return array_values((array) ($answer['matches'] ?? []));
+    }
+
+    /**
      * The records in these nodes that every condition matches — the modeller's own record search (D-958 F3a).
      *
      * @param list<int>                                   $nodes
