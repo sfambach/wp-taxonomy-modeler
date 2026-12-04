@@ -622,7 +622,7 @@ final class ListPage
         $title  = '<span class="taxmod-masthead-module">' . esc_html($module) . '</span><span class="taxmod-masthead-sep" aria-hidden="true">›</span>'
             . '<span class="taxmod-masthead-screen">' . esc_html($screen) . '</span>';
 
-        return '<div class="taxmod-masthead"><h1 class="wp-heading-inline taxmod-masthead-title">' . ($hint === '' ? $title : HintMarkup::behind($title, $hint)) . '</h1>'
+        return '<div class="taxmod-masthead"><h1 class="wp-heading-inline taxmod-masthead-title" title="' . esc_attr($module . ' › ' . $screen) . '">' . ($hint === '' ? $title : HintMarkup::behind($title, $hint)) . '</h1>'
             . self::messages() . '<span class="taxmod-version">' . esc_html($module . ' · ' . $version) . '</span></div><hr class="wp-header-end">';
     }
 

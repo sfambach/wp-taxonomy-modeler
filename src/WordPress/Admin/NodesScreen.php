@@ -1904,15 +1904,21 @@ final class NodesScreen
         // hat nichts, woran er scrollen könnte. Sein Befund: «no scrollbar, and records are shrinked to size of the page».*
         // D-1610, his word 2026-12-01: «eine Ganzseitenbaumansicht» — a host that asks for it gets the tree over the whole width
         // while no node is chosen; choosing one gives the tree its usual third beside the node. One tree, two sizes.
-        $big = $selected === null && $scope !== null && $this->hostOptions()['big_tree'];
+        $bigHost = $scope !== null && $this->hostOptions()['big_tree'];
+        $big     = $bigHost && $selected === null;
+        // D-1704, Stefan 2026-12-04: «auf der vollen Breite des Bildschirms, und wie bei der Tabelle, wenn du draufklickst, kriegst du
+        // dann die Detailansicht. Und mit zurück kannst du wieder in die Mengenansicht.» — on such a host a chosen node takes the whole
+        // width too, and «Zurück zum Baum» leads back into the tree with its fold state; the tree is not drawn beside it.
+        $alone   = $bigHost && $selected !== null;
 
         $html .= '<table class="taxmod-node-layout' . ($big ? ' taxmod-tree-big' : '') . '"><tr class="taxmod-node-layout-row">'
             // ⚠️ *35 zu 65 — erst «mach mal die baumansicht etwas breiter» (40 %), dann «baum kann 2/3 so breit sein wie jetzt» (D-776, 27 %),
             // dann am 18.11. «der baum zu schmal» (D-1449, 35 %), und mit der Zeile je Knoten «noch ein bisschen schmaler» (D-1450, 31 %).*
-            . '<td class="' . ($big ? 'taxmod-tree-column-full' : 'taxmod-tree-column') . '">'
+            . ($alone ? '' : '<td class="' . ($big ? 'taxmod-tree-column-full' : 'taxmod-tree-column') . '">'
             . '<div class="taxmod-tree-pane taxmod-pane-clip" id="' . self::TREE_PANE . '">' . $left . '</div>'
-            . '</td>'
-            . ($big ? '' : '<td class="taxmod-detail-column">'
+            . '</td>')
+            . ($big ? '' : '<td class="' . ($alone ? 'taxmod-detail-column-full' : 'taxmod-detail-column') . '">'
+            . ($alone ? '<div class="taxmod-record-bar taxmod-tree-back">' . ListPage::button(__('Back to the tree', 'taxmod'), $this->backTo(null), icon: 'arrow-left-alt2') . '</div>' : '')
             . '<div class="taxmod-detail-pane taxmod-pane-clip">'
             . ($nurBaum ? '' : $times->measure(__('Detail', 'taxmod'), fn (): string => $this->detail($selected, $rows, $root)))
             . '</div></td>')
