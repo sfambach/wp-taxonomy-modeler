@@ -8,6 +8,7 @@ use Taxmod\WordPress\Draw\DialogMarkup;
 use Taxmod\Core\Listing\ListView;
 use Taxmod\Core\Listing\PageSize;
 use Taxmod\WordPress\Plugin;
+use Taxmod\WordPress\Rights;
 
 /**
  * One look for every list screen of the modeller and its modules (D-989): a big heading saying where one is, bulk actions
@@ -1008,13 +1009,18 @@ final class ListPage
 
     /**
      * Whether the person may run this action of a bulk bar (D-1586): the right named beside its label, the same list the bar
-     * was drawn from. An action without a right is the page's, which its handler checks; an unknown action is refused.
+     * was drawn from. An action without a right is the page's, which its handler checks; an unknown action is refused. Every
+     * action that is not mere seeing is a mass change and needs {@see Rights::BULK} as well (D-1693 (2)).
      *
-     * @param array<string, string|array{0: string, 1: string}> $actions
+     * @param array<string, string|array{0: string, 1: string, 2?: string}> $actions
      */
     public static function mayAct(array $actions, string $value): bool
     {
         if (! array_key_exists($value, $actions)) {
+            return false;
+        }
+
+        if (! Bar::onlySees($actions[$value]) && ! current_user_can(Rights::BULK)) {
             return false;
         }
 
