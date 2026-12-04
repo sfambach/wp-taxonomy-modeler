@@ -1,6 +1,6 @@
 # Taxmod backup pull (3-2-1)
 
-Takes the newest nightly copy of the model off the live site, so it no longer lies only on the same server
+Takes the newest nightly copy of the model off the live site, so it no longer lies only on the same server ([D-1700](../../docs/NewConcept/90-decision-log.md))
 ([D-1407](../../docs/NewConcept/90-decision-log.md), [D-1657](../../docs/NewConcept/90-decision-log.md)).
 Python 3 (≥ 3.11), standard library, plus `age` for encryption.
 

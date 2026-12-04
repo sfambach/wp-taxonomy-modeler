@@ -16,7 +16,7 @@ use Taxmod\WordPress\Rights;
  *   P["backup pull (Earth)"] -->|"POST …/backup-latest/received"| N["received(): pickup note"] --> D["describe() · Backup page"]
  * ```
  *
- * The pickup note says when a copy last left the server and whether its sha256 matched (3-2-1, extends D-1657); a copy that
+ * The pickup note says when a copy last left the server and whether its sha256 matched (3-2-1, D-1700); a copy that
  * never leaves the server is lost with it.
  *
  * ⚠️ *It makes no copy and reads no table: a copy on demand took half a minute on the live site (D-1406), the night has

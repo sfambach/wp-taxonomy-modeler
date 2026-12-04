@@ -6,7 +6,7 @@
  *
  * Writes one nightly copy into uploads/taxmod-backups and removes it again; the model is not touched.
  * Also: `taxmod/backup-latest` and its download route hand that copy out to administrators only (D-1657), and the
- * backup pull at home notes its pickup through `backup-latest/received` (3-2-1, Idealbild W1-05).
+ * backup pull at home notes its pickup through `backup-latest/received` (3-2-1, D-1700).
  *
  * @see docs/NewConcept/90-decision-log.md
  */
