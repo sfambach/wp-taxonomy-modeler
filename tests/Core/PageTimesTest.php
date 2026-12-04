@@ -5,6 +5,7 @@ namespace Taxmod\Tests\Core;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Taxmod\Core\Service\PageTimes;
+use Taxmod\Core\Service\PerformanceTargets;
 
 final class PageTimesTest extends TestCase
 {
@@ -62,5 +63,57 @@ final class PageTimesTest extends TestCase
 
         self::assertSame(['b #2 ← X::z', 'c #3 ← Y::y'], array_keys(PageTimes::heaviest($streamed, 2, static fn (array $s): int => $s['ms'])));
         self::assertSame(['q' => 9, 'p' => 3], PageTimes::heaviest(['p' => 3, 'q' => 9], 5, static fn (int $n): int => $n));
+    }
+
+    #[Test]
+    public function the_days_keep_seven_and_drop_the_oldest(): void
+    {
+        $days = [];
+
+        for ($d = 1; $d <= PerformanceTargets::DAYS + 2; $d++) {
+            $days = PageTimes::withDay($days, sprintf('2026-12-%02d', $d), 'p', PerformanceTargets::LIST, 120);
+        }
+
+        self::assertCount(PerformanceTargets::DAYS, $days);
+        self::assertArrayNotHasKey('2026-12-02', $days);
+        self::assertSame([2 => 1], $days['2026-12-09']['p'][PerformanceTargets::LIST]);
+    }
+
+    #[Test]
+    public function a_page_is_slow_only_when_its_median_breaks_the_target(): void
+    {
+        $days = [];
+        $add  = static function (array $days, string $day, string $page, string $kind, int ...$ms): array {
+            foreach ($ms as $one) {
+                $days = PageTimes::withDay($days, $day, $page, $kind, $one);
+            }
+
+            return $days;
+        };
+
+        // One outlier is no breach; two of three over the target are.
+        $days = $add($days, '2026-12-01', 'quick', PerformanceTargets::BOOKING, 300, 320, 4000);
+        $days = $add($days, '2026-12-01', 'slow', PerformanceTargets::BOOKING, 900);
+        $days = $add($days, '2026-12-02', 'slow', PerformanceTargets::BOOKING, 1300, 200);
+        // Too few calls say nothing.
+        $days = $add($days, '2026-12-02', 'rare', PerformanceTargets::LIST, 5000, 5000);
+        $days = $add($days, '2026-12-02', 'list', PerformanceTargets::LIST, 1200, 1210, 1220);
+
+        self::assertSame([
+            ['page' => 'slow', 'kind' => PerformanceTargets::BOOKING, 'calls' => 3, 'median_ms' => 925, 'target_ms' => 500],
+            ['page' => 'list', 'kind' => PerformanceTargets::LIST, 'calls' => 3, 'median_ms' => 1225, 'target_ms' => 1000],
+        ], PageTimes::slowPages($days));
+    }
+
+    #[Test]
+    public function the_kind_of_a_call_is_decided_in_one_place(): void
+    {
+        self::assertSame(PerformanceTargets::BOOKING, PerformanceTargets::kindOf('action:taxmod_stock_book', '_taxmod_once,booking', true));
+        self::assertNull(PerformanceTargets::kindOf('action:taxmod_stock_thing_search', 'term', false));
+        self::assertSame(PerformanceTargets::RECORD, PerformanceTargets::kindOf('taxmod-stock/material', 'thing,view', false));
+        self::assertSame(PerformanceTargets::RECORD, PerformanceTargets::kindOf('taxmod-lager-modul', 'auftrag,module', false));
+        self::assertSame(PerformanceTargets::LIST, PerformanceTargets::kindOf('taxmod-stock/material', 's', false));
+        self::assertSame(PerformanceTargets::LIST, PerformanceTargets::kindOf('taxmod-logistik/ordered', '', false));
+        self::assertSame(500, PerformanceTargets::targetOf(PerformanceTargets::BOOKING));
     }
 }

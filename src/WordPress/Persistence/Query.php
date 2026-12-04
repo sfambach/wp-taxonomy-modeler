@@ -118,7 +118,12 @@ final class Query
             return self::remembering($work);
         } finally {
             self::$modelHolds--;
-            self::forget();
+
+            // *D-1692: a write inside an act holds the model as well; the act's own memory must outlive it, so only the
+            // outermost scope forgets.*
+            if (self::$modelHolds === 0) {
+                self::forget();
+            }
         }
     }
 
