@@ -94,7 +94,13 @@ $big = $draw([]);
 $say(str_contains($big, 'taxmod-node-layout taxmod-tree-big') && ! str_contains($big, 'taxmod-detail-pane'), 'ohne gewählten Knoten steht der Baum über die ganze Breite, ohne Detailhälfte');
 $say($row($big, $kind->id) && $row($big, $enkel->id), 'derselbe Baum mit allen Zeilen');
 $chosen = $draw(['taxmod_node' => (string) $kind->id]);
-$say(! str_contains($chosen, 'taxmod-tree-big') && str_contains($chosen, 'taxmod-detail-pane'), 'mit gewähltem Knoten steht er schmal neben dem Knoten');
+// Stefan 04.12. (changes this check visibly): «wenn du draufklickst, kriegst du dann die Detailansicht. Und mit zurück kannst du wieder in
+// die Mengenansicht» — the chosen node stands alone over the whole width; the narrow tree beside it is gone.
+$say(! str_contains($chosen, 'taxmod-tree-big') && ! str_contains($chosen, 'class="taxmod-tree-pane') && str_contains($chosen, 'taxmod-detail-column-full') && str_contains($chosen, 'taxmod-detail-pane'),
+    'mit gewähltem Knoten steht der Knoten allein über die ganze Breite, ohne Baum daneben');
+$back = preg_match('/class="taxmod-record-bar taxmod-tree-back"><a [^>]*href="([^"]*)"/', $chosen, $hit) === 1 ? html_entity_decode($hit[1]) : '';
+$say($back !== '' && str_contains($back, 'page=' . $host) && ! str_contains($back, 'taxmod_node='),
+    '«Zurück zum Baum» führt auf derselben Seite in den Baum, ohne gewählten Knoten');
 $say(preg_match('/data-taxmod-carry="[^"]*\btaxmod_collapsed\b/', $big) === 1, 'der Faltzustand reist mit jedem Link');
 
 echo "\n== Akte je Gastgeber ==\n";
