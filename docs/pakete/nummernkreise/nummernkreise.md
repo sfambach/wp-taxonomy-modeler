@@ -35,6 +35,12 @@ Die Nummer eines Objekts ist seine Satz-Id ([D-995](../../NewConcept/90-decision
 - **Lager:** `LabelKind` ist die eine Stelle der Buchstaben des Moduls; `LABEL_PREFIXES` und die von Hand geschriebenen `'P-' .` lesen sie jetzt.
 - **Wächter gegen Id-Vergleiche über Räume:** Knoten und Kanten zählen ihre Ids getrennt ([D-164](../../NewConcept/90-decision-log.md), [D-579](../../NewConcept/90-decision-log.md)). Der Besitzer einer Einstellung (`fromOwnerId`) darf nur mit 0 verglichen werden; «hier gesetzt» sagt `setHere` (Lehre aus Modeller 0.2.334). Und kein Modul schreibt einen Artbuchstaben von Hand vor eine Id.
 
+## Liste «Nummernkreise» (Stammdaten, [D-1705](../../NewConcept/90-decision-log.md))
+
+Stefan 04.12. 09:33: «hätte ich erwartet, dass man die Nummernkreise ablegt irgendwo … bei den schon vergebenen … einen Flag setzen, dass sie nicht änderbar sind»; 09:39 «Ja, mach 1» (Liste mit allen Kreisen, Objektart, «fest»).
+
+Logistik › Stammdaten › Nummernkreise (`Printing\NumberRangesPage`, Modeller) zeigt je gemeldetem Buchstaben eine Zeile: Buchstabe, Art, Beispiel, Nummer (Satz-Id), Etikett ja/nein, Modul, Status 🔒 «fest». Die Zeilen kommen aus `taxmod_label_kinds` und `taxmod_label_kind_details` (Modul, Etikett) — nichts wird getippt oder doppelt gespeichert, die Liste kann also nicht von Etikett, Anzeige und Scan abweichen. Anlegen eigener Kreise mit Zähler kommt mit dem ersten echten Fall (Rechnungsnummer).
+
 ## Bewusst nicht
 
 - **Lückenlos je Art:** braucht einen eigenen Zähler mit Sperre auf dem Schreibweg, genau das hat [D-164](../../NewConcept/90-decision-log.md) verworfen («a single row behind a lock, sitting on the hottest write path in the system»). Lückenlos ist fachlich nur für Rechnungen nötig; die Rechnungsnummer kommt als eigener Kreis mit dem eigenen Shop (Welle 3).

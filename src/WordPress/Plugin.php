@@ -51,7 +51,7 @@ use Taxmod\WordPress\Persistence\WpdbRelationRepository;
  */
 final class Plugin
 {
-    public const VERSION     = '0.2.338';
+    public const VERSION     = '0.2.339';
 
     /**
      * `apply_filters(UNDO_VETO_FILTER, null, $act, $removed, $restored)`: a module refuses to take back change `$act` — `$removed` the
@@ -275,6 +275,8 @@ final class Plugin
         \Taxmod\WordPress\Admin\RulesPage::boot();
         // D-1206: the scanner's test page, a tab of the Configuration.
         \Taxmod\WordPress\Printing\ScannerTab::boot($plugin->screen(...));
+        // D-1705: the list of number ranges under Logistik › Stammdaten.
+        \Taxmod\WordPress\Printing\NumberRangesPage::boot();
         // D-1160: the label reads the fields its layout names from the record itself.
         $labelValues = static fn (int $record, array $fields): array => $plugin->screen()->labelValues($record, $fields);
         // The line «Entries per list page» in the Benutzereinstellungen the stock draws (D-1502).
