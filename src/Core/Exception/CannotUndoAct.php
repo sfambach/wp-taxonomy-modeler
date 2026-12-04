@@ -43,6 +43,31 @@ final class CannotUndoAct extends DomainError
             : sprintf('Change %d cannot be taken back: the same data was changed since by change %s. Take that back first.', $act, implode(', ', $named)));
     }
 
+    /**
+     * D-1701: records the undo would remove are pointed at by records it would leave — the pointers would point nowhere.
+     *
+     * @param list<array{record: int, refers_to: int, act: int}> $referrers
+     */
+    public static function referencedSince(int $act, array $referrers): self
+    {
+        $named = array_map(
+            static fn (array $r): string => sprintf('#%d → #%d%s', $r['record'], $r['refers_to'], $r['act'] > 0 ? sprintf(' (change %d)', $r['act']) : ''),
+            $referrers
+        );
+
+        return new self(sprintf(
+            'Change %d cannot be taken back: records it created are referenced since by %s. Take those back first, or cancel them.',
+            $act,
+            implode(', ', $named)
+        ));
+    }
+
+    /** D-1701: a module refused, with its own reason (a booking is cancelled, not removed). */
+    public static function vetoed(int $act, string $reason): self
+    {
+        return new self(sprintf('Change %d cannot be taken back: %s', $act, $reason));
+    }
+
     public static function touchesTheModel(int $act): self
     {
         return new self(sprintf('Change %d changed the model, not only records; it can be taken back only with the right to change the model.', $act));
