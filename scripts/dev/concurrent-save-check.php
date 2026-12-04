@@ -235,11 +235,16 @@ if (! function_exists('wp_get_ability')) {
     \Taxmod\WordPress\ModelDoor::shared()->writeExpecting([['op' => 'set_values', 'record' => $satz->id, 'values' => [(string) $feld->id => '__cs stempel']]], $stempel);
     $say($wert() === '__cs stempel', 'with the current stamp it writes');
 
+    // ⚠️ *The version moves once per request (D-1148), and this run is one request: a second write here would not move it again.
+    // Somebody else's save is another request — stood in for by raising the stored version, as their save would.*
+    $stempel = \Taxmod\WordPress\ModelDoor::stamp([$satz->id]);
+    $GLOBALS['wpdb']->query('UPDATE ' . Schema::table('node_records') . ' SET version = version + 1 WHERE id = ' . $satz->id);
+
     try {
         \Taxmod\WordPress\ModelDoor::shared()->writeExpecting([['op' => 'set_values', 'record' => $satz->id, 'values' => [(string) $feld->id => '__cs stempel alt']]], $stempel);
         $say(false, 'with the old stamp it is refused');
     } catch (\Taxmod\Core\Exception\ConcurrentChange $e) {
-        $say($wert() === '__cs stempel' && isset($e->records[$satz->id]), 'with the old stamp: ConcurrentChange naming the record, nothing written');
+        $say($wert() === '__cs stempel' && isset($e->records[$satz->id]), 'a stamp taken before somebody else\'s save: ConcurrentChange naming the record, nothing written');
     }
 
     $say(str_contains(\Taxmod\WordPress\ModelDoor::conflictDialog('<form>anyway</form>'), '<form>anyway</form>'), 'the module\'s dialog carries its own «anyway»');
