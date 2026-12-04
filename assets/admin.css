@@ -4142,3 +4142,8 @@ tr.taxmod-filter-row { background: #f6f7f7; }
 .widefat th[data-taxmod-width] { width: var(--taxmod-column-width); }
 .widefat th.taxmod-actions-head { text-align: right; }
 .widefat td.taxmod-right { text-align: right; }
+
+/* A22, D-089: the «also editing» notice is hidden while nobody else is there — WordPress's .notice would show it anyway. */
+.taxmod-presence[hidden] {
+	display: none;
+}

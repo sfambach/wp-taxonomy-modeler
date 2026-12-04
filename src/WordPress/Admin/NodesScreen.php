@@ -482,6 +482,10 @@ final class NodesScreen
         // ⚠️ *Auf der Seite eines Moduls steht weder der gemeinsame Auswahlbaum noch die Vorlage der Satzdialoge — also zeichnet der
         // Editor beides selbst (D-1135). Sein Befund an der Platzart: «teile platzart kann ich nicht auswählen» — der Dialog war leer.*
         return '<div class="taxmod-preview-side taxmod-record-editor" id="taxmod-preview-edit">'
+            // A22: on a module's page the refused save comes back here — the same dialog, and «anyway» comes back here too.
+            . $this->conflictDialog($knoten->id, $returnTo)
+            // A22, D-089: who else has this record open — advisory only.
+            . EditPresence::notice($recordId)
             . self::reviewNote($recordId)
             // D-1308: the save above the form, as the toolbar.
             . '<div class="taxmod-preview-acts">' . Bar::buttons([ControlMarkup::actsForm(
@@ -9850,7 +9854,8 @@ final class NodesScreen
         $zurueck = isset($_POST[self::RETURN_TO]) ? wp_validate_redirect(esc_url_raw(wp_unslash((string) $_POST[self::RETURN_TO])), '') : '';
 
         if ($zurueck !== '' && str_starts_with($zurueck, admin_url())) {
-            $adresse = add_query_arg('taxmod_message', $extra['taxmod_message'], $zurueck);
+            // A22: a conflict keeps its key, so the module's page opens the same dialog as the modeller's ({@see recordEditor()}).
+            $adresse = add_query_arg(['taxmod_message' => $extra['taxmod_message'], self::CONFLICT => $extra[self::CONFLICT] ?? null], $zurueck);
         }
 
         if (! empty($_POST[self::QUIET])) {
@@ -10306,10 +10311,10 @@ final class NodesScreen
     }
 
     /** The one conflict dialog (D-1148, D-804): what happened, the current state behind it, and the way to write one's own input anyway. */
-    private function conflictDialog(): string
+    private function conflictDialog(?int $node = null, string $returnTo = ''): string
     {
         $key  = isset($_GET[self::CONFLICT]) ? sanitize_key(wp_unslash((string) $_GET[self::CONFLICT])) : '';
-        $node = isset($_GET['taxmod_node']) ? absint($_GET['taxmod_node']) : 0;
+        $node ??= isset($_GET['taxmod_node']) ? absint($_GET['taxmod_node']) : 0;
 
         if ($key === '' || $node === 0 || get_transient(self::CONFLICT . '_' . get_current_user_id() . '_' . $key) === false) {
             return '';
@@ -10319,6 +10324,7 @@ final class NodesScreen
             . '<input type="hidden" name="action" value="' . esc_attr(self::ACTION) . '">'
             . '<input type="hidden" name="id" value="' . esc_attr((string) $node) . '">'
             . '<input type="hidden" name="' . esc_attr(self::CONFLICT) . '" value="' . esc_attr($key) . '">'
+            . ($returnTo === '' ? '' : '<input type="hidden" name="' . esc_attr(self::RETURN_TO) . '" value="' . esc_attr($returnTo) . '">')
             . wp_nonce_field(self::ACTION . '_' . $node, '_taxmod_nonce', true, false)
             . ListPage::button(__('Save my input anyway', 'taxmod'), '', false, 'do', 'save_record_anyway')
             . '</form>';

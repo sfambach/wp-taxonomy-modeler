@@ -14,6 +14,9 @@
  * 6. `taxmod/write-data` with `expect`: an older version is `taxmod_conflict` and writes nothing; the current one writes and
  *    answers the new versions.
  * 7. The booking lock: while one request holds it, a second connection does not get it; after release it does.
+ * 8. On a module's page (A22) a refused save comes back there with its key, and the record editor opens the same dialog.
+ * 9. A module's own form: `ModelDoor::stamp()` and `writeExpecting()` refuse a stale write with `ConcurrentChange`.
+ * 10. «Also editing» (D-089): hidden alone, naming a second person, answered by the heartbeat, gone when the lease runs out.
  *
  * ⚠️ *One process with the bracket from `lib/no-write.php`; the redirect and `wp_send_json()` are caught as in `quiet-save-check`.
  * The second connection in step 7 is a real one — a lock held by the same connection would be granted again.*
@@ -201,6 +204,68 @@ if (defined('DB_ENGINE') && DB_ENGINE === 'sqlite') {
     $belegt->close();
     $zweite->close();
 }
+
+echo "\n== 8. a module's page: the record editor shows the same dialog (A22) ==\n";
+
+$hier    = admin_url('admin.php?page=__cs-modul&view=bearbeiten');
+$v8      = $version($satz->id);
+$antwort = $abschicken([
+    'do'                         => 'save_record',
+    'node_record_id'             => (string) $satz->id,
+    NodesScreen::RECORD_VERSIONS => $satz->id . ':' . ($v8 - 1),
+    'taxmod_value'               => [(string) $satz->id => [(string) $feld->id => '__cs modulseite alt']],
+    'taxmod_return'              => $hier,
+]);
+$say(str_starts_with($antwort['redirect'], $hier) && str_contains($antwort['redirect'], 'taxmod_conflict='), 'refused, back to the module\'s page with the conflict', $antwort['redirect']);
+parse_str((string) parse_url($antwort['redirect'], PHP_URL_QUERY), $adresse);
+$_GET   = ['taxmod_conflict' => (string) ($adresse['taxmod_conflict'] ?? '')];
+$editor8 = $plugin->screen()->recordEditor($satz->id, $hier);
+$_GET   = [];
+$say(str_contains($editor8, 'id="taxmod-conflict-dialog" checked'), 'the module\'s record editor opens the conflict dialog');
+$say(str_contains($editor8, 'name="taxmod_return" value="' . esc_attr($hier) . '"'), 'and «anyway» comes back to the module\'s page');
+$say($wert() !== '__cs modulseite alt', 'nothing of it was written');
+
+echo "\n== 9. a module's own form: stamp and writeExpecting (A22) ==\n";
+
+if (! function_exists('wp_get_ability')) {
+    $say(true, 'SKIP this WordPress has no Abilities API');
+} else {
+    $stempel = \Taxmod\WordPress\ModelDoor::stamp([$satz->id]);
+    $say($stempel === $satz->id . ':' . $version($satz->id), 'the stamp names what is stored now', $stempel);
+    \Taxmod\WordPress\ModelDoor::shared()->writeExpecting([['op' => 'set_values', 'record' => $satz->id, 'values' => [(string) $feld->id => '__cs stempel']]], $stempel);
+    $say($wert() === '__cs stempel', 'with the current stamp it writes');
+
+    try {
+        \Taxmod\WordPress\ModelDoor::shared()->writeExpecting([['op' => 'set_values', 'record' => $satz->id, 'values' => [(string) $feld->id => '__cs stempel alt']]], $stempel);
+        $say(false, 'with the old stamp it is refused');
+    } catch (\Taxmod\Core\Exception\ConcurrentChange $e) {
+        $say($wert() === '__cs stempel' && isset($e->records[$satz->id]), 'with the old stamp: ConcurrentChange naming the record, nothing written');
+    }
+
+    $say(str_contains(\Taxmod\WordPress\ModelDoor::conflictDialog('<form>anyway</form>'), '<form>anyway</form>'), 'the module\'s dialog carries its own «anyway»');
+}
+
+echo "\n== 10. «also editing»: advisory, renewed by the heartbeat (D-089, A22) ==\n";
+
+delete_transient('taxmod_editing_' . $satz->id);
+$hinweis = \Taxmod\WordPress\Admin\EditPresence::notice($satz->id);
+$say(str_contains($hinweis, 'data-taxmod-presence="' . $satz->id . '"') && str_contains($hinweis, ' hidden'), 'alone: the notice stands hidden');
+$anderer = get_users(['exclude' => [1], 'number' => 1, 'fields' => 'ID']);
+$anderer = $anderer === [] ? wp_insert_user(['user_login' => '__cs_' . wp_generate_password(6, false), 'user_pass' => wp_generate_password(), 'role' => 'administrator']) : (int) $anderer[0];
+wp_set_current_user((int) $anderer);
+\Taxmod\WordPress\Admin\EditPresence::touch($satz->id);
+wp_set_current_user(1);
+$hinweis = \Taxmod\WordPress\Admin\EditPresence::notice($satz->id);
+$say(! str_contains($hinweis, ' hidden') && str_contains($hinweis, esc_html((string) get_userdata((int) $anderer)?->display_name)), 'a second person: the notice names them', $hinweis);
+$schlag = \Taxmod\WordPress\Admin\EditPresence::heartbeat([], ['taxmod_editing' => [(string) $satz->id]]);
+$say(($schlag['taxmod_editing'][(string) $satz->id] ?? '') !== '', 'the heartbeat answers the same');
+$leases = get_transient('taxmod_editing_' . $satz->id);
+$leases[(int) $anderer] = time() - 1000;
+set_transient('taxmod_editing_' . $satz->id, $leases, 150);
+$schlag = \Taxmod\WordPress\Admin\EditPresence::heartbeat([], ['taxmod_editing' => [(string) $satz->id]]);
+$say(($schlag['taxmod_editing'][(string) $satz->id] ?? 'x') === '', 'a run-out lease drops the name — nothing stays locked');
+$say(str_contains($plugin->screen()->recordEditor($satz->id, $hier), 'data-taxmod-presence="' . $satz->id . '"'), 'the record editor on a module\'s page carries the notice');
+delete_transient('taxmod_editing_' . $satz->id);
 
 echo $failed === 0 ? "\nAll green.\n" : "\n{$failed} red.\n";
 

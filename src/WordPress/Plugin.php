@@ -482,6 +482,8 @@ final class Plugin
         add_action('init', [Stylesheets::class, 'register'], 5);
         add_action('init', static fn () => (new RecordBlock($plugin->screen(...), $plugin->file))->register());
         add_action('rest_api_init', static fn () => (new RecordBlock($plugin->screen(...), $plugin->file))->registerRoutes());
+        // A22, D-089: «also editing» over a record's form, renewed by the heartbeat (admin pages and admin-ajax alike).
+        \Taxmod\WordPress\Admin\EditPresence::wire($plugin->file);
         // D-1612: ▶/⏸ of a duration field are an event to the server, not a new page.
         add_action('rest_api_init', static fn () => (new StopwatchRest())->registerRoutes());
         add_action('rest_api_init', static fn () => (new TimeLogRest())->registerRoutes());
