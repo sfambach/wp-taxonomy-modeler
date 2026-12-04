@@ -44,7 +44,7 @@ final class CannotUndoAct extends DomainError
     }
 
     /**
-     * W1-02: records the undo would remove are pointed at by records it would leave — the pointers would point nowhere.
+     * D-1701: records the undo would remove are pointed at by records it would leave — the pointers would point nowhere.
      *
      * @param list<array{record: int, refers_to: int, act: int}> $referrers
      */
@@ -62,7 +62,7 @@ final class CannotUndoAct extends DomainError
         ));
     }
 
-    /** W1-02: a module refused, with its own reason (a booking is cancelled, not removed). */
+    /** D-1701: a module refused, with its own reason (a booking is cancelled, not removed). */
     public static function vetoed(int $act, string $reason): self
     {
         return new self(sprintf('Change %d cannot be taken back: %s', $act, $reason));

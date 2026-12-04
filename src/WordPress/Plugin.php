@@ -56,7 +56,7 @@ final class Plugin
     /**
      * `apply_filters(UNDO_VETO_FILTER, null, $act, $removed, $restored)`: a module refuses to take back change `$act` — `$removed` the
      * records the undo would remove, `$restored` those it would give their earlier state. Answer a reason (string) to refuse, null to
-     * let it through (W1-02: a booking is taken back by cancelling it, never by removing its rows).
+     * let it through (D-1701: a booking is taken back by cancelling it, never by removing its rows).
      */
     public const UNDO_VETO_FILTER = 'taxmod_undo_veto';
 

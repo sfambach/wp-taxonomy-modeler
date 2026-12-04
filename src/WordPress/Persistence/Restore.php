@@ -272,7 +272,7 @@ final class Restore
      * ⚠️ **Ganz oder gar nicht.** *Hat ein anderer Akt eine der Zeilen seither geschrieben, wird nichts geschrieben und der andere
      * Akt genannt ({@see CannotUndoAct::writtenSince()}). Kein Teil-Undo ohne Meldung.*
      *
-     * ⚠️ **Kein Verweis ins Leere** (W1-02, Entwurf zu D-1410): *verweist ein Satz, den das Undo nicht mitnimmt, auf einen Satz, den
+     * ⚠️ **Kein Verweis ins Leere** (D-1701): *verweist ein Satz, den das Undo nicht mitnimmt, auf einen Satz, den
      * es entfernen würde, wird nichts geschrieben und jeder Verweiser mit seinem Akt genannt ({@see CannotUndoAct::referencedSince()}).*
      *
      * ```mermaid
@@ -323,7 +323,7 @@ final class Restore
             throw CannotUndoAct::writtenSince($act, $spaeter);
         }
 
-        // W1-02: the module that owns the records says first — a booking is cancelled, not removed, and it knows why.
+        // D-1701: the module that owns the records says first — a booking is cancelled, not removed, and it knows why.
         $veto = apply_filters(
             \Taxmod\WordPress\Plugin::UNDO_VETO_FILTER,
             null,
@@ -336,7 +336,7 @@ final class Restore
             throw CannotUndoAct::vetoed($act, trim($veto));
         }
 
-        // W1-02: a record the act created and a later record points at is not removed — the pointer would point nowhere.
+        // D-1701: a record the act created and a later record points at is not removed — the pointer would point nowhere.
         $verweiser = self::referrersOf($plan['node_records']['remove'], $plan['relation_records']['remove']);
 
         if ($verweiser !== []) {

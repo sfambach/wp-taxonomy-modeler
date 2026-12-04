@@ -227,7 +227,7 @@ check('an act already taken back is refused the second time', $undo === 0, $fehl
 [$undo, $fehler] = run('taxmod/apply', [['op' => 'undo_act', 'act' => 999999999]]);
 check('an unknown number is refused', $undo === 0 && $fehler !== '', $fehler);
 
-echo "\n== 3b. No reference left pointing nowhere (W1-02) ==\n";
+echo "\n== 3b. No reference left pointing nowhere (D-1701) ==\n";
 
 // *An act that created a record, and a later act whose record points at it: removing the first would leave the pointer on nothing.*
 $verweis = wp_get_ability('taxmod/apply')->execute(['changes' => [
@@ -263,7 +263,7 @@ if (is_array($verweis)) {
     [$undo, $fehler] = run('taxmod/apply', [['op' => 'undo_act', 'act' => (int) ($beide['act'] ?? 0)]]);
     check('a record and its referrer from one act are taken back together', is_array($beide) && $undo > 0, $fehler);
 
-    // *A module's veto (W1-02): the owner of the records refuses with its reason, and nothing is written.*
+    // *A module's veto (D-1701): the owner of the records refuses with its reason, and nothing is written.*
     $eigen = wp_get_ability('taxmod/apply')->execute(['changes' => [['op' => 'create_record', 'node' => $r['b'], 'values' => [(string) $r['f'] => 'Buchung']]]]);
     $gefragt = [];
     $veto = static function (?string $answer, int $act, array $removed) use (&$gefragt, $eigen): ?string {
