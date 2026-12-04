@@ -114,10 +114,6 @@ final class ImportTab
         }
 
         $html .= '<table class="form-table" role="presentation"><tbody>' . $rows . '</tbody></table>'
-            . '<p><label for="taxmod-import-required"><strong>' . esc_html__('Purchase fields a line must fill (ids, comma separated)', 'taxmod') . '</strong></label><br>'
-            . \Taxmod\WordPress\Admin\ListPage::field(\Taxmod\Core\Description\InputKind::Line, 'target[required_parts]', implode(', ', array_map('intval', (array) $targets['required_parts'])), ['id' => 'taxmod-import-required', 'size' => 40]) . '</p>'
-            . '<p><label for="taxmod-import-sale-required"><strong>' . esc_html__('Sold item fields a line must fill (ids, comma separated)', 'taxmod') . '</strong></label><br>'
-            . \Taxmod\WordPress\Admin\ListPage::field(\Taxmod\Core\Description\InputKind::Line, 'target[sale_required_parts]', implode(', ', array_map('intval', (array) $targets['sale_required_parts'])), ['id' => 'taxmod-import-sale-required', 'size' => 40]) . '</p>'
             . '<p class="description">' . esc_html__('A sale uses the order roles from the seller\'s side: merchant is the buyer, ordered_at the day sold, shipping_cost the shipping the buyer paid.', 'taxmod') . '</p>';
 
         return $html . '<details><summary>' . esc_html__('All at once as JSON', 'taxmod') . '</summary><p>'
@@ -200,12 +196,6 @@ final class ImportTab
         }
 
         $fields = (array) ($post['target'] ?? []);
-
-        foreach (['required_parts', 'sale_required_parts'] as $list) {
-            if (isset($fields[$list])) {
-                $fields[$list] = array_values(array_filter(array_map('trim', explode(',', (string) $fields[$list])), 'is_numeric'));
-            }
-        }
 
         Targets::save($fields);
     }

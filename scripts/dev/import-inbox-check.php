@@ -215,8 +215,10 @@ $pruefe(str_contains($reiterSeite, 'name="targets"') && ! str_contains($reiterSe
 // ⚠️ *Sein Wunsch vom 2026-10-21: «die knoten die benötigt werden als felder … mit eingebbarer auswählbarerm knoten. jason kann genutzt werden um das ganze zu beschleunigen».*
 $pruefe(str_contains($reiterSeite, 'name="target[orders_node]"') && str_contains($reiterSeite, 'list="taxmod-import-node"') && str_contains($reiterSeite, 'name="target[order_fields][order_number]"'), 'each target is its own field, nodes picked from a list');
 $vorher = get_option(Targets::OPTION, null);
-($reiter['import']['save'])(['target' => ['orders_node' => '777', 'required_parts' => '11, x, 12'], 'targets' => '']);
-$pruefe(Targets::raw()['orders_node'] === 777 && Targets::raw()['required_parts'] === [11, 12], 'the fields are saved when no JSON is pasted');
+($reiter['import']['save'])(['target' => ['orders_node' => '777'], 'targets' => '']);
+$pruefe(Targets::raw()['orders_node'] === 777, 'the fields are saved when no JSON is pasted');
+$pruefe(! array_key_exists('required_parts', Targets::raw()) && ! array_key_exists('sale_required_parts', Targets::raw()), 'no required parts are offered any more (D-1708): the import writes key «0»');
+$pruefe(! str_contains($reiterSeite, 'required_parts'), 'and the Import tab shows no field for them');
 ($reiter['import']['save'])(['target' => ['orders_node' => '777'], 'targets' => '{"orders_node": 888}']);
 $pruefe(Targets::raw()['orders_node'] === 888, 'pasted JSON wins over the fields');
 $vorher === null ? delete_option(Targets::OPTION) : update_option(Targets::OPTION, $vorher, false);

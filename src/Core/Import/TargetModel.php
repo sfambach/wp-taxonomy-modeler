@@ -23,14 +23,12 @@ final class TargetModel
      *        article_number, unit_price, total_price, landed_unit_price (calculated, D-1022), shipping_share, fees_share,
      *        images (D-1079)
      * @param array<string, int> $currencies ISO code => unit node id
-     * @param list<int> $requiredParts unit-value fields with multiplicity 1..1 — their part exists on a new record
      * @param int|null $rateField the unit value's frozen rate (D-966); `null` freezes nothing
      * @param array<string, int> $saleFields role => relation id on «Verkäufe» (D-934, D-977), the order roles read from
      *        the seller's side: merchant is the buyer, ordered_at the day sold, shipping_cost the shipping the buyer paid;
      *        shipped_at is the sale's own
      * @param array<string, int> $soldItemFields role => relation id on «Verkaufte Artikel»: title, origin, origin_note,
      *        quantity, article_number, unit_price
-     * @param list<int> $saleRequiredParts like $requiredParts, for the sale side
      * @param int $invoicesNode «Rechnungen» (D-1024); 0 while it is not set
      * @param array<string, int> $invoiceFields role => relation id: title, origin, origin_note, number, date, merchant,
      *        total, status, payment_method, document, orders
@@ -51,13 +49,11 @@ final class TargetModel
         public readonly array $orderFields,
         public readonly array $purchaseFields,
         public readonly array $currencies,
-        public readonly array $requiredParts = [],
         public readonly ?int $rateField = null,
         public readonly int $salesNode = 0,
         public readonly int $soldItemsNode = 0,
         public readonly array $saleFields = [],
         public readonly array $soldItemFields = [],
-        public readonly array $saleRequiredParts = [],
         public readonly int $invoicesNode = 0,
         public readonly array $invoiceFields = [],
         public readonly array $paidStates = [],
@@ -79,13 +75,11 @@ final class TargetModel
             $this->orderFields,
             $this->purchaseFields,
             $this->currencies,
-            $this->requiredParts,
             $this->rateField,
             $this->salesNode,
             $this->soldItemsNode,
             $this->saleFields,
             $this->soldItemFields,
-            $this->saleRequiredParts,
             $this->invoicesNode,
             $this->invoiceFields,
             $this->paidStates,
@@ -129,7 +123,6 @@ final class TargetModel
             $this->saleFields,
             $this->soldItemFields,
             $this->currencies,
-            $this->saleRequiredParts,
             $this->rateField,
             compositions: $this->compositions,
         );

@@ -102,8 +102,8 @@ final class ImportChangeListTest extends TestCase
     {
         return new TargetModel(
             $base->ordersNode, $base->purchasesNode, $base->originDocumented, $base->amountField, $base->unitField, $base->orderFields,
-            $base->purchaseFields, $base->currencies, $base->requiredParts, $base->rateField, $base->salesNode, $base->soldItemsNode,
-            $base->saleFields, $base->soldItemFields, $base->saleRequiredParts, compositions: $compositions,
+            $base->purchaseFields, $base->currencies, $base->rateField, $base->salesNode, $base->soldItemsNode,
+            $base->saleFields, $base->soldItemFields, compositions: $compositions,
         );
     }
 
@@ -112,7 +112,7 @@ final class ImportChangeListTest extends TestCase
         $base     = self::target();
         $target   = new TargetModel(
             $base->ordersNode, $base->purchasesNode, $base->originDocumented, $base->amountField, $base->unitField, $base->orderFields,
-            $base->purchaseFields, $base->currencies, $base->requiredParts, $base->rateField, quantityUnit: 4062,
+            $base->purchaseFields, $base->currencies, $base->rateField, quantityUnit: 4062,
         );
         $proposal = new OrderProposal('Reichelt', 'I-1', ProposalKind::Ordered, '2026-12-03', 'EUR', [new ProposalLine('Kabel', 2.5, '1.00')]);
         $changes  = (new ChangeListBuilder($target))->newOrder($proposal, [0], '');
@@ -244,7 +244,7 @@ final class ImportChangeListTest extends TestCase
         $base = self::target();
 
         return new TargetModel(10, 20, 99, 4234, 4236, $base->orderFields + ['expected_delivery' => 114, 'delivery_window' => 115, 'shipper' => 116],
-            $base->purchaseFields, $base->currencies, [205, 206]);
+            $base->purchaseFields, $base->currencies);
     }
 
     public function testMoneyRoundTrip(): void
@@ -437,19 +437,19 @@ final class ImportChangeListTest extends TestCase
     {
         $orders = self::target();
 
-        return new TargetModel(10, 20, 99, 4234, 4236, $orders->orderFields, $orders->purchaseFields, $orders->currencies, [205, 206], null, 30, 40, [
+        return new TargetModel(10, 20, 99, 4234, 4236, $orders->orderFields, $orders->purchaseFields, $orders->currencies, null, 30, 40, [
             'title' => 101, 'origin' => 202, 'origin_note' => 208, 'order_number' => 304, 'platform' => 305,
             'merchant' => 306, 'ordered_at' => 307, 'shipped_at' => 314, 'shipping_cost' => 309, 'fees' => 310,
             'total' => 311, 'tracking' => 312, 'lines' => 313,
         ], [
             'title' => 201, 'origin' => 202, 'origin_note' => 208, 'quantity' => 403, 'article_number' => 404, 'unit_price' => 405,
-        ], [405]);
+        ]);
     }
 
     public function testAnInvoiceBecomesItsOwnRecordLinkedToTheOrder(): void
     {
         $base = self::target();
-        $target = new TargetModel(10, 20, 99, 4234, 4236, $base->orderFields, $base->purchaseFields, $base->currencies, [205, 206], null,
+        $target = new TargetModel(10, 20, 99, 4234, 4236, $base->orderFields, $base->purchaseFields, $base->currencies, null,
             invoicesNode: 50, invoiceFields: ['title' => 101, 'number' => 501, 'date' => 502, 'merchant' => 503, 'total' => 504, 'status' => 505,
                 'payment_method' => 506, 'document' => 507, 'orders' => 508], paidStates: ['open' => 60, 'paid' => 61]);
         $proposal = new OrderProposal('Conrad', '2020147197', ProposalKind::Invoice, total: '61.17',
@@ -476,6 +476,6 @@ final class ImportChangeListTest extends TestCase
             'title' => 201, 'origin' => 202, 'quantity' => 203, 'article_number' => 204, 'unit_price' => 205,
             'total_price' => 206, 'landed_unit_price' => 207, 'origin_note' => 208, 'shipping_share' => $sharesAt, 'fees_share' => $sharesAt === 0 ? 0 : $sharesAt + 1,
             'images' => 211,
-        ], ['EUR' => 8571, 'USD' => 8573], [205, 206], $rateField);
+        ], ['EUR' => 8571, 'USD' => 8573], $rateField);
     }
 }
