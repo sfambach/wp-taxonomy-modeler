@@ -423,8 +423,6 @@
 		var actions = nav ? null : element( 'div', 'alignleft actions' );
 
 		if ( menu ) {
-			groupLabel.style.display = 'block';
-			groupLabel.style.marginBottom = '8px';
 			menu.prepend( groupLabel );
 		} else if ( nav ) {
 			// Architecture gate 19.11.: in the bar the word is not left standing beside the choice — it goes into the choice itself.
