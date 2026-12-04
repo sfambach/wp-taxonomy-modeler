@@ -272,6 +272,9 @@ final class Restore
      * ⚠️ **Ganz oder gar nicht.** *Hat ein anderer Akt eine der Zeilen seither geschrieben, wird nichts geschrieben und der andere
      * Akt genannt ({@see CannotUndoAct::writtenSince()}). Kein Teil-Undo ohne Meldung.*
      *
+     * ⚠️ **Kein Verweis ins Leere** (D-1701): *verweist ein Satz, den das Undo nicht mitnimmt, auf einen Satz, den
+     * es entfernen würde, wird nichts geschrieben und jeder Verweiser mit seinem Akt genannt ({@see CannotUndoAct::referencedSince()}).*
+     *
      * ```mermaid
      * flowchart LR
      *   A["Akt N"] --> S["Schatten mit archived_by = N: Vorher"]
@@ -279,7 +282,9 @@ final class Restore
      *   A --> L["Journal 'label set': Vorher-Text"]
      *   S & C & L --> W{"seither ein anderer Akt?"}
      *   W -- ja --> X["verweigern, Akt nennen"]
-     *   W -- nein --> U["Akt U: Vorher schreiben, Neues entfernen"]
+     *   W -- nein --> R{"verweist ein bleibender Satz auf Neues?"}
+     *   R -- ja --> Y["verweigern, Verweiser nennen"]
+     *   R -- nein --> U["Akt U: Vorher schreiben, Neues entfernen"]
      * ```
      *
      * @return array{act: int, undone_by: int, restored: int, removed: int, labels: int, settings: int}
@@ -316,6 +321,26 @@ final class Restore
 
         if ($spaeter !== []) {
             throw CannotUndoAct::writtenSince($act, $spaeter);
+        }
+
+        // D-1701: the module that owns the records says first — a booking is cancelled, not removed, and it knows why.
+        $veto = apply_filters(
+            \Taxmod\WordPress\Plugin::UNDO_VETO_FILTER,
+            null,
+            $act,
+            $plan['node_records']['remove'],
+            array_map('intval', array_keys($plan['node_records']['restore']))
+        );
+
+        if (is_string($veto) && trim($veto) !== '') {
+            throw CannotUndoAct::vetoed($act, trim($veto));
+        }
+
+        // D-1701: a record the act created and a later record points at is not removed — the pointer would point nowhere.
+        $verweiser = self::referrersOf($plan['node_records']['remove'], $plan['relation_records']['remove']);
+
+        if ($verweiser !== []) {
+            throw CannotUndoAct::referencedSince($act, $verweiser);
         }
 
         $beruehrt = array_filter($plan, static fn (array $teil): bool => $teil['restore'] !== [] || $teil['remove'] !== []);
@@ -355,6 +380,54 @@ final class Restore
         }
 
         return $bericht;
+    }
+
+    /**
+     * Die Sätze, die auf einen zu entfernenden Satz zeigen und selbst bleiben würden — mit dem Akt, der den Verweis schrieb.
+     *
+     * ⚠️ *Der Wächter «dieselben Zeilen seither geschrieben» sieht nur die Zeilen des Akts. Ein **anderer** Satz, der später auf
+     * einen angelegten Satz verweist (eine Verbrauchszeile auf den Posten einer Inventur), schreibt keine dieser Zeilen — und
+     * zeigte nach dem Entfernen ins Leere. Eine Abfrage für alle Sätze (CD-7).*
+     *
+     * ```mermaid
+     * flowchart LR
+     *   A["Akt N legt Satz P an"] --> B["Akt M: Satz V verweist auf P"]
+     *   B --> U{"Undo N"}
+     *   U --> X["verweigern: V (Akt M) nennen"]
+     * ```
+     *
+     * @param list<int> $saetze  node_records, die das Undo entfernen würde
+     * @param list<int> $werte   relation_records, die das Undo entfernen würde
+     * @return list<array{record: int, refers_to: int, act: int}>
+     */
+    private static function referrersOf(array $saetze, array $werte): array
+    {
+        global $wpdb;
+
+        if ($saetze === []) {
+            return [];
+        }
+
+        $plaetze = implode(',', array_fill(0, count($saetze), '%d'));
+        $gefunden = [];
+
+        foreach (Query::rows('Verweise auf entfernte Sätze suchen', $wpdb->prepare(
+            'SELECT v.id, v.node_record_id, v.value_ref, v.created_by_group_id FROM ' . Schema::table('relation_records') . " v
+             WHERE v.value_ref_kind = 'record' AND v.value_ref IN ({$plaetze})
+             ORDER BY v.node_record_id, v.id",
+            ...$saetze
+        )) as $zeile) {
+            $satz = (int) $zeile['node_record_id'];
+
+            // *Was das Undo ohnehin mitnimmt, zeigt hinterher auf nichts mehr: ein Verweis des Akts selbst, oder einer aus einem Satz, den es entfernt.*
+            if (in_array((int) $zeile['id'], $werte, true) || in_array($satz, $saetze, true)) {
+                continue;
+            }
+
+            $gefunden[$satz . ':' . (int) $zeile['value_ref']] = ['record' => $satz, 'refers_to' => (int) $zeile['value_ref'], 'act' => (int) ($zeile['created_by_group_id'] ?? 0)];
+        }
+
+        return array_values($gefunden);
     }
 
     /**
