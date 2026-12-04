@@ -4166,6 +4166,9 @@ tr.taxmod-filter-row { background: #f6f7f7; }
     min-width: 0;
     box-sizing: border-box;
 }
+/* Stefan 04.12. (Einkauf, Bedarf): a field with its save button beside it shares the cell instead of taking all of it. */
+.wp-list-table.fixed td form.taxmod-nowrap { display: flex; align-items: center; gap: 4px; }
+.wp-list-table.fixed td form.taxmod-nowrap > input { flex: 1 1 auto; width: auto; }
 
 
 /* G7 (D-1068), Lager: Bestand, Wareneingang, Einkauf (StockPage, InboundPage, PurchasePage) — what stood there as style="…". */
