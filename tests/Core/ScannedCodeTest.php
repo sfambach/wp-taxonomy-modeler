@@ -81,4 +81,42 @@ final class ScannedCodeTest extends TestCase
         self::assertSame('P-53221', ScannedCode::read('P-53221', ['P'])?->code());
         self::assertSame('53221', ScannedCode::read('53221', [])?->code());
     }
+
+    /** @return array<string, array{string}> */
+    public static function gtins(): array
+    {
+        return [
+            'EAN-13'  => ['4006381333931'],
+            'EAN-8'   => ['96385074'],
+            'UPC-A'   => ['036000291452'],
+            'GTIN-14' => ['10614141000415'],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('gtins')]
+    public function digitsWithTheirCheckDigitAreAnEan(string $typed): void
+    {
+        $code = ScannedCode::read($typed . "\r\n", self::LETTERS);
+
+        self::assertNotNull($code);
+        self::assertSame($typed, $code->gtin);
+        self::assertSame(0, $code->record);
+        self::assertNull($code->kind);
+        self::assertSame($typed, $code->code());
+    }
+
+    #[Test]
+    public function digitsWithoutTheirCheckDigitStayARecordId(): void
+    {
+        // One digit off: no EAN, so the run of digits is a record id as before (D-1206).
+        self::assertSame(4006381333932, ScannedCode::read('4006381333932', self::LETTERS)?->record);
+        self::assertSame('', ScannedCode::read('4006381333932', self::LETTERS)?->gtin);
+        // Record ids of today's length are never read as an EAN, whatever their last digit.
+        foreach (['752493', '116235', '1', '9999999'] as $id) {
+            self::assertSame((int) $id, ScannedCode::read($id, self::LETTERS)?->record);
+        }
+        // A letter makes it a record of that kind, whatever the digits.
+        self::assertSame(['M', 96385074], [ScannedCode::read('M-96385074', self::LETTERS)?->kind, ScannedCode::read('M-96385074', self::LETTERS)?->record]);
+    }
 }

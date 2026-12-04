@@ -133,6 +133,15 @@ final class ScannerTab
             return $html . '<div class="notice notice-error inline"><p>' . esc_html(self::notACode($kinds)) . '</p></div>';
         }
 
+        // D-1703: a manufacturer's EAN names no record; it is said so instead of being looked up as an id.
+        if ($code->gtin !== '') {
+            return $html . '<div class="notice notice-info inline"><p>' . esc_html(sprintf(
+                /* translators: %s: the EAN as scanned */
+                __('%s is a manufacturer\'s EAN, not a Taxmod code. Taxmod codes carry a letter (M-123); a bare record id is taken too.', 'taxmod'),
+                $code->gtin
+            )) . '</p></div>';
+        }
+
         $record = (new WpdbRecordRepository())->find($code->record);
 
         if ($record === null) {
