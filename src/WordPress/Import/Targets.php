@@ -103,8 +103,6 @@ final class Targets
         ],
         'invoice_states'    => ['open' => 149000110201, 'paid' => 149000110202],
         'currencies'        => ['EUR' => 8571, 'USD' => 8573, 'GBP' => 8582, 'AUD' => 149000109994],
-        'required_parts'    => [149000110048, 149000110049],
-        'sale_required_parts' => [149000110068],
     ];
 
     /** @return array<string, mixed> the stored map over the defaults; `mixed` because it nests */
@@ -116,7 +114,12 @@ final class Targets
             $stored = get_option(self::MAIL_OPTION, []);
         }
 
-        return array_replace_recursive(self::DEFAULTS, is_array($stored) ? $stored : []);
+        $merged = array_replace_recursive(self::DEFAULTS, is_array($stored) ? $stored : []);
+
+        // D-1708: the import writes every part with key «0» (held, else new); a stored list of required parts no longer counts.
+        unset($merged['required_parts'], $merged['sale_required_parts']);
+
+        return $merged;
     }
 
     public static function load(): TargetModel
@@ -135,14 +138,12 @@ final class Targets
             $orderFields,
             $ids((array) $merged['purchase_fields']),
             $ids((array) $merged['currencies']),
-            array_values($ids((array) $merged['required_parts'])),
             // The rate field is structure of the unit value, not a target to choose (D-068, D-966).
             UnitScaffold::rateFieldId(),
             (int) $merged['sales_node'],
             (int) $merged['sold_items_node'],
             $saleFields,
             $ids((array) $merged['sold_item_fields']),
-            array_values($ids((array) $merged['sale_required_parts'])),
             (int) $merged['invoices_node'],
             $ids((array) $merged['invoice_fields']),
             $ids((array) $merged['invoice_states']),

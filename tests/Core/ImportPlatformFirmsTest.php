@@ -81,6 +81,6 @@ final class ImportPlatformFirmsTest extends TestCase
         ], [
             'title' => 201, 'origin' => 202, 'quantity' => 203, 'article_number' => 204, 'unit_price' => 205,
             'total_price' => 206, 'origin_note' => 208,
-        ], ['EUR' => 8571], [205, 206], platformFirms: $firms);
+        ], ['EUR' => 8571], platformFirms: $firms);
     }
 }
