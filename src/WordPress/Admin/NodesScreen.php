@@ -1906,7 +1906,7 @@ final class NodesScreen
         // while no node is chosen; choosing one gives the tree its usual third beside the node. One tree, two sizes.
         $bigHost = $scope !== null && $this->hostOptions()['big_tree'];
         $big     = $bigHost && $selected === null;
-        // Stefan 2026-12-04 (D-Nummer übers Prüftor): «auf der vollen Breite des Bildschirms, und wie bei der Tabelle, wenn du draufklickst, kriegst du
+        // D-1704, Stefan 2026-12-04: «auf der vollen Breite des Bildschirms, und wie bei der Tabelle, wenn du draufklickst, kriegst du
         // dann die Detailansicht. Und mit zurück kannst du wieder in die Mengenansicht.» — on such a host a chosen node takes the whole
         // width too, and «Zurück zum Baum» leads back into the tree with its fold state; the tree is not drawn beside it.
         $alone   = $bigHost && $selected !== null;

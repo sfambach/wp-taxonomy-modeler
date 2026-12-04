@@ -4072,7 +4072,7 @@ a.taxmod-plain-link.taxmod-plain-link:is(:hover, :focus, :active) { text-decorat
 .taxmod-node-layout-row { vertical-align: top; }
 .taxmod-tree-column { width: 31%; padding: 0 1.5em 0 0; }
 .taxmod-tree-column-full { width: 100%; padding: 0; }
-/* Stefan 04.12., D-1610 extended: a chosen node on a big-tree host stands alone over the whole width, «Zurück zum Baum» above it. */
+/* D-1704: a chosen node on a big-tree host stands alone over the whole width, «Zurück zum Baum» above it. */
 .taxmod-detail-column-full { width: 100%; padding: 0; }
 .taxmod-tree-back { margin: 0 0 12px; }
 .taxmod-detail-column { width: 69%; padding: 0; }

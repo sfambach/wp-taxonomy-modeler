@@ -57,7 +57,7 @@
 	min-height: 34px;
 	margin: 0;
 }
-/* D-1702 (e2e 04.12.): the head stays one line — a long title ends with «…» and stands whole on hover; the version stays right. */
+/* D-1702, D-1704 (e2e 04.12.): the head stays one line — a long title ends with «…» and stands whole on hover; the version stays right. */
 .taxmod-page .taxmod-masthead-title {
 	flex: 0 1 auto;
 	min-width: 0;
