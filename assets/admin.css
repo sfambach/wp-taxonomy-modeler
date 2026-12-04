@@ -3766,6 +3766,7 @@ details.taxmod-record-section > summary {
 /* D-1684: a reference field and its functions in one line; the field takes the room, the squares keep theirs. */
 .taxmod-ref {
     display: inline-flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 4px;
     max-width: 100%;
@@ -3781,8 +3782,14 @@ details.taxmod-record-section > summary {
     flex: none;
 }
 
-.taxmod-ref > [hidden] {
-    display: none;
+/* A hidden part stays hidden although a square sets its own display (the view before a choice). */
+.taxmod-ref [hidden] {
+    display: none !important;
+}
+
+/* V1: the tree stays beside a chosen record, so another can be chosen there at once. */
+.taxmod-ref .taxmod-record-taken > .taxmod-record-browse[hidden] {
+    display: inline-flex !important;
 }
 
 /* D-1683: a position's main function — blue with a white icon; while it cannot be done, grey (the reason is its tooltip). */
