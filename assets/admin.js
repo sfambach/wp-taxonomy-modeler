@@ -767,7 +767,8 @@
 			var eigene = parseInt( naechste.getAttribute( 'data-depth' ), 10 );
 
 			if ( zu ) {
-				naechste.style.display = 'none';
+				naechste.style.display = '';
+				naechste.classList.add( 'taxmod-tree-row-shut' );
 
 				var innen = naechste.querySelector( '.taxmod-tree-fold' );
 
@@ -780,7 +781,8 @@
 					}
 				}
 			} else if ( eigene === tiefe + 1 ) {
-				naechste.style.display = 'flex';
+				naechste.style.display = '';
+				naechste.classList.remove( 'taxmod-tree-row-shut' );
 			}
 
 			naechste = naechste.nextElementSibling;
@@ -900,7 +902,7 @@
 			var naechste = zeile.nextElementSibling;
 
 			while ( naechste && parseInt( naechste.getAttribute( 'data-depth' ), 10 ) > tiefe ) {
-				naechste.style.display = 'none';
+				naechste.classList.add( 'taxmod-tree-row-shut' );
 				naechste = naechste.nextElementSibling;
 			}
 		}

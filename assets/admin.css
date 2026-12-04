@@ -4142,6 +4142,9 @@ span.description.taxmod-error,
 details.taxmod-columns { position: relative; }
 .taxmod-columns-panel { position: absolute; z-index: 20; background: #fff; border: 1px solid #c3c4c7; padding: 8px 12px; margin-top: 4px; max-height: 60vh; overflow: auto; box-shadow: 0 2px 6px rgba(0, 0, 0, .15); }
 .taxmod-columns-acts { margin: 8px 0 0; white-space: nowrap; }
+/* «Group by» in the menu «Columns» (D-1462): its own line — WordPress floats `.tablenav .actions select`, and the boxes after it slid up beside it and out of the panel. */
+.taxmod-columns-panel .taxmod-list-head-group { display: block; margin-bottom: 8px; white-space: nowrap; }
+.tablenav .actions .taxmod-columns-panel select { float: none; }
 .widefat tr.taxmod-filter-row.taxmod-filter-row,
 tr.taxmod-filter-row { background: #f6f7f7; }
 .taxmod-filter-row input.taxmod-filter-input { width: 100%; min-width: 4em; }
@@ -4160,3 +4163,108 @@ tr.taxmod-filter-row { background: #f6f7f7; }
     min-width: 0;
     box-sizing: border-box;
 }
+
+
+/* G7 (D-1068), Lager: Bestand, Wareneingang, Einkauf (StockPage, InboundPage, PurchasePage) — what stood there as style="…". */
+
+/* A one-act form among the toolbar's acts stays inline. Beats `.taxmod-toolbar-group > form { display: inline-flex }` (0,1,1). */
+.taxmod-toolbar-group > form.taxmod-inline { display: inline; }
+
+/* No gap above. Beats WordPress's `p.description { margin: 2px 0 5px }` (0,1,1), `.widefat td p
+   { margin: 2px 0 .8em }` (0,1,2) and `.form-table td p { margin-top: 4px }` (0,1,2) — a dialog's text can stand in a list cell. */
+.taxmod-flush-top,
+p.description.taxmod-flush-top,
+:is(.widefat td, .form-table td) p.taxmod-flush-top { margin-top: 0; }
+
+/* A label line under a list row's own (a sub-place's «Etikett: …»). Beats `p.description` (0,1,1) and `.widefat td p` (0,1,2). */
+.taxmod-detail-line,
+:is(p.description, .widefat td p, .form-table td p).taxmod-detail-line { margin: .5em 0 0; }
+
+/* Spacing and width utilities; set after taxmod-flush, so a list can be flush and spaced. */
+.taxmod-space-above-half { margin-top: .5em; }
+.taxmod-space-above-4px { margin-top: 4px; }
+.taxmod-space-above-1-5em { margin-top: 1.5em; }
+.taxmod-space-below-4px { margin-bottom: 4px; }
+.taxmod-space-below-12px { margin-bottom: 12px; }
+.taxmod-space-y-1em { margin: 1em 0; }
+.taxmod-indent-1-5em { margin-left: 1.5em; }
+.taxmod-unbulleted { list-style: none; }
+.taxmod-bold { font-weight: 700; }
+.taxmod-grab { cursor: grab; }
+.taxmod-width-6em { width: 6em; }
+.taxmod-width-10em { width: 10em; }
+.taxmod-width-18em { width: 18em; }
+.taxmod-max-720px { max-width: 720px; }
+.taxmod-scroll-50vh { max-height: 50vh; overflow: auto; }
+
+/* A number column's head at the right. Beats WordPress's `.widefat th { text-align: left }` (0,1,1); the td twin stands in admin.css. */
+.widefat th.taxmod-right { text-align: right; }
+
+/* A column head whose width the page computes (a percentage), arriving as --taxmod-column-width. Nothing in WordPress sets a th's width. */
+.taxmod-column-width { width: var(--taxmod-column-width); }
+
+/* A material's picture floated before its name in a cell. */
+.taxmod-pictures-beside { float: left; margin: 0 8px 4px 0; }
+
+/* A kind of place below its parent in the types list: 8px plus 20px a level, the level as --taxmod-depth. Beats WordPress's
+   `.widefat td { padding: 8px 10px }` (0,1,1). */
+.widefat td.taxmod-depth-indent { padding-left: calc(8px + 20px * var(--taxmod-depth, 0)); }
+
+/* The invisible default submit button that Enter presses in a form (G20): kept out of sight, still in the form. */
+.taxmod-default-submit { position: absolute; left: -9999px; }
+
+/* «reserviert» beside a place. */
+.taxmod-reserved-badge { background: #fcf0e3; color: #8a4b00; border-radius: 3px; padding: 0 6px; }
+
+/* A label that opens a dialog and reads as a link (Wareneingang: the material's name). The busy cursor rule
+   `body[data-taxmod-busy] label { cursor: progress }` (0,1,2) is raised past, as the inline cursor was. */
+.taxmod-label-link,
+body[data-taxmod-busy] label.taxmod-label-link { cursor: pointer; color: #2271b1; text-decoration: underline; }
+
+/* A list table pushed off what stands above it. Beats WordPress's `.widefat { margin: 0 }` (0,1,0) regardless of load order. */
+.widefat.taxmod-space-above { margin-top: 8px; }
+
+/* Spacing below a form, a little. */
+.taxmod-space-below-0-3em { margin-bottom: .3em; }
+
+/* Small type and wrapping utilities. */
+.taxmod-smaller { font-size: .8em; }
+.taxmod-normal-wrap { white-space: normal; }
+
+/* A row that is shown but already passed on (Einkauf: a demand line sourced into an order). */
+.taxmod-faded { opacity: .75; }
+
+/* The check steps of a test, numbered, indented less than WordPress's `ol { margin-left: 2em }` (0,0,1). */
+.taxmod-check-steps { margin: 0 0 0 1.5em; }
+
+/* An order's own page: name and description at the top, then its facts table beside the material pictures. */
+.taxmod-order-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1em; flex-wrap: wrap; }
+.taxmod-order-title { margin: .2em 0; }
+.taxmod-order-overview { display: flex; gap: 1em; align-items: flex-start; flex-wrap: wrap; margin-bottom: 1em; }
+
+/* Material pictures as a wrapping row beside the order's facts. */
+.taxmod-pictures-row { display: flex; gap: .5em; flex-wrap: wrap; }
+
+/* Einkauf: the «Nachbestellen» box. */
+.taxmod-reorder-box { background: #fff; border: 1px solid #c3c4c7; padding: 16px; margin-top: 12px; max-width: 900px; }
+
+/* Einkauf: the cart list to copy into a shop's quick order. Raised to textarea.… (0,1,1) past WordPress's element rules for textarea. */
+textarea.taxmod-cart-list { width: 100%; max-width: 480px; font-family: monospace; }
+
+/* Einkauf: a source form's controls on one line that wraps. */
+.taxmod-control-row { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
+
+/* The spacing classes on a paragraph inside a list cell or a form row. WordPress's `.widefat td p { margin: 2px 0 .8em }` and
+   `.form-table td p { margin-top: 4px; margin-bottom: 0 }` (0,1,2) outweigh a bare class, as the inline value they replace did not.
+   Same order as above, so flush then spacing still combine. */
+:is(.widefat td, .form-table td) p.taxmod-flush { margin: 0; }
+:is(.widefat td, .form-table td) p.taxmod-space-above { margin-top: 8px; }
+:is(.widefat td, .form-table td) p.taxmod-space-below { margin-bottom: 8px; }
+:is(.widefat td, .form-table td) p.taxmod-space-below-1em { margin-bottom: 1em; }
+:is(.widefat td, .form-table td) p.taxmod-space-above-half { margin-top: .5em; }
+:is(.widefat td, .form-table td) p.taxmod-space-above-4px { margin-top: 4px; }
+:is(.widefat td, .form-table td) p.taxmod-space-above-1-5em { margin-top: 1.5em; }
+:is(.widefat td, .form-table td) p.taxmod-space-below-0-3em { margin-bottom: .3em; }
+:is(.widefat td, .form-table td) p.taxmod-space-below-4px { margin-bottom: 4px; }
+:is(.widefat td, .form-table td) p.taxmod-space-below-12px { margin-bottom: 12px; }
+:is(.widefat td, .form-table td) p.taxmod-space-y-1em { margin: 1em 0; }
