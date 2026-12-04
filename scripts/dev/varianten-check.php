@@ -175,6 +175,10 @@ $shown  = (new ModelDoor())->records($ref['m']);
 check('add_variant at a variant adds a sibling under the same parent', $neu > 0 && ($shown[$neu][$ref['von']] ?? []) === [(string) $vater] && ($shown[$neu][$ref['farbe']] ?? []) === ['blau'], $why($added));
 $links  = (new ModelDoor())->variantParents([$ref['m']]);
 check('variantParents names each variant with its parent (D-1479)', ($links[$r['a'] ?? 0] ?? 0) === $vater && ($links[$ref['v1']] ?? 0) === $ref['p'] && ! isset($links[$vater]), wp_json_encode($links));
+// W1-02: the sibling added since points at the new parent — undoing make_variants first is refused, naming it; the sibling goes first.
+$undo   = $apply->execute(['changes' => [['op' => 'undo_act', 'act' => (int) ($answer['act'] ?? 0)]]]);
+check('undo of make_variants is refused while a later variant points at its parent (W1-02)', is_wp_error($undo) && str_contains($why($undo), '#' . $neu), $why($undo));
+$apply->execute(['changes' => [['op' => 'undo_act', 'act' => (int) ($added['act'] ?? 0)]]]);
 $undo   = $apply->execute(['changes' => [['op' => 'undo_act', 'act' => (int) ($answer['act'] ?? 0)]]]);
 $shown  = (new ModelDoor())->records($ref['m']);
 check('undo takes make_variants back as one act', ! is_wp_error($undo) && ($shown[$r['a']][$ref['name']] ?? []) === ['TFT 1,8'] && ! isset($shown[$vater]), $why($undo));

@@ -231,7 +231,7 @@ echo "\n== 3b. No reference left pointing nowhere (W1-02) ==\n";
 
 // *An act that created a record, and a later act whose record points at it: removing the first would leave the pointer on nothing.*
 $verweis = wp_get_ability('taxmod/apply')->execute(['changes' => [
-    ['op' => 'add_field', 'ref' => 'v', 'node' => $r['a'], 'target' => $r['b'], 'name' => '__un Verweis'],
+    ['op' => 'add_field', 'ref' => 'v', 'node' => $r['c'], 'target' => $r['b'], 'name' => '__un Verweis', 'kind' => 'aggregation', 'multiplicity' => '0..1'],
 ]]);
 check('the reference field is built', is_array($verweis), is_wp_error($verweis) ? $verweis->get_error_message() : '');
 
@@ -280,7 +280,7 @@ if (is_array($verweis)) {
     [$undo, $fehler] = run('taxmod/apply', [['op' => 'undo_act', 'act' => (int) ($eigen['act'] ?? 0)]]);
     check('without the veto the same undo runs', $undo > 0, $fehler);
 
-    run('taxmod/apply', [['op' => 'remove_field', 'node' => $r['a'], 'field' => $feld]]);
+    run('taxmod/apply', [['op' => 'remove_field', 'node' => $r['c'], 'field' => $feld]]);
 }
 
 echo "\n== 4. write-data ==\n";
