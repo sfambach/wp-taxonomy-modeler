@@ -1,6 +1,6 @@
-# Nummernkreise: Präfix je Objektart (W2-14)
+# Nummernkreise: Präfix je Objektart (D-1703)
 
-**Entscheidung:** Beschlussentwurf beim Prüftor (D-Nummer folgt), ergänzt [D-1032](../../NewConcept/90-decision-log.md) und [D-1223](../../NewConcept/90-decision-log.md); Präfix-Form «kurz wie die Etiketten (M-12345)», Stefan 04.12.2026 06:39 UTC auf der Karte.
+**Entscheidung:** [D-1703](../../NewConcept/90-decision-log.md) (W2-14), ergänzt [D-1032](../../NewConcept/90-decision-log.md) und [D-1223](../../NewConcept/90-decision-log.md); Präfix-Form «kurz wie die Etiketten (M-12345)», Stefan 04.12.2026 06:39 UTC auf der Karte.
 **Grundlage:** Idealbild «Nummernkreise je Objektart mit Präfix (z. B. MAT-, CH-, WE-, FA-, SN-), lückenlos und eindeutig, vom Core vergeben, auch unter Mehrbenutzerbetrieb kollisionsfrei»; Abgleich `/mnt/project-files/idealbild/nummernkreise-vorschlag.md`.
 **Wächter:** `scripts/dev/object-number-check.php`, Kerntest `tests/Core/ScannedCodeTest.php`.
 

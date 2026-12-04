@@ -21,7 +21,7 @@ namespace Taxmod\Core\Printing;
  * separator between letter and digits is therefore taken, not only the hyphen.*
  *
  * ⚠️ *Digits only are an EAN when their length is one of the GTIN lengths and the last digit is the GS1 check digit of the
- * others (W2-14, ideal: «EAN/GTIN als Scan-Schlüssel»); every other run of digits stays a record id (D-1206). Record ids
+ * others (D-1703, ideal: «EAN/GTIN als Scan-Schlüssel»); every other run of digits stays a record id (D-1206). Record ids
  * have six digits today, so no id is read as an EAN; from eight digits on one id in ten would be — the label then carries
  * its letter, and a bare id of that length is typed with it.*
  *

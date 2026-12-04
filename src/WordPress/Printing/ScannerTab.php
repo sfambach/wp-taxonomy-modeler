@@ -133,7 +133,7 @@ final class ScannerTab
             return $html . '<div class="notice notice-error inline"><p>' . esc_html(self::notACode($kinds)) . '</p></div>';
         }
 
-        // W2-14: a manufacturer's EAN names no record; it is said so instead of being looked up as an id.
+        // D-1703: a manufacturer's EAN names no record; it is said so instead of being looked up as an id.
         if ($code->gtin !== '') {
             return $html . '<div class="notice notice-info inline"><p>' . esc_html(sprintf(
                 /* translators: %s: the EAN as scanned */

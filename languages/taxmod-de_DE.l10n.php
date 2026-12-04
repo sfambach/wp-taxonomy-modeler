@@ -739,7 +739,7 @@ return [
         'These two differ, which means an upgrade has not run. Deactivating and activating the plugin runs it.' => 'Die beiden weichen ab, ein Upgrade ist also nicht gelaufen. Deaktivieren und Aktivieren des Plugins führt es aus.',
         'Things entered against this node. Each field looks the way its type says it should; a field marked «no renderer» is missing something, not styled oddly.' => 'Zu diesem Knoten Eingegebenes. Jedes Feld sieht aus, wie sein Typ es sagt; ein Feld mit «kein Renderer» fehlt etwas, es ist nicht seltsam gestaltet.',
         'This document is not there, or it no longer opens with this site\'s keys.'      => 'Dieses Dokument gibt es nicht, oder es öffnet sich mit den Schlüsseln dieser Seite nicht mehr.',
-        // W2-14: an EAN is said so, not looked up as a record id.
+        // D-1703: an EAN is said so, not looked up as a record id.
         '%s is a manufacturer\'s EAN, not a Taxmod code. Taxmod codes carry a letter (M-123); a bare record id is taken too.' => '%s ist eine EAN des Herstellers, kein Taxmod-Code. Taxmod-Codes tragen einen Buchstaben (M-123); eine bloße Satz-ID geht auch.',
         'This is not a Taxmod code. Labels carry %s; a bare record id is taken too.' => 'Das ist kein Taxmod-Code. Etiketten tragen %s; eine bloße Satz-ID geht auch.',
         'This is not a Taxmod code. No module has registered a kind of label code; a bare record id is taken.' => 'Das ist kein Taxmod-Code. Kein Modul hat eine Etikettenart angemeldet; eine bloße Satz-ID geht.',

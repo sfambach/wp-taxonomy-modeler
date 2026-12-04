@@ -1,6 +1,6 @@
 <?php declare(strict_types=1);
 /**
- * Object numbers (W2-14): one table of kind letters, one way to show a number, and no comparison across id spaces.
+ * Object numbers (D-1703): one table of kind letters, one way to show a number, and no comparison across id spaces.
  *
  * - No source compares the owner of a resolved setting with anything but 0: the owner is a node, an edge or the
  *   installation, and nodes and edges count their ids apart (D-164, D-579) — «owner = this edge» was the fault of 0.2.334;

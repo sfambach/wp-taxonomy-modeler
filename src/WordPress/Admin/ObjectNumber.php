@@ -5,7 +5,7 @@ namespace Taxmod\WordPress\Admin;
 use Taxmod\WordPress\Printing\LabelKinds;
 
 /**
- * The number of a business object as every page shows it (W2-14): the letter of its kind, a dash, its record id — `M-12345` —
+ * The number of a business object as every page shows it (D-1703): the letter of its kind, a dash, its record id — `M-12345` —
  * and, where it has a page, a link by the one link rule (D-1680, D-1682). The number is the record id (D-995) and is never
  * issued anew (D-340); the letter is the one its module registered for labels (D-1032, D-1632), so screen, label and scan
  * read the same code.
