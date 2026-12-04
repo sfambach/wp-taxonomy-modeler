@@ -28,7 +28,7 @@
 .taxmod-page .taxmod-page-top {
 	padding: 12px 16px;
 }
-/* Stefan 04.12. «der Kopf … ein Drittel»: the head is a slim card of its own, as high as the box above the logistics menu (D-1521). */
+/* Stefan 04.12. «der Kopf … ein Drittel»: the head is a slim card of its own, as high as the box above the logistics menu (D-1521, D-1702). */
 .taxmod-page .taxmod-masthead-card {
 	box-sizing: border-box;
 	min-height: 44px;
@@ -458,7 +458,7 @@
 
 /* Stefan 04.12. on the tree «Wie du siehst, es sieht insgesamt nicht so gut aus» (buttons under the name, the opener on a line of
  * its own): one line per node — a long name is shortened with «…» and shown whole on hover; the buttons stay whole at the right.
- * Changes D-1449 (buttons under the name when narrow). */
+ * D-1702 replaces the second line of D-1449 (buttons under the name when narrow). */
 .taxmod-page .taxmod-tree-node {
 	flex-wrap: nowrap;
 	min-width: 0;
