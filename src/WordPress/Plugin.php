@@ -53,6 +53,13 @@ final class Plugin
 {
     public const VERSION     = '0.2.324';
 
+    /**
+     * `apply_filters(UNDO_VETO_FILTER, null, $act, $removed, $restored)`: a module refuses to take back change `$act` — `$removed` the
+     * records the undo would remove, `$restored` those it would give their earlier state. Answer a reason (string) to refuse, null to
+     * let it through (W1-02: a booking is taken back by cancelling it, never by removing its rows).
+     */
+    public const UNDO_VETO_FILTER = 'taxmod_undo_veto';
+
     /** `apply_filters(RECORD_EDITOR_FILTER, '', $recordId, $returnTo, $toolbar, $roots)`: the record's edit form for a module's page (D-1025); `$toolbar` = the module's own button groups (escaped HTML), placed after «Save» in the one toolbar (D-1308); `$roots` = relation id → the roots its choice offers, from the module's structure setting (D-1546). */
     public const RECORD_EDITOR_FILTER = 'taxmod_record_editor';
 

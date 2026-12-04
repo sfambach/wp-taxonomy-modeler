@@ -227,6 +227,62 @@ check('an act already taken back is refused the second time', $undo === 0, $fehl
 [$undo, $fehler] = run('taxmod/apply', [['op' => 'undo_act', 'act' => 999999999]]);
 check('an unknown number is refused', $undo === 0 && $fehler !== '', $fehler);
 
+echo "\n== 3b. No reference left pointing nowhere (W1-02) ==\n";
+
+// *An act that created a record, and a later act whose record points at it: removing the first would leave the pointer on nothing.*
+$verweis = wp_get_ability('taxmod/apply')->execute(['changes' => [
+    ['op' => 'add_field', 'ref' => 'v', 'node' => $r['a'], 'target' => $r['b'], 'name' => '__un Verweis'],
+]]);
+check('the reference field is built', is_array($verweis), is_wp_error($verweis) ? $verweis->get_error_message() : '');
+
+if (is_array($verweis)) {
+    $feld = (int) $verweis['refs']['v'];
+    $ziel = wp_get_ability('taxmod/apply')->execute(['changes' => [['op' => 'create_record', 'ref' => 'p', 'node' => $r['b'], 'values' => [(string) $r['f'] => 'Posten']]]]);
+    $zeiger = wp_get_ability('taxmod/apply')->execute(['changes' => [['op' => 'create_record', 'ref' => 'q', 'node' => $r['c'], 'values' => [(string) $feld => (int) ($ziel['refs']['p'] ?? 0)]]]]);
+    check('a later record points at the first', is_array($ziel) && is_array($zeiger) && (int) $wpdb->get_var($wpdb->prepare(
+        'SELECT COUNT(*) FROM ' . Schema::table('relation_records') . " WHERE value_ref_kind = 'record' AND value_ref = %d",
+        (int) ($ziel['refs']['p'] ?? 0)
+    )) === 1, is_wp_error($zeiger) ? $zeiger->get_error_message() : '');
+
+    $vorher = fingerprint();
+    [$undo, $fehler] = run('taxmod/apply', [['op' => 'undo_act', 'act' => (int) ($ziel['act'] ?? 0)]]);
+    check('undo of the pointed-at record is refused', $undo === 0);
+    check('and the refusal names the referrer and its act', str_contains($fehler, '#' . (int) ($zeiger['refs']['q'] ?? 0)) && str_contains($fehler, 'change ' . (int) ($zeiger['act'] ?? 0)), $fehler);
+    check('and nothing was written', fingerprint() === $vorher);
+
+    [$undo, $fehler] = run('taxmod/apply', [['op' => 'undo_act', 'act' => (int) ($zeiger['act'] ?? 0)]]);
+    check('the referrer can be taken back', $undo > 0, $fehler);
+    [$undo, $fehler] = run('taxmod/apply', [['op' => 'undo_act', 'act' => (int) ($ziel['act'] ?? 0)]]);
+    check('and then the record it pointed at', $undo > 0, $fehler);
+
+    // *A record and its referrer written in one act go together: nothing is left behind to point.*
+    $beide = wp_get_ability('taxmod/apply')->execute(['changes' => [
+        ['op' => 'create_record', 'ref' => 'p', 'node' => $r['b'], 'values' => [(string) $r['f'] => 'Posten']],
+        ['op' => 'create_record', 'ref' => 'q', 'node' => $r['c'], 'values' => [(string) $feld => '@p']],
+    ]]);
+    [$undo, $fehler] = run('taxmod/apply', [['op' => 'undo_act', 'act' => (int) ($beide['act'] ?? 0)]]);
+    check('a record and its referrer from one act are taken back together', is_array($beide) && $undo > 0, $fehler);
+
+    // *A module's veto (W1-02): the owner of the records refuses with its reason, and nothing is written.*
+    $eigen = wp_get_ability('taxmod/apply')->execute(['changes' => [['op' => 'create_record', 'node' => $r['b'], 'values' => [(string) $r['f'] => 'Buchung']]]]);
+    $gefragt = [];
+    $veto = static function (?string $answer, int $act, array $removed) use (&$gefragt, $eigen): ?string {
+        $gefragt = $removed;
+
+        return $act === (int) ($eigen['act'] ?? 0) ? '__un a booking is cancelled, not removed' : $answer;
+    };
+    add_filter(Plugin::UNDO_VETO_FILTER, $veto, 10, 3);
+    $vorher = fingerprint();
+    [$undo, $fehler] = run('taxmod/apply', [['op' => 'undo_act', 'act' => (int) ($eigen['act'] ?? 0)]]);
+    check('a module veto refuses the undo with its reason', $undo === 0 && str_contains($fehler, '__un a booking is cancelled'), $fehler);
+    check('and the module was told which records would go', $gefragt !== [] && fingerprint() === $vorher, wp_json_encode($gefragt));
+    remove_filter(Plugin::UNDO_VETO_FILTER, $veto, 10);
+    [$undo, $fehler] = run('taxmod/apply', [['op' => 'undo_act', 'act' => (int) ($eigen['act'] ?? 0)]]);
+    check('without the veto the same undo runs', $undo > 0, $fehler);
+
+    run('taxmod/apply', [['op' => 'remove_field', 'node' => $r['a'], 'field' => $feld]]);
+}
+
 echo "\n== 4. write-data ==\n";
 
 [$daten] = run('taxmod/write-data', [['op' => 'set_values', 'record' => $r['s'], 'values' => [(string) $r['g'] => 'lila']]]);
