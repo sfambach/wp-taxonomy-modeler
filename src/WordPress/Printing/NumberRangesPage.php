@@ -50,20 +50,25 @@ final class NumberRangesPage
     /** D-1665: a list page of the one kind — head «Nummernkreise (n)», its bar, the table. */
     public static function page(): string
     {
-        $count = count(LabelKinds::all());
+        $kinds = LabelKinds::all();
+        ksort($kinds);
+        // D-1545: every list is cut into pages by the one pager, even a short one.
+        $paged = ListPage::paged('number-ranges', array_keys($kinds), static fn (array $query): string => add_query_arg($query));
 
         return Screen::list(__('Number ranges', 'taxmod'), [[
             'kinds'  => __('Number ranges', 'taxmod'),
-            'count'  => $count,
+            'count'  => $paged['total'],
             'notice' => '<p class="description">' . esc_html__('Each kind of object carries its letter before its record id, on the screen, on the label and in the scan. The ranges of the system are fixed, so printed labels stay valid.', 'taxmod') . '</p>',
-            'bar'    => Bar::list(''),
-            'table'  => self::table(),
+            'bar'    => Bar::list('', '', '', false, '', $paged['pages']),
+            'table'  => self::table(array_map('strval', $paged['rows']), $paged['complete']),
         ]]);
     }
 
-    public static function table(): string
+    /** @param list<string>|null $letters the letters of this page, all when null */
+    public static function table(?array $letters = null, bool $complete = true): string
     {
         $kinds   = LabelKinds::all();
+        $kinds   = $letters === null ? $kinds : array_intersect_key($kinds, array_flip($letters));
         $given   = apply_filters(self::DETAILS_FILTER, []);
         $details = is_array($given) ? $given : [];
         $rows    = '';
@@ -97,6 +102,6 @@ final class NumberRangesPage
             [__('Label', 'taxmod'), ListPage::FIT],
             [__('Module', 'taxmod')],
             [__('Status', 'taxmod'), ListPage::FIT],
-        ], $rows, '', true);
+        ], $rows, '', $complete);
     }
 }
