@@ -7,7 +7,7 @@
  *   `setHere` says it. Modeller and every module beside it.
  * - No module writes a kind letter in front of an id by hand (`'P-' . $id`): the letter comes from the registered kind.
  * - With a WordPress path: `ObjectNumber` shows «letter-id» for a registered letter and the bare id for any other, links by
- *   the one link rule, and the stock module registers the kinds of its objects.
+ *   the one link rule, and the stock module registers the kinds of its objects; the list «Nummernkreise» shows each letter once, fixed.
  *
  *     php scripts/dev/object-number-check.php [path/to/wordpress]
  *
@@ -160,6 +160,19 @@ if ($wordpress === '' || ! is_file($wordpress . '/wp-load.php')) {
     }
 
     check('one letter, one kind', count($kinds) === count(array_unique($kinds)));
+
+    echo "The list «Nummernkreise» under Stammdaten\n";
+    $pages = (array) apply_filters('taxmod_logistics_pages', []);
+    $page  = array_values(array_filter($pages, static fn (mixed $p): bool => is_array($p) && ($p['slug'] ?? '') === \Taxmod\WordPress\Printing\NumberRangesPage::SLUG))[0] ?? null;
+    check('registered as a page in the area «masterdata»', is_array($page) && ($page['area'] ?? '') === 'masterdata');
+    $table = \Taxmod\WordPress\Printing\NumberRangesPage::table();
+    $rows  = substr_count($table, '<tr data-taxmod-text');
+    check('one row per registered letter', $rows === count($kinds), $rows . ' rows, ' . count($kinds) . ' kinds');
+    check('every row fixed, the lock with its tooltip', substr_count($table, 'dashicons-lock') === count($kinds) && str_contains($table, 'title="'), (string) substr_count($table, 'dashicons-lock'));
+    if (class_exists('TaxmodStock\\WordPress\\Plugin')) {
+        $details = (array) apply_filters(\Taxmod\WordPress\Printing\NumberRangesPage::DETAILS_FILTER, []);
+        check('the stock names its module and its printed labels', ($details['M']['printed'] ?? null) === true && ($details['W']['printed'] ?? null) === false && is_string($details['O']['module'] ?? null));
+    }
 }
 
 echo $bad === 0 ? "object-number-check: OK\n" : "object-number-check: $bad FAIL\n";
