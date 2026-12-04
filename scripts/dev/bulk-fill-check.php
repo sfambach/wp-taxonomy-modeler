@@ -46,6 +46,9 @@ $dialog = ListPage::fillAction('fill-x', 'Place for all', '<select name="fill_pl
 $check('the button names the field of the rows and the field of the dialog', str_contains($dialog, 'data-taxmod-fill="place"') && str_contains($dialog, 'data-taxmod-fill-from="fill_place"'));
 $check('it closes the dialog like «OK» and sends nothing', str_contains($dialog, 'for="fill-x"') && ! str_contains($dialog, 'type="submit"'));
 $check('it says how many rows it set', str_contains($dialog, 'data-taxmod-fill-done="') && str_contains($dialog, '%d'));
+// D-1693 (2): a dialog of the bulk bar changes records and is drawn only for a person with the right to change many — the
+// bar is drawn here as the administrator, who holds it; who lacks it is guarded in rights-check. D-1403 itself is unchanged.
+wp_set_current_user((int) (get_users(['role' => 'administrator', 'number' => 1, 'fields' => 'ID'])[0] ?? 1));
 $bar = ListPage::bulkBar('fill-form', 'fill-nonce', [], '2', '', false, ['fill-x' => ['Place for all …', $dialog]]);
 $check('the bulk bar offers it as an asking action', str_contains($bar, 'value="ask:fill-x"') && str_contains($bar, 'data-taxmod-fill="place"'));
 $check('a filling dialog opens without counting selected[]: the rows of another form count themselves', str_contains($bar, '[data-taxmod-fill][for=') && strpos($bar, '[data-taxmod-fill][for=') < strpos($bar, 'n===0'));
