@@ -1,0 +1,11 @@
+{
+  "site": "https://www.fambach.net",
+  "auth_file": "~/.config/taxmod/live-auth",
+  "recipients_file": "~/.config/taxmod-backup/age-recipients.txt",
+  "identity_file": "~/.config/taxmod-backup/age-identity.txt",
+  "local_dir": "~/taxmod-sicherung",
+  "second_dir": "~/pCloudDrive/Sicherung/taxmod",
+  "keep": {"days": 7, "weeks": 4, "months": 12},
+  "media_keep": {"weeks": 4, "months": 3},
+  "pause_seconds": 1.0
+}
