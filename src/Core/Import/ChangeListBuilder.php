@@ -118,7 +118,7 @@ final class ChangeListBuilder
             'number'         => $invoice->number,
             'date'           => $invoice->date,
             'merchant'       => $proposal->counterparty ?? $proposal->platform,
-            'total'          => $units === null ? null : ['neu' => [
+            'total'          => $units === null ? null : ['0' => [
                 (string) $this->target->amountField => Money::format($units),
                 (string) $this->target->unitField   => (string) $this->target->currency($proposal->currency),
             ]],
@@ -232,9 +232,9 @@ final class ChangeListBuilder
                 'platform'      => $this->target->platformValue($proposal->platform),
                 'merchant'      => $proposal->counterparty,
                 'ordered_at'    => $proposal->orderDate,
-                'shipping_cost' => $this->amount($role, $proposal->shippingCost, $currency, $rate, true, $differences[$role]['model'] !== null),
-                'fees'          => $this->amount($role, $proposal->fees, $currency, $rate, true, $differences[$role]['model'] !== null),
-                'total'         => $this->amount($role, $proposal->total, $currency, $rate, true, $differences[$role]['model'] !== null),
+                'shipping_cost' => $this->amount($role, $proposal->shippingCost, $currency, $rate, true),
+                'fees'          => $this->amount($role, $proposal->fees, $currency, $rate, true),
+                'total'         => $this->amount($role, $proposal->total, $currency, $rate, true),
             };
         }
 
@@ -291,7 +291,7 @@ final class ChangeListBuilder
                     continue;
                 }
 
-                $values[$this->target->purchaseField($role)] = $this->amount($role, $amount, $currency, $rate, false, isset($line->parts[$role]));
+                $values[$this->target->purchaseField($role)] = $this->amount($role, $amount, $currency, $rate);
             }
 
             $values = $this->withoutEmpty($values);
@@ -416,13 +416,16 @@ final class ChangeListBuilder
     }
 
     /**
-     * A unit value: amount, currency and, in a foreign currency, the frozen rate. A required part (1..1) already stands
-     * empty on a new record, so «0» fills it; an optional one does not exist yet, so a name («neu») creates it — same
-     * rule as the Python importer. A part the record already holds is overwritten through «0».
+     * A unit value: amount, currency and, in a foreign currency, the frozen rate, always under key «0»: the write fills the part
+     * the record holds there and creates one where it holds none.
+     *
+     * ⚠️ *Prüftor 04.12.: a name («neu») was chosen for fields missing from the configured required parts — a sale holding its
+     * «Versandkosten» part with the preset unit refused it («already holds part»). Whether a part is held is known at the write,
+     * not here.*
      *
      * @return array<string, array<string, string>>|null
      */
-    private function amount(string $role, ?string $amount, int $currency, ?string $rate, bool $onOrder = false, bool $replacesPart = false): ?array
+    private function amount(string $role, ?string $amount, int $currency, ?string $rate, bool $onOrder = false): ?array
     {
         $units = Money::toUnits($amount);
 
@@ -445,8 +448,7 @@ final class ChangeListBuilder
             $part[(string) $this->target->rateField] = $rate;
         }
 
-        // ⚠️ *Overwriting what a record already holds is key «0» too (D-964), whether the part is required or not.*
-        return [$replacesPart || in_array($field, $this->target->requiredParts, true) ? '0' : 'neu' => $part];
+        return ['0' => $part];
     }
 
     /**
@@ -511,7 +513,7 @@ final class ChangeListBuilder
     }
 
     /**
-     * D-1669: the quantity as the field takes it — the number while it holds plain numbers, a new part with the number and «Stück»
+     * D-1669: the quantity as the field takes it — the number while it holds plain numbers, its part («0»: held, else new) with the number and «Stück»
      * once it holds unit values (a source counts pieces). A sale's quantity stays a number: {@see TargetModel::forSales()} names no unit.
      *
      * @return string|array<string, array<string, string>>
@@ -519,7 +521,7 @@ final class ChangeListBuilder
     private function quantityValue(string $number): string|array
     {
         return $this->target->quantityUnit === 0 ? $number
-            : ['neu' => [(string) $this->target->amountField => $number, (string) $this->target->unitField => (string) $this->target->quantityUnit]];
+            : ['0' => [(string) $this->target->amountField => $number, (string) $this->target->unitField => (string) $this->target->quantityUnit]];
     }
 
     private static function quantity(float $quantity): string

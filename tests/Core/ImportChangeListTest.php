@@ -39,7 +39,7 @@ final class ImportChangeListTest extends TestCase
         self::assertSame(['0' => ['4234' => '5', '4236' => '8571']], $purchase['206']);
         // 5.95 shipping, half of the goods value is this item: its share 2.975; optional part, so a new one. The landed
         // price (5.00 + 2.975) / 10 is calculated in the model (D-1022), not written; no fees, no fee share.
-        self::assertSame(['neu' => ['4234' => '2.975', '4236' => '8571']], $purchase['209']);
+        self::assertSame(['0' => ['4234' => '2.975', '4236' => '8571']], $purchase['209']);
         self::assertArrayNotHasKey('207', $purchase);
         self::assertArrayNotHasKey('210', $purchase);
 
@@ -49,7 +49,7 @@ final class ImportChangeListTest extends TestCase
         self::assertSame('Reichelt I-123456 · LM317 (+1)', $builder->newOrder($proposal, [0, 1], '')[5]['values']['101']);
         self::assertSame(['values' => ['@p0']], $order['113']);
         self::assertSame(['values' => ['99']], $order['102']);
-        self::assertSame(['neu' => ['4234' => '16.95', '4236' => '8571']], $order['111']);
+        self::assertSame(['0' => ['4234' => '16.95', '4236' => '8571']], $order['111']);
         self::assertFalse(isset($order['110']));
     }
 
@@ -117,7 +117,7 @@ final class ImportChangeListTest extends TestCase
         $proposal = new OrderProposal('Reichelt', 'I-1', ProposalKind::Ordered, '2026-12-03', 'EUR', [new ProposalLine('Kabel', 2.5, '1.00')]);
         $changes  = (new ChangeListBuilder($target))->newOrder($proposal, [0], '');
 
-        self::assertSame(['neu' => ['4234' => '2.5', '4236' => '4062']], $changes[2]['values']['203'], 'D-1669');
+        self::assertSame(['0' => ['4234' => '2.5', '4236' => '4062']], $changes[2]['values']['203'], 'D-1669');
         self::assertSame('2.5', (new ChangeListBuilder($base))->newOrder($proposal, [0], '')[2]['values']['203'], 'plain before the act');
         self::assertSame(4062, $target->withPlatformFirms(null)->quantityUnit);
     }
@@ -158,7 +158,7 @@ final class ImportChangeListTest extends TestCase
 
         self::assertSame(['USD 2026-09-21'], $rates->asked, 'one rate per order, the order day');
         self::assertSame(['0' => ['4234' => '2', '4236' => '8573', '300' => '1.1634']], $changes[2]['values']['205']);
-        self::assertSame(['neu' => ['4234' => '22.29', '4236' => '8573', '300' => '1.1634']], $changes[3]['values']['111']);
+        self::assertSame(['0' => ['4234' => '22.29', '4236' => '8573', '300' => '1.1634']], $changes[3]['values']['111']);
     }
 
     public function testNoRateInTheReferenceCurrencyOrWhenNoneIsKnown(): void
@@ -295,8 +295,8 @@ final class ImportChangeListTest extends TestCase
         $builder = new ChangeListBuilder(self::target());
         $filled = $builder->completed($existing, $proposal, OrderComparison::fills($proposal, $existing));
         self::assertSame([['op' => 'set_values', 'record' => '7', 'values' => [
-            '109' => ['neu' => ['4234' => '4.5', '4236' => '8571']],
-            '111' => ['neu' => ['4234' => '132', '4236' => '8571']],
+            '109' => ['0' => ['4234' => '4.5', '4236' => '8571']],
+            '111' => ['0' => ['4234' => '132', '4236' => '8571']],
         ]]], $filled);
 
         $picked = $builder->completed($existing, $proposal, ['merchant']);
@@ -326,7 +326,7 @@ final class ImportChangeListTest extends TestCase
         };
         $proposal = new OrderProposal('JLCPCB', 'W1', ProposalKind::Ordered, '2026-09-21', 'USD', total: '22.29');
 
-        self::assertSame(['neu' => ['4234' => '22.29', '4236' => '8573', '300' => '1.1634']], (new ChangeListBuilder(self::target(300), $rates))->completed(new ExistingOrder(7), $proposal, ['total'])[0]['values']['111']);
+        self::assertSame(['0' => ['4234' => '22.29', '4236' => '8573', '300' => '1.1634']], (new ChangeListBuilder(self::target(300), $rates))->completed(new ExistingOrder(7), $proposal, ['total'])[0]['values']['111']);
     }
 
     public function testAConflictingAmountOverwritesThePartItHas(): void
@@ -359,7 +359,7 @@ final class ImportChangeListTest extends TestCase
         self::assertSame(['0' => ['4234' => '0.5', '4236' => '8571']], $changes[0]['values']['205'], 'the empty part it holds is filled');
         self::assertSame(['0' => ['4234' => '5', '4236' => '8571']], $changes[0]['values']['206']);
         // shipping 2.00 over 10.00 of goods, half of it this item: a share of 1 beside the price written from the same mail
-        self::assertSame(['neu' => ['4234' => '1', '4236' => '8571']], $changes[0]['values']['209'], 'a part it lacks is created');
+        self::assertSame(['0' => ['4234' => '1', '4236' => '8571']], $changes[0]['values']['209'], 'a part it lacks is created');
         self::assertArrayNotHasKey('207', $changes[0]['values'], 'the landed price is calculated (D-1022)');
     }
 
@@ -373,7 +373,7 @@ final class ImportChangeListTest extends TestCase
 
         $purchase = (new ChangeListBuilder(self::target(sharesAt: 0)))->newOrder($proposal, [0], '')[2]['values'];
 
-        self::assertSame(['neu' => ['4234' => '0.7975', '4236' => '8571']], $purchase['207']);
+        self::assertSame(['0' => ['4234' => '0.7975', '4236' => '8571']], $purchase['207']);
         self::assertArrayNotHasKey('209', $purchase);
     }
 
@@ -428,7 +428,7 @@ final class ImportChangeListTest extends TestCase
         $sale = $changes[3]['values'];
         self::assertSame('ph_67684', $sale['306']);
         self::assertSame('2025-09-25', $sale['314']);
-        self::assertSame(['neu' => ['4234' => '4.5', '4236' => '8571']], $sale['309']);
+        self::assertSame(['0' => ['4234' => '4.5', '4236' => '8571']], $sale['309']);
         self::assertSame(['values' => ['@p0']], $sale['313']);
         self::assertSame([], (new ChangeListBuilder(self::salesTarget()->forSales()))->delivered(new ExistingOrder(7), '2025-09-30'), 'a sale has no received date');
     }
@@ -459,7 +459,7 @@ final class ImportChangeListTest extends TestCase
         self::assertSame(['op' => 'create_record', 'node' => 50, 'ref' => 'r'], $changes[0], 'D-1024');
         self::assertSame([
             '101' => 'Rechnung 9791312484 · Conrad 2020147197', '501' => '9791312484', '502' => '2026-10-27', '503' => 'Conrad',
-            '504' => ['neu' => ['4234' => '61.17', '4236' => '8571']], '505' => '61', '506' => 'PayPal', '507' => 'vault:' . str_repeat('a', 32),
+            '504' => ['0' => ['4234' => '61.17', '4236' => '8571']], '505' => '61', '506' => 'PayPal', '507' => 'vault:' . str_repeat('a', 32),
             '508' => ['values' => ['777']],
         ], $changes[1]['values']);
         self::assertSame([], (new ChangeListBuilder($target))->invoice(new ExistingOrder(777, invoiceNumbers: ['9791312484']), $proposal, ''), 'once');
