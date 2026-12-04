@@ -7,7 +7,7 @@ use Taxmod\Core\Repository\Changelog;
 
 /**
  * Settings kept as WordPress options enter the changelog with before and after, from one place for the modeller and every module
- * (W1-04, gap-B S3) — and an act of them can be taken back like any other (D-1410, D-1611).
+ * ([D-1698](../../../docs/NewConcept/90-decision-log.md), gap-B S3) — and an act of them can be taken back like any other (D-1410, D-1611).
  *
  * ```mermaid
  * flowchart LR

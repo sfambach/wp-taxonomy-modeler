@@ -1,7 +1,7 @@
-# Audit: Mensch, KI oder Prozess (W1-04)
+# Audit: Mensch, KI oder Prozess (D-1698)
 
 Idealbild «Ehrliche Automatik», P0 Audit ([D-1690](../../NewConcept/90-decision-log.md)); Befund gap-B S3/S4, gap-G G24.
-Beschluss: **Entwurf beim Prüftor** — bis zur Nummer ist dieses Paket gebaut, nicht beschlossen (PR-3).
+Beschluss: [D-1698](../../NewConcept/90-decision-log.md) (Prüftor 04.12.). Freigabe unter Bedingung: eigener Grenzlauf auf Earth (Strecke 3) grün, erst dann Version und Release.
 
 ## Wer steht hinter einer Änderung
 

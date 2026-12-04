@@ -16,7 +16,7 @@ use Taxmod\Core\Repository\Clock;
  * request — cron, WP-CLI, an import — `by_user_id` stays null rather than borrowing whichever
  * administrator was logged in. A wrong name in the history is worse than no name.
  *
- * ⚠️ **And every row says what kind of actor wrote it** (W1-04): `actor_kind` human, ai or process, `actor_via` the way it
+ * ⚠️ **And every row says what kind of actor wrote it** (D-1698): `actor_kind` human, ai or process, `actor_via` the way it
  * came — cron hook, CLI command, AI adapter and ability, application password — and `confirmed_by` the person who accepted it,
  * from {@see ChangeActor}. *Stamped per row like `by_user_id`, so a reader never needs a second query to say who.*
  *
@@ -383,7 +383,7 @@ final class WpdbChangelog implements Changelog
     public const ACTOR_UNKNOWN = 'unknown';
 
     /**
-     * The latest acts, newest first: number, first moment, who, how many rows, the verbs, the actor (W1-04), and the act that took
+     * The latest acts, newest first: number, first moment, who, how many rows, the verbs, the actor (D-1698), and the act that took
      * it back (D-1410).
      *
      * @param string $actor '' for all, an {@see ActorKind} value, or {@see self::ACTOR_UNKNOWN}

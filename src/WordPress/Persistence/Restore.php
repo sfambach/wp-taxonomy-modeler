@@ -309,7 +309,7 @@ final class Restore
 
         $beschriftungen = self::labelPlan($act, $spaeter);
         $namen          = self::namePlan($act, $spaeter);
-        // W1-04: settings kept as options come back too (D-1611).
+        // D-1698: settings kept as options come back too (D-1611).
         $optionen       = SettingsJournal::plan($act, $spaeter);
 
         $spaeter = self::withoutUndonePairs(array_values(array_unique($spaeter)));

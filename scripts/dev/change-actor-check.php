@@ -1,7 +1,7 @@
 <?php declare(strict_types=1);
 /**
  * Every change says who stands behind it — person, AI or process — and settings kept as options are in the same changelog, with
- * their undo (W1-04, gap-B S3/S4).
+ * their undo ([D-1698](../../../docs/NewConcept/90-decision-log.md), gap-B S3/S4).
  *
  *     WP_ROOT=/path/to/wordpress php scripts/dev/change-actor-check.php
  *

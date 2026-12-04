@@ -474,7 +474,7 @@ final class Schema
      * keine Zeile.*
      */
     /**
-     * ⚠️ **Fassung 61: das Änderungsbuch sagt, wer hinter einer Änderung steht** (W1-04, Idealbild «Ehrliche Automatik») —
+     * ⚠️ **Fassung 61: das Änderungsbuch sagt, wer hinter einer Änderung steht** ([D-1698](../../../docs/NewConcept/90-decision-log.md), Idealbild «Ehrliche Automatik») —
      * *`actor_kind` (human · ai · process), `actor_via` (Cron-Hook, CLI-Befehl, KI-Adapter und Ability, Anwendungspasswort) und
      * `confirmed_by` (wer sie übernahm). Reine Ergänzung: `dbDelta` legt die Spalten an. **Der Bestand bleibt `NULL`** — welche Art
      * eine alte Zeile hatte, ist nicht mehr festzustellen, und geraten wird nicht (D-296).*

@@ -134,7 +134,7 @@ final class ChangesScreen
     }
 
     /**
-     * The actor of an act in words: the kind, the way it came and who confirmed it (W1-04).
+     * The actor of an act in words: the kind, the way it came and who confirmed it (D-1698).
      *
      * @param array<string, string|null> $act
      */

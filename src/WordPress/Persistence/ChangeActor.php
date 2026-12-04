@@ -5,7 +5,7 @@ namespace Taxmod\WordPress\Persistence;
 use Taxmod\Core\Model\ActorKind;
 
 /**
- * Says for the running request who stands behind a change — a person, an AI agent or a process — and by which way (W1-04, gap-B S4).
+ * Says for the running request who stands behind a change — a person, an AI agent or a process — and by which way ([D-1698](../../../docs/NewConcept/90-decision-log.md), gap-B S4).
  *
  * ```mermaid
  * flowchart TD
