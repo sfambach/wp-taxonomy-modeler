@@ -287,7 +287,8 @@ def media_pull(config: dict, site: Site, sleep=time.sleep) -> dict:
             if os.path.exists(path):
                 continue
             os.makedirs(os.path.dirname(path), exist_ok=True)
-            with site.request(url, auth=False) as answer, open(path + ".part", "wb") as out:
+            safe_url = urllib.parse.quote(url, safe=":/%?=&#~+@!$,;'()*")  # non-ASCII file names (e.g. «—»)
+            with site.request(safe_url, auth=False) as answer, open(path + ".part", "wb") as out:
                 shutil.copyfileobj(answer, out, CHUNK)
             os.replace(path + ".part", path)
             fetched += 1
