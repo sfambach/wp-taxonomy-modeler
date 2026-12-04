@@ -4153,6 +4153,17 @@ tr.taxmod-filter-row { background: #f6f7f7; }
 .widefat th.taxmod-actions-head { text-align: right; }
 .widefat td.taxmod-right { text-align: right; }
 
+/* Sichtprüfung 04.12. (Wareneingang «Angekommen»): in a table of fixed columns a control never grows past its cell, so a wide
+   field or chooser cannot push the last columns («Lagerort», «Aktionen») out of the card. */
+.wp-list-table.fixed td input:not([type="checkbox"]):not([type="radio"]),
+.wp-list-table.fixed td select,
+.wp-list-table.fixed td .taxmod-record-pick,
+.wp-list-table.fixed td .taxmod-ref {
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+}
+
 
 /* G7 (D-1068), Lager: Bestand, Wareneingang, Einkauf (StockPage, InboundPage, PurchasePage) — what stood there as style="…". */
 
