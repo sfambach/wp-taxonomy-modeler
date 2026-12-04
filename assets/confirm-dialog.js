@@ -22,8 +22,11 @@
 		return node;
 	}
 
-	/** Opens the dialog with `message`; `onOk` runs after «Bestätigen», nothing after «Abbrechen» or ✕. */
-	function ask( message, onOk ) {
+	/**
+	 * Opens the dialog with `message`; `onOk` runs after «Bestätigen», nothing after «Abbrechen» or ✕. `preview`, given by
+	 * the bulk bar (D-1693 (3)), adds what happens and the rows reached: { what: text, rows: [text], more: text }.
+	 */
+	function ask( message, onOk, preview ) {
 		var shell  = element( 'span', 'taxmod-chooser taxmod-confirm' );
 		var toggle = document.createElement( 'input' );
 		toggle.type = 'checkbox';
@@ -35,6 +38,25 @@
 		var head   = element( 'span', 'taxmod-dialog-head' );
 		var close  = element( 'button', 'taxmod-dialog-close taxmod-dialog-cancel', '×' );
 		var body   = element( 'span', 'taxmod-dialog-body', message );
+
+		if ( preview ) {
+			body.className += ' taxmod-dialog-preview';
+
+			if ( preview.what ) {
+				body.appendChild( element( 'span', 'taxmod-dialog-what', preview.what ) );
+			}
+
+			var list = element( 'ul', 'taxmod-dialog-rows' );
+			( preview.rows || [] ).forEach( function ( row ) {
+				list.appendChild( element( 'li', '', row ) );
+			} );
+
+			if ( preview.more ) {
+				list.appendChild( element( 'li', 'taxmod-dialog-more', preview.more ) );
+			}
+
+			body.appendChild( list );
+		}
 		var foot   = element( 'span', 'taxmod-dialog-foot' );
 		var ok     = element( 'button', 'button button-primary taxmod-dialog-ok', words.ok );
 		var cancel = element( 'button', 'button taxmod-dialog-cancel', words.cancel );
@@ -73,6 +95,40 @@
 	}
 
 	window.taxmodConfirm = ask;
+
+	/**
+	 * D-1693 (3): the rows a bulk action reaches, read from the ticked boxes joining `formId` — the box's own
+	 * `data-taxmod-label`, else the first cell of its row that holds text. At most `limit`; the rest only counted.
+	 */
+	window.taxmodBulkRows = function ( formId, limit ) {
+		var rows = [];
+		var rest = 0;
+
+		document.querySelectorAll( 'input[name="selected[]"][form="' + formId + '"]:checked' ).forEach( function ( box ) {
+			if ( rows.length >= limit ) {
+				rest++;
+				return;
+			}
+
+			var text = box.getAttribute( 'data-taxmod-label' ) || '';
+			var row = box.closest( 'tr' );
+
+			if ( text === '' && row ) {
+				Array.prototype.some.call( row.cells, function ( cell ) {
+					if ( cell.querySelector( 'input[type="checkbox"]' ) ) {
+						return false;
+					}
+
+					text = cell.textContent.replace( /\s+/g, ' ' ).trim();
+					return text !== '';
+				} );
+			}
+
+			rows.push( text === '' ? box.value : text.slice( 0, 80 ) );
+		} );
+
+		return { rows: rows, rest: rest };
+	};
 
 	// A button or link that asks: the click waits for the dialog, then goes on as clicked.
 	document.addEventListener( 'click', function ( event ) {

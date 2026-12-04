@@ -4142,3 +4142,9 @@ tr.taxmod-filter-row { background: #f6f7f7; }
 .widefat th[data-taxmod-width] { width: var(--taxmod-column-width); }
 .widefat th.taxmod-actions-head { text-align: right; }
 .widefat td.taxmod-right { text-align: right; }
+
+/* D-1693 (3): the preview of a bulk action — what happens, then the rows it reaches. */
+.taxmod-dialog-body.taxmod-dialog-preview { text-align: left; }
+.taxmod-dialog-what { font-style: italic; }
+.taxmod-dialog-rows { margin: 0 0 0 1.2em; max-height: 16em; overflow-y: auto; list-style: disc; }
+.taxmod-dialog-rows .taxmod-dialog-more { list-style: none; color: #50575e; }
