@@ -933,5 +933,13 @@ return [
         'Rename this node' => 'Diesen Knoten umbenennen',
         /* translators: %s: the name of the node. */
         'Rename %s' => '%s umbenennen',
+        'Actor' => 'Akteur',
+        'All actors' => 'Alle Akteure',
+        'Person' => 'Mensch',
+        'AI' => 'KI',
+        'Not recorded' => 'Nicht erfasst',
+        /* translators: %s: name of a person */
+        'confirmed by %s' => 'bestätigt von %s',
+        'not confirmed by a person' => 'von keinem Menschen bestätigt',
     ],
 ];
