@@ -282,7 +282,7 @@ final class Restore
      *   W -- nein --> U["Akt U: Vorher schreiben, Neues entfernen"]
      * ```
      *
-     * @return array{act: int, undone_by: int, restored: int, removed: int, labels: int}
+     * @return array{act: int, undone_by: int, restored: int, removed: int, labels: int, settings: int}
      */
     public static function act(int $act, Changelog $changelog, bool $recordsOnly = false): array
     {
@@ -309,6 +309,8 @@ final class Restore
 
         $beschriftungen = self::labelPlan($act, $spaeter);
         $namen          = self::namePlan($act, $spaeter);
+        // D-1698: settings kept as options come back too (D-1611).
+        $optionen       = SettingsJournal::plan($act, $spaeter);
 
         $spaeter = self::withoutUndonePairs(array_values(array_unique($spaeter)));
 
@@ -318,17 +320,17 @@ final class Restore
 
         $beruehrt = array_filter($plan, static fn (array $teil): bool => $teil['restore'] !== [] || $teil['remove'] !== []);
 
-        if ($beruehrt === [] && $beschriftungen === [] && $namen === []) {
+        if ($beruehrt === [] && $beschriftungen === [] && $namen === [] && $optionen === []) {
             throw CannotUndoAct::nothingToTakeBack($act);
         }
 
-        if ($recordsOnly && ($beschriftungen !== [] || $namen !== [] || array_diff(array_keys($beruehrt), self::RECORD_TABLES) !== [])) {
+        if ($recordsOnly && ($beschriftungen !== [] || $namen !== [] || $optionen !== [] || array_diff(array_keys($beruehrt), self::RECORD_TABLES) !== [])) {
             throw CannotUndoAct::touchesTheModel($act);
         }
 
         TileCounts::forget(TileCounts::MODEL);
 
-        $bericht = ['act' => $act, 'undone_by' => 0, 'restored' => 0, 'removed' => 0, 'labels' => 0];
+        $bericht = ['act' => $act, 'undone_by' => 0, 'restored' => 0, 'removed' => 0, 'labels' => 0, 'settings' => 0];
 
         // ⚠️ *Keine eigene Transaktion: der Aufrufer schreibt sein Akt ganz oder gar nicht ({@see Transaction::whole()}), und ein
         // zweites `START TRANSACTION` darin schlösse seines still ab.*
@@ -347,6 +349,7 @@ final class Restore
             }
 
             $bericht['labels'] = self::writeLabels($beschriftungen, $changelog) + self::writeNames($namen, $changelog);
+            $bericht['settings'] = SettingsJournal::restore($optionen, $changelog);
         } finally {
             $changelog->endAct();
         }

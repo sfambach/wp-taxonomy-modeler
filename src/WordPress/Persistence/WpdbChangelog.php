@@ -3,6 +3,7 @@
 namespace Taxmod\WordPress\Persistence;
 
 use Taxmod\WordPress\Privacy\FieldSeal;
+use Taxmod\Core\Model\ActorKind;
 use Taxmod\Core\Model\ChangeSummary;
 use Taxmod\Core\Model\FrozenState;
 use Taxmod\Core\Repository\Changelog;
@@ -14,6 +15,10 @@ use Taxmod\Core\Repository\Clock;
  * ⚠️ **A machine change is recorded as the machine** (D-296): when no human is behind the
  * request — cron, WP-CLI, an import — `by_user_id` stays null rather than borrowing whichever
  * administrator was logged in. A wrong name in the history is worse than no name.
+ *
+ * ⚠️ **And every row says what kind of actor wrote it** (D-1698): `actor_kind` human, ai or process, `actor_via` the way it
+ * came — cron hook, CLI command, AI adapter and ability, application password — and `confirmed_by` the person who accepted it,
+ * from {@see ChangeActor}. *Stamped per row like `by_user_id`, so a reader never needs a second query to say who.*
  *
  * ⚠️ **The change group is the id of the act's first row** (D-348). No second counter and no
  * extra table: the row that opens an act is stamped with its own number, and every later row of
@@ -107,6 +112,7 @@ final class WpdbChangelog implements Changelog
         $changeGroupId ??= $this->openAct;
 
         $table = Schema::table('changelog');
+        $actor = ChangeActor::now();
 
         $wpdb->insert(
             $table,
@@ -118,11 +124,14 @@ final class WpdbChangelog implements Changelog
                 'by_user_id'      => $this->human(),
                 'what'            => $what,
                 'version'         => $version,
+                'actor_kind'      => $actor['kind']->value,
+                'actor_via'       => $actor['via'],
+                'confirmed_by'    => $actor['confirmed_by'],
                 // D-1514: a value of a confidential edge enters the chronicle sealed, as it stands in its row.
                 'before_state'    => FieldSeal::sealState($before),
                 'after_state'     => FieldSeal::sealState($after),
             ],
-            ['%d', '%d', '%s', '%s', '%d', '%s', '%d', '%s', '%s']
+            ['%d', '%d', '%s', '%s', '%d', '%s', '%d', '%s', '%s', '%d', '%s', '%s']
         );
 
         if ($changeGroupId !== null) {
@@ -167,6 +176,7 @@ final class WpdbChangelog implements Changelog
         $table = Schema::table('changelog');
         $at    = $this->clock->now()->format('Y-m-d H:i:s');
         $by    = $this->human();
+        $actor = ChangeActor::now();
 
         $values       = [];
         $placeholders = [];
@@ -186,7 +196,8 @@ final class WpdbChangelog implements Changelog
             // «Version 0» wäre eine Zahl, die niemand geschrieben hat.*
             $fassung = $row['version'] ?? null;
 
-            $placeholders[] = "({$group}, %d, %s, %s, {$user}, %s, " . ($fassung === null ? 'NULL' : '%d') . ', %s, %s)';
+            $placeholders[] = "({$group}, %d, %s, %s, {$user}, %s, " . ($fassung === null ? 'NULL' : '%d') . ', %s, %s, %s, '
+                . ($actor['via'] === null ? 'NULL' : '%s') . ', ' . ($actor['confirmed_by'] === null ? 'NULL' : '%d') . ')';
 
             if ($changeGroupId !== null) {
                 $values[] = $changeGroupId;
@@ -204,12 +215,20 @@ final class WpdbChangelog implements Changelog
                 $values[] = $fassung;
             }
 
-            array_push($values, FieldSeal::sealState($row['before']), FieldSeal::sealState($row['after']));
+            array_push($values, FieldSeal::sealState($row['before']), FieldSeal::sealState($row['after']), $actor['kind']->value);
+
+            if ($actor['via'] !== null) {
+                $values[] = $actor['via'];
+            }
+
+            if ($actor['confirmed_by'] !== null) {
+                $values[] = $actor['confirmed_by'];
+            }
         }
 
         $wpdb->query($wpdb->prepare(
             "INSERT INTO {$table}
-             (change_group_id, owner_id, owner_kind, at, by_user_id, what, version, before_state, after_state)
+             (change_group_id, owner_id, owner_kind, at, by_user_id, what, version, before_state, after_state, actor_kind, actor_via, confirmed_by)
              VALUES " . implode(',', $placeholders),
             $values
         ));
@@ -360,21 +379,29 @@ final class WpdbChangelog implements Changelog
         );
     }
 
+    /** The value of the actor filter that asks for acts written before the kind was recorded (schema 61). */
+    public const ACTOR_UNKNOWN = 'unknown';
+
     /**
-     * The latest acts, newest first: number, first moment, who, how many rows, the verbs, and the act that took it back (D-1410).
+     * The latest acts, newest first: number, first moment, who, how many rows, the verbs, the actor (D-1698), and the act that took
+     * it back (D-1410).
      *
+     * @param string $actor '' for all, an {@see ActorKind} value, or {@see self::ACTOR_UNKNOWN}
      * @return list<array<string, string|null>>
      */
-    public static function latestActs(int $limit): array
+    public static function latestActs(int $limit, string $actor = ''): array
     {
         global $wpdb;
 
         $journal = Schema::table('changelog');
+        $kind    = ActorKind::tryFrom($actor);
+        $where   = $kind !== null ? $wpdb->prepare(' AND actor_kind = %s', $kind->value) : ($actor === self::ACTOR_UNKNOWN ? ' AND actor_kind IS NULL' : '');
 
         $acts = Query::rows('die letzten Akte lesen', $wpdb->prepare(
             "SELECT change_group_id AS act, MIN(at) AS at, MAX(by_user_id) AS by_user, COUNT(*) AS n,
-                    GROUP_CONCAT(DISTINCT what ORDER BY what SEPARATOR ', ') AS whats
-             FROM {$journal} WHERE change_group_id IS NOT NULL
+                    GROUP_CONCAT(DISTINCT what ORDER BY what SEPARATOR ', ') AS whats,
+                    MAX(actor_kind) AS actor_kind, MAX(actor_via) AS actor_via, MAX(confirmed_by) AS confirmed_by
+             FROM {$journal} WHERE change_group_id IS NOT NULL{$where}
              GROUP BY change_group_id ORDER BY change_group_id DESC LIMIT %d",
             $limit
         ));

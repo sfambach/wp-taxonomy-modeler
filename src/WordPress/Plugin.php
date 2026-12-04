@@ -262,6 +262,9 @@ final class Plugin
         \Taxmod\WordPress\Printing\PrintRest::boot();
         \Taxmod\WordPress\Printing\PrintJobsScreen::boot();
         \Taxmod\WordPress\Admin\ChangesScreen::boot();
+        // D-1698: who stands behind a change, and settings kept as options in the same changelog.
+        \Taxmod\WordPress\Persistence\ChangeActor::boot();
+        \Taxmod\WordPress\Persistence\SettingsJournal::boot(static fn (): WpdbChangelog => $plugin->changelog());
         \Taxmod\WordPress\Admin\RulesPage::boot();
         // D-1206: the scanner's test page, a tab of the Configuration.
         \Taxmod\WordPress\Printing\ScannerTab::boot($plugin->screen(...));

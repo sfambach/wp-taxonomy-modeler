@@ -943,6 +943,14 @@ return [
         'Rename this node' => 'Diesen Knoten umbenennen',
         /* translators: %s: the name of the node. */
         'Rename %s' => '%s umbenennen',
+        'Actor' => 'Akteur',
+        'All actors' => 'Alle Akteure',
+        'Person' => 'Mensch',
+        'AI' => 'KI',
+        'Not recorded' => 'Nicht erfasst',
+        /* translators: %s: name of a person */
+        'confirmed by %s' => 'bestätigt von %s',
+        'not confirmed by a person' => 'von keinem Menschen bestätigt',
         'The request key must be 8 to 128 letters, digits, dots, colons, underscores or dashes.' => 'Der Anfrage-Schlüssel muss 8 bis 128 Buchstaben, Ziffern, Punkte, Doppelpunkte, Unterstriche oder Bindestriche haben.',
         'The first call with this request key was refused. Nothing was booked; send it again.' => 'Der erste Aufruf mit diesem Anfrage-Schlüssel wurde abgelehnt. Nichts wurde gebucht; bitte erneut senden.',
         'This request key was used already; its answer was not kept. Nothing was booked a second time.' => 'Dieser Anfrage-Schlüssel wurde schon benutzt; seine Antwort ist nicht gespeichert. Nichts wurde ein zweites Mal gebucht.',
