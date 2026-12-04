@@ -16,7 +16,7 @@ namespace Taxmod\WordPress;
  *   A --> C
  * ```
  *
- * @see docs/NewConcept/90-decision-log.md D-1585, D-1586, D-1632
+ * @see docs/NewConcept/90-decision-log.md D-1585, D-1586, D-1632, D-1693
  * @see docs/pakete/rechte/umzug.md
  */
 final class Rights
@@ -32,6 +32,12 @@ final class Rights
     public const WRITE_DATA = 'taxmod_write_data';
     public const MODEL = 'taxmod_model';
     public const CONFIGURE = 'taxmod_configure';
+
+    /** Change many records at once: every bulk action that is not mere seeing (D-1693 (2)); a right of its own, in no base role. */
+    public const BULK = 'taxmod_bulk';
+
+    /** The special role that carries {@see self::BULK}; stacked on another role. Not named like the right — WordPress reads a role's name as a capability. */
+    public const BULK_ROLE = 'taxmod_mass_change';
 
     /** The taxmod user: lands in taxmod in full screen, never in wp-admin. Given per person, never to the administrator by itself. */
     public const APP_ONLY = 'taxmod_app_only';
@@ -55,6 +61,7 @@ final class Rights
             self::WRITE_DATA  => __('Create and change records', 'taxmod'),
             self::MODEL       => __('Shape the model: nodes and fields', 'taxmod'),
             self::CONFIGURE   => __('Configuration, cleanup and backup', 'taxmod'),
+            self::BULK        => __('Change many records at once', 'taxmod'),
             self::APP_ONLY    => __('Only taxmod, in full screen', 'taxmod'),
         ];
     }
@@ -96,6 +103,7 @@ final class Rights
             'taxmod_read_only'   => ['name' => __('Taxmod: Read only', 'taxmod'), 'rights' => [self::VIEW]],
             // D-936: the machine user (auto_einkauf); reading came with writing before, so it keeps it.
             self::DATA_WRITER_ROLE => ['name' => __('Taxonomy Modeller: write records', 'taxmod'), 'rights' => [self::VIEW, self::WRITE_DATA]],
+            self::BULK_ROLE        => ['name' => __('Taxmod: Mass change', 'taxmod'), 'rights' => [self::VIEW, self::BULK]],
         ];
         $added = apply_filters(self::ROLES_FILTER, []);
 

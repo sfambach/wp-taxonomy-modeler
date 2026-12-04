@@ -4257,3 +4257,9 @@ textarea.taxmod-cart-list { width: 100%; max-width: 480px; font-family: monospac
 :is(.widefat td, .form-table td) p.taxmod-space-below-4px { margin-bottom: 4px; }
 :is(.widefat td, .form-table td) p.taxmod-space-below-12px { margin-bottom: 12px; }
 :is(.widefat td, .form-table td) p.taxmod-space-y-1em { margin: 1em 0; }
+
+/* D-1693 (3): the preview of a bulk action — what happens, then the rows it reaches. */
+.taxmod-dialog-body.taxmod-dialog-preview { text-align: left; }
+.taxmod-dialog-what { font-style: italic; }
+.taxmod-dialog-rows { margin: 0 0 0 1.2em; max-height: 16em; overflow-y: auto; list-style: disc; }
+.taxmod-dialog-rows .taxmod-dialog-more { list-style: none; color: #50575e; }
