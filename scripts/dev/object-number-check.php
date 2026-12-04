@@ -161,7 +161,7 @@ if ($wordpress === '' || ! is_file($wordpress . '/wp-load.php')) {
 
     check('one letter, one kind', count($kinds) === count(array_unique($kinds)));
 
-    echo "The list «Nummernkreise» under Stammdaten\n";
+    echo "The list «Nummernkreise» under Stammdaten (D-1705)\n";
     $pages = (array) apply_filters('taxmod_logistics_pages', []);
     $page  = array_values(array_filter($pages, static fn (mixed $p): bool => is_array($p) && ($p['slug'] ?? '') === \Taxmod\WordPress\Printing\NumberRangesPage::SLUG))[0] ?? null;
     check('registered as a page in the area «masterdata»', is_array($page) && ($page['area'] ?? '') === 'masterdata');

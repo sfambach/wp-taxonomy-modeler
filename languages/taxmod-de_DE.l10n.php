@@ -740,7 +740,7 @@ return [
         'These two differ, which means an upgrade has not run. Deactivating and activating the plugin runs it.' => 'Die beiden weichen ab, ein Upgrade ist also nicht gelaufen. Deaktivieren und Aktivieren des Plugins führt es aus.',
         'Things entered against this node. Each field looks the way its type says it should; a field marked «no renderer» is missing something, not styled oddly.' => 'Zu diesem Knoten Eingegebenes. Jedes Feld sieht aus, wie sein Typ es sagt; ein Feld mit «kein Renderer» fehlt etwas, es ist nicht seltsam gestaltet.',
         'This document is not there, or it no longer opens with this site\'s keys.'      => 'Dieses Dokument gibt es nicht, oder es öffnet sich mit den Schlüsseln dieser Seite nicht mehr.',
-        // D-1703: the list of number ranges.
+        // D-1705: the list of number ranges.
         'Number ranges' => 'Nummernkreise',
         'Each kind of object carries its letter before its record id, on the screen, on the label and in the scan. The ranges of the system are fixed, so printed labels stay valid.' => 'Jede Objektart trägt ihren Buchstaben vor der Satz-ID – am Bildschirm, auf dem Etikett und im Scan. Die Nummernkreise des Systems sind fest, damit gedruckte Etiketten gültig bleiben.',
         'Record id' => 'Satz-ID',

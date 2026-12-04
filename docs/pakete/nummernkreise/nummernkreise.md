@@ -35,7 +35,7 @@ Die Nummer eines Objekts ist seine Satz-Id ([D-995](../../NewConcept/90-decision
 - **Lager:** `LabelKind` ist die eine Stelle der Buchstaben des Moduls; `LABEL_PREFIXES` und die von Hand geschriebenen `'P-' .` lesen sie jetzt.
 - **Wächter gegen Id-Vergleiche über Räume:** Knoten und Kanten zählen ihre Ids getrennt ([D-164](../../NewConcept/90-decision-log.md), [D-579](../../NewConcept/90-decision-log.md)). Der Besitzer einer Einstellung (`fromOwnerId`) darf nur mit 0 verglichen werden; «hier gesetzt» sagt `setHere` (Lehre aus Modeller 0.2.334). Und kein Modul schreibt einen Artbuchstaben von Hand vor eine Id.
 
-## Liste «Nummernkreise» (Stammdaten)
+## Liste «Nummernkreise» (Stammdaten, [D-1705](../../NewConcept/90-decision-log.md))
 
 Stefan 04.12. 09:33: «hätte ich erwartet, dass man die Nummernkreise ablegt irgendwo … bei den schon vergebenen … einen Flag setzen, dass sie nicht änderbar sind»; 09:39 «Ja, mach 1» (Liste mit allen Kreisen, Objektart, «fest»).
 

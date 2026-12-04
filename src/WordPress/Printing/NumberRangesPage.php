@@ -8,7 +8,7 @@ use Taxmod\WordPress\Admin\Screen;
 use Taxmod\WordPress\Admin\Table;
 
 /**
- * Logistik › Stammdaten › Nummernkreise (D-1703): every kind of object number the modules registered, in one list — letter,
+ * Logistik › Stammdaten › Nummernkreise (D-1705, on D-1703): every kind of object number the modules registered, in one list — letter,
  * kind, an example, what the number is, whether it goes on a label, the module, and that it is fixed. The fixed ranges are the
  * modules' letters; nothing here is typed or stored, so the list cannot disagree with what labels, screens and the scan read.
  *

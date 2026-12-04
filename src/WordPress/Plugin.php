@@ -275,7 +275,7 @@ final class Plugin
         \Taxmod\WordPress\Admin\RulesPage::boot();
         // D-1206: the scanner's test page, a tab of the Configuration.
         \Taxmod\WordPress\Printing\ScannerTab::boot($plugin->screen(...));
-        // D-1703: the list of number ranges under Logistik › Stammdaten.
+        // D-1705: the list of number ranges under Logistik › Stammdaten.
         \Taxmod\WordPress\Printing\NumberRangesPage::boot();
         // D-1160: the label reads the fields its layout names from the record itself.
         $labelValues = static fn (int $record, array $fields): array => $plugin->screen()->labelValues($record, $fields);
