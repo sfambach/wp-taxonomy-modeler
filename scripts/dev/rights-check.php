@@ -6,7 +6,7 @@
  *
  *     php scripts/dev/rights-check.php [path/to/wordpress]
  *
- * @see docs/NewConcept/90-decision-log.md D-1585, D-1586
+ * @see docs/NewConcept/90-decision-log.md D-1585, D-1586, D-1693
  */
 
 const ROOT = __DIR__ . '/../..';
@@ -145,6 +145,30 @@ foreach (array_diff(array_keys(MODULE_CEILINGS), ['wp_tax_ebay']) as $repo) {
 
 check('no module beside names a process right of the modeller — it would break on this modeller', $named === [], implode(', ', $named));
 
+echo "\nEach process module owns its right to cancel (D-1693 (1))\n";
+
+/** The module, its right to cancel and the kinds of Storno its handler books — Gegenbuchungen, never a status step back. */
+const CANCEL_RIGHTS = [
+    'wp_tax_stock'         => 'taxmod_stock_cancel',
+    'wp_tax_manufacturing' => 'taxmod_manufacture_cancel',
+    'wp_tax_log_sales'     => 'taxmod_sell_cancel',
+];
+
+foreach (CANCEL_RIGHTS as $repo => $right) {
+    $dir = dirname(realpath(ROOT) ?: ROOT) . '/' . $repo . '/src';
+
+    if (! is_dir($dir)) {
+        echo "  --   $repo not beside the modeller, not counted\n";
+
+        continue;
+    }
+
+    $where = array_values(array_filter(phpFiles($dir), static fn (string $file): bool => str_contains(withoutComments((string) file_get_contents($file)), "'$right'")));
+    check("$repo defines $right in its rights, not the modeller", count($where) === 1 && str_ends_with($where[0], 'Rights.php'), implode(', ', $where));
+}
+
+check('the modeller names no right to cancel — it belongs to its module', preg_match("/'taxmod_[a-z]+_cancel'/", $rightsCode) === 0);
+
 $root = $argv[1] ?? getenv('WP_ROOT') ?: '';
 
 if ($root === '' || ! is_readable($root . '/wp-load.php')) {
@@ -166,7 +190,8 @@ use Taxmod\WordPress\Rights;
 echo "\nThe table and the roles\n";
 
 $table = array_keys(Rights::table());
-check('the table holds the data rights of D-1585 and no process right (D-1632)', $table === ['taxmod_view', 'taxmod_write_data', 'taxmod_model', 'taxmod_configure', 'taxmod_app_only'], implode(', ', $table));
+// D-1693 (2): the right to change many records at once is a data right, so it stands in the table.
+check('the table holds the data rights of D-1585, mass change (D-1693) and no process right (D-1632)', $table === ['taxmod_view', 'taxmod_write_data', 'taxmod_model', 'taxmod_configure', 'taxmod_bulk', 'taxmod_app_only'], implode(', ', $table));
 check('printing is no right of its own', ! in_array('taxmod_print', $table, true));
 
 // A module's role, as the stock or manufacturing adds its own (D-1632), and what is refused.
@@ -243,10 +268,41 @@ $abilities = static fn (string $name, array $input = []): bool => (bool) wp_get_
 wp_set_current_user($reader);
 check('read only: may read the tree, may not write data or apply', $abilities('taxmod/read-tree', ['root' => 1]) && ! $abilities('taxmod/write-data', ['changes' => []]) && ! $abilities('taxmod/apply', ['changes' => []]));
 
-$actions = ['keep' => 'Keep', 'shape' => ['Shape', Rights::MODEL]];
-$bar     = ListPage::bulkBar('rights-probe', 'rights_probe', $actions, '');
-check('read only: an action without its right is not drawn', str_contains($bar, 'value="keep"') && ! str_contains($bar, 'value="shape"'));
-check('read only: and its handler refuses it with the same list', ListPage::mayAct($actions, 'keep') && ! ListPage::mayAct($actions, 'shape') && ! ListPage::mayAct($actions, 'unknown'));
+$actions = ['see' => ['See', Rights::VIEW, 'Prints the labels.'], 'keep' => 'Keep', 'shape' => ['Shape', Rights::MODEL]];
+$asking  = ['rights-probe-ask' => ['Ask …', '<span id="rights-probe-dialog"></span>'], 'rights-probe-print' => ['Print …', '<span id="rights-probe-print"></span>', false, Rights::VIEW]];
+$bar     = ListPage::bulkBar('rights-probe', 'rights_probe', $actions, '', '', true, $asking);
+check('read only: of the bulk actions only seeing is drawn — keep is a mass change, shape a right it lacks (D-1693 (2))', str_contains($bar, 'value="see"') && ! str_contains($bar, 'value="keep"') && ! str_contains($bar, 'value="shape"'));
+check('read only: no dialog of the bar — but the one that only sees (printing)', ! str_contains($bar, 'rights-probe-dialog') && ! str_contains($bar, 'ask:rights-probe-ask"') && str_contains($bar, 'rights-probe-print'));
+check('read only: and its handler refuses with the same list', ListPage::mayAct($actions, 'see') && ! ListPage::mayAct($actions, 'keep') && ! ListPage::mayAct($actions, 'shape') && ! ListPage::mayAct($actions, 'unknown'));
+check('the preview carries the module\'s sentence «what happens» (D-1693 (3))', str_contains($bar, 'data-taxmod-what="Prints the labels."') && str_contains($bar, 'taxmodBulkRows('));
+
+// The server refuses a mass change without the right, whatever the form says (D-1693 (2)).
+add_filter('wp_die_handler', static fn (): callable => static function (): never {
+    throw new RuntimeException('refused');
+});
+$refused = static function (array $post): bool {
+    $_POST = $post;
+
+    try {
+        \Taxmod\WordPress\Admin\Bar::refuseWithoutRight();
+
+        return false;
+    } catch (RuntimeException) {
+        return true;
+    } finally {
+        $_POST = [];
+    }
+};
+preg_match('/name="taxmod_bulk_seeing" value="([^"]*)".*?name="taxmod_bulk_signed" value="([^"]*)"/', $bar, $signed);
+$form = ['taxmod_bulk_form' => '1', 'taxmod_bulk_seeing' => $signed[1] ?? '', 'taxmod_bulk_signed' => $signed[2] ?? ''];
+check('the bar sends its seeing actions signed', ($signed[1] ?? '') === 'see,ask:rights-probe-print');
+check('read only: the printing dialog passes the server', ! $refused(['bulk' => 'ask:rights-probe-print', 'action' => 'route'] + $form));
+check('read only: a seeing action passes the server', ! $refused($form + ['action' => 'see']));
+check('read only: a mass change is refused at the server', $refused($form + ['action' => 'keep']));
+check('read only: a widened list does not pass — its signature fails', $refused(['taxmod_bulk_seeing' => 'see,keep'] + $form + ['action' => 'keep']));
+check('read only: a row\'s own button through the bar\'s form (no choice) passes', ! $refused(['bulk' => '', 'action' => 'row_route'] + $form));
+check('a form that is no bulk bar is not asked', ! $refused(['action' => 'keep']));
+check('the server check runs on admin_init for every module', has_action('admin_init', [\Taxmod\WordPress\Admin\Bar::class, 'refuseWithoutRight']) !== false);
 
 global $menu, $submenu;
 $menu = $submenu = [];
@@ -258,9 +314,19 @@ check('every entry under the taxmod menu names a right, not manage_options', $no
 $seen = array_values(array_map(static fn (array $e): string => $e[0], array_filter($entries, static fn (array $e): bool => current_user_can($e[1]))));
 check('read only: of the modeller\'s entries sees print jobs, not the model, configuration, cleanup, backup, changes or the inbox', in_array('taxmod-print-jobs', $seen, true) && array_intersect($seen, ['taxmod', 'taxmod-settings', 'taxmod-cleanup', 'taxmod-backup', 'taxmod-changes', 'taxmod-inbox']) === [], implode(', ', $seen));
 
+$massChanger = wp_insert_user(['user_login' => '__rights_mass', 'user_pass' => wp_generate_password(), 'role' => 'taxmod_read_only']);
+(new WP_User((int) $massChanger))->add_role(Rights::BULK_ROLE);
+wp_set_current_user((int) $massChanger);
+$bar = ListPage::bulkBar('rights-probe', 'rights_probe', $actions, '', '', true, $asking);
+check('the special role «mass change» stacks: keep and the dialog drawn, shape still not', str_contains($bar, 'value="keep"') && str_contains($bar, 'rights-probe-dialog') && ! str_contains($bar, 'value="shape"'));
+check('the special role carries see and mass change, and nothing else', Rights::roles()[Rights::BULK_ROLE]['rights'] === [Rights::VIEW, Rights::BULK]);
+check('no other shipped role carries mass change', array_filter(Rights::roles(), static fn (array $r, string $slug): bool => $slug !== Rights::BULK_ROLE && in_array(Rights::BULK, $r['rights'], true), ARRAY_FILTER_USE_BOTH) === []);
+check('the role is not named like the right — WordPress reads a role name as a capability', Rights::BULK_ROLE !== Rights::BULK);
+
 wp_set_current_user($admin);
 $bar = ListPage::bulkBar('rights-probe', 'rights_probe', $actions, '');
-check('the administrator: both actions drawn', str_contains($bar, 'value="keep"') && str_contains($bar, 'value="shape"'));
+check('the administrator: every action drawn', str_contains($bar, 'value="see"') && str_contains($bar, 'value="keep"') && str_contains($bar, 'value="shape"'));
+check('the administrator: a mass change passes the server', ! $refused(['taxmod_bulk_form' => '1', 'action' => 'keep']));
 
 echo $bad === 0 ? "\nAll green.\n" : "\n$bad failed.\n";
 exit($bad === 0 ? 0 : 1);

@@ -21,6 +21,7 @@ use Taxmod\Core\Service\BlockUsage;
 use Taxmod\Core\Service\ModelEditor;
 use Taxmod\Core\Service\RecordQuery;
 use Taxmod\Core\Service\SimilarFields;
+use Taxmod\Core\Service\SimilarRecords;
 use Taxmod\Core\Service\Tree;
 use Taxmod\Core\Repository\Changelog;
 use Taxmod\WordPress\Admin\NodesScreen;
@@ -489,6 +490,31 @@ final class ModelAbilities
             'meta'                => ['public' => true, 'annotations' => ['readonly' => true, 'destructive' => false, 'idempotent' => true]],
         ]);
 
+        // Idealbild W1-06 item 4: the likeness a module's «create» dialog asks before a record is made — one rule for a person and for
+        // the MCP, in the core ({@see \Taxmod\Core\Service\SimilarRecords}), as similar-fields is for fields. Reads, never writes.
+        wp_register_ability('taxmod/similar-records', [
+            'label'               => __('Find similar records', 'taxmod'),
+            'description'         => __('Records under root (its subtree, without the trash) that look like the one about to be made: the same value in one of identifier_fields (case, spaces, dashes, dots, slashes and signs at either end ignored; the identifier fields are one pool; at least 3 characters), or a similar name made of the first values of name_fields (case, umlauts, accents and signs folded, words sorted; score from threshold, default 0.85). values: {field id: text or [texts]} of the new record. The caller names the fields; the rule knows none by meaning. Identifier matches first, then names best first, each with record, node, title, reason (identifier or name), score, field and the stored value that matched. exclude leaves records out, e.g. the one being edited.', 'taxmod'),
+            'category'            => self::CATEGORY,
+            'input_schema'        => [
+                'type'       => 'object',
+                'properties' => [
+                    'root'              => $id,
+                    'values'            => ['type' => 'object', 'additionalProperties' => ['type' => ['string', 'integer', 'number', 'array'], 'items' => ['type' => ['string', 'integer', 'number']]]],
+                    'identifier_fields' => ['type' => 'array', 'items' => $id, 'maxItems' => 50],
+                    'name_fields'       => ['type' => 'array', 'items' => $id, 'maxItems' => 50],
+                    'exclude'           => ['type' => 'array', 'items' => $id, 'maxItems' => 500],
+                    'threshold'         => ['type' => 'number', 'minimum' => 0.5, 'maximum' => 1, 'default' => SimilarRecords::NAME_THRESHOLD],
+                    'limit'             => ['type' => 'integer', 'minimum' => 1, 'maximum' => 200, 'default' => 20],
+                ],
+                'required'             => ['root', 'values'],
+                'additionalProperties' => false,
+            ],
+            'execute_callback'    => fn (mixed $input = null) => $this->guarded(fn (): array => $this->similarRecords(is_array($input) ? $input : [])),
+            'permission_callback' => $this->allowedToRead(...),
+            'meta'                => ['public' => true, 'annotations' => ['readonly' => true, 'destructive' => false, 'idempotent' => true]],
+        ]);
+
         // D-1514 point 8: what a field held before it became confidential — counted first, sealed only when asked.
         wp_register_ability('taxmod/field-seal', [
             'label'               => __('Seal old values of confidential fields', 'taxmod'),
@@ -511,7 +537,7 @@ final class ModelAbilities
         // D-1657: the test system fetches the night's copy before each data package instead of an SQL export.
         wp_register_ability('taxmod/backup-latest', [
             'label'               => __('Describe the newest nightly backup', 'taxmod'),
-            'description'         => __('The newest nightly full copy of the model (uploads/taxmod-backups, without media, D-1407): file name, time (at), size in bytes, sha256, stale (older than 36 hours) with a warning, and the download address. Makes no copy and reads no table. The file itself comes from that address with GET and an application password of an administrator, streamed as ZIP; strict true answers 409 instead when the copy is older than 36 hours. Administrators only.', 'taxmod'),
+            'description'         => __('The newest nightly full copy of the model (uploads/taxmod-backups, without media, D-1407): file name, time (at), size in bytes, sha256, stale (older than 36 hours) with a warning, and the download address. Makes no copy and reads no table. The file itself comes from that address with GET and an application password of an administrator, streamed as ZIP; strict true answers 409 instead when the copy is older than 36 hours. last_pickup names when a copy last left the server (time, file, whether its sha256 matched, copies), as the backup pull at home reports it through POST …/backup-latest/received; null when none did. Administrators only.', 'taxmod'),
             'category'            => self::CATEGORY,
             'input_schema'        => [
                 'type'                 => 'object',
@@ -624,6 +650,83 @@ final class ModelAbilities
         foreach ($matches as $i => $match) {
             $answer[] = $match + ['field' => array_combine(self::FIELD_COLUMNS, array_map(static fn (string $c): mixed => $c === 'settings' ? (object) $rows[$i][$c] : $rows[$i][$c], self::FIELD_COLUMNS))];
         }
+
+        return ['count' => count($answer), 'matches' => $answer];
+    }
+
+    /**
+     * The records under a root that look like the one described — in three reads whatever their number (`CD-7`): the subtree,
+     * its records, the values on the named fields.
+     *
+     * @param  array<string, mixed> $input `mixed`: the ability's input, checked by its schema
+     * @return array{count: int, matches: list<array{record: int, node: int, title: string, reason: string, score: float, field: int, value: string}>}
+     * @throws \InvalidArgumentException when neither identifier nor name fields are named
+     */
+    private function similarRecords(array $input): array
+    {
+        $ids         = static fn (mixed $list): array => array_values(array_unique(array_filter(array_map('intval', is_array($list) ? $list : []), static fn (int $i): bool => $i > 0)));
+        $identifiers = $ids($input['identifier_fields'] ?? []);
+        $names       = $ids($input['name_fields'] ?? []);
+
+        if ($identifiers === [] && $names === []) {
+            throw new \InvalidArgumentException('similar-records needs identifier_fields or name_fields.');
+        }
+
+        $candidate = [];
+
+        // *An object from JSON, an array from PHP — both are the schema's object.*
+        foreach ((array) ($input['values'] ?? []) as $field => $given) {
+            $candidate[(int) $field] = array_values(array_map('strval', is_array($given) ? $given : [$given]));
+        }
+
+        $framework = $this->framework();
+        $nodes     = [];
+
+        foreach ((new Tree(new Persistence\WpdbNodeRepository()))->rowsUnder($this->node((int) ($input['root'] ?? 0)), [$framework->trash()->id], [], true, true) as $row) {
+            $nodes[] = $row['node']->id;
+        }
+
+        $repository = new WpdbRecordRepository();
+        $exclude    = array_flip($ids($input['exclude'] ?? []));
+        $inRoot     = [];
+
+        foreach ($repository->ofNodes($nodes) as $node => $records) {
+            foreach ($records as $record) {
+                if ($record->recordType === RecordType::User && ! isset($exclude[(int) $record->id])) {
+                    $inRoot[(int) $record->id] = (int) $node;
+                }
+            }
+        }
+
+        $existing = [];
+
+        foreach ($repository->valuesOnFields([...$identifiers, ...$names]) as $record => $values) {
+            if (! isset($inRoot[$record])) {
+                continue;
+            }
+
+            foreach ($values as $value) {
+                $existing[$record][$value->relationId][] = $value->value->rawValue();
+            }
+        }
+
+        $matches = (new SimilarRecords())->among(
+            $candidate,
+            $identifiers,
+            $names,
+            $existing,
+            (float) ($input['threshold'] ?? SimilarRecords::NAME_THRESHOLD),
+            max(1, min(200, (int) ($input['limit'] ?? 20)))
+        );
+        $answer  = array_map(static fn (array $m): array => [
+            'record' => $m['record'],
+            'node'   => $inRoot[$m['record']],
+            'title'  => $m['title'] !== '' ? $m['title'] : '#' . $m['record'],
+            'reason' => $m['reason'],
+            'score'  => $m['score'],
+            'field'  => $m['field'],
+            'value'  => $m['value'],
+        ], $matches);
 
         return ['count' => count($answer), 'matches' => $answer];
     }
