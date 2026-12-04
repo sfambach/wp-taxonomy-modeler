@@ -996,8 +996,10 @@ final class ListPage
     {
         // D-1668 (2), D-1675: white cards — the first holds the head, the bar at the top and the tiles (and a record, `$top`);
         // every section below is a card of its own.
-        $html = '<div class="wrap taxmod-page"' . $attributes . '><div class="taxmod-card taxmod-page-top">' . self::heading($screen, $version, $plugin, $hint)
-            . $tabs . ($tiles === [] ? '' : Tiles::grid($tiles)) . $top . '</div>';
+        // Stefan 04.12.: the head is a card of its own, as high as the box above the logistics menu (D-1521), so the two line up.
+        $first = $tabs . ($tiles === [] ? '' : Tiles::grid($tiles)) . $top;
+        $html  = '<div class="wrap taxmod-page"' . $attributes . '><div class="taxmod-card taxmod-masthead-card">' . self::heading($screen, $version, $plugin, $hint) . '</div>'
+            . (trim($first) === '' ? '' : '<div class="taxmod-card taxmod-page-top">' . $first . '</div>');
 
         foreach ($sections as $section) {
             $title = (string) ($section['title'] ?? '');
