@@ -64,6 +64,7 @@ check('the stylesheet keeps the line together', str_contains($css, '.taxmod-ref 
 check('a field that draws its own «view» gets no second one from the page', str_contains($js, "'[data-taxmod-ref-view], .taxmod-reference-view'"));
 check('a hidden «view» stays hidden although a square sets its display', str_contains($css, ".taxmod-ref [hidden] {\n    display: none !important;"));
 check('V1: the tree stays beside a chosen record', str_contains($css, '.taxmod-ref .taxmod-record-taken > .taxmod-record-browse[hidden]'));
+check('a control in a fixed table never grows past its cell (Lagerort and Aktionen stay in the card)', str_contains($css, ".wp-list-table.fixed td select,") && str_contains($css, "max-width: 100%;\n    min-width: 0;\n    box-sizing: border-box;"));
 check('the line breaks before it widens its table', str_contains($css, "flex-wrap: wrap;\n    align-items: center;\n    gap: 4px;"));
 
 exit($bad === 0 ? 0 : 1);

@@ -23,6 +23,11 @@ final class CannotUndoAct extends DomainError
         return new self(sprintf('Change %d is the one running now; it can be taken back once it is done.', $act));
     }
 
+    public static function hiddenSetting(int $act, string $option): self
+    {
+        return new self(sprintf('Change %d changed the setting %s, whose value is secret and was not recorded; set it again by hand.', $act, $option));
+    }
+
     public static function nothingToTakeBack(int $act): self
     {
         return new self(sprintf('Change %d left nothing that can be taken back — it is older than undo (before 0.2.121), or it wrote nothing.', $act));

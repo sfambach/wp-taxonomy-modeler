@@ -296,7 +296,7 @@ final class ModelAbilities
         // His word 2026-11-19: «dass du das mal mitloggst, vielleicht für jede Seite … dann musst du nicht messen».
         wp_register_ability('taxmod/page-times', [
             'label'               => __('Read the page times', 'taxmod'),
-            'description'         => __('What the last Taxmod admin pages took: per page the calls, the middle and the longest time in ms and the middle count of database statements, slowest first; then the last calls themselves (limit, default 50, newest first) and the environment (PHP, OPcache, versions, what one empty database statement costs in microseconds). Per call also: ms until WordPress was loaded, until the page was drawn, and ms waiting for other servers. Last, the heavy calls (from 1 s or 200 statements): their streamed reads by node and caller (reads, rows, ms, KB held) and their most frequent statement shapes. Measurements only, no values.', 'taxmod'),
+            'description'         => __('What the last Taxmod admin pages took: per page the calls, the middle and the longest time in ms and the middle count of database statements, slowest first; then the last calls themselves (limit, default 50, newest first) and the environment (PHP, OPcache, versions, what one empty database statement costs in microseconds). Per call also: ms until WordPress was loaded, until the page was drawn, and ms waiting for other servers. Then the pages whose median of the last seven days (ms without loading WordPress) breaks its target of D-1692: booking 500, list 1000, record page 1500 ms. Last, the heavy calls (from 1 s or 200 statements): their streamed reads by node and caller (reads, rows, ms, KB held) and their most frequent statement shapes. Measurements only, no values.', 'taxmod'),
             'category'            => self::CATEGORY,
             'input_schema'        => [
                 'type'       => 'object',
@@ -537,7 +537,7 @@ final class ModelAbilities
         // D-1657: the test system fetches the night's copy before each data package instead of an SQL export.
         wp_register_ability('taxmod/backup-latest', [
             'label'               => __('Describe the newest nightly backup', 'taxmod'),
-            'description'         => __('The newest nightly full copy of the model (uploads/taxmod-backups, without media, D-1407): file name, time (at), size in bytes, sha256, stale (older than 36 hours) with a warning, and the download address. Makes no copy and reads no table. The file itself comes from that address with GET and an application password of an administrator, streamed as ZIP; strict true answers 409 instead when the copy is older than 36 hours. Administrators only.', 'taxmod'),
+            'description'         => __('The newest nightly full copy of the model (uploads/taxmod-backups, without media, D-1407): file name, time (at), size in bytes, sha256, stale (older than 36 hours) with a warning, and the download address. Makes no copy and reads no table. The file itself comes from that address with GET and an application password of an administrator, streamed as ZIP; strict true answers 409 instead when the copy is older than 36 hours. last_pickup names when a copy last left the server (time, file, whether its sha256 matched, copies), as the backup pull at home reports it through POST …/backup-latest/received; null when none did. Administrators only.', 'taxmod'),
             'category'            => self::CATEGORY,
             'input_schema'        => [
                 'type'                 => 'object',
@@ -2029,6 +2029,8 @@ final class ModelAbilities
                 'stream_ms' => (int) ($e['s'] ?? 0),
                 'switches'  => (string) ($e['a'] ?? ''),
             ], array_reverse(array_slice($calls, -$limit))),
+            // D-1692: the pages whose median of the last seven days breaks its target, as the stock cockpit shows them.
+            'slow'        => Admin\PageTimesLog::slowPages(),
             // D-1644, S0: the heavy calls with where their time and memory went.
             'heavy'       => array_map(static fn (array $e): array => [
                 'at'         => (string) wp_date('Y-m-d H:i:s', (int) ($e['t'] ?? 0)),

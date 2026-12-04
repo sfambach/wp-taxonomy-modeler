@@ -94,6 +94,91 @@ final class PageTimes
         return array_slice($parts, 0, max(0, $top), true);
     }
 
+    /** The width of a step in the days' counts (D-1692): a median is told to within this many ms. */
+    public const DAY_STEP_MS = 50;
+
+    /**
+     * The days' counts with one more call (D-1692): per day, page and kind how many calls fell in each step of
+     * {@see self::DAY_STEP_MS} — small enough to be written with every call, enough for a median over seven days. Days older
+     * than the newest {@see PerformanceTargets::DAYS} are dropped.
+     *
+     * @param array<string, array<string, array<string, array<int, int>>>> $days day (Y-m-d) → page → kind → step → calls
+     * @return array<string, array<string, array<string, array<int, int>>>>
+     */
+    public static function withDay(array $days, string $day, string $page, string $kind, int $netMs): array
+    {
+        $step = intdiv(max(0, $netMs), self::DAY_STEP_MS);
+        $days[$day][$page][$kind][$step] = ($days[$day][$page][$kind][$step] ?? 0) + 1;
+        krsort($days);
+
+        return array_slice($days, 0, PerformanceTargets::DAYS, true);
+    }
+
+    /**
+     * The pages whose median over the days breaks their target (D-1692), slowest against its target first.
+     *
+     * @param array<string, array<string, array<string, array<int, int>>>> $days as {@see self::withDay()}
+     * @return list<array{page: string, kind: string, calls: int, median_ms: int, target_ms: int}>
+     */
+    public static function slowPages(array $days): array
+    {
+        $sum = [];
+
+        foreach ($days as $pages) {
+            foreach ($pages as $page => $kinds) {
+                foreach ($kinds as $kind => $steps) {
+                    foreach ($steps as $step => $calls) {
+                        $sum[$page . "\0" . $kind][(int) $step] = ($sum[$page . "\0" . $kind][(int) $step] ?? 0) + (int) $calls;
+                    }
+                }
+            }
+        }
+
+        $out = [];
+
+        foreach ($sum as $key => $steps) {
+            [$page, $kind] = explode("\0", $key, 2);
+            $calls         = array_sum($steps);
+
+            if ($calls < PerformanceTargets::MIN_CALLS || ! isset(PerformanceTargets::TARGET_MS[$kind])) {
+                continue;
+            }
+
+            $median = self::stepMedian($steps, $calls);
+            $target = PerformanceTargets::targetOf($kind);
+
+            if ($median > $target) {
+                $out[] = ['page' => $page, 'kind' => $kind, 'calls' => $calls, 'median_ms' => $median, 'target_ms' => $target];
+            }
+        }
+
+        usort($out, static fn (array $a, array $b): int => $b['median_ms'] / $b['target_ms'] <=> $a['median_ms'] / $a['target_ms']);
+
+        return $out;
+    }
+
+    /**
+     * The median of counted steps, as the middle of its step (the lower middle where the count is even).
+     *
+     * @param array<int, int> $steps step → calls
+     */
+    private static function stepMedian(array $steps, int $calls): int
+    {
+        ksort($steps);
+        $seen = 0;
+        $half = intdiv($calls - 1, 2);
+
+        foreach ($steps as $step => $n) {
+            $seen += $n;
+
+            if ($seen > $half) {
+                return $step * self::DAY_STEP_MS + intdiv(self::DAY_STEP_MS, 2);
+            }
+        }
+
+        return 0;
+    }
+
     /** @param non-empty-list<int> $numbers */
     private static function middle(array $numbers): int
     {

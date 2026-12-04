@@ -453,6 +453,31 @@ final class RenderingTest extends TestCase
         self::assertStringContainsString('RS Components', \Taxmod\WordPress\Draw\Markup::of($fields[0]->result), 'der Satz steht im Angebot');
     }
 
+    /**
+     * ⚠️ *Prüftor #568: Knoten und Kanten zählen ihre Ids je für sich. Bekam das Feld «Wahl» dieselbe Id wie sein Ziel «Lager», las der
+     * Zeichner den Renderer des Knotens als Wahl der Stelle — das Verweisfeld wurde eine Knotenauswahl ohne Satzdialog.*
+     */
+    #[Test]
+    public function a_reference_whose_id_equals_its_targets_id_still_offers_records(): void
+    {
+        $lager = $this->thing('Lager');
+        $regal = $this->editor->createNode('Regal', $lager->id);
+        $name  = $this->editor->addField($lager->id, $this->type('Text')->id, 'Lagername');
+        $satz  = $this->records->add(new NodeRecord(0, $regal->id, 1, '2026-12-04 06:00:00', RecordType::User));
+        $this->records->putValue(RelationRecord::direct($satz, $name->id, TypedValue::ofText('Fach QX77')));
+        $this->einstellung($lager, 'renderer', TypedValue::ofText(\Taxmod\Core\Renderer\ComplexRenderer::NAME));
+
+        $halter = $this->thing('Halter');
+        $wahl   = $this->relations->add(Relation::attribute($lager->id, $halter->id, $lager->id, RelationKind::Aggregation, 'Wahl', 0, \Taxmod\Core\Model\Multiplicity::ZeroToOne));
+        $this->neuZeichnen();
+
+        $fields = $this->rendering->fieldsFor([$wahl], [], Purpose::Edit, 'v');
+
+        self::assertSame($lager->id, $wahl->id, 'die Ids überschneiden sich wirklich');
+        self::assertSame(SummaryRenderer::NAME, $fields[0]->rendererName, 'die Satzauswahl, nicht die Knotenauswahl');
+        self::assertStringContainsString('Fach QX77', \Taxmod\WordPress\Draw\Markup::of($fields[0]->result), 'der Satz steht im Angebot');
+    }
+
     // --------------------------------------------- the binding is the id (D-510)
 
     #[Test]

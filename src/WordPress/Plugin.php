@@ -51,7 +51,7 @@ use Taxmod\WordPress\Persistence\WpdbRelationRepository;
  */
 final class Plugin
 {
-    public const VERSION     = '0.2.327';
+    public const VERSION     = '0.2.334';
 
     /**
      * `apply_filters(UNDO_VETO_FILTER, null, $act, $removed, $restored)`: a module refuses to take back change `$act` — `$removed` the
@@ -269,6 +269,9 @@ final class Plugin
         \Taxmod\WordPress\Printing\PrintRest::boot();
         \Taxmod\WordPress\Printing\PrintJobsScreen::boot();
         \Taxmod\WordPress\Admin\ChangesScreen::boot();
+        // D-1698: who stands behind a change, and settings kept as options in the same changelog.
+        \Taxmod\WordPress\Persistence\ChangeActor::boot();
+        \Taxmod\WordPress\Persistence\SettingsJournal::boot(static fn (): WpdbChangelog => $plugin->changelog());
         \Taxmod\WordPress\Admin\RulesPage::boot();
         // D-1206: the scanner's test page, a tab of the Configuration.
         \Taxmod\WordPress\Printing\ScannerTab::boot($plugin->screen(...));
@@ -454,6 +457,8 @@ final class Plugin
         add_filter('user_has_cap', [Rights::class, 'grant']);
         // D-1632: the roles follow the modeller and the modules; a module's role needs no modeller release. One stored option when nothing changed.
         add_action('admin_init', [Rights::class, 'ensureRoles']);
+        // D-1693 (2): a bulk action that changes records needs the right to change many — one check for every module's handler.
+        add_action('admin_init', [\Taxmod\WordPress\Admin\Bar::class, 'refuseWithoutRight'], 0);
         // D-1585 step 2: one full-screen frame for every taxmod page, and the taxmod user who never leaves it.
         add_action('admin_menu', [\Taxmod\WordPress\Admin\FullScreen::class, 'capture'], PHP_INT_MAX);
         add_action('admin_head', static fn () => print \Taxmod\WordPress\Admin\FullScreen::style());
@@ -497,6 +502,8 @@ final class Plugin
         add_action('init', [Stylesheets::class, 'register'], 5);
         add_action('init', static fn () => (new RecordBlock($plugin->screen(...), $plugin->file))->register());
         add_action('rest_api_init', static fn () => (new RecordBlock($plugin->screen(...), $plugin->file))->registerRoutes());
+        // A22, D-089: «also editing» over a record's form, renewed by the heartbeat (admin pages and admin-ajax alike).
+        \Taxmod\WordPress\Admin\EditPresence::wire($plugin->file);
         // D-1612: ▶/⏸ of a duration field are an event to the server, not a new page.
         add_action('rest_api_init', static fn () => (new StopwatchRest())->registerRoutes());
         add_action('rest_api_init', static fn () => (new TimeLogRest())->registerRoutes());

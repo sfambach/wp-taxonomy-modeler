@@ -2499,7 +2499,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                 $tiefer['rowActs'] ?? [],
                 $tiefer['after'] ?? null,
                 // ⚠️ *Was an der Stelle selbst eingestellt ist, reist mit den Zeilen (D-999).*
-                array_filter($resolved[$relation->id] ?? [], static fn (mixed $s): bool => $s instanceof ResolvedSetting && $s->fromOwnerId === $relation->id)
+                array_filter($resolved[$relation->id] ?? [], static fn (mixed $s): bool => $s instanceof ResolvedSetting && $s->setHere)
             );
         }
 
@@ -5367,7 +5367,9 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
     {
         $wahl = $resolved['renderer'] ?? null;
 
-        return $wahl instanceof ResolvedSetting && $wahl->fromOwnerId === $relation->id ? (string) ($wahl->value->text ?? '') : '';
+        // ⚠️ *«Hier gesetzt», nicht «Besitzer = Kanten-Id»: Knoten und Kanten zählen ihre Ids getrennt, und ein Zielknoten mit derselben Id
+        // wie die Kante gab seinen Renderer als Wahl der Stelle aus — das Verweisfeld wurde eine Knotenauswahl ohne Satzdialog (#568).*
+        return $wahl instanceof ResolvedSetting && $wahl->setHere ? (string) ($wahl->value->text ?? '') : '';
     }
 
     /**
