@@ -470,7 +470,7 @@ final class ImportChangeListTest extends TestCase
     {
         // JLC W2026120602164027: the API says dollars, PayPal says 300.95 EUR were paid (D-1717).
         $order = new ExistingOrder(500, values: ['total' => '347.2 USD', 'shipping_cost' => '57.7 USD', 'fees' => '3 EUR'], lines: [
-            new ExistingLine(501, 'PCB', ['unit_price' => 9001, 'total_price' => 9002], ['unit_price', 'total_price'], ['unit_price' => '5.792 USD', 'total_price' => '289.6 USD']),
+            new ExistingLine(501, 'PCB', ['unit_price' => 9001, 'total_price' => 9002, 'landed_unit_price' => 9004], ['unit_price', 'total_price', 'landed_unit_price'], ['unit_price' => '5.792 USD', 'total_price' => '289.6 USD', 'landed_unit_price' => '6.944 USD']),
             new ExistingLine(502, 'Leer', ['unit_price' => 9003], [], []),
         ]);
         $payment = new OrderProposal('JLCPCB', '1AB23456CD789012E', ProposalKind::Paid, '2026-12-05', 'EUR', total: '300.95', numberMissing: true);
@@ -484,6 +484,7 @@ final class ImportChangeListTest extends TestCase
         self::assertArrayNotHasKey('110', $changes[0]['values'], 'an amount in euro keeps no rate (D-067)');
         self::assertSame('501', $changes[1]['record']);
         self::assertSame(['0' => ['4234' => '5.792', '4236' => '8573', '4240' => '1.15368']], $changes[1]['values']['205']);
+        self::assertArrayNotHasKey('207', $changes[1]['values'], 'the landed price is calculated beside the shares (D-1022): no rate written');
         self::assertEqualsWithDelta(300.95, 347.2 / 1.15368, 0.01, 'the euro figure comes back to the cent');
     }
 
