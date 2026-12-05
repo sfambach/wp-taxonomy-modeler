@@ -1654,6 +1654,8 @@ final class ListPage
         string $back = '',
         /** Stefan 2026-11-30 20:11 «das ist auch kein Tooltip dabei bei den beiden Buttons»: what the action does, on its opener. */
         string $tooltip = '',
+        /** D-1683: the row's main function — blue with a white icon; only on a row, never in a bar. */
+        bool $primary = false,
     ): string {
         $submit = '<button type="submit" class="button' . ($back === '' ? ' button-primary' : '') . '" name="' . esc_attr($submitName) . '" value="' . esc_attr($submitValue) . '"'
             . ($form === '' ? '' : ' form="' . esc_attr($form) . '"') . '>' . esc_html($submitLabel) . '</button>';
@@ -1670,7 +1672,7 @@ final class ListPage
             '<span class="taxmod-dialog-body taxmod-dialog-body-text">' . $body . '</span>',
             $submit,
             // D-1500: an opener drawn as its icon is an icon square like every other row action.
-            $icon === '' ? 'button taxmod-dialog-open' : 'button taxmod-square taxmod-dialog-open',
+            ($icon === '' ? 'button' : 'button' . ($primary ? ' ' . self::PRIMARY : '') . ' taxmod-square') . ' taxmod-dialog-open',
             '',
             $back === '' ? __('Cancel', 'taxmod') : '',
             openerTitle: $tooltip !== '' ? $tooltip : ($icon === '' ? '' : $opener),
