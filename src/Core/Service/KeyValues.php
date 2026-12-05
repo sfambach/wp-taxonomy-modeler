@@ -150,10 +150,14 @@ final class KeyValues
      * D-1619 F2: stand-ins that differ from the record in exactly one key value whose rule is «nearest», the nearest first —
      * offered only for a record nothing matches outright ({@see self::matching()}); the person decides (Stefan 01.12.).
      *
+     * D-XXXX (Stefan 05.12., box first): with `$choice` — only for the few materials already in a project's box — a stand-in may
+     * also differ in one key value that is a choice, not a quantity (a package «THT allgemein» for «radial RM 2 mm»); it comes after
+     * the nearest quantities and shows its deviation. A quantity still keeps its rule.
+     *
      * @param array<int, list<int>> $candidates record → candidates
      * @return array<int, array<int, int>> record → candidate → the field it differs in, nearest first
      */
-    public function near(array $candidates): array
+    public function near(array $candidates, bool $choice = false): array
     {
         $out = [];
 
@@ -181,7 +185,17 @@ final class KeyValues
                     $want[1] = $this->wanted[$field];
                 }
 
-                if (count($differ) !== 1 || ($this->rules[$field] ?? SubstituteRule::Equal) !== SubstituteRule::Nearest || $want === null || $have === null || $want[0] !== $have[0]) {
+                if (count($differ) !== 1) {
+                    continue;
+                }
+
+                if ($choice && $want === null && $have === null && ($this->rules[$field] ?? SubstituteRule::Equal) === SubstituteRule::Equal) {
+                    $found[] = [$other, $field, INF];
+
+                    continue;
+                }
+
+                if (($this->rules[$field] ?? SubstituteRule::Equal) !== SubstituteRule::Nearest || $want === null || $have === null || $want[0] !== $have[0]) {
                     continue;
                 }
 

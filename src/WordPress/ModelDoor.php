@@ -882,13 +882,14 @@ final class ModelDoor
     /**
      * D-1619 F2: for a record nothing matches outright, the stand-ins that differ in exactly one key value whose rule is «nearest»,
      * nearest first, each with the deviation in the screen's words — «250 mA statt 200 mA» is said by the module.
+     * With `$choice` also one deviation in a choice (D-XXXX, box first: «THT allgemein statt radial RM 2 mm»).
      *
      * @param array<int, list<int>> $candidates record → candidates
      * @return array<int, array<int, array{have: string, want: string}>> record → candidate → the differing value of each
      */
-    public function nearKeyValuesOf(array $candidates): array
+    public function nearKeyValuesOf(array $candidates, bool $choice = false): array
     {
-        $near = $this->keyValuesFor($candidates)?->near($candidates) ?? [];
+        $near = $this->keyValuesFor($candidates)?->near($candidates, $choice) ?? [];
 
         if ($near === []) {
             return [];
