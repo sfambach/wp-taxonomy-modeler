@@ -798,6 +798,7 @@ return [
         'Up'                                                                             => 'Hoch',
         'Up to «%s»'                                                                     => 'Hoch nach «%s»',
         'Updates the order in the model: tracking or delivery.'                          => 'Aktualisiert die Bestellung im Modell: Sendungsnummer oder Zustellung.',
+        'Sets the exchange rate of the order from the amount paid; the amounts stay as they are.' => 'Setzt den Kurs der Bestellung aus dem bezahlten Betrag; die Beträge bleiben unverändert.',
         'Updating the tables failed. The model may be incomplete until a backup is restored (Taxonomy Modeller → Backup).' => 'Das Aktualisieren der Tabellen ist fehlgeschlagen. Das Modell ist vielleicht unvollständig, bis eine Sicherung eingespielt ist (Taxonomy Modeller → Sicherung).',
         'Use the node name'                                                              => 'Den Knotennamen verwenden',
         'Used by'                                                                        => 'Verwendet von',

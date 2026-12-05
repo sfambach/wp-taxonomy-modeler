@@ -214,7 +214,7 @@ final class InboxScreen
                 $orders
             )) . ')</span>' : '') . '<br><small>' . esc_html(implode(', ', $labels) . ' · ' . self::kindLabel($proposal->kind)) . '</small>',
             esc_html(substr(self::when($rows[0]), 0, 16)),
-            esc_html(self::verdictLabel($verdict)),
+            esc_html(self::verdictLabel($verdict, $proposal->kind)),
         ], $buttons, $details);
     }
 
@@ -380,9 +380,10 @@ final class InboxScreen
                 $html .= '<p>' . esc_html__('Sales cannot be taken over — set the sale targets in the «Import» tab.', 'taxmod') . '</p>';
             }
         } else {
-            $html .= '<p>' . esc_html(self::verdictLabel($verdict)) . '</p>';
+            $html .= '<p>' . esc_html(self::verdictLabel($verdict, $proposal->kind)) . '</p>';
 
-            if ($verdict === IntakeVerdict::Update && $existing instanceof ExistingOrder) {
+            // A payment compares no fields: its euro total beside the order's dollars would read as a conflict (D-1717).
+            if ($verdict === IntakeVerdict::Update && $existing instanceof ExistingOrder && $proposal->kind !== ProposalKind::Paid) {
                 $html .= $this->differences($proposal, $existing, $canTake);
             }
         }
@@ -1210,8 +1211,12 @@ final class InboxScreen
         return self::pendingNotice();
     }
 
-    private static function verdictLabel(IntakeVerdict $verdict): string
+    private static function verdictLabel(IntakeVerdict $verdict, ?ProposalKind $kind = null): string
     {
+        if ($verdict === IntakeVerdict::Update && $kind === ProposalKind::Paid) {
+            return __('Sets the exchange rate of the order from the amount paid; the amounts stay as they are.', 'taxmod');
+        }
+
         return match ($verdict) {
             IntakeVerdict::NewOrder       => __('A new order.', 'taxmod'),
             IntakeVerdict::Update         => __('Updates the order in the model: tracking or delivery.', 'taxmod'),
