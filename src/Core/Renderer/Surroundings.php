@@ -298,6 +298,12 @@ final class Surroundings
         public readonly array $addWords = [],
         /** What a chooser's dialog chooses, for its title — the field's name; empty is the first offered node (D-1436). */
         public readonly string $chooses = '',
+        /**
+         * D-1715: these parts are the value of one field (a unit value), not a node of their own. Its help is the field's — from the
+         * Feldkatalog — and the container that lays out the field draws it; the helps of the base types inside («Dezimalzahl mit
+         * Nachkommastellen, Maßeinheit») are not gathered into a second question mark.
+         */
+        public readonly bool $partOfField = false,
     ) {
     }
 

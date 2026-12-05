@@ -36,9 +36,10 @@ final class PerformanceTargets
 
     /**
      * Switches (D-1482 addendum) that open one record — a material, an order, a record, a node — instead of a list.
-     * INFERRED from the switches the ring showed live on 03.12.
+     * INFERRED from the switches the ring showed live on 03.12.; `bedarf` and `kauf` (one demand, one purchase in the Einkauf)
+     * measured live on 05.12. as lists although they open one record.
      */
-    private const RECORD_SWITCHES = ['thing', 'auftrag', 'record', 'taxmod_node', 'taxmod_open_record'];
+    private const RECORD_SWITCHES = ['thing', 'auftrag', 'record', 'taxmod_node', 'taxmod_open_record', 'bedarf', 'kauf'];
 
     /**
      * The kind of a call, or null for an action that wrote nothing (a search, a fragment): D-1692 names a target for writing

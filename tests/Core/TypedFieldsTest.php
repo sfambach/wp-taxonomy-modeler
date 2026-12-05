@@ -441,6 +441,8 @@ final class TypedFieldsTest extends TestCase
         // ⚠️ His finding 2026-10-28: a tolerance typed as «-20» to «+20» lost the «+20» and every field after it.
         self::assertSame('20', SimpleType::Decimal->valueFrom('+20')->decimal);
         self::assertSame('1.5', SimpleType::Decimal->valueFrom('1,5')->decimal);
+        // D-1715: trimmed, protected spaces too («2,90 » pasted from a shop).
+        self::assertSame('2.90', SimpleType::Decimal->valueFrom("\u{00A0}2,90 ")->decimal);
         self::assertSame('-0.1', SimpleType::Decimal->valueFrom('-0,1')->decimal);
         self::assertSame(20, SimpleType::Int->valueFrom('+20')->int);
         // Stefan 2026-12-02 «leerzeichen waren das problem beim preis»: spaces at the edge, protected ones too, are trimmed.

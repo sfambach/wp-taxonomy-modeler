@@ -114,6 +114,9 @@ final class PageTimesTest extends TestCase
         self::assertSame(PerformanceTargets::RECORD, PerformanceTargets::kindOf('taxmod-lager-modul', 'auftrag,module', false));
         self::assertSame(PerformanceTargets::LIST, PerformanceTargets::kindOf('taxmod-stock/material', 's', false));
         self::assertSame(PerformanceTargets::LIST, PerformanceTargets::kindOf('taxmod-logistik/ordered', '', false));
+        self::assertSame(PerformanceTargets::RECORD, PerformanceTargets::kindOf('taxmod-einkauf', 'bedarf', false));
+        self::assertSame(PerformanceTargets::RECORD, PerformanceTargets::kindOf('taxmod-einkauf', 'kauf', false));
+        self::assertSame(PerformanceTargets::LIST, PerformanceTargets::kindOf('taxmod-einkauf', 'tab', false));
         self::assertSame(500, PerformanceTargets::targetOf(PerformanceTargets::BOOKING));
     }
 }

@@ -4191,6 +4191,21 @@ final class RenderingTest extends TestCase
     }
 
     #[Test]
+    public function in_a_post_the_complex_heading_sits_one_level_below_the_heading_around_the_block(): void
+    {
+        // Stefan 05.12.2026 (Beitrag 20975): «Pinbelegung» stand als h4 direkt unter dem h2 «Fakten» — eine Ebene zu tief.
+        [$bestellung, $positionen, , $satz] = $this->bestellungMitPositionen();
+        $this->einstellung($bestellung, 'renderer', TypedValue::ofText(ComplexRenderer::NAME));
+
+        $teile  = $this->rendering->partsOfRecord($satz, [$positionen]);
+        $zeigen = fn (): string => \Taxmod\WordPress\Draw\Markup::of($this->rendering->nodeAsForm($bestellung, [$positionen], [], Purpose::Display, '', recordParts: $teile, recordId: $satz));
+
+        self::assertStringContainsString('<h3 class="taxmod-complex-heading">Positionen</h3>', \Taxmod\WordPress\Draw\EdgeDrawer::withHeadingLevel(3, $zeigen), 'unter einem h2');
+        self::assertStringContainsString('<h5 class="taxmod-complex-heading">Positionen</h5>', \Taxmod\WordPress\Draw\EdgeDrawer::withHeadingLevel(5, $zeigen), 'unter einem h4');
+        self::assertStringContainsString('<h4 class="taxmod-complex-heading">Positionen</h4>', $zeigen(), 'ohne Beitrag bleibt h4');
+    }
+
+    #[Test]
     public function set_at_the_field_a_list_of_record_references_stands_one_record_below_the_other(): void
     {
         // D-1594: «A reference list under the complex renderer can be set, as a setting at the field, to show its records one below

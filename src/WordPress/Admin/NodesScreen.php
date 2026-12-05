@@ -789,7 +789,9 @@ final class NodesScreen
         $parts = $this->partsFromTyped($felder, $values) + ($recordId > 0 ? $this->rendering->partsOfRecord($recordId, $felder) : []);
 
         foreach ($rendering->fieldsFor($felder, $held, Purpose::Edit, $prefix, $this->localeFromRequest(), Level::Admin, true, $formId, parts: $parts, recordId: $recordId) as $field) {
-            $out[$field->relation->id] = \Taxmod\WordPress\Draw\Markup::of($field->result);
+            // D-1715: the field's help from the Feldkatalog stands beside its control, as in the record form (D-662) — a module's form
+            // has no row to carry it.
+            $out[$field->relation->id] = \Taxmod\WordPress\Draw\Markup::of($field->result) . HintMarkup::icon($field->hint);
         }
 
         // D-1271: a chooser among these controls may create a record from its dialog; the address rides with the first control.
