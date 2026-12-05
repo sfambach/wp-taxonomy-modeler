@@ -232,6 +232,11 @@ final class KeyValues
         $differ = [];
 
         foreach ($this->compared($record) as $field) {
+            // D-1718 (Prüftor 05.12.): a quantity known on neither side — no value, or a unit without a number — is not compared.
+            if ($this->numberless($record, $field) && $this->numberless($other, $field)) {
+                continue;
+            }
+
             $rule = $this->rules[$field] ?? SubstituteRule::Equal;
             $want = $this->measure($record, $field);
             $have = $this->measure($other, $field);
@@ -260,6 +265,31 @@ final class KeyValues
         }
 
         return $differ;
+    }
+
+    /**
+     * D-1718: the record says no number for this field — it holds no value, or its one value is a part without a number (a unit
+     * alone). A choice (a package) is never numberless: it names a node.
+     */
+    private function numberless(int $record, int $field): bool
+    {
+        $rows = array_values(array_filter($this->rows[$record] ?? [], static fn (RelationRecord $row): bool => $row->relationId === $field));
+
+        if ($rows === []) {
+            return true;
+        }
+
+        if (count($rows) !== 1 || $rows[0]->value->reference === null || $rows[0]->value->referenceSpace !== ReferenceSpace::Record) {
+            return false;
+        }
+
+        foreach ($this->partRows[$rows[0]->value->reference] ?? [] as $row) {
+            if ($row->value->decimal !== null) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private function fieldKey(int $record, int $field): string

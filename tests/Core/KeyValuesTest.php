@@ -26,14 +26,14 @@ final class KeyValuesTest extends TestCase
     private const KILO    = 900;
     private const OHM     = 910;
 
-    /** @param array<int, array{0: string, 1: int|null, 2: int}> $parts part → number, prefix, unit */
+    /** @param array<int, array{0: ?string, 1: int|null, 2: int}> $parts part → number (none: a unit alone), prefix, unit */
     private static function values(array $parts): array
     {
         $out = [];
 
         foreach ($parts as $part => [$number, $prefix, $unit]) {
             $out[$part] = array_values(array_filter([
-                new RelationRecord($part, self::NUMBER, '', TypedValue::ofDecimal($number)),
+                $number === null ? null : new RelationRecord($part, self::NUMBER, '', TypedValue::ofDecimal($number)),
                 $prefix === null ? null : new RelationRecord($part, self::PREFIX, '', TypedValue::ofReference($prefix)),
                 new RelationRecord($part, self::UNIT, '', TypedValue::ofReference($unit)),
             ]));
@@ -45,11 +45,11 @@ final class KeyValuesTest extends TestCase
     /** @return list<RelationRecord> */
     private static function record(int $id, int $part, int $package, int $maker): array
     {
-        return [
-            new RelationRecord($id, self::VALUE, '', TypedValue::ofRecordReference($part)),
+        return array_values(array_filter([
+            $part === 0 ? null : new RelationRecord($id, self::VALUE, '', TypedValue::ofRecordReference($part)),
             new RelationRecord($id, self::PACKAGE, '', TypedValue::ofReference($package)),
             new RelationRecord($id, self::MAKER, '', TypedValue::ofRecordReference($maker)),
-        ];
+        ]));
     }
 
     /** @param array<int, SubstituteRule> $rules */
@@ -69,6 +69,7 @@ final class KeyValuesTest extends TestCase
             105 => ['120', null, self::OHM],
             106 => ['220', null, self::OHM],
             107 => ['82', null, self::OHM],
+            108 => [null, null, self::OHM],
         ]);
 
         return new KeyValues(
@@ -146,6 +147,15 @@ final class KeyValuesTest extends TestCase
         $keys = self::keys([1 => [101, 5, 70], 2 => [105, 5, 70]]);
 
         self::assertSame([], $keys->near([1 => [2]], true), 'another value of a quantity with rule «=» is no stand-in');
+    }
+
+    #[Test]
+    public function a_quantity_known_on_neither_side_is_not_compared(): void
+    {
+        // D-1718: tolerance «%» without a number at the bill's material, none at the box's — neither says one, so it does not count.
+        $keys = self::keys([1 => [108, 5, 70], 2 => [0, 5, 70], 3 => [101, 5, 70]], rules: [self::VALUE => SubstituteRule::AtMost]);
+
+        self::assertSame([1 => [2]], $keys->matching([1 => [2, 3]]), 'a number on one side only still differs');
     }
 
     #[Test]
