@@ -30,6 +30,23 @@ final class DecimalText
     }
 
     /**
+     * D-1715: a stored decimal with at least `$places` decimals — «2.9» with 2 is «2.90»; more stay as stored, nothing is rounded.
+     *
+     * @param int<0, 6> $places
+     */
+    public static function padded(string $stored, int $places): string
+    {
+        if ($places <= 0 || ! is_numeric($stored)) {
+            return $stored;
+        }
+
+        $punkt = strpos($stored, '.');
+        $haben = $punkt === false ? 0 : strlen($stored) - $punkt - 1;
+
+        return $haben >= $places ? $stored : ($punkt === false ? $stored . '.' : $stored) . str_repeat('0', $places - $haben);
+    }
+
+    /**
      * D-1501: what a person typed, back to the stored form — the one place for German and stored input alike. With both
      * signs the last one is the decimal sign (1.234,5 → 1234.5); a lone comma is the decimal sign (1234,5); a lone point
      * is the stored form (1234.5). Spaces are ignored. Empty or not a number is null — never a guessed 0.

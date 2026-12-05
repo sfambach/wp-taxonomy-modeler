@@ -174,7 +174,9 @@ final class CompactRenderer extends RendererNode
                 $vertical,
                 $withLabel,
                 $context->purpose === Purpose::Display && ! $withLabel,
-                $gesammelt === [] ? null : Hint::combined($gesammelt)
+                // D-1715: the parts of a field's value gather no help of their base types; the field's own, from the Feldkatalog,
+                // stands once beside the field.
+                $context->surroundings->partOfField || $gesammelt === [] ? null : Hint::combined($gesammelt)
             ),
             ...array_values(array_unique($usedRelations))
         );

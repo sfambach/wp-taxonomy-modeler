@@ -84,6 +84,16 @@ final class UnitValue implements NodeClass
 
     public const TOLERANZ_FELD = 'toleranz_feld';
 
+    /**
+     * D-1715: how many decimals a number of this data element shows at least — 2 for a sum of money, so «2,90 €» and not «2,9 €»
+     * (Stefan 05.12.2026: «Euro hätte ich immer in 2,90 und nicht 2,9»). Set at a group such as «Geldbetrag», its children inherit
+     * it; the stored value does not change. Null: as stored, without trailing zeros.
+     */
+    #[Attribut]
+    public ?int $min_nachkommastellen = null;
+
+    public const MIN_NACHKOMMASTELLEN = 'min_nachkommastellen';
+
     // ⚠️ *Sein Wort zum Displaynamen «20 Zeichen · 4 Zeichen» ([D-1189](../../../../docs/NewConcept/90-decision-log.md)): «4x20 würde mir
     // reichen». Zwei Zahlen sind sonst ein Bereich «4 … 20»; ein Knoten wie «Raster» sagt hier «×».*
     #[Attribut]

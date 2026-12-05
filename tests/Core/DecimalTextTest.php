@@ -37,5 +37,16 @@ final class DecimalTextTest extends TestCase
         self::assertNull(DecimalText::typed('   '));
         self::assertNull(DecimalText::typed('zwei'));
     }
+
+    /** D-1715: money shows two decimals at least — «2,90», not «2,9»; more stay, nothing is rounded. */
+    public function testPaddedToTheFewestDecimals(): void
+    {
+        self::assertSame('2.90', DecimalText::padded('2.9', 2));
+        self::assertSame('3.00', DecimalText::padded('3', 2));
+        self::assertSame('2.995', DecimalText::padded('2.995', 2));
+        self::assertSame('2.9', DecimalText::padded('2.9', 0));
+        self::assertSame('-0.50', DecimalText::padded('-0.5', 2));
+        self::assertSame('2,90', DecimalText::shown(DecimalText::padded('2.9', 2), ','));
+    }
 }
 

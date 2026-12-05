@@ -268,6 +268,29 @@ final class CompactRendererTest extends TestCase
     }
 
     #[Test]
+    public function the_parts_of_a_fields_value_gather_no_help_of_their_base_types(): void
+    {
+        // D-1715, Stefan 05.12.: «Der Tooltip sagt dir die Dezimalzahl mit Nachkommastellen, Maßeinheit. Das sieht so aus, als wäre es
+        // nicht aus dem Feldkatalog.» The field's own help stands beside the field; the unit value's parts add no second mark.
+        $markup = \Taxmod\WordPress\Draw\Markup::of($this->renderer->render(
+            $this->subject,
+            new RenderContext(
+                purpose: Purpose::Edit,
+                value: TypedValue::nothing(),
+                settings: [],
+                level: Level::Admin,
+                surroundings: new Surroundings(parts: [
+                    $this->part(1, 'Wert', '«2,90»', 'Dezimalzahl mit Nachkommastellen.'),
+                    $this->part(2, 'Einheit', '«€»', 'Maßeinheiten.'),
+                ], partOfField: true),
+            )
+        ));
+
+        self::assertStringNotContainsString('taxmod-hint', $markup);
+        self::assertStringNotContainsString('Dezimalzahl', $markup);
+    }
+
+    #[Test]
     public function vertically_every_field_keeps_its_own_mark(): void
     {
         // ⚠️ *Senkrecht hat jedes Feld seine eigene Zeile und damit Platz für sein eigenes Zeichen —
