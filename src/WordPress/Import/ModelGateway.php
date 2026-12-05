@@ -10,6 +10,7 @@ use Taxmod\Core\Import\OrderProposal;
 use Taxmod\Core\Import\PlatformFirms;
 use Taxmod\Core\Import\ProposalKind;
 use Taxmod\Core\Import\TargetModel;
+use Taxmod\WordPress\Currency\EcbRates;
 use Taxmod\WordPress\Persistence\WpdbRecordRepository;
 use WP_Error;
 
@@ -152,6 +153,10 @@ final class ModelGateway
             }
         }
 
+        if ($proposal->kind === ProposalKind::Paid) {
+            return $this->paidOrder($proposal);
+        }
+
         $parcels = [];
 
         foreach ($this->orders as $key => $order) {
@@ -170,6 +175,43 @@ final class ModelGateway
 
         // ⚠️ *Only an unambiguous order gets the parcel (D-1067): two candidates and the box waits for him.*
         return count($parcels) === 1 ? $parcels[0] : null;
+    }
+
+    /**
+     * The one order of the payment's shop it pays (D-PAYPAL), its total brought to euro with the ECB rate of its day; two
+     * candidates or none and the payment waits in the inbox for him, as a parcel does (D-1067).
+     */
+    private function paidOrder(OrderProposal $payment): ?ExistingOrder
+    {
+        $rates = new EcbRates();
+        $found = [];
+
+        foreach ((array) $this->orders as $key => $order) {
+            if (mb_strtolower($this->platforms[$key] ?? '') !== mb_strtolower($this->canonical($payment->platform))) {
+                continue;
+            }
+
+            if (LooseMatch::paymentMatches($payment, $order, self::inEuro($order, $rates))) {
+                $found[] = $order;
+            }
+        }
+
+        return count($found) === 1 ? $found[0] : null;
+    }
+
+    private static function inEuro(ExistingOrder $order, EcbRates $rates): ?float
+    {
+        if (preg_match('/^(-?[\d.]+)\s+([A-Z]{3})$/', (string) ($order->values['total'] ?? ''), $match) !== 1) {
+            return null;
+        }
+
+        if ($match[2] === TargetModel::REFERENCE_CURRENCY) {
+            return (float) $match[1];
+        }
+
+        $quote = $order->orderDate === null ? null : $rates->quoteOn($match[2], substr($order->orderDate, 0, 10));
+
+        return $quote === null || (float) $quote <= 0.0 ? null : (float) $match[1] / (float) $quote;
     }
 
     /** @return array<string, ExistingOrder>|WP_Error */
@@ -281,7 +323,8 @@ final class ModelGateway
             foreach ($lineIds as $lineId) {
                 if (isset($purchases[$lineId])) {
                     $line = $purchases[$lineId];
-                    $existingLines[] = new ExistingLine($lineId, $line['title'], $line['parts'], array_keys(array_filter($line['parts'], static fn (int $part): bool => isset($amounts[$part]))));
+                    $held = array_map(static fn (int $part): ?string => $amounts[$part] ?? null, $line['parts']);
+                    $existingLines[] = new ExistingLine($lineId, $line['title'], $line['parts'], array_keys(array_filter($held)), array_filter($held));
                 }
             }
 

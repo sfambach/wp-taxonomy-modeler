@@ -38,6 +38,35 @@ final class LooseMatch
         return $days <= self::DAYS && ($sameSeller || $sameTitle);
     }
 
+    /** Days a payment may lie from its order's date: the shop's order day and the payment day can differ by time zone. */
+    private const PAID_DAYS = 3;
+    /** How far the order's euro figure (ECB rate) may lie from the amount paid: the shop's own rate differs (JLC ≈ 0.87–0.90). */
+    private const PAID_SPREAD = 0.10;
+
+    /**
+     * ⚠️ *A payment (PayPal for JLC) names neither order number nor items; it belongs to an order of the same shop within
+     * {@see self::PAID_DAYS} days whose total, in euro, lies within {@see self::PAID_SPREAD} of the amount paid — unknown euro
+     * figures match on the day alone. The caller keeps only an unambiguous order. Stefan, 2026-12-05: «soll ja nicht die
+     * bestellung damit anlegen aber vielleicht aktualisieren» (D-PAYPAL).*
+     *
+     * @param float|null $orderEuro the order's total in euro, null when it cannot be told
+     */
+    public static function paymentMatches(OrderProposal $payment, ExistingOrder $order, ?float $orderEuro): bool
+    {
+        if ($payment->kind !== ProposalKind::Paid || $payment->orderDate === null || $order->orderDate === null || $order->orderDate === '') {
+            return false;
+        }
+
+        $days = abs((int) round((strtotime(substr($order->orderDate, 0, 10)) - strtotime(substr($payment->orderDate, 0, 10))) / 86400));
+        $paid = (float) $payment->total;
+
+        if ($days > self::PAID_DAYS) {
+            return false;
+        }
+
+        return $orderEuro === null || $paid <= 0.0 || abs($orderEuro - $paid) <= $paid * self::PAID_SPREAD;
+    }
+
     public static function matchesOrder(OrderProposal $loose, ExistingOrder $order): bool
     {
         return self::sharesTracking($loose->trackingNumbers, $order->trackingNumbers)

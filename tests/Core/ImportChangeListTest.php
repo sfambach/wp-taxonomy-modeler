@@ -466,6 +466,36 @@ final class ImportChangeListTest extends TestCase
         self::assertSame([], (new ChangeListBuilder($base))->invoice(new ExistingOrder(777), $proposal, ''), 'without targets nothing');
     }
 
+    public function testAPaymentInEuroSetsTheRateOfAForeignOrderAndKeepsItsAmounts(): void
+    {
+        // JLC W2026120602164027: the API says dollars, PayPal says 300.95 EUR were paid (D-PAYPAL).
+        $order = new ExistingOrder(500, values: ['total' => '347.2 USD', 'shipping_cost' => '57.7 USD', 'fees' => '3 EUR'], lines: [
+            new ExistingLine(501, 'PCB', ['unit_price' => 9001, 'total_price' => 9002], ['unit_price', 'total_price'], ['unit_price' => '5.792 USD', 'total_price' => '289.6 USD']),
+            new ExistingLine(502, 'Leer', ['unit_price' => 9003], [], []),
+        ]);
+        $payment = new OrderProposal('JLCPCB', '1AB23456CD789012E', ProposalKind::Paid, '2026-12-05', 'EUR', total: '300.95', numberMissing: true);
+
+        $changes = (new ChangeListBuilder(self::target(4240)))->paid($order, $payment);
+
+        self::assertCount(2, $changes);
+        self::assertSame('500', $changes[0]['record']);
+        self::assertSame(['0' => ['4234' => '347.2', '4236' => '8573', '4240' => '1.15368']], $changes[0]['values']['111']);
+        self::assertSame(['0' => ['4234' => '57.7', '4236' => '8573', '4240' => '1.15368']], $changes[0]['values']['109']);
+        self::assertArrayNotHasKey('110', $changes[0]['values'], 'an amount in euro keeps no rate (D-067)');
+        self::assertSame('501', $changes[1]['record']);
+        self::assertSame(['0' => ['4234' => '5.792', '4236' => '8573', '4240' => '1.15368']], $changes[1]['values']['205']);
+        self::assertEqualsWithDelta(300.95, 347.2 / 1.15368, 0.01, 'the euro figure comes back to the cent');
+    }
+
+    public function testAPaymentChangesNothingOnAnOrderInEuroOrWithoutTotalOrRateField(): void
+    {
+        $payment = new OrderProposal('JLCPCB', 'X', ProposalKind::Paid, '2026-12-05', 'EUR', total: '300.95', numberMissing: true);
+
+        self::assertSame([], (new ChangeListBuilder(self::target(4240)))->paid(new ExistingOrder(1, values: ['total' => '300.95 EUR']), $payment));
+        self::assertSame([], (new ChangeListBuilder(self::target(4240)))->paid(new ExistingOrder(1), $payment));
+        self::assertSame([], (new ChangeListBuilder(self::target()))->paid(new ExistingOrder(1, values: ['total' => '347.2 USD']), $payment));
+    }
+
     private static function target(?int $rateField = null, int $sharesAt = 209): TargetModel
     {
         return new TargetModel(10, 20, 99, 4234, 4236, [

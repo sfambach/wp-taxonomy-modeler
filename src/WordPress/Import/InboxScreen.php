@@ -870,6 +870,21 @@ final class InboxScreen
 
                 $written = $created;
                 $existing = new ExistingOrder((int) ($created['o'] ?? 0));
+            } elseif ($verdict === IntakeVerdict::Update && $existing instanceof ExistingOrder && $proposal->kind === ProposalKind::Paid) {
+                // D-PAYPAL: the payment only sets the rate; its rows close as taken, nothing else of them is written.
+                $paid = $builder->paid($existing, $proposal);
+                $result = $paid === [] ? [] : $model->write($paid);
+
+                if ($result instanceof WP_Error) {
+                    return $result->get_error_message();
+                }
+
+                foreach ($rows as $row) {
+                    $this->table->close((int) $row['id'], InboxStatus::Imported, []);
+                    self::tellSource($row, InboxStatus::Imported);
+                }
+
+                return true;
             } elseif ($verdict === IntakeVerdict::Update && $existing instanceof ExistingOrder) {
                 if (Duties::load()->allows(self::leadSource($rows), $proposal->platform, DutyRole::Orders, array_keys(Sources::all()))) {
                     $completed = $builder->completed($existing, $proposal, $fields ?? OrderComparison::fills($proposal, $existing));
@@ -1149,7 +1164,8 @@ final class InboxScreen
     /**
      * ⚠️ *A parcel notice names only a tracking number (D-1017); when no order has brought that number within
      * {@see self::orphanDays()} days, none will, and the box would wait forever with «Nothing to take». Stefan, 2026-11-01:
-     * «die liegen unbearbeitet in der inbox», then «7 tage einstellbar wäre richtig» (D-1065).*
+     * «die liegen unbearbeitet in der inbox», then «7 tage einstellbar wäre richtig» (D-1065). A payment whose order never
+     * came (eBay, AliExpress …) goes the same way (D-PAYPAL).*
      *
      * @param list<array<string, mixed>> $rows
      */
@@ -1160,7 +1176,7 @@ final class InboxScreen
         foreach ($rows as $row) {
             $step = OrderProposal::fromArray((array) json_decode((string) $row['proposal'], true));
 
-            if (! $step->numberMissing || ! in_array($step->kind, [ProposalKind::Shipped, ProposalKind::Delivered], true) || self::when($row) > $before) {
+            if (! $step->numberMissing || ! in_array($step->kind, [ProposalKind::Shipped, ProposalKind::Delivered, ProposalKind::Paid], true) || self::when($row) > $before) {
                 return false;
             }
         }
@@ -1214,6 +1230,7 @@ final class InboxScreen
             ProposalKind::Refunded  => __('refunded', 'taxmod'),
             ProposalKind::Invoice   => __('invoice', 'taxmod'),
             ProposalKind::Sold      => __('sold', 'taxmod'),
+            ProposalKind::Paid      => __('paid', 'taxmod'),
             ProposalKind::NoReceipt => __('no receipt', 'taxmod'),
             ProposalKind::Other     => __('other', 'taxmod'),
         };
