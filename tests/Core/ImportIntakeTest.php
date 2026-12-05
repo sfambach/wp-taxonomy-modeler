@@ -158,4 +158,28 @@ final class ImportIntakeTest extends TestCase
         self::assertSame(IntakeVerdict::Update, $intake->decide('mail', $invoice, new ExistingOrder(7)), 'D-1024');
         self::assertSame(IntakeVerdict::Nothing, $intake->decide('mail', $invoice, new ExistingOrder(7, invoiceNumbers: ['9791312484'])));
     }
+
+    #[Test]
+    public function a_payment_updates_an_order_it_finds_and_never_starts_one(): void
+    {
+        $intake = new Intake(DutyTable::initial(), ['jlcpcb', 'mail']);
+        $payment = new OrderProposal('JLCPCB', '1AB23456CD789012E', ProposalKind::Paid, '2026-12-05', 'EUR', total: '300.95', numberMissing: true);
+
+        self::assertSame(IntakeVerdict::Nothing, $intake->decide('mail', $payment, null), 'D-1717: no order from a payment');
+        self::assertSame(IntakeVerdict::Update, $intake->decide('mail', $payment, new ExistingOrder(7, values: ['total' => '347.2 USD'])));
+        self::assertSame(IntakeVerdict::Nothing, $intake->decide('mail', $payment, new ExistingOrder(7, values: ['total' => '300.95 EUR'])), 'an order in euro has no rate to set');
+    }
+
+    #[Test]
+    public function a_payment_belongs_to_the_order_of_its_days_and_amount(): void
+    {
+        $payment = new OrderProposal('JLCPCB', 'X', ProposalKind::Paid, '2026-12-05', 'EUR', total: '300.95', numberMissing: true);
+        $order = static fn (string $day): ExistingOrder => new ExistingOrder(7, orderDate: $day);
+
+        self::assertTrue(LooseMatch::paymentMatches($payment, $order('2026-12-06 03:16:00'), 298.0));
+        self::assertTrue(LooseMatch::paymentMatches($payment, $order('2026-12-05'), null), 'no euro figure: the day alone');
+        self::assertFalse(LooseMatch::paymentMatches($payment, $order('2026-12-05'), 150.0), 'too far from the amount paid');
+        self::assertFalse(LooseMatch::paymentMatches($payment, $order('2026-11-28'), 300.95), 'too far from the day');
+        self::assertFalse(LooseMatch::paymentMatches(self::order('JLCPCB'), $order('2026-12-05'), 300.95), 'only a payment');
+    }
 }

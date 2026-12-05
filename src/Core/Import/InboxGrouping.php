@@ -30,7 +30,9 @@ final class InboxGrouping
         usort($keys, static fn (string $a, string $b): int => [$first($a)->numberMissing, $a] <=> [$first($b)->numberMissing, $b]);
 
         foreach (array_keys($groups) as $key) {
-            if (! isset($groups[$key]) || count($groups[$key]) !== 1 || ! $first($key)->numberMissing) {
+            // ⚠️ *A payment stays on its own: inside an order's group it would count as a step that writes nothing, and its amount
+            // would be lost (D-1717).*
+            if (! isset($groups[$key]) || count($groups[$key]) !== 1 || ! $first($key)->numberMissing || $first($key)->kind === ProposalKind::Paid) {
                 continue;
             }
 
