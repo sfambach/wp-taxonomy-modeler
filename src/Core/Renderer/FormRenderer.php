@@ -79,7 +79,11 @@ final class FormRenderer extends RendererNode
             $rows      = [...$rows, ...$this->row($part, $context->surroundings->addable)];
         }
 
-        return RenderResult::described(new FormView($rows, $context->surroundings->addWords), ...array_values(array_unique($usedRelations)));
+        // ⚠️ *Für Leser fällt eine leere Zeile weg (Stefan 05.12.2026, Beitrag 10732: «Herkunft», «Oberfläche» … standen leer da);
+        // in der Eingabe und in der Admin-Vorschau bleibt sie — dort ist sie der Ort, an dem der Wert hingehört.*
+        $fuerLeser = $context->purpose === Purpose::Display && $context->level === Level::FrontEnd;
+
+        return RenderResult::described(new FormView($rows, $context->surroundings->addWords, $fuerLeser), ...array_values(array_unique($usedRelations)));
     }
 
     /**

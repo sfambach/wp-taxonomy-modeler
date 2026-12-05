@@ -42,7 +42,7 @@ final class SettingCategoryTest extends TestCase
     #[Test]
     public function what_draws_and_converts_is_display(): void
     {
-        foreach (['renderer', 'converter', 'addons', 'icon'] as $key) {
+        foreach (['renderer', 'converter', 'addons', 'icon', 'hide_for_readers'] as $key) {
             self::assertSame(SettingCategory::Display, SettingCategory::of($key, SimpleType::Int), $key);
         }
 

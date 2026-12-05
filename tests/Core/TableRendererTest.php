@@ -53,14 +53,14 @@ final class TableRendererTest extends TestCase
      * @param list<list<RenderedField>>            $records
      * @param array<string,ResolvedSetting>        $settings
      */
-    private function gezeichnet(array $records, array $settings = [], array $parts = []): string
+    private function gezeichnet(array $records, array $settings = [], array $parts = [], Level $level = Level::Admin): string
     {
         return \Taxmod\WordPress\Draw\Markup::of($this->renderer->render(
             Node::create(1, 'Zutat', null),
             new RenderContext(
                 purpose: Purpose::Display,
                 value: TypedValue::nothing(),
-                level: Level::Admin,
+                level: $level,
                 settings: $settings,
                 surroundings: new Surroundings(parts: $parts, records: $records),
             )
@@ -249,5 +249,25 @@ final class TableRendererTest extends TestCase
 
         self::assertStringContainsString('Menge', $markup);
         self::assertSame(4, substr_count($markup, '<td'));
+    }
+
+    /**
+     * ⚠️ *D-825 zeigt einen 1..n-Teil in der Tabelle als Anzahl. Für Leser nicht (Stefan 05.12.2026, Beitrag 10732): die Zelle ist
+     * leer, und ist sie es in jeder Zeile, fällt die Spalte weg.*
+     */
+    #[Test]
+    public function a_part_count_is_for_the_admin_and_not_for_readers(): void
+    {
+        $vorgaben = Relation::attribute(30, 1, 4, RelationKind::Composition, 'Vorgaben', 3, \Taxmod\Core\Model\Multiplicity::ZeroToMany);
+        $teil     = new RenderedField($vorgaben, null, 'complex', \Taxmod\Tests\Support\Fixture::result('x', 30), rows: [[], []]);
+        $zeilen   = [[$this->feld($this->name, 'Mehl'), $teil]];
+
+        $admin = $this->gezeichnet($zeilen);
+        $leser = $this->gezeichnet($zeilen, level: Level::FrontEnd);
+
+        self::assertStringContainsString('taxmod-part-count', $admin, 'im Admin steht die Anzahl');
+        self::assertStringNotContainsString('taxmod-part-count', $leser, 'für Leser keine Anzahl');
+        self::assertStringNotContainsString('Vorgaben', $leser, 'und ihre leere Spalte fällt weg');
+        self::assertStringContainsString('Mehl', $leser);
     }
 }

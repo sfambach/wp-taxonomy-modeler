@@ -2106,6 +2106,13 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
             // entschieden** und steht als Frage im Eingangsblatt (`PR-4`); bis dahin bleibt sie da,
             // wo sie heute wirkt.*
             $settings = $this->withModelValues($resolved[$relation->id] ?? [], $relation);
+
+            // ⚠️ *Für Leser ausgeblendet (Stefan 05.12.2026): das Feld fällt im Beitrag weg wie ein verstecktes — Zeile, Spalte, alles.*
+            if ($purpose === Purpose::Display && $level === Level::FrontEnd
+                && (($settings[Level::HIDE_FOR_READERS] ?? null)?->value->asBool() ?? false) === true) {
+                continue;
+            }
+
             $renderer = $this->renderers->chosenFor($relation, $settings, $purpose, $type);
 
             // ⚠️ **Ein Verweis auf einen Satz zeigt seine Zusammenfassung von selbst** ([D-753](../../../docs/NewConcept/90-decision-log.md),
