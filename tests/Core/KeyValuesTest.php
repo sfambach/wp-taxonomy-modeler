@@ -131,6 +131,24 @@ final class KeyValuesTest extends TestCase
     }
 
     #[Test]
+    public function in_the_box_a_stand_in_may_differ_in_one_choice_after_the_nearest_quantities(): void
+    {
+        // Stefan 05.12.: the box holds 10 µF «THT allgemein», the bill names «radial RM 2 mm» — found, its deviation shown.
+        $keys = self::keys([1 => [101, 5, 70], 2 => [101, 6, 70], 3 => [105, 5, 70], 4 => [106, 6, 70]], rules: [self::VALUE => SubstituteRule::Nearest]);
+
+        self::assertSame([], $keys->near([1 => [2, 4]]), 'without choice a package deviation is no stand-in');
+        self::assertSame([1 => [3 => self::VALUE, 2 => self::PACKAGE]], $keys->near([1 => [2, 3, 4]], true), 'nearest quantity first, two deviations never');
+    }
+
+    #[Test]
+    public function a_choice_deviation_never_loosens_a_quantity(): void
+    {
+        $keys = self::keys([1 => [101, 5, 70], 2 => [105, 5, 70]]);
+
+        self::assertSame([], $keys->near([1 => [2]], true), 'another value of a quantity with rule «=» is no stand-in');
+    }
+
+    #[Test]
     public function a_value_in_another_prefix_is_the_same_value(): void
     {
         $keys = self::keys([1 => [101, 5, 70], 2 => [102, 5, 71], 3 => [103, 5, 70], 4 => [104, 5, 72]]);
