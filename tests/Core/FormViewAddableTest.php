@@ -31,4 +31,27 @@ final class FormViewAddableTest extends TestCase
     {
         self::assertSame([], (new FormView([['name' => 'Name', 'field' => null, 'hint' => '']]))->adding());
     }
+
+    /** Stefan 05.12.2026, Beitrag 10732: für Leser fällt eine leere Formzeile weg, und eine Trennzeile ohne Zeilen darunter auch. */
+    #[Test]
+    public function for_readers_an_empty_line_is_left_out(): void
+    {
+        $voll  = new ShownValue('1,6 mm', ValueKind::Text);
+        $leer  = new ShownValue('', ValueKind::Text);
+        $zeilen = [
+            ['name' => 'Stärke', 'field' => $voll, 'hint' => ''],
+            ['name' => 'Oberfläche', 'field' => $leer, 'hint' => ''],
+            ['name' => 'Herkunft', 'field' => null, 'hint' => ''],
+            ['name' => 'Herkunftshinweis', 'field' => $leer, 'hint' => ''],
+        ];
+
+        $admin = \Taxmod\WordPress\Draw\Markup::of(\Taxmod\Core\Renderer\RenderResult::described(new FormView($zeilen)));
+        $leser = \Taxmod\WordPress\Draw\Markup::of(\Taxmod\Core\Renderer\RenderResult::described(new FormView($zeilen, [], true)));
+
+        self::assertStringContainsString('Oberfläche', $admin, 'ohne Schalter bleibt die leere Zeile');
+        self::assertStringContainsString('Stärke', $leser);
+        self::assertStringNotContainsString('Oberfläche', $leser, 'die leere Zeile fällt weg');
+        self::assertStringNotContainsString('Herkunft', $leser, 'die Trennzeile ohne Zeilen darunter auch');
+        self::assertSame('', \Taxmod\WordPress\Draw\Markup::of(\Taxmod\Core\Renderer\RenderResult::described(new FormView([$zeilen[1]], [], true))), 'nichts übrig, nichts gezeichnet');
+    }
 }

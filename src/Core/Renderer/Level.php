@@ -16,6 +16,9 @@ namespace Taxmod\Core\Renderer;
  */
 enum Level: string
 {
+    /** Die Einstellung «für Leser ausblenden» (`NodeAttributes::$hide_for_readers`) — wirkt nur bei {@see self::FrontEnd}. */
+    public const HIDE_FOR_READERS = 'hide_for_readers';
+
     /** What a thing is — attributes, types, which renderers, defaults. Stored in our tables. */
     case Admin = 'admin';
 

@@ -15,8 +15,11 @@ final class FormView implements Describes
      *        line of a nested form; `addable` (D-1571) true: an empty optional field, drawn hidden until «+» adds it; false: one with a
      *        value, which ✕ takes away
      * @param array<string, string> $addWords D-1571: `add`, `remove`, `choose`
+     * @param bool $dropEmptyLines for readers (Display, front end): a line whose field shows nothing is left out, and a dividing
+     *        line with nothing left beneath it too — Stefan 05.12.2026 an Beitrag 10732: «Gucken wir, welche Spalten sonst immer noch
+     *        leer sind. Die sollten wir auch ausblenden.» Whether a field shows anything, the drawer answers (as for D-954).
      */
-    public function __construct(public readonly array $lines, public readonly array $addWords = [])
+    public function __construct(public readonly array $lines, public readonly array $addWords = [], public readonly bool $dropEmptyLines = false)
     {
     }
 
@@ -37,6 +40,7 @@ final class FormView implements Describes
     public function toArray(): array
     {
         return ['form' => array_map(static fn (array $l): array => ['name' => $l['name'], 'field' => $l['field']?->toArray(), 'hint' => $l['hint']]
-            + (isset($l['addable']) ? ['relation' => $l['relation'] ?? 0, 'addable' => $l['addable']] : []), $this->lines)];
+            + (isset($l['addable']) ? ['relation' => $l['relation'] ?? 0, 'addable' => $l['addable']] : []), $this->lines)]
+            + ($this->dropEmptyLines ? ['drop_empty' => true] : []);
     }
 }

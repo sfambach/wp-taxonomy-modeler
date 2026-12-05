@@ -131,7 +131,7 @@ final class EdgeDrawer implements Drawer
                 . '<span class="taxmod-repeatable-value">' . $this->draw($e['value']) . '</span>'
                 . ($e['remove'] === null ? '' : '<span class="taxmod-repeatable-act">' . $this->draw($e['remove']) . '</span>') . '</li>', $piece->entries)) . '</ul>'
                 . ($piece->add === null ? '' : '<div class="taxmod-repeatable-add">' . $this->draw($piece->add) . '</div>'),
-            $piece instanceof FormView   => $piece->lines === [] ? '' : '<div class="taxmod-form">' . implode('', array_map(fn (array $zeile): string => $this->formLine($zeile, $piece->addWords), $piece->lines)) . $this->formAdding($piece) . '</div>',
+            $piece instanceof FormView   => $this->form($piece),
             $piece instanceof RecordView => $this->record($piece),
             $piece instanceof ComplexView => $this->complex($piece),
             $piece instanceof ListedRecord => '<div class="taxmod-list-record">' . ($piece->acts === null ? '' : '<div class="taxmod-list-record-acts">' . $this->part($piece->acts) . '</div>') . $this->part($piece->fields) . '</div>',
@@ -704,6 +704,47 @@ final class EdgeDrawer implements Drawer
         }
 
         return $markup === '' ? '' : '<div class="taxmod-node">' . $markup . '</div>';
+    }
+
+    /**
+     * A form; for readers without the lines that show nothing, and without a dividing line that has nothing left beneath it
+     * (Stefan 05.12.2026, Beitrag 10732). With nothing left, nothing is drawn.
+     */
+    private function form(FormView $form): string
+    {
+        $zeilen = [];
+        $gruppe = null;
+
+        foreach ($form->lines as $zeile) {
+            if (! $form->dropEmptyLines) {
+                $zeilen[] = $this->formLine($zeile, $form->addWords);
+
+                continue;
+            }
+
+            if ($zeile['field'] === null) {
+                $gruppe = $this->formLine($zeile);
+
+                continue;
+            }
+
+            $gezeichnet = $this->formLine($zeile, $form->addWords);
+
+            if (! self::shows($this->draw($zeile['field']))) {
+                continue;
+            }
+
+            if ($gruppe !== null) {
+                $zeilen[] = $gruppe;
+                $gruppe   = null;
+            }
+
+            $zeilen[] = $gezeichnet;
+        }
+
+        $adding = $this->formAdding($form);
+
+        return $zeilen === [] && $adding === '' ? '' : '<div class="taxmod-form">' . implode('', $zeilen) . $adding . '</div>';
     }
 
     /**

@@ -215,7 +215,11 @@ final class TableRenderer extends RendererNode
 
         foreach (array_keys($spalten) as $relationId) {
             $feld     = $nachKante[$relationId] ?? null;
-            $mitte[] = $feld !== null && self::zaehltNur($feld) ? $this->anzahl($feld, $context, $nummer) : ($feld?->result->piece() ?? '');
+            // ⚠️ *Für Leser keine Anzahl: «0» oder «2» neben einer Stückliste sagt einem Leser nichts, und der Link dahinter führt in die
+            // Verwaltung (Stefan 05.12.2026, Beitrag 10732). Die leere Zelle fällt mit ihrer Spalte weg (D-954).*
+            $mitte[] = $feld !== null && self::zaehltNur($feld)
+                ? (self::fuerLeser($context) ? '' : $this->anzahl($feld, $context, $nummer))
+                : ($feld?->result->piece() ?? '');
         }
 
         return ['lead' => $vorne, 'cells' => $mitte, 'acts' => $mitActs ? ($context->surroundings->rowActs[$nummer] ?? '') : null];
@@ -237,6 +241,12 @@ final class TableRenderer extends RendererNode
             && $feld->relation->multiplicity->allowsMany()
             && $feld->rowActs === []
             && $feld->after === null;
+    }
+
+    /** Leseransicht: zeigen, im Beitrag oder auf der Seite eines Moduls für Leser. */
+    private static function fuerLeser(RenderContext $context): bool
+    {
+        return $context->purpose === Purpose::Display && $context->level === Level::FrontEnd;
     }
 
     /** Die Anzahl der Sätze eines 1..n-Teils, mit dem Link der Zeile, wo einer mitkommt (D-825). */

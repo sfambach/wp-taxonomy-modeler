@@ -44,4 +44,15 @@ trait NodeAttributes
     #[Attribut(listOf: Addon::class)]
     public array $addons = [];
 
+    /**
+     * Für Leser ausblenden: im Beitrag und auf den Leserseiten der Module (Level FrontEnd, Display) erscheint das Feld nicht — im
+     * Admin, in der Eingabe und in der Vorschau bleibt es. *Anders als `hide`, das das Feld überall wegnimmt.*
+     *
+     * ⚠️ *Stefan 05.12.2026 an Beitrag 10732, Stückliste: «Die Polzahl, Pins gesamt. Sollten standardmäßig ausgeschaltet sein. …
+     * Vorgaben ist auch leer, kann raus.» Gesetzt wird es an der Stelle (Feld), wie jede Einstellung; gelesen über
+     * {@see \Taxmod\Core\Renderer\Level::HIDE_FOR_READERS} (eine Trait-Konstante ist von aussen nicht lesbar).*
+     */
+    #[Attribut]
+    public bool $hide_for_readers = false;
+
 }
