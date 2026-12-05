@@ -150,7 +150,7 @@ final class KeyValues
      * D-1619 F2: stand-ins that differ from the record in exactly one key value whose rule is «nearest», the nearest first —
      * offered only for a record nothing matches outright ({@see self::matching()}); the person decides (Stefan 01.12.).
      *
-     * D-XXXX (Stefan 05.12., box first): with `$choice` — only for the few materials already in a project's box — a stand-in may
+     * D-1718 (Stefan 05.12., box first): with `$choice` — only for the few materials already in a project's box — a stand-in may
      * also differ in one key value that is a choice, not a quantity (a package «THT allgemein» for «radial RM 2 mm»); it comes after
      * the nearest quantities and shows its deviation. A quantity still keeps its rule.
      *
