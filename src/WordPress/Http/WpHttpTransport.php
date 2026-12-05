@@ -4,7 +4,9 @@ namespace Taxmod\WordPress\Http;
 
 use Taxmod\Core\Http\HttpRequest;
 use Taxmod\Core\Http\HttpResponse;
+use Taxmod\Core\Http\CallLimit;
 use Taxmod\Core\Http\HttpTransport;
+use Taxmod\Core\Http\LimitedTransport;
 
 /**
  * The core's HTTP port over `wp_remote_request` — the one place an API module reaches the web, with one timeout (D-1409).
@@ -21,6 +23,17 @@ final class WpHttpTransport implements HttpTransport
         private readonly string $traceHeader = '',
         private readonly int $timeout = 20,
     ) {
+    }
+
+    /**
+     * The port that keeps the API's limits (D-1713): waits for the gap, refuses once the day is used up or on HTTP 429.
+     *
+     * @param \Closure(string): \Throwable            $unreachable as for the constructor
+     * @param \Closure(string, CallLimit): \Throwable $refused     the module's exception, given `day` or `busy`
+     */
+    public static function limited(\Closure $unreachable, CallLimit $limit, \Closure $refused, string $traceHeader = '', int $timeout = 20): HttpTransport
+    {
+        return new LimitedTransport(new self($unreachable, $traceHeader, $timeout), $limit, new OptionCallLedger(), $refused);
     }
 
     public function send(HttpRequest $request): HttpResponse
