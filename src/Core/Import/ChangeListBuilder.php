@@ -293,6 +293,12 @@ final class ChangeListBuilder
             foreach ($line->amounts as $role => $held) {
                 [$amount, $unit] = self::splitAmount($held);
 
+                // ⚠️ *e2e 05.12.: with the cost shares the landed price is calculated (D-1022); a rate written beside it is refused
+                // and the whole take fails — its euro figure follows the rates of the amounts it is calculated from.*
+                if ($role === 'landed_unit_price' && $this->sharesKnown()) {
+                    continue;
+                }
+
                 if ($amount !== null && strtoupper($unit) === strtoupper($code) && $this->target->hasPurchaseField($role)) {
                     $values[(string) $this->target->purchaseField($role)] = $this->amount($role, $amount, $currency, $rate);
                 }
