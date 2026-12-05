@@ -468,7 +468,7 @@ final class ImportChangeListTest extends TestCase
 
     public function testAPaymentInEuroSetsTheRateOfAForeignOrderAndKeepsItsAmounts(): void
     {
-        // JLC W2026120602164027: the API says dollars, PayPal says 300.95 EUR were paid (D-PAYPAL).
+        // JLC W2026120602164027: the API says dollars, PayPal says 300.95 EUR were paid (D-1717).
         $order = new ExistingOrder(500, values: ['total' => '347.2 USD', 'shipping_cost' => '57.7 USD', 'fees' => '3 EUR'], lines: [
             new ExistingLine(501, 'PCB', ['unit_price' => 9001, 'total_price' => 9002], ['unit_price', 'total_price'], ['unit_price' => '5.792 USD', 'total_price' => '289.6 USD']),
             new ExistingLine(502, 'Leer', ['unit_price' => 9003], [], []),

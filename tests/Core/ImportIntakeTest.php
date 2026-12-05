@@ -165,7 +165,7 @@ final class ImportIntakeTest extends TestCase
         $intake = new Intake(DutyTable::initial(), ['jlcpcb', 'mail']);
         $payment = new OrderProposal('JLCPCB', '1AB23456CD789012E', ProposalKind::Paid, '2026-12-05', 'EUR', total: '300.95', numberMissing: true);
 
-        self::assertSame(IntakeVerdict::Nothing, $intake->decide('mail', $payment, null), 'D-PAYPAL: no order from a payment');
+        self::assertSame(IntakeVerdict::Nothing, $intake->decide('mail', $payment, null), 'D-1717: no order from a payment');
         self::assertSame(IntakeVerdict::Update, $intake->decide('mail', $payment, new ExistingOrder(7, values: ['total' => '347.2 USD'])));
         self::assertSame(IntakeVerdict::Nothing, $intake->decide('mail', $payment, new ExistingOrder(7, values: ['total' => '300.95 EUR'])), 'an order in euro has no rate to set');
     }

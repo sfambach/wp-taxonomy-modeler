@@ -178,7 +178,7 @@ final class ModelGateway
     }
 
     /**
-     * The one order of the payment's shop it pays (D-PAYPAL), its total brought to euro with the ECB rate of its day; two
+     * The one order of the payment's shop it pays (D-1717), its total brought to euro with the ECB rate of its day; two
      * candidates or none and the payment waits in the inbox for him, as a parcel does (D-1067).
      */
     private function paidOrder(OrderProposal $payment): ?ExistingOrder

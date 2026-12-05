@@ -248,7 +248,7 @@ final class ChangeListBuilder
     private const PAID_RATE_PLACES = 6;
 
     /**
-     * A payment in the reference currency fixes the rate of an order in a foreign one (D-PAYPAL): rate = the order's total ÷ the
+     * A payment in the reference currency fixes the rate of an order in a foreign one (D-1717): rate = the order's total ÷ the
      * amount paid, written beside every amount of the order and its purchases in that currency, the amounts themselves unchanged.
      * The euro figures — and the landed prices calculated from them (D-1022) — then add up to what was really paid. Stefan,
      * 2026-12-05: «aber hier hätte man den bezahlten preis».

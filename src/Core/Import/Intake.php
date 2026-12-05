@@ -38,7 +38,7 @@ final class Intake
 
     public function decide(string $source, OrderProposal $proposal, ?ExistingOrder $existing): IntakeVerdict
     {
-        // ⚠️ *A payment only sets the rate of the order it belongs to, never starts one and never touches its other fields (D-PAYPAL):
+        // ⚠️ *A payment only sets the rate of the order it belongs to, never starts one and never touches its other fields (D-1717):
         // the order's own source stays the truth (D-964). Any source the platform hears may bring it.*
         if ($proposal->kind === ProposalKind::Paid) {
             return $existing !== null && $this->accepts($source, $proposal) && self::foreignTotal($existing, $proposal->currency)

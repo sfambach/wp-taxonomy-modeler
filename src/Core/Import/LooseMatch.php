@@ -47,7 +47,7 @@ final class LooseMatch
      * ⚠️ *A payment (PayPal for JLC) names neither order number nor items; it belongs to an order of the same shop within
      * {@see self::PAID_DAYS} days whose total, in euro, lies within {@see self::PAID_SPREAD} of the amount paid — unknown euro
      * figures match on the day alone. The caller keeps only an unambiguous order. Stefan, 2026-12-05: «soll ja nicht die
-     * bestellung damit anlegen aber vielleicht aktualisieren» (D-PAYPAL).*
+     * bestellung damit anlegen aber vielleicht aktualisieren» (D-1717).*
      *
      * @param float|null $orderEuro the order's total in euro, null when it cannot be told
      */

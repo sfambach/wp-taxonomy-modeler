@@ -12,7 +12,7 @@ final class ExistingLine
     /**
      * @param array<string, int> $parts price role => the part record the purchase already holds, filled or not
      * @param list<string> $filled price roles that already carry an amount
-     * @param array<string, string> $amounts price role => what the model holds, «4.5 USD» (D-PAYPAL: a payment rewrites the rate beside it)
+     * @param array<string, string> $amounts price role => what the model holds, «4.5 USD» (D-1717: a payment rewrites the rate beside it)
      */
     public function __construct(
         public readonly int $recordId,

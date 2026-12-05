@@ -31,7 +31,7 @@ final class InboxGrouping
 
         foreach (array_keys($groups) as $key) {
             // ⚠️ *A payment stays on its own: inside an order's group it would count as a step that writes nothing, and its amount
-            // would be lost (D-PAYPAL).*
+            // would be lost (D-1717).*
             if (! isset($groups[$key]) || count($groups[$key]) !== 1 || ! $first($key)->numberMissing || $first($key)->kind === ProposalKind::Paid) {
                 continue;
             }
