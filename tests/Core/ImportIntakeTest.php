@@ -167,6 +167,7 @@ final class ImportIntakeTest extends TestCase
 
         self::assertSame(IntakeVerdict::Nothing, $intake->decide('mail', $payment, null), 'D-PAYPAL: no order from a payment');
         self::assertSame(IntakeVerdict::Update, $intake->decide('mail', $payment, new ExistingOrder(7, values: ['total' => '347.2 USD'])));
+        self::assertSame(IntakeVerdict::Nothing, $intake->decide('mail', $payment, new ExistingOrder(7, values: ['total' => '300.95 EUR'])), 'an order in euro has no rate to set');
     }
 
     #[Test]

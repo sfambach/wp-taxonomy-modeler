@@ -1164,7 +1164,8 @@ final class InboxScreen
     /**
      * ⚠️ *A parcel notice names only a tracking number (D-1017); when no order has brought that number within
      * {@see self::orphanDays()} days, none will, and the box would wait forever with «Nothing to take». Stefan, 2026-11-01:
-     * «die liegen unbearbeitet in der inbox», then «7 tage einstellbar wäre richtig» (D-1065).*
+     * «die liegen unbearbeitet in der inbox», then «7 tage einstellbar wäre richtig» (D-1065). A payment whose order never
+     * came (eBay, AliExpress …) goes the same way (D-PAYPAL).*
      *
      * @param list<array<string, mixed>> $rows
      */
@@ -1175,7 +1176,7 @@ final class InboxScreen
         foreach ($rows as $row) {
             $step = OrderProposal::fromArray((array) json_decode((string) $row['proposal'], true));
 
-            if (! $step->numberMissing || ! in_array($step->kind, [ProposalKind::Shipped, ProposalKind::Delivered], true) || self::when($row) > $before) {
+            if (! $step->numberMissing || ! in_array($step->kind, [ProposalKind::Shipped, ProposalKind::Delivered, ProposalKind::Paid], true) || self::when($row) > $before) {
                 return false;
             }
         }

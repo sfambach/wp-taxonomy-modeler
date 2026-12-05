@@ -41,7 +41,9 @@ final class Intake
         // ⚠️ *A payment only sets the rate of the order it belongs to, never starts one and never touches its other fields (D-PAYPAL):
         // the order's own source stays the truth (D-964). Any source the platform hears may bring it.*
         if ($proposal->kind === ProposalKind::Paid) {
-            return $existing !== null && $this->accepts($source, $proposal) ? IntakeVerdict::Update : IntakeVerdict::Nothing;
+            return $existing !== null && $this->accepts($source, $proposal) && self::foreignTotal($existing, $proposal->currency)
+                ? IntakeVerdict::Update
+                : IntakeVerdict::Nothing;
         }
 
         if ($existing !== null) {
@@ -76,6 +78,13 @@ final class Intake
         return $this->duties->allows($source, $proposal->platform, DutyRole::Orders, $this->activeSources)
             ? IntakeVerdict::NewOrder
             : IntakeVerdict::NotResponsible;
+    }
+
+    /** Whether the order's total is in another currency than the payment — only then has the payment a rate to set. */
+    private static function foreignTotal(ExistingOrder $existing, string $currency): bool
+    {
+        return preg_match('/\s([A-Za-z]{3})$/', trim($existing->values['total'] ?? ''), $match) === 1
+            && strtoupper($match[1]) !== strtoupper($currency);
     }
 
     private function bringsNews(OrderProposal $proposal, ExistingOrder $existing): bool
