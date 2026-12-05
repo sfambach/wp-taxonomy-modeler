@@ -16,6 +16,11 @@ enum ProposalKind: string
     case Refunded = 'refunded';
     case Invoice = 'invoice';
     case Sold = 'sold';
+    /**
+     * A payment of an order another source brings (PayPal for JLC): the amount really paid, in the payment's currency. It never
+     * starts an order; it only sets the frozen rate of the order it belongs to (D-PAYPAL, number from the gate).
+     */
+    case Paid = 'paid';
     /** About an order, but nothing to write — customer service, an invoice without order number. Discard only. */
     case Other = 'other';
     /** A shop message without an order in it — advertising, newsletter. */

@@ -244,6 +244,80 @@ final class ChangeListBuilder
         return [...$changes, ...$this->linePrices($order, $proposal, $currency, $rate)];
     }
 
+    /** Places of a rate taken from a payment: the ECB writes four, a paid amount needs more to come back to the cent. */
+    private const PAID_RATE_PLACES = 6;
+
+    /**
+     * A payment in the reference currency fixes the rate of an order in a foreign one (D-PAYPAL): rate = the order's total ÷ the
+     * amount paid, written beside every amount of the order and its purchases in that currency, the amounts themselves unchanged.
+     * The euro figures — and the landed prices calculated from them (D-1022) — then add up to what was really paid. Stefan,
+     * 2026-12-05: «aber hier hätte man den bezahlten preis».
+     *
+     * ```mermaid
+     * flowchart LR
+     *   P["paid 300.95 EUR"] --> R["rate = 347.20 USD ÷ 300.95"]
+     *   R --> O["order amounts: same USD, new rate"]
+     *   R --> L["purchase amounts: same USD, new rate"]
+     * ```
+     *
+     * @return list<array<string, mixed>> empty when the order is in the payment's currency, has no total, or the rate is set already
+     */
+    public function paid(ExistingOrder $order, OrderProposal $payment): array
+    {
+        [$total, $code] = self::splitAmount($order->values['total'] ?? null);
+        $paid = Money::toUnits($payment->total);
+
+        if ($total === null || $paid === null || $paid <= 0 || $this->target->rateField === null
+            || strtoupper($code) === strtoupper($payment->currency) || strtoupper($payment->currency) !== TargetModel::REFERENCE_CURRENCY) {
+            return [];
+        }
+
+        $rate = rtrim(rtrim(number_format((float) $total / ($paid / Money::SCALE), self::PAID_RATE_PLACES, '.', ''), '0'), '.');
+        $currency = $this->target->currency($code);
+        $orderValues = [];
+
+        foreach (['shipping_cost', 'fees', 'total'] as $role) {
+            [$amount, $unit] = self::splitAmount($order->values[$role] ?? null);
+
+            if ($amount !== null && strtoupper($unit) === strtoupper($code)) {
+                $orderValues[(string) $this->target->orderField($role)] = $this->amount($role, $amount, $currency, $rate, true);
+            }
+        }
+
+        $orderValues = $this->withoutEmpty($orderValues);
+        $changes = $orderValues === [] ? [] : [['op' => 'set_values', 'record' => (string) $order->recordId, 'values' => $orderValues]];
+
+        foreach ($order->lines as $line) {
+            $values = [];
+
+            foreach ($line->amounts as $role => $held) {
+                [$amount, $unit] = self::splitAmount($held);
+
+                if ($amount !== null && strtoupper($unit) === strtoupper($code) && $this->target->hasPurchaseField($role)) {
+                    $values[(string) $this->target->purchaseField($role)] = $this->amount($role, $amount, $currency, $rate);
+                }
+            }
+
+            $values = $this->withoutEmpty($values);
+
+            if ($values !== []) {
+                $changes[] = ['op' => 'set_values', 'record' => (string) $line->recordId, 'values' => $values];
+            }
+        }
+
+        return $changes;
+    }
+
+    /** @return array{0: ?string, 1: string} «22.29 USD» → ['22.29', 'USD'] */
+    private static function splitAmount(?string $held): array
+    {
+        if ($held === null || preg_match('/^\s*(-?[\d.]+)\s+([A-Za-z]{3})\s*$/', $held, $match) !== 1) {
+            return [null, ''];
+        }
+
+        return [$match[1], strtoupper($match[2])];
+    }
+
     /**
      * The empty prices of the order's purchases, from the source (D-986). Not a choice like the order fields: nothing
      * the model holds is overwritten, so there is nothing to decide.

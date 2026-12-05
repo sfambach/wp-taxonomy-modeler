@@ -870,6 +870,21 @@ final class InboxScreen
 
                 $written = $created;
                 $existing = new ExistingOrder((int) ($created['o'] ?? 0));
+            } elseif ($verdict === IntakeVerdict::Update && $existing instanceof ExistingOrder && $proposal->kind === ProposalKind::Paid) {
+                // D-PAYPAL: the payment only sets the rate; its rows close as taken, nothing else of them is written.
+                $paid = $builder->paid($existing, $proposal);
+                $result = $paid === [] ? [] : $model->write($paid);
+
+                if ($result instanceof WP_Error) {
+                    return $result->get_error_message();
+                }
+
+                foreach ($rows as $row) {
+                    $this->table->close((int) $row['id'], InboxStatus::Imported, []);
+                    self::tellSource($row, InboxStatus::Imported);
+                }
+
+                return true;
             } elseif ($verdict === IntakeVerdict::Update && $existing instanceof ExistingOrder) {
                 if (Duties::load()->allows(self::leadSource($rows), $proposal->platform, DutyRole::Orders, array_keys(Sources::all()))) {
                     $completed = $builder->completed($existing, $proposal, $fields ?? OrderComparison::fills($proposal, $existing));
@@ -1214,6 +1229,7 @@ final class InboxScreen
             ProposalKind::Refunded  => __('refunded', 'taxmod'),
             ProposalKind::Invoice   => __('invoice', 'taxmod'),
             ProposalKind::Sold      => __('sold', 'taxmod'),
+            ProposalKind::Paid      => __('paid', 'taxmod'),
             ProposalKind::NoReceipt => __('no receipt', 'taxmod'),
             ProposalKind::Other     => __('other', 'taxmod'),
         };

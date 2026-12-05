@@ -23,7 +23,7 @@ final class MailReading
 
     /** Every kind of mail a shop sends that the inbox knows, in the order of an order's life (D-1016). */
     public const KINDS = [ProposalKind::Ordered, ProposalKind::Shipped, ProposalKind::Delivered, ProposalKind::Cancelled,
-        ProposalKind::Refunded, ProposalKind::Invoice, ProposalKind::Sold];
+        ProposalKind::Refunded, ProposalKind::Invoice, ProposalKind::Sold, ProposalKind::Paid];
 
     public const TRUTH_UPDATES = 'updates';
     public const TRUTH_ALL = 'all';

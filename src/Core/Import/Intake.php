@@ -38,6 +38,12 @@ final class Intake
 
     public function decide(string $source, OrderProposal $proposal, ?ExistingOrder $existing): IntakeVerdict
     {
+        // ⚠️ *A payment only sets the rate of the order it belongs to, never starts one and never touches its other fields (D-PAYPAL):
+        // the order's own source stays the truth (D-964). Any source the platform hears may bring it.*
+        if ($proposal->kind === ProposalKind::Paid) {
+            return $existing !== null && $this->accepts($source, $proposal) ? IntakeVerdict::Update : IntakeVerdict::Nothing;
+        }
+
         if ($existing !== null) {
             $status = $this->bringsNews($proposal, $existing);
             // ⚠️ *D-964: the order fields come from the source that is responsible for new orders of the platform — the
