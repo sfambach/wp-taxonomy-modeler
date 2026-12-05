@@ -3277,6 +3277,10 @@ pre.taxmod-code {
 	min-height: 62px;
 	clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 50%, calc(100% - 16px) 100%, 0 100%, 16px 50%);
 }
+/* Stefan 05.12.2026: the last stack closes the row with a straight line; only a stack with a stage after it is an arrow. */
+.taxmod-steps-ends:not(:has(+ li:not(.taxmod-steps-total))) {
+	clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 16px 50%);
+}
 .taxmod-steps-ends .taxmod-step {
 	flex: 1 1 0;
 	height: auto;

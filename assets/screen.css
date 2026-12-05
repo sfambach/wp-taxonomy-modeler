@@ -193,7 +193,13 @@
 	gap: 3px;
 	clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 18px 50%);
 }
+/* Stefan 05.12.2026: the halves are cut by their stack, never each on its own — the stack in the middle (Test | Nacharbeit) is one
+ * arrow, the last one (the ends) closes with a straight line. */
+.taxmod-page .taxmod-steps-ends:has(+ li:not(.taxmod-steps-total)) {
+	clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 50%, calc(100% - 18px) 100%, 0 100%, 18px 50%);
+}
 .taxmod-page .taxmod-steps-ends .taxmod-step {
+	clip-path: none;
 	min-height: 0;
 	justify-content: space-between;
 	padding: 2px 16px 2px 28px;
