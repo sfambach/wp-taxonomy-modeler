@@ -49,6 +49,9 @@ final class RecordBlock
 
     private const ROUTES = 'taxmod/v1';
 
+    /** Level of the last heading block drawn in this post; the block's own headings sit one below it (Stefan 05.12.2026, 20975). */
+    private static int $headingAround = 1;
+
     /** @param \Closure(): NodesScreen $screen Erst beim Zeichnen gebaut — die meisten Seiten zeigen keinen Satz. */
     public function __construct(
         private readonly \Closure $screen,
@@ -73,6 +76,17 @@ final class RecordBlock
         wp_register_script(self::VIEW_SCRIPT, plugins_url('assets/record-block-view.js', $this->pluginFile), [], Plugin::VERSION, ['in_footer' => true, 'strategy' => 'defer']);
 
         wp_register_style(self::SCRIPT, plugins_url('assets/record-block.css', $this->pluginFile), [Stylesheets::DISPLAY], Plugin::VERSION);
+
+        add_filter('the_content', static function (string $content): string {
+            self::$headingAround = 1;
+
+            return $content;
+        }, 8);
+        add_filter('render_block_core/heading', static function (string $html, array $block): string {
+            self::$headingAround = max(1, min(6, (int) ($block['attrs']['level'] ?? 2)));
+
+            return $html;
+        }, 10, 2);
 
         register_block_type(self::NAME, [
             'api_version'     => 3,
@@ -193,7 +207,8 @@ final class RecordBlock
         // gespeicherten Block ungültig (D-919).*
         // Review 2026-11-17 (E6): one entry per block and language, the state beside the drawing — a key with the state in it left a
         // new option behind after every change until it ran out.
-        $key    = self::CACHE . md5((string) wp_json_encode([$attributes, SettingsScreen::neutralLocale(), determine_locale(), Plugin::VERSION]));
+        $level  = self::$headingAround + 1;
+        $key    = self::CACHE . md5((string) wp_json_encode([$attributes, $level, SettingsScreen::neutralLocale(), determine_locale(), Plugin::VERSION]));
         $state  = wp_date('Y-m-d') . '/' . self::dataStamp();
         $cached = get_transient($key);
 
@@ -212,7 +227,7 @@ final class RecordBlock
             // ⚠️ *His word of 2026-11-07 (D-1214): «der block sollte angepasst werden so dass man einschliessen oder ausschliessen
             // wählen kann». Only where the ticks pick shown fields — the comparison's row labels and the collected columns stay lists.*
             $except  = !empty($attributes['excludeFields']);
-            $markup = $display === self::REFERRERS || ($display === self::TABLE && $via !== 0)
+            $markup = \Taxmod\WordPress\Draw\EdgeDrawer::withHeadingLevel($level, fn (): string => $display === self::REFERRERS || ($display === self::TABLE && $via !== 0)
                 ? ($this->screen)()->referrersForReaders($record, $via, $fields, SettingsScreen::neutralLocale(), $except)
                 : ($display === self::TABLE
                 ? ($this->screen)()->recordAsTableForReaders($record, $fields, SettingsScreen::neutralLocale(), $except)
@@ -248,7 +263,7 @@ final class RecordBlock
                     absint($attributes['groupBy'] ?? 0),
                     absint($attributes['columnLabel'] ?? 0),
                 )
-                : ($this->screen)()->recordForReaders($record, absint($attributes['field'] ?? 0), SettingsScreen::neutralLocale(), $fields, $except)))));
+                : ($this->screen)()->recordForReaders($record, absint($attributes['field'] ?? 0), SettingsScreen::neutralLocale(), $fields, $except))))));
         } catch (\Throwable $e) {
             return current_user_can('edit_posts')
                 ? '<p class="taxmod-record-missing">' . esc_html(sprintf(

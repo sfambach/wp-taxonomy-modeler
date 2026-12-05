@@ -92,6 +92,26 @@ final class EdgeDrawer implements Drawer
 
     private static string $foldWord = '';
 
+    /**
+     * Stefan 05.12.2026 (Beitrag 20975): in a post the headings of a complex view sit one level below the heading around the block,
+     * and a nested one one level deeper — null keeps the flat h4 of the admin screens.
+     */
+    private static ?int $headingLevel = null;
+
+    private static int $complexDepth = 0;
+
+    /** @param \Closure(): string $draw */
+    public static function withHeadingLevel(int $level, \Closure $draw): string
+    {
+        [$vorher, self::$headingLevel] = [self::$headingLevel, max(2, min(6, $level))];
+
+        try {
+            return $draw();
+        } finally {
+            self::$headingLevel = $vorher;
+        }
+    }
+
     public static function foldWords(string $unfold, string $fold): void
     {
         self::$unfoldWord = $unfold;
@@ -696,11 +716,19 @@ final class EdgeDrawer implements Drawer
 
         $markup = $markup === '' ? '' : '<div class="taxmod-complex-fixed">' . $markup . '</div>';
 
+        $h = self::$headingLevel === null ? 4 : min(6, self::$headingLevel + self::$complexDepth);
+
         foreach ($k->blocks as $block) {
-            $innen = implode('', array_map(fn (Describes|string $d): string => $this->part($d), $block['body']));
+            self::$complexDepth += $block['heading'] === null ? 0 : 1;
+
+            try {
+                $innen = implode('', array_map(fn (Describes|string $d): string => $this->part($d), $block['body']));
+            } finally {
+                self::$complexDepth -= $block['heading'] === null ? 0 : 1;
+            }
 
             $markup .= $block['heading'] === null || $innen === '' ? $innen
-                : '<div class="taxmod-complex-block"><h4 class="taxmod-complex-heading">' . self::e($block['heading']) . HintMarkup::icon($block['hint']) . '</h4>' . $innen . '</div>';
+                : '<div class="taxmod-complex-block"><h' . $h . ' class="taxmod-complex-heading">' . self::e($block['heading']) . HintMarkup::icon($block['hint']) . '</h' . $h . '>' . $innen . '</div>';
         }
 
         return $markup === '' ? '' : '<div class="taxmod-node">' . $markup . '</div>';
