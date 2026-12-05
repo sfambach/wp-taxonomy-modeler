@@ -1564,6 +1564,22 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         return (string) ($value->text ?? $value->decimal ?? $value->date ?? ($value->int === null ? '' : (string) $value->int));
     }
 
+    /**
+     * D-1715: a decimal as a person reads and types it — the site's decimal sign, at least the decimals its data element asks for
+     * («2,90» for money). Read back by {@see \Taxmod\Core\Model\Type\DecimalType::valueFrom()}, which takes the comma.
+     */
+    private function decimalShown(TypedValue $value, ?SimpleType $type, int $minDecimals): ?string
+    {
+        if ($type !== SimpleType::Decimal || $value->isNothing() || $value->decimal === null) {
+            return null;
+        }
+
+        $stored = $value->decimal;
+        $stored = str_contains($stored, '.') ? rtrim(rtrim($stored, '0'), '.') : $stored;
+
+        return DecimalText::shown(DecimalText::padded($stored, $minDecimals), $this->decimalSeparator);
+    }
+
     private function convertedCharacters(
         TypedValue $value,
         array $settings,
@@ -2010,6 +2026,8 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         array $ownerValues = [],
         /** Ob der Komplex-Renderer diese Felder auslegt — dann wird eine Verweisliste zur Tabelle ihrer Sätze (D-937, {@see self::listsRecordsAsTable()}). */
         bool $recordListsAsTables = false,
+        /** D-1715: the fewest decimals a decimal here shows — the part's data element says it («Geldbetrag» 2), 0 is as stored. */
+        int $minDecimals = 0,
     ): array {
         if ($relations === []) {
             return [];
@@ -2451,7 +2469,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                     mayBeNothing: $dieWahl->mayBeNothing,
                     formId: $formId,
                 ),
-                shown: $type === SimpleType::Jump ? $this->jumpWord : $this->convertedCharacters($value, $settings, $type),
+                shown: $type === SimpleType::Jump ? $this->jumpWord : ($this->convertedCharacters($value, $settings, $type) ?? $this->decimalShown($value, $type, $minDecimals)),
             );
 
             // ⚠️ **Hier war die Kette unterbrochen**, und die Diagnose ist seine: *«heisst wohl
@@ -5920,10 +5938,13 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         // ein Raster «20 × 4 Zeichen» statt des Bereichs «4 … 20». Das Zeichen steht zwischen zwei Leerzeichen wie ein Malzeichen nach SI/DIN 1338
         // ([D-1194](../../../docs/NewConcept/90-decision-log.md)); die Einstellung schneidet Leerzeichen ab. Ohne Angabe bleibt der Bereich.*
         $verbinder = [];
+        $stellen   = [];
 
         if ($this->resolver !== null && $knotenIds !== []) {
             foreach ($this->gemerkteKnoten(array_keys($knotenIds)) as $knoten) {
                 $text = ($this->resolver->ownOf($knoten)[self::ZAHLEN_VERBINDER] ?? null)?->value->text;
+                // D-1715: «2,90 €», not «2,9 €» — the fewest decimals the data element (or its group «Geldbetrag») asks for.
+                $stellen[$knoten->id] = $this->resolver->minDecimalsOf($knoten);
 
                 if ($text !== null && $text !== '') {
                     $verbinder[$knoten->id] = $text;
@@ -6037,7 +6058,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                         $roh      = $v->decimal ?? (string) $v->int;
                         $zahl     = str_contains($roh, '.') ? rtrim(rtrim($roh, '0'), '.') : $roh;
                         $roheZahlen[] = $zahl;
-                        $zahlen[]     = DecimalText::shown($zahl, $dezimal);
+                        $zahlen[]     = DecimalText::shown($v->decimal === null ? $zahl : DecimalText::padded($zahl, $stellen[$knotenId ?? 0] ?? 0), $dezimal);
                     } elseif (! $v->isAReference()) {
                         $sonst[] = $v->rawValue();
                     }
@@ -9552,7 +9573,8 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                 $forNode,
                 allowedChoices: $erlaubteWahl,
                 // ⚠️ *Der haltende Satz: eine Position liest die Vorbelegung ihres Filters aus der Stückliste (D-791 Schritt 3).*
-                ownerValues: $values
+                ownerValues: $values,
+                minDecimals: $this->resolver?->minDecimalsOf($ziel, $relation) ?? 0
             );
         }
 
@@ -9709,7 +9731,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                     // ⚠️ **`node_records` ist der Platz, den der Table-Renderer für mehrere Zeilen hat, und
                     // er stand leer** — *der Grund, warum eine Einstellung mit `1..*` trotzdem nur eine
                     // Zeile zeigte. `parts` bleibt daneben für die Behälter, die nur einen Satz kennen.*
-                    surroundings: new Surroundings(parts: $teile, records: $zeilen, formId: $formId, rowLead: $vorspalten, rowActs: array_filter($akte) === [] ? [] : $akte),
+                    surroundings: new Surroundings(parts: $teile, records: $zeilen, formId: $formId, rowLead: $vorspalten, rowActs: array_filter($akte) === [] ? [] : $akte, partOfField: true),
                 )
             );
 

@@ -66,6 +66,9 @@ final class DecimalType extends SpecialisedType
     /** Bleibt als die Zeichen, als die er ankam — eine Dezimalzahl wird nie ein Float (D-057). */
     public function valueFrom(string $characters): TypedValue
     {
+        // D-1715: trimmed, protected spaces too (02.12. «Zahleingaben immer trimmen»), before the shape is asked.
+        $characters = trim(str_replace(["\u{00A0}", "\u{202F}"], ' ', $characters));
+
         $this->mustMatchItsShape($characters);
 
         return TypedValue::ofDecimal(str_replace(',', '.', ltrim($characters, '+')));

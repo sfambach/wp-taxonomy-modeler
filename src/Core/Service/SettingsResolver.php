@@ -367,6 +367,39 @@ final class SettingsResolver
         return $this->presetOf($element, UnitValue::VORGABE_EINHEIT, $edge);
     }
 
+    /**
+     * D-1715: the fewest decimals a number of this data element shows — its own (or the use site's), else the nearest unit-value
+     * ancestor's, the walk of {@see self::defaultPrefixOf()}; 0 without one. Clamped to 0…6.
+     */
+    public function minDecimalsOf(Node $element, ?Relation $edge = null): int
+    {
+        if ($element->klasse !== UnitValue::class) {
+            return 0;
+        }
+
+        foreach ([$element, ...$this->unitValueAncestors($element)] as $i => $node) {
+            $declared = Contracts::of($node->klasse)->attribute(UnitValue::MIN_NACHKOMMASTELLEN);
+
+            if ($declared === null) {
+                return 0;
+            }
+
+            $this->preload([$node]);
+
+            foreach ($i === 0 && $edge !== null ? [$edge->id, null] : [null] as $edgeId) {
+                foreach ($this->rowsFor($this->rows[$node->id] ?? [], $declared, $edgeId) as $row) {
+                    $raw = trim((string) ($row->value->int ?? $row->value->rawValue()));
+
+                    if ($raw !== '' && is_numeric($raw)) {
+                        return max(0, min(6, (int) $raw));
+                    }
+                }
+            }
+        }
+
+        return 0;
+    }
+
     private function presetOf(Node $element, string $attribut, ?Relation $edge): ?int
     {
         $own = $this->referenceAt($element, $attribut, $edge);
