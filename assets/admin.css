@@ -4323,19 +4323,38 @@ textarea.taxmod-cart-list { width: 100%; max-width: 480px; font-family: monospac
 }
 
 .taxmod-file-dialog-table {
-    display: block;
+    display: table;
+    border-collapse: collapse;
+    border: 1px solid #dcdcde;
 }
 
-.taxmod-file-dialog-table td,
-.taxmod-file-dialog-table th {
+.taxmod-file-dialog-row {
+    display: table-row;
+}
+
+.taxmod-file-dialog-row:nth-child(even) {
+    background: #f6f7f7;
+}
+
+.taxmod-file-dialog-cell {
+    display: table-cell;
+    padding: .3em .6em;
+    border-bottom: 1px solid #f0f0f1;
     white-space: nowrap;
 }
 
+.taxmod-file-dialog-head .taxmod-file-dialog-cell {
+    font-weight: 600;
+    border-bottom-color: #c3c4c7;
+}
+
 .taxmod-file-dialog-raw {
+    display: block;
     margin: 0;
     padding: .6em;
     background: #f6f7f7;
     border: 1px solid #dcdcde;
+    font-family: Consolas, Monaco, monospace;
     white-space: pre;
     overflow: auto;
 }
