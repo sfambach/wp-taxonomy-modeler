@@ -120,7 +120,8 @@ foreach ($repos as $repo) {
     foreach ($files as $file) {
         $path = (string) $file;
 
-        if (! str_ends_with($path, '.php')) {
+        // D-1731: a public page (D-1730) has no RecordPick to draw a choice with.
+        if (! str_ends_with($path, '.php') || preg_match('#/src/WordPress/Front/[^/]+\.php$#', $path) === 1) {
             continue;
         }
 
