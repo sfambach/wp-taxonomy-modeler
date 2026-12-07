@@ -800,32 +800,7 @@ final class ListPage
                 . \Taxmod\WordPress\Draw\IconMarkup::dashicon(self::ICON_OPEN) . ' ' . esc_html($opener) . '</button>';
         }
 
-        $read  = \Taxmod\Core\Listing\DelimitedText::read($text);
-        $raw   = '<pre class="taxmod-file-dialog-raw">' . esc_html($text) . '</pre>';
-        $body  = $raw;
-
-        if ($read->isTable()) {
-            $width = $read->width();
-            $table = '';
-
-            foreach ($read->rows as $i => $row) {
-                $cell   = $head && $i === 0 ? 'th' : 'td';
-                $table .= '<tr>';
-
-                for ($c = 0; $c < $width; $c++) {
-                    $table .= '<' . $cell . '>' . esc_html($row[$c] ?? '') . '</' . $cell . '>';
-                }
-
-                $table .= '</tr>';
-            }
-
-            $mode = static fn (string $as, string $label, bool $checked): string => '<input type="radio" class="taxmod-file-dialog-as taxmod-file-dialog-as-' . $as . '"'
-                . ' name="' . esc_attr($switch) . '-as" id="' . esc_attr($switch . '-' . $as) . '"' . ($checked ? ' checked' : '') . '>'
-                . '<label class="button taxmod-file-dialog-tab" for="' . esc_attr($switch . '-' . $as) . '">' . esc_html($label) . '</label>';
-
-            $body = $mode('table', __('Table', 'taxmod'), true) . $mode('raw', __('Raw', 'taxmod'), false)
-                . '<span class="taxmod-file-dialog-table"><table class="widefat striped">' . $table . '</table></span>' . $raw;
-        }
+        $body = \Taxmod\WordPress\Draw\FileViewMarkup::body($switch, $text, $head, __('Table', 'taxmod'), __('Raw', 'taxmod'));
 
         $type     = strtolower(pathinfo($fileName, PATHINFO_EXTENSION)) === 'csv' ? 'text/csv' : 'text/plain';
         $download = '<a class="button button-primary" href="' . esc_attr('data:' . $type . ';charset=utf-8,' . rawurlencode($text)) . '" download="' . esc_attr($fileName) . '">'
@@ -835,7 +810,7 @@ final class ListPage
             $switch,
             \Taxmod\WordPress\Draw\IconMarkup::dashicon(self::ICON_OPEN) . ' ' . esc_html($opener),
             esc_html($fileName),
-            '<span class="taxmod-file-dialog-body">' . $body . '</span>',
+            $body,
             $download,
             'button taxmod-dialog-open taxmod-file-dialog-open',
             '',
