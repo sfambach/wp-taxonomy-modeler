@@ -257,6 +257,25 @@
 		} );
 	}
 
+	/**
+	 * Stefan 07.12. «nach material anlegen in angekommen wird der dialog nicht geschlossen»: *`isEqualNode` compares attributes,
+	 * not the state of a control. A row drawn the same again kept its dialog switch ticked — the dialog the act was sent from
+	 * stood open again. A dialog switch takes the state the server drew, as {@see syncField} does where the parts differ.*
+	 */
+	function closeDialogs( root ) {
+		var switches = root.nodeType === 1 ? Array.prototype.slice.call( root.querySelectorAll( '.taxmod-dialog-switch' ) ) : [];
+
+		if ( root.nodeType === 1 && root.classList.contains( 'taxmod-dialog-switch' ) ) {
+			switches.push( root );
+		}
+
+		switches.forEach( function ( one ) {
+			if ( one !== document.activeElement && one.checked !== one.defaultChecked ) {
+				one.checked = one.defaultChecked;
+			}
+		} );
+	}
+
 	/** Puts `fresh` in place of `old` only where they differ; equal parts stay the same elements. Answers the node now in place. */
 	function morph( old, fresh ) {
 		// Stefan 03.12. «einmal geht und beim zweiten mal taucht es nicht in der suche auf»: *the body of a <template> is its content,
@@ -274,7 +293,13 @@
 			return body;
 		}
 
-		if ( old.isEqualNode( fresh ) || ( old.nodeType === 1 && old.matches( KEEP ) ) ) {
+		if ( old.nodeType === 1 && old.matches( KEEP ) ) {
+			return old;
+		}
+
+		if ( old.isEqualNode( fresh ) ) {
+			closeDialogs( old );
+
 			return old;
 		}
 
