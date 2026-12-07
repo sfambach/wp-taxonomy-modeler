@@ -56,6 +56,12 @@ function sameCheckoutOnce(array $repos): array
 }
 
 /** The shared building blocks themselves: they are the one place that draws a heading, a dialog, a style. */
+/**
+ * Shop S3: public pages a module draws inside the site's theme (wp_tax_shop: shop window, product page, handover). They are not
+ * admin screens — no ListPage, no admin.css, no modeller renderer on the front end — so the admin-only rules G2, G20, G22, G24
+ * and G26 do not apply there. Everything else (escaping, no inline style G7, no SQL) still does.
+ */
+const PUBLIC_PAGES = '#/src/WordPress/Front/[^/]+\.php$#';
 const SHARED_BLOCKS = '#/src/WordPress/(Admin/(ListPage|Tiles|Screen|Bar|StatusBar|Table)|Draw/TileGrid)\.php$#'; // D-1665: Screen, Bar, StatusBar, Table are ListPage's parts
 
 /** The blocks that may draw the blue `button-primary`: the row button, and a dialog's confirm (D-1683). */
@@ -261,7 +267,7 @@ const SCRIPT_RULES = ['G20 own control in module'];
 
 $rules = [
     'G1 confirm()'      => ['D-804, D-1063', static fn (string $f, string $c): int => preg_match(SHARED_BLOCKS, $f) ? 0 : preg_match_all('/(?<!::)\bconfirm\(/', $c)],
-    'G2 own <h1>'       => ['D-989', static fn (string $f, string $c): int => preg_match(SHARED_BLOCKS, $f) ? 0 : preg_match_all('/^(?!.*<body).*<h1[ >]/m', $c)], // a print sheet is its own document
+    'G2 own <h1>'       => ['D-989', static fn (string $f, string $c): int => preg_match(SHARED_BLOCKS, $f) || preg_match(PUBLIC_PAGES, $f) ? 0 : preg_match_all('/^(?!.*<body).*<h1[ >]/m', $c)], // a print sheet is its own document
     'G3 inline style/script' => ['D-1068', static fn (string $f, string $c): int => preg_match(SHARED_BLOCKS, $f) ? 0 : preg_match_all('/<(style|script)[ >]|\\son(click|change|submit|input|key\\w+)=/', $c)],
     'G4 SQL outside data layer' => ['D-1186', static fn (string $f, string $c): int => preg_match(MODELLER_DATA_ACCESS, $f) || str_ends_with($f, 'LegacyProposals.php') ? 0 : ownTableQueries($c)], // LegacyProposals: the mail module's one-time move out of its old table (audit P1.6)
     'G5 modeller internals' => ['D-1186', static fn (string $f, string $c, bool $module): int => $module ? preg_match_all('/Taxmod\\\\WordPress\\\\Persistence\\\\/', $c) : 0],
@@ -296,18 +302,18 @@ $rules = [
     // D-1632: no process word in the modeller's own strings, except the files PROCESS_KNOWN names.
     'G19 process word in modeller' => ['D-1632', static fn (string $f, string $c, bool $module): int => $module || preg_match(PROCESS_KNOWN, $f) ? 0 : processWords($c)],
     // D-1654: a module takes its fields from the Feldkatalog, so it draws no control of its own. A ceiling that only sinks.
-    'G20 own control in module' => ['D-1654', static fn (string $f, string $c, bool $module): int => $module ? ownControls($c) : 0],
+    'G20 own control in module' => ['D-1654', static fn (string $f, string $c, bool $module): int => $module && ! preg_match(PUBLIC_PAGES, $f) ? ownControls($c) : 0],
     // D-1501: a number a person typed is read by DecimalText::typed (trims spaces, non-breaking ones too, both decimal signs), never
     // by a module's own `str_replace(',', '.')`. Redundancy review R1 (02.12.). A ceiling that only sinks.
     'G21 hand-read number in module' => ['D-1501', static fn (string $f, string $c, bool $module): int => $module ? preg_match_all("/str_replace\\(\\s*['\"],['\"]\\s*,\\s*['\"]\\.['\"]/", $c) : 0],
     // D-1661: every button comes from the renderer's building block. A ceiling that only sinks (modules at 0 since R12).
-    'G22 own button' => ['D-1661', static fn (string $f, string $c): int => preg_match(BUTTON_DRAWERS, $f) ? 0 : ownButtons($c)],
+    'G22 own button' => ['D-1661', static fn (string $f, string $c): int => preg_match(BUTTON_DRAWERS, $f) || preg_match(PUBLIC_PAGES, $f) ? 0 : ownButtons($c)],
     // D-1665: a page is one of the four page kinds (Screen), its bar is Bar, the bar at the top StatusBar, its table Table. A ceiling that only sinks.
     'G23 page from old parts' => ['D-1665', static fn (string $f, string $c): int => preg_match(PAGE_DRAWERS, $f) ? 0 : oldPageParts($c)],
     // D-1665: no hand-written heading, tab or table on a page (print sheets aside, `// S5:`). A ceiling that only sinks.
-    'G24 raw page markup' => ['D-1665', static fn (string $f, string $c): int => preg_match(PAGE_DRAWERS, $f) ? 0 : rawPageMarkup($c)],
+    'G24 raw page markup' => ['D-1665', static fn (string $f, string $c): int => preg_match(PAGE_DRAWERS, $f) || preg_match(PUBLIC_PAGES, $f) ? 0 : rawPageMarkup($c)],
     // D-1680: which tab a link opens in is decided by Link::to alone (L2–L5), so no page writes its own `target=`. A ceiling that only sinks.
-    'G26 own link target' => ['D-1680', static fn (string $f, string $c): int => str_ends_with($f, '/src/WordPress/Admin/Link.php') ? 0 : preg_match_all('/\\btarget=\\\\?["\']/', $c)],
+    'G26 own link target' => ['D-1680', static fn (string $f, string $c): int => str_ends_with($f, '/src/WordPress/Admin/Link.php') || preg_match(PUBLIC_PAGES, $f) ? 0 : preg_match_all('/\\btarget=\\\\?["\']/', $c)],
     // D-1683: the blue main function stands only on a position (ListPage::iconButton primary), never on a bar. A ceiling that only sinks.
     'G27 main function outside a position' => ['D-1683', static fn (string $f, string $c): int => ownPrimaries($f, $c)],
     // D-1068: how a page looks is said once, in the modeller's admin.css, by a named class. A value that comes from data (a colour
