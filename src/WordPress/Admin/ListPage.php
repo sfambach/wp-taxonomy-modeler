@@ -779,6 +779,74 @@ final class ListPage
     }
 
     /**
+     * A text file in a dialog, so the reader looks at it without downloading it first — CSV as a table, switchable to the raw
+     * text, and «Download» in the dialog itself. ⚠️ *His word 2026-12-07: «einen Standarddialog … wo wir CSV vielleicht schon als
+     * Tabelle … zeigen, oder umschaltbar auf RAW, und hier einfach nur einen Knopf Datei ansehen … in dem Dialog … den Button
+     * Download».* One place for every such dialog (D-1186); a module only hands over the text and its file name. The switch
+     * between table and raw needs no script (two radios, CSS); a text that is no table shows raw only.
+     *
+     * @param string $switch   the dialog's id, unique on the page
+     * @param string $text     the file's content, as it is downloaded
+     * @param string $fileName the download's name; `.csv` makes it `text/csv`, anything else `text/plain`
+     * @param bool   $head     the first line is the column heads (drawn as `th`)
+     * @param string $disabled why there is nothing to see yet; set, the opener is greyed out with this as its tooltip
+     */
+    public static function fileDialog(string $switch, string $title, string $text, string $fileName, bool $head = false, string $disabled = ''): string
+    {
+        $opener = __('View file', 'taxmod');
+
+        if ($disabled !== '') {
+            return '<button type="button" class="button taxmod-file-dialog-open" disabled title="' . esc_attr($disabled) . '">'
+                . \Taxmod\WordPress\Draw\IconMarkup::dashicon(self::ICON_OPEN) . ' ' . esc_html($opener) . '</button>';
+        }
+
+        $read  = \Taxmod\Core\Listing\DelimitedText::read($text);
+        $raw   = '<pre class="taxmod-file-dialog-raw">' . esc_html($text) . '</pre>';
+        $body  = $raw;
+
+        if ($read->isTable()) {
+            $width = $read->width();
+            $table = '';
+
+            foreach ($read->rows as $i => $row) {
+                $cell   = $head && $i === 0 ? 'th' : 'td';
+                $table .= '<tr>';
+
+                for ($c = 0; $c < $width; $c++) {
+                    $table .= '<' . $cell . '>' . esc_html($row[$c] ?? '') . '</' . $cell . '>';
+                }
+
+                $table .= '</tr>';
+            }
+
+            $mode = static fn (string $as, string $label, bool $checked): string => '<input type="radio" class="taxmod-file-dialog-as taxmod-file-dialog-as-' . $as . '"'
+                . ' name="' . esc_attr($switch) . '-as" id="' . esc_attr($switch . '-' . $as) . '"' . ($checked ? ' checked' : '') . '>'
+                . '<label class="button taxmod-file-dialog-tab" for="' . esc_attr($switch . '-' . $as) . '">' . esc_html($label) . '</label>';
+
+            $body = $mode('table', __('Table', 'taxmod'), true) . $mode('raw', __('Raw', 'taxmod'), false)
+                . '<span class="taxmod-file-dialog-table"><table class="widefat striped">' . $table . '</table></span>' . $raw;
+        }
+
+        $type     = strtolower(pathinfo($fileName, PATHINFO_EXTENSION)) === 'csv' ? 'text/csv' : 'text/plain';
+        $download = '<a class="button button-primary" href="' . esc_attr('data:' . $type . ';charset=utf-8,' . rawurlencode($text)) . '" download="' . esc_attr($fileName) . '">'
+            . \Taxmod\WordPress\Draw\IconMarkup::dashicon('download') . ' ' . esc_html__('Download', 'taxmod') . '</a>';
+
+        return '<span class="taxmod-file-dialog">' . DialogMarkup::of(
+            $switch,
+            \Taxmod\WordPress\Draw\IconMarkup::dashicon(self::ICON_OPEN) . ' ' . esc_html($opener),
+            esc_html($fileName),
+            '<span class="taxmod-file-dialog-body">' . $body . '</span>',
+            $download,
+            'button taxmod-dialog-open taxmod-file-dialog-open',
+            '',
+            __('Close', 'taxmod'),
+            openerTitle: $opener,
+            title: $title,
+            wide: true,
+        ) . '</span>';
+    }
+
+    /**
      * A form a page draws itself — an act such as «Verbrauch buchen», not a record — in the layout of the modeller's form
      * renderer (`FormRenderer`): label column, field column, the hint as the «?» beside the field, the button below. A record
      * is still edited with `taxmod_record_editor` (D-1025); this is for everything else, so every form looks the same.
