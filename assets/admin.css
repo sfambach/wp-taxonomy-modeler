@@ -4344,8 +4344,3 @@ textarea.taxmod-cart-list { width: 100%; max-width: 480px; font-family: monospac
 .taxmod-file-dialog-as-raw:checked ~ .taxmod-file-dialog-table {
     display: none;
 }
-
-.taxmod-file-dialog-open .dashicons,
-.taxmod-file-dialog .taxmod-dialog-foot .dashicons {
-    vertical-align: text-bottom;
-}
