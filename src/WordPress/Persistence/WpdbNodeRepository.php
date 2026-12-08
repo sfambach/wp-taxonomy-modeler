@@ -407,6 +407,9 @@ final class WpdbNodeRepository implements NodeRepository
     {
         global $wpdb;
 
+        // A node may have gone to another parent; for the chronicle the confidentiality of its records may have changed.
+        \Taxmod\WordPress\Privacy\FieldSealJob::lookThroughAgain();
+
         // The WHERE carries the expected version, so the guard is the write itself rather than
         // a read followed by a hopeful update (P4c).
         // ⚠️ *`kind` fährt mit, sonst hätte ein Umbenennen die Sorte gelöscht — dieselbe Falle, die
@@ -564,6 +567,8 @@ final class WpdbNodeRepository implements NodeRepository
     public function reparentChildren(int $fromParentId, int $toParentId, int $startPosition): void
     {
         global $wpdb;
+
+        \Taxmod\WordPress\Privacy\FieldSealJob::lookThroughAgain();
 
         // ⚠️ *Eine Anweisung, wie viele Kinder es auch sind. `sort_order + start` behält ihre
         // Reihenfolge untereinander und setzt sie hinter ihre neuen Geschwister (`CD-7`).*
