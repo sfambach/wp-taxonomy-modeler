@@ -41,6 +41,15 @@ final class FieldSealJob
     /** For the first, node-blind look at the chronicle: a state counts as a candidate whatever its record's node says. */
     private const ANY_NODE = [];
 
+    /**
+     * A record went to another node, or a node to another parent: what is confidential for older chronicle rows may have
+     * changed, so the next batch looks through the whole chronicle again.
+     */
+    public static function lookThroughAgain(): void
+    {
+        delete_option(self::JOURNAL_MARK);
+    }
+
     /** Hooked on admin_init: at most every five minutes it plans one batch in WP-Cron; the request itself does no work. */
     public static function onAdmin(): void
     {

@@ -267,6 +267,8 @@ for ($i = 0; $i < 50 && FieldSealJob::runBatch() > 0; $i++) {
 
 check('after the job nothing is plain', FieldSealJob::plainLeft() === ['live' => 0, 'history' => 0, 'journal' => 0], wp_json_encode(FieldSealJob::plainLeft()));
 check('the job marks how far the chronicle is looked through', (int) (get_option(FieldSealJob::JOURNAL_MARK)['after'] ?? 0) >= 1, wp_json_encode(get_option(FieldSealJob::JOURNAL_MARK)));
+(new \Taxmod\WordPress\Persistence\WpdbRecordRepository())->moveRecord((int) $ref['alt'], (int) $ref['k']);
+check('moving a record to another node resets the mark', get_option(FieldSealJob::JOURNAL_MARK) === false);
 check('the old value is now sealed and reads plain', FieldCipher::isSealed((string) $raw((int) $ref['alt'], $ref['ort'])) && ((new ModelDoor())->records($ref['k'])[$ref['alt']][$ref['ort']] ?? []) === ['Altstadt vor dem Umstellen']);
 
 echo "Per node: Person sealed, Organisation plain (D-1578)\n";

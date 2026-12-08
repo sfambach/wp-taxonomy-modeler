@@ -820,6 +820,7 @@ final class WpdbRecordRepository implements RecordRepository
         global $wpdb;
 
         TileCounts::forget(TileCounts::MODEL);
+        \Taxmod\WordPress\Privacy\FieldSealJob::lookThroughAgain();
 
         $version = Query::value('Version des Datensatzes vor dem Verschieben lesen', $wpdb->prepare(
             'SELECT version FROM ' . Schema::table('node_records') . ' WHERE id = %d',
