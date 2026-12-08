@@ -7112,6 +7112,39 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
     }
 
     /**
+     * Ob ein Feld mehrzeilig ist: sein Renderer ist ein Textbereich oder der Code-Editor (beide tragen `rows`) — dort bleiben beim
+     * Speichern die Zeilenumbrüche stehen (D-1735).
+     */
+    public function isMultiline(Relation $relation): bool
+    {
+        $wahl = ($this->settingsForUseSites([$relation])[$relation->id] ?? [])['renderer'] ?? null;
+
+        return $wahl instanceof ResolvedSetting
+            && in_array($wahl->value->text ?? '', [\Taxmod\Core\Renderer\TextareaRenderer::NAME, \Taxmod\Core\Renderer\CodeRenderer::NAME], true);
+    }
+
+    /**
+     * Ob ein Feld Markup hält: sein Renderer ist der Code-Editor mit der Sprache «html» (D-1734).
+     */
+    public function holdsMarkup(Relation $relation): bool
+    {
+        $einstellungen = $this->settingsForUseSites([$relation])[$relation->id] ?? [];
+        $wahl          = $einstellungen['renderer'] ?? null;
+
+        if (! $wahl instanceof ResolvedSetting || ($wahl->value->text ?? '') !== \Taxmod\Core\Renderer\CodeRenderer::NAME) {
+            return false;
+        }
+
+        $werte = [];
+
+        foreach ($einstellungen as $key => $resolved) {
+            $werte[$key] = $resolved->value;
+        }
+
+        return \Taxmod\Core\Renderer\CodeLanguage::fromSettings($werte) === \Taxmod\Core\Renderer\CodeLanguage::Html;
+    }
+
+    /**
      * Was die Validatoren einer Stelle an einem Wert auszusetzen haben — leer heisst: der Wert darf gespeichert werden.
      *
      * ⚠️ **Zeile 8, gebaut nach [D-158](../../../docs/NewConcept/90-decision-log.md) und [D-760](../../../docs/NewConcept/90-decision-log.md):**

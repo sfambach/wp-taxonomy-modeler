@@ -106,6 +106,7 @@ final class WpdbRecordRepository implements RecordRepository
 
     public function countOfNode(int $nodeId): int
     {
+        BlockStamps::noteRead($nodeId);
         global $wpdb;
 
         // ⚠️ *Dieselbe Bedingung wie {@see self::ofNode()}.*
@@ -148,6 +149,7 @@ final class WpdbRecordRepository implements RecordRepository
      */
     public function ofNode(int $nodeId): array
     {
+        BlockStamps::noteRead($nodeId);
         global $wpdb;
 
         $rows = Query::rows('Datensaetze des Knotens lesen', $wpdb->prepare(
@@ -168,6 +170,7 @@ final class WpdbRecordRepository implements RecordRepository
      */
     public function ofNodes(array $nodeIds): array
     {
+        array_map(BlockStamps::noteRead(...), array_map('intval', $nodeIds));
         global $wpdb;
 
         $ids = array_values(array_unique(array_filter(array_map('intval', $nodeIds))));
@@ -265,6 +268,7 @@ final class WpdbRecordRepository implements RecordRepository
 
     public function valuesOfNode(int $nodeId, array $relationIds): array
     {
+        BlockStamps::noteRead($nodeId);
         global $wpdb;
 
         $felder = array_values(array_unique(array_filter(array_map('intval', $relationIds))));
@@ -295,6 +299,7 @@ final class WpdbRecordRepository implements RecordRepository
 
     public function rawValuesOfNode(int $nodeId): array
     {
+        BlockStamps::noteRead($nodeId);
         global $wpdb;
 
         $nachSatz = [];
@@ -410,6 +415,7 @@ final class WpdbRecordRepository implements RecordRepository
 
     public function nodeReferrers(int $nodeId): array
     {
+        BlockStamps::noteRead($nodeId);
         global $wpdb;
 
         $rows = Query::rows('Verweise auf einen Knoten lesen', $wpdb->prepare(
@@ -918,6 +924,7 @@ final class WpdbRecordRepository implements RecordRepository
 
     public function recordsMatching(array $nodeIds, array $conditions, int $limit): array
     {
+        array_map(BlockStamps::noteRead(...), array_map('intval', $nodeIds));
         global $wpdb;
 
         $ids = array_values(array_unique(array_filter(array_map('intval', $nodeIds))));
@@ -966,6 +973,7 @@ final class WpdbRecordRepository implements RecordRepository
 
     public function recordsWhere(array $nodeIds, array $conditions, int $limit, int $offset): array
     {
+        array_map(BlockStamps::noteRead(...), array_map('intval', $nodeIds));
         global $wpdb;
 
         $ids = array_values(array_unique(array_filter(array_map('intval', $nodeIds))));
@@ -1106,6 +1114,8 @@ final class WpdbRecordRepository implements RecordRepository
     /** @param array<string,mixed> $row */
     private function hydrate(array $row): NodeRecord
     {
+        BlockStamps::noteRead((int) $row['node_id']);
+
         return new NodeRecord(
             (int) $row['id'],
             (int) $row['node_id'],
