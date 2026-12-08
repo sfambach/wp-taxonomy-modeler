@@ -17,6 +17,8 @@ enum CodeLanguage: string
     case Xml  = 'xml';
     case Css  = 'css';
     case Zpl  = 'zpl';
+    // ⚠️ *Blockmarkup oder HTML, etwa die Vorgabe einer Seitenvorlage (D-1733): beim Speichern bleibt das Markup stehen.*
+    case Html = 'html';
 
     public const KEY = 'language';
 

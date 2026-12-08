@@ -7112,6 +7112,27 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
     }
 
     /**
+     * Ob ein Feld Markup hält: sein Renderer ist der Code-Editor mit der Sprache «html» (D-1733).
+     */
+    public function holdsMarkup(Relation $relation): bool
+    {
+        $einstellungen = $this->settingsForUseSites([$relation])[$relation->id] ?? [];
+        $wahl          = $einstellungen['renderer'] ?? null;
+
+        if (! $wahl instanceof ResolvedSetting || ($wahl->value->text ?? '') !== \Taxmod\Core\Renderer\CodeRenderer::NAME) {
+            return false;
+        }
+
+        $werte = [];
+
+        foreach ($einstellungen as $key => $resolved) {
+            $werte[$key] = $resolved->value;
+        }
+
+        return \Taxmod\Core\Renderer\CodeLanguage::fromSettings($werte) === \Taxmod\Core\Renderer\CodeLanguage::Html;
+    }
+
+    /**
      * Was die Validatoren einer Stelle an einem Wert auszusetzen haben — leer heisst: der Wert darf gespeichert werden.
      *
      * ⚠️ **Zeile 8, gebaut nach [D-158](../../../docs/NewConcept/90-decision-log.md) und [D-760](../../../docs/NewConcept/90-decision-log.md):**

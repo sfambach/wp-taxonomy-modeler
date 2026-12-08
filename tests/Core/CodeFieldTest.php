@@ -123,4 +123,13 @@ final class CodeFieldTest extends TestCase
         self::assertSame([], $validator->check(TypedValue::ofText('<a>'), SimpleType::Text, ['language' => TypedValue::ofText('xml')]));
         self::assertCount(1, $validator->check(TypedValue::ofText('<a>'), SimpleType::Text, []));
     }
+
+    #[Test]
+    public function html_is_a_language_that_marks_a_field_holding_markup(): void
+    {
+        // D-1733: the starter pattern's «Vorgabe» keeps its block markup only where the code field says «html».
+        self::assertSame(\Taxmod\Core\Renderer\CodeLanguage::Html, \Taxmod\Core\Renderer\CodeLanguage::fromSettings(['language' => TypedValue::ofText('HTML')]));
+        self::assertSame(\Taxmod\Core\Renderer\CodeLanguage::Json, \Taxmod\Core\Renderer\CodeLanguage::fromSettings([]));
+        self::assertSame([], (new SyntaxValidator())->check(TypedValue::ofText('<!-- wp:paragraph -->'), SimpleType::Text, ['language' => TypedValue::ofText('html')]));
+    }
 }
