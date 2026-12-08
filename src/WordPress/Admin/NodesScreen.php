@@ -9933,7 +9933,7 @@ final class NodesScreen
     }
 
     /**
-     * Ein Wert, wie er für sein Feld gespeichert wird: Blockmarkup bleibt Markup, alles andere schlichter Text (D-1733).
+     * Ein Wert, wie er für sein Feld gespeichert wird: Blockmarkup bleibt Markup, alles andere schlichter Text (D-1734).
      *
      * ⚠️ *Gemessen am 2026-12-08 (Akt 839435): `sanitize_text_field` nahm der Seitenvorlage «Retro Projekt» jedes Tag und jeden
      * Zeilenumbruch aus «Vorgabe» — die Vorlage stand ohne Blöcke da. Ein Feld, dessen Code-Renderer die Sprache «html» trägt,

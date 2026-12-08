@@ -7112,7 +7112,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
     }
 
     /**
-     * Ob ein Feld Markup hält: sein Renderer ist der Code-Editor mit der Sprache «html» (D-1733).
+     * Ob ein Feld Markup hält: sein Renderer ist der Code-Editor mit der Sprache «html» (D-1734).
      */
     public function holdsMarkup(Relation $relation): bool
     {
