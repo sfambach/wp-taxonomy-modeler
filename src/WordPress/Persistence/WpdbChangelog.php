@@ -73,6 +73,7 @@ final class WpdbChangelog implements Changelog
 
             $this->openAct = null;
             ActStamp::close();
+            BlockStamps::flush();
         }
     }
 
@@ -133,6 +134,9 @@ final class WpdbChangelog implements Changelog
             ],
             ['%d', '%d', '%s', '%s', '%d', '%s', '%d', '%s', '%s', '%d', '%s', '%s']
         );
+
+        // D-919: the block drawings that read this record's node are drawn again.
+        BlockStamps::noteWrite((int) $wpdb->insert_id, $ownerId, $ownerKind, $what);
 
         if ($changeGroupId !== null) {
             ActStamp::settle($changeGroupId, $this->depth > 0);
@@ -232,6 +236,11 @@ final class WpdbChangelog implements Changelog
              VALUES " . implode(',', $placeholders),
             $values
         ));
+
+        // D-919: one number for the batch is enough — it lies above every stamp before it.
+        foreach ($rows as $row) {
+            BlockStamps::noteWrite((int) $wpdb->insert_id, (int) $row['ownerId'], (string) $row['ownerKind'], (string) $row['what']);
+        }
 
         if ($changeGroupId !== null) {
             ActStamp::settle($changeGroupId, $this->depth > 0);

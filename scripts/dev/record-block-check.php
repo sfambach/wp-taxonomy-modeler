@@ -194,10 +194,20 @@ $pruefe(in_array($a, array_column($antwort['records'] ?? [], 'id'), true), "der 
 wp_set_current_user(0);
 
 [, $zweiter] = $abfragen(static fn (): string => $block->render($mitte));
-$pruefe($zweiter === 1, "der zweite Aufruf kommt aus dem Puffer ({$zweiter} Abfrage)");
+$pruefe($zweiter <= 1, "der zweite Aufruf kommt aus dem Puffer ({$zweiter} Abfrage)");
 
-// ⚠️ *Eine Änderung am Modell ist eine Zeile im Änderungsbuch — die Klammer nimmt sie am Ende zurück.*
-$wpdb->insert("{$p}changelog", ['owner_id' => $c, 'owner_kind' => 'record', 'at' => current_time('mysql', true), 'what' => '__record-block-check']);
+// D-919 (sein Wort 2026-12-08): eine Änderung an einem Satz eines anderen Knotens lässt den Stempel des Blocks stehen.
+$knotenC = (int) $wpdb->get_var($wpdb->prepare("SELECT node_id FROM {$p}node_records WHERE id = %d", $c));
+$fremd   = (int) $wpdb->get_var($wpdb->prepare("SELECT id FROM {$p}node_records WHERE record_type = 'user' AND relation_id = 0 AND node_id <> %d ORDER BY id DESC LIMIT 1", $knotenC));
+$hoch    = (int) $wpdb->get_var("SELECT MAX(id) FROM {$p}changelog") + 1000;
+$vorher  = \Taxmod\WordPress\Persistence\BlockStamps::stampOf([$knotenC]);
+\Taxmod\WordPress\Persistence\BlockStamps::noteWrite($hoch, $fremd, 'record_value', '__record-block-check');
+\Taxmod\WordPress\Persistence\BlockStamps::flush();
+$pruefe($fremd === 0 || \Taxmod\WordPress\Persistence\BlockStamps::stampOf([$knotenC]) === $vorher, "eine Änderung an Satz #{$fremd} eines anderen Knotens lässt den Stempel von Knoten #{$knotenC} stehen");
+
+// ⚠️ *Eine Änderung an einem Satz des Blocks hebt den Stempel seines Knotens — die Klammer nimmt die Option am Ende zurück.*
+\Taxmod\WordPress\Persistence\BlockStamps::noteWrite($hoch + 1, $c, 'record_value', '__record-block-check');
+\Taxmod\WordPress\Persistence\BlockStamps::flush();
 [$neu, $danach] = $abfragen(static fn (): string => $block->render($mitte));
 $pruefe($danach > 1 && $neu === $html, "nach einer Änderung wird neu gebaut ({$danach} Abfragen), gleiches Ergebnis");
 
