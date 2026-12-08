@@ -255,6 +255,13 @@ check('the value written before is still plain', $raw((int) $ref['alt'], $ref['o
 check('and reads as it is', ((new ModelDoor())->records($ref['k'])[$ref['alt']][$ref['ort']] ?? []) === ['Altstadt vor dem Umstellen']);
 check('the job counts what is left plain', FieldSealJob::plainLeft()['live'] >= 1 && FieldSealJob::plainLeft()['journal'] >= 1, wp_json_encode(FieldSealJob::plainLeft()));
 
+$planBefore = FieldSealJob::plainLeft();
+delete_transient(FieldSealJob::THROTTLE);
+wp_clear_scheduled_hook(FieldSealJob::HOOK);
+FieldSealJob::onAdmin();
+check('admin_init only plans the batch in WP-Cron, the request seals nothing', wp_next_scheduled(FieldSealJob::HOOK) !== false && FieldSealJob::plainLeft() === $planBefore, wp_json_encode(FieldSealJob::plainLeft()));
+wp_clear_scheduled_hook(FieldSealJob::HOOK);
+
 for ($i = 0; $i < 50 && FieldSealJob::runBatch() > 0; $i++) {
 }
 
