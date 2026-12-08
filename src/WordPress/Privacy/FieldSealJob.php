@@ -32,8 +32,24 @@ final class FieldSealJob
 
     private const BATCH = 500;
 
+    /**
+     * How far the chronicle was looked through with nothing left to seal: the batch then reads only the rows written since.
+     * Kept for one day and only while the confidentiality and the key stay as they are and no record or node moved; then the
+     * whole chronicle again.
+     */
+    public const JOURNAL_MARK = 'taxmod_field_seal_journal_mark';
+
     /** For the first, node-blind look at the chronicle: a state counts as a candidate whatever its record's node says. */
     private const ANY_NODE = [];
+
+    /**
+     * A record went to another node, or a node to another parent: what is confidential for older chronicle rows may have
+     * changed, so the next batch looks through the whole chronicle again.
+     */
+    public static function lookThroughAgain(): void
+    {
+        delete_option(self::JOURNAL_MARK);
+    }
 
     /** Hooked on admin_init: at most every five minutes it plans one batch in WP-Cron; the request itself does no work. */
     public static function onAdmin(): void
@@ -91,9 +107,19 @@ final class FieldSealJob
             }
         }
 
-        foreach (self::journalWanted(false, max(0, $limit - $done)) as [$zeile, $nodes]) {
+        $rest   = max(0, $limit - $done);
+        $mark   = self::journalMark();
+        $bis    = FieldSealRows::journalMaxId();
+        $zeilen = self::journalWanted(false, $rest, $mark['after']);
+
+        foreach ($zeilen as [$zeile, $nodes]) {
             FieldSealRows::replaceJournalStates($zeile['id'], self::sealStateAt($zeile['before_state'], $nodes), self::sealStateAt($zeile['after_state'], $nodes));
             $done++;
+        }
+
+        // Only a pass that found everything there was moves the mark; a full one starts the day anew.
+        if ($rest > 0 && count($zeilen) < $rest) {
+            update_option(self::JOURNAL_MARK, ['signature' => self::journalSignature(), 'after' => $bis, 'full_at' => $mark['after'] === 0 ? time() : $mark['full_at']], false);
         }
 
         if (! $unseal) {
@@ -170,7 +196,7 @@ final class FieldSealJob
      *
      * @return list<array{0: array{id: int, before_state: ?string, after_state: ?string}, 1: array<int, int>}>
      */
-    private static function journalWanted(bool $sealed, int $limit): array
+    private static function journalWanted(bool $sealed, int $limit, int $after = 0): array
     {
         if ($limit < 1) {
             return [];
@@ -178,7 +204,7 @@ final class FieldSealJob
 
         $kandidaten = $sealed
             ? FieldSealRows::journalSealedRows(static fn (): bool => true, PHP_INT_MAX)
-            : FieldSealRows::journalRowsOn(array_keys(FieldSeal::confidentialRelations()), static fn (?string $before, ?string $after): bool => FieldSeal::stateIsPlain($before, self::ANY_NODE) || FieldSeal::stateIsPlain($after, self::ANY_NODE), PHP_INT_MAX);
+            : FieldSealRows::journalRowsOn(array_keys(FieldSeal::confidentialRelations()), static fn (?string $before, ?string $after): bool => FieldSeal::stateIsPlain($before, self::ANY_NODE) || FieldSeal::stateIsPlain($after, self::ANY_NODE), PHP_INT_MAX, $after);
 
         $saetze = [];
 
@@ -211,6 +237,28 @@ final class FieldSealJob
         }
 
         return $aus;
+    }
+
+    /**
+     * The chronicle id up to which nothing is left to seal; 0 (look through all of it) after a day, or once what is confidential
+     * or the key changed.
+     *
+     * @return array{after: int, full_at: int}
+     */
+    private static function journalMark(): array
+    {
+        $mark = get_option(self::JOURNAL_MARK, []);
+
+        if (! is_array($mark) || ($mark['signature'] ?? '') !== self::journalSignature() || (int) ($mark['full_at'] ?? 0) < time() - DAY_IN_SECONDS) {
+            return ['after' => 0, 'full_at' => 0];
+        }
+
+        return ['after' => (int) ($mark['after'] ?? 0), 'full_at' => (int) $mark['full_at']];
+    }
+
+    private static function journalSignature(): string
+    {
+        return md5(serialize([FieldSeal::confidentiality(), FieldSeal::keyId()]));
     }
 
     /**

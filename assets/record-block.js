@@ -2,6 +2,7 @@
 	var el = wp.element.createElement;
 	var useState = wp.element.useState;
 	var useEffect = wp.element.useEffect;
+	var useRef = wp.element.useRef;
 	var __ = wp.i18n.__;
 	var apiFetch = wp.apiFetch;
 	var InspectorControls = wp.blockEditor.InspectorControls;
@@ -16,6 +17,39 @@
 	var Spinner = wp.components.Spinner;
 	var ToggleControl = wp.components.ToggleControl;
 	var ServerSideRender = wp.serverSideRender;
+
+	// A post with many blocks asked the server for every drawing at once when the editor opened (15 blocks: over a minute,
+	// 2026-12-08). A block is drawn once it comes near the screen or is selected; until then it names its record.
+	function LazyRender( props ) {
+		var ref = useRef( null );
+		var seenState = useState( false );
+		var seen = seenState[ 0 ] || props.selected;
+		var setSeen = seenState[ 1 ];
+
+		useEffect( function () {
+			var node = ref.current;
+			var view = node && node.ownerDocument && node.ownerDocument.defaultView;
+			if ( seen || ! node ) {
+				return;
+			}
+			if ( ! view || ! view.IntersectionObserver ) {
+				setSeen( true );
+				return;
+			}
+			var observer = new view.IntersectionObserver( function ( entries ) {
+				if ( entries.some( function ( entry ) { return entry.isIntersecting; } ) ) {
+					setSeen( true );
+					observer.disconnect();
+				}
+			}, { rootMargin: '300px 0px' } );
+			observer.observe( node );
+			return function () { observer.disconnect(); };
+		}, [ seen ] );
+
+		return el( 'div', { ref: ref, className: 'taxmod-record-lazy' }, seen
+			? el( ServerSideRender, { block: 'taxmod/record', attributes: props.attributes } )
+			: el( Placeholder, { icon: 'networking', label: __( 'Model record', 'taxmod' ) + ' #' + ( props.attributes.record || ids( props.attributes.records )[ 0 ] || '' ) } ) );
+	}
 
 	// One request per node and page load; the sidebar re-renders often.
 	var nodeCache = {};
@@ -311,7 +345,7 @@
 		}
 
 		var body = a.record || ( comparison && a.records )
-			? el( ServerSideRender, { block: 'taxmod/record', attributes: a } )
+			? el( LazyRender, { attributes: a, selected: props.isSelected } )
 			: el( Placeholder, { icon: 'networking', label: __( 'Model record', 'taxmod' ), instructions: __( 'Choose a node and its records in the block settings.', 'taxmod' ) } );
 
 		return el( 'div', useBlockProps(), el( InspectorControls, null, panels ), body );

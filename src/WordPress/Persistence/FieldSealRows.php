@@ -164,7 +164,7 @@ final class FieldSealRows
      * @param \Closure(?string, ?string): bool              $keep before, after
      * @return list<array{id: int, before_state: ?string, after_state: ?string}>
      */
-    public static function journalRowsOn(array $kanten, \Closure $keep, int $limit): array
+    public static function journalRowsOn(array $kanten, \Closure $keep, int $limit, int $after = 0): array
     {
         global $wpdb;
 
@@ -186,7 +186,8 @@ final class FieldSealRows
         $aus = [];
 
         Query::each('Chronik vertraulicher Kanten lesen', $wpdb->prepare(
-            'SELECT id, before_state, after_state FROM ' . Schema::table('changelog') . ' WHERE ' . implode(' OR ', $muster) . ' ORDER BY id ASC',
+            'SELECT id, before_state, after_state FROM ' . Schema::table('changelog') . ' WHERE id > %d AND (' . implode(' OR ', $muster) . ') ORDER BY id ASC',
+            $after,
             ...$params
         ), static function (array $z) use (&$aus, $keep, $limit): void {
             $vorher  = $z['before_state'] === null ? null : (string) $z['before_state'];
@@ -198,6 +199,12 @@ final class FieldSealRows
         });
 
         return $aus;
+    }
+
+    /** The highest id of the chronicle, 0 when it is empty. */
+    public static function journalMaxId(): int
+    {
+        return (int) Query::value('Höchste Chronik-id', 'SELECT COALESCE(MAX(id), 0) FROM ' . Schema::table('changelog'));
     }
 
     public static function replaceJournalStates(int $id, ?string $before, ?string $after): void
