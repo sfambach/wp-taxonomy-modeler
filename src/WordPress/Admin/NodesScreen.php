@@ -9942,7 +9942,10 @@ final class NodesScreen
     private function typedFor(Relation $relation, string $raw): string
     {
         if (! $this->rendering->holdsMarkup($relation)) {
-            return self::typedText($raw);
+            // D-1735: a multi-line field (textarea, code) keeps its line breaks; every other text stays one line.
+            return $this->rendering->isMultiline($relation)
+                ? trim(str_replace('&lt;', '<', sanitize_textarea_field(wp_unslash($raw))))
+                : self::typedText($raw);
         }
 
         $text = wp_unslash($raw);
