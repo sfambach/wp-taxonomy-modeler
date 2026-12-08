@@ -136,6 +136,13 @@ final class ModelAbilities
     private ?array $merged = null;
 
     /**
+     * D-1736: text values the store kept other than they were sent (a filter took tags or line breaks), per call.
+     *
+     * @var list<array{record: int, field: int, sent: int, stored: int}>
+     */
+    private array $altered = [];
+
+    /**
      * @param \Closure(): NodesScreen $screen Erst beim Ausführen gebaut — das Registrieren läuft in jeder Anfrage.
      * @param \Closure(): ModelEditor $editor
      * @param \Closure(): Changelog   $changelog
@@ -232,7 +239,7 @@ final class ModelAbilities
         wp_register_ability('taxmod/apply', [
             'label'               => __('Change the model', 'taxmod'),
             'description'         => __(
-                'Applies a list of changes as one act (one change number, all or nothing). The answer names its change number as "act"; undo_act {act} takes a change back. Ops: create_node, rename_node, trash_node, trash_unused_constant, move_node, add_field, rename_field, remove_field, move_field, retarget_field, convert_to_unit_value, merge_field, create_record, set_values, remove_record, make_variants, add_variant, merge_record, move_part, reorder_values, duplicate_record, set_kind, set_multiplicity, move_record, set_list, set_label, set_addons, set_setting, hide_field, set_confidential. Fields and rules of one op: taxmod/help {op}. Any op may carry "ref"; later ops use "@ref" in place of an id. Values are typed as on the admin screen. brief: true answers with the count and the refs only. dry_run: true writes nothing: a list of only merge_field answers what each would move (records, both, duplicates); any other list is run whole and rolled back, answering fits, not_asked (module vetoes are not asked), applied, refs, reported and the first refusal.',
+                'Applies a list of changes as one act (one change number, all or nothing). The answer names its change number as "act"; undo_act {act} takes a change back. Ops: create_node, rename_node, trash_node, trash_unused_constant, move_node, add_field, rename_field, remove_field, move_field, retarget_field, convert_to_unit_value, merge_field, create_record, set_values, remove_record, make_variants, add_variant, merge_record, move_part, reorder_values, duplicate_record, set_kind, set_multiplicity, move_record, set_list, set_label, set_addons, set_setting, hide_field, set_confidential. Fields and rules of one op: taxmod/help {op}. Any op may carry "ref"; later ops use "@ref" in place of an id. Values are typed as on the admin screen. brief: true answers with the count and the refs only. dry_run: true writes nothing: a list of only merge_field answers what each would move (records, both, duplicates); any other list is run whole and rolled back, answering fits, not_asked (module vetoes are not asked), applied, refs, reported, altered (text values stored other than sent: record, field, sent and stored length) and the first refusal.',
                 'taxmod'
             ),
             'category'            => self::CATEGORY,
@@ -1344,6 +1351,7 @@ final class ModelAbilities
         $akt               = null;
         // *Nothing left from a call before this one (D-1554).*
         $this->screen()->takeReported();
+        $this->altered = [];
         $erwartet = RecordStamp::fromList(is_array($input['expect'] ?? null) ? array_values(array_filter($input['expect'], 'is_array')) : []);
 
         try {
@@ -1413,12 +1421,49 @@ final class ModelAbilities
             'field'     => $c->address?->edgeId,
             'record'    => $c->address?->recordId,
         ], $screen->takeReported());
-        $extra    = $gemeldet === [] ? [] : ['reported' => $gemeldet];
+        $extra    = ($gemeldet === [] ? [] : ['reported' => $gemeldet]) + ($this->altered === [] ? [] : ['altered' => $this->altered]);
 
         // ⚠️ *brief: the caller already holds its list; echoing every op back is tokens for nothing (D-1210).*
         return (! empty($input['brief'])
             ? ['count' => count($ergebnis), 'act' => $akt, 'refs' => $refs, 'backup' => $sicherung, 'backup_made' => $nacht === null ? null : false, 'backup_at' => $nacht['at'] ?? null, 'backup_warning' => $warnung, 'versions' => $versionen]
             : ['applied' => $ergebnis, 'act' => $akt, 'refs' => $refs, 'backup' => $sicherung, 'backup_made' => $nacht === null ? null : false, 'backup_at' => $nacht['at'] ?? null, 'backup_warning' => $warnung, 'versions' => $versionen]) + $extra;
+    }
+
+    /**
+     * D-1736: compares each plain text value sent with what the store now holds and notes the ones that differ — a filter that took
+     * markup or line breaks (Akt 839435) must show in the answer, above all in a dry run, which answered «fits» without a word.
+     *
+     * @param array<int, mixed> $values
+     */
+    private function noteAltered(int $recordId, int $nodeId, array $values): void
+    {
+        $text = [];
+
+        foreach ($this->screen()->fieldsWithTypes($nodeId) as ['relation' => $feld, 'type' => $typ]) {
+            if ($typ === \Taxmod\Core\Model\SimpleType::Text && isset($values[$feld->id]) && is_string($values[$feld->id]) && trim($values[$feld->id]) !== '') {
+                $text[$feld->id] = trim($values[$feld->id]);
+            }
+        }
+
+        if ($text === []) {
+            return;
+        }
+
+        $gespeichert = [];
+
+        foreach ($this->screen()->entries()->valuesOf($recordId) as $zeile) {
+            if (isset($text[$zeile->relationId]) && ! isset($gespeichert[$zeile->relationId])) {
+                $gespeichert[$zeile->relationId] = (string) $zeile->value->rawValue();
+            }
+        }
+
+        foreach ($text as $feld => $gesendet) {
+            $da = $gespeichert[$feld] ?? '';
+
+            if ($da !== $gesendet) {
+                $this->altered[] = ['record' => $recordId, 'field' => $feld, 'sent' => strlen($gesendet), 'stored' => strlen($da)];
+            }
+        }
     }
 
     /**
@@ -1454,7 +1499,8 @@ final class ModelAbilities
         // D-1561: modules hear nothing in a dry run, so their vetoes (stock on merge_record) were not asked — fits is no guarantee.
         return ['dry_run' => true, 'written' => false, 'fits' => $fits, 'not_asked' => ['module vetoes'], 'applied' => $applied, 'refs' => $refs]
             + ($refused === null ? [] : ['refused' => $refused])
-            + ($gemeldet === [] ? [] : ['reported' => $gemeldet]);
+            + ($gemeldet === [] ? [] : ['reported' => $gemeldet])
+            + ($this->altered === [] ? [] : ['altered' => $this->altered]);
     }
 
     /**
@@ -1658,6 +1704,8 @@ final class ModelAbilities
                     $own === null ? null : wp_slash($own),
                     $locale === '' ? SettingsScreen::neutralLocale() : $locale
                 );
+
+                $this->noteAltered($recordId, $record->nodeId, $values);
 
                 return $recordId;
 
