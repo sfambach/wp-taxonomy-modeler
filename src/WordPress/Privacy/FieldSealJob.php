@@ -10,10 +10,13 @@ use Taxmod\WordPress\Persistence\FieldSealRows;
  *
  * ```mermaid
  * flowchart LR
- *   T["admin_init, höchstens alle 5 Min"] --> J["runBatch()"]
- *   J --> L[("relation_records")] & H[("relation_records_history")] & C[("changelog")]
- *   J -->|Arbeit übrig| T
+ *   T["admin_init, höchstens alle 5 Min"] -->|plant| E["WP-Cron: runBatch()"]
+ *   E --> L[("relation_records")] & H[("relation_records_history")] & C[("changelog")]
+ *   E -->|Arbeit übrig| E
  * ```
+ *
+ * The batch runs in WP-Cron, never inside the request of the person who opened the page or saved a form: a look at the
+ * whole chronicle took 11 s on the live site (2026-12-08) and held a booking that long.
  *
  * ⚠️ *INFERRED: sealing changes the stored form, not the value, so it is no act, raises no version and writes no shadow
  * row — an undo must never bring a plain text back. The rows stay where they are, with the same id.*
@@ -24,15 +27,29 @@ final class FieldSealJob
 {
     public const THROTTLE = 'taxmod_field_seal_next';
 
+    /** The WP-Cron event that runs one batch. */
+    public const HOOK = 'taxmod_field_seal_batch';
+
     private const BATCH = 500;
 
     /** For the first, node-blind look at the chronicle: a state counts as a candidate whatever its record's node says. */
     private const ANY_NODE = [];
 
-    /** Hooked on admin_init: a short look at most every five minutes, at once again while work is left. */
+    /** Hooked on admin_init: at most every five minutes it plans one batch in WP-Cron; the request itself does no work. */
     public static function onAdmin(): void
     {
-        if (get_transient(self::THROTTLE) !== false || FieldSeal::confidentialRelations() === [] || FieldSeal::cipher() === null) {
+        if (get_transient(self::THROTTLE) !== false || wp_next_scheduled(self::HOOK) !== false || FieldSeal::confidentialRelations() === [] || FieldSeal::cipher() === null) {
+            return;
+        }
+
+        set_transient(self::THROTTLE, 1, 5 * MINUTE_IN_SECONDS);
+        wp_schedule_single_event(time(), self::HOOK);
+    }
+
+    /** The WP-Cron event: one batch, and at once the next one while work is left. */
+    public static function onCron(): void
+    {
+        if (FieldSeal::confidentialRelations() === [] || FieldSeal::cipher() === null) {
             return;
         }
 
@@ -42,7 +59,9 @@ final class FieldSealJob
             FieldSeal::noteSealedWith(self::sealedWithRetired(), time());
         }
 
-        set_transient(self::THROTTLE, 1, $done >= self::BATCH ? 1 : 5 * MINUTE_IN_SECONDS);
+        if ($done >= self::BATCH) {
+            wp_schedule_single_event(time(), self::HOOK);
+        }
     }
 
     /**

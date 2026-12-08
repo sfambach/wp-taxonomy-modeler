@@ -51,7 +51,7 @@ use Taxmod\WordPress\Persistence\WpdbRelationRepository;
  */
 final class Plugin
 {
-    public const VERSION     = '0.2.354';
+    public const VERSION     = '0.2.355';
 
     /**
      * `apply_filters(UNDO_VETO_FILTER, null, $act, $removed, $restored)`: a module refuses to take back change `$act` — `$removed` the
@@ -305,6 +305,7 @@ final class Plugin
         add_action('admin_init', \Taxmod\WordPress\Printing\PrintJobSchema::upgrade(...));
         // D-1514: what a field held before it became confidential is sealed in batches; without the data key a warning says how.
         add_action('admin_init', [\Taxmod\WordPress\Privacy\FieldSealJob::class, 'onAdmin'], 20);
+        add_action(\Taxmod\WordPress\Privacy\FieldSealJob::HOOK, [\Taxmod\WordPress\Privacy\FieldSealJob::class, 'onCron']);
         add_action('admin_notices', [\Taxmod\WordPress\Admin\FieldSealNotice::class, 'show']);
         add_filter(self::CONFIG_TABS_FILTER, static fn (array $tabs): array => $tabs + [\Taxmod\WordPress\Privacy\DataKeyTab::SLUG => \Taxmod\WordPress\Privacy\DataKeyTab::tab()], 4);
 
