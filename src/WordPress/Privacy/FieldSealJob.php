@@ -34,7 +34,8 @@ final class FieldSealJob
 
     /**
      * How far the chronicle was looked through with nothing left to seal: the batch then reads only the rows written since.
-     * Kept for one day and only while the confidentiality and the key stay as they are; then the whole chronicle again.
+     * Kept for one day and only while the confidentiality and the key stay as they are and no record or node moved; then the
+     * whole chronicle again.
      */
     public const JOURNAL_MARK = 'taxmod_field_seal_journal_mark';
 
