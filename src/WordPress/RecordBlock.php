@@ -6,7 +6,7 @@ use Taxmod\Core\Renderer\ComparisonPosition;
 use Taxmod\WordPress\Draw\HintMarkup;
 use Taxmod\WordPress\Admin\NodesScreen;
 use Taxmod\WordPress\Admin\SettingsScreen;
-use Taxmod\WordPress\Persistence\WpdbChangelog;
+use Taxmod\WordPress\Persistence\BlockStamps;
 use Taxmod\WordPress\Persistence\WpdbNodeRepository;
 use Taxmod\WordPress\Persistence\WpdbRecordRepository;
 
@@ -209,10 +209,12 @@ final class RecordBlock
         // new option behind after every change until it ran out.
         $level  = self::$headingAround + 1;
         $key    = self::CACHE . md5((string) wp_json_encode([$attributes, $level, SettingsScreen::neutralLocale(), determine_locale(), Plugin::VERSION]));
-        $state  = wp_date('Y-m-d') . '/' . self::dataStamp();
+        // D-919, his word 2026-12-08: drawn again only when the data it is drawn from changed — the nodes its drawing read, or the
+        // model itself — not on every change anywhere (work in the stock held each drawing for seconds in the editor).
         $cached = get_transient($key);
 
-        if (is_array($cached) && ($cached[0] ?? null) === $state && is_string($cached[1] ?? null)) {
+        if (is_array($cached) && is_string($cached[1] ?? null) && is_array($cached[2] ?? null)
+            && ($cached[0] ?? null) === wp_date('Y-m-d') . '/' . BlockStamps::stampOf(array_map('intval', $cached[2]))) {
             return $cached[1];
         }
 
@@ -278,7 +280,8 @@ final class RecordBlock
         // *Ein breiter Vergleich scrollt in sich, nicht die Seite.*
         $inner = $comparison ? '<div class="taxmod-comparison-wrap">' . $markup . '</div>' : self::withoutHints($markup);
         $html  = '<div ' . get_block_wrapper_attributes(['class' => 'taxmod-record-block']) . '>' . $inner . '</div>';
-        set_transient($key, [$state, $html], DAY_IN_SECONDS);
+        $nodes = array_values(array_unique([absint($attributes['node'] ?? 0), ...BlockStamps::nodesRead()]));
+        set_transient($key, [wp_date('Y-m-d') . '/' . BlockStamps::stampOf($nodes), $html, $nodes], DAY_IN_SECONDS);
 
         return $html;
     }
@@ -287,11 +290,6 @@ final class RecordBlock
     private static function ids(string $list): array
     {
         return array_values(array_filter(array_map('absint', preg_split('/[^0-9]+/', $list) ?: [])));
-    }
-
-    private static function dataStamp(): string
-    {
-        return WpdbChangelog::stamp();
     }
 
     /**
