@@ -62,6 +62,10 @@ $ausnahmen = [
     // ⚠️ *Prüftor 2026-12-01: der Lauf prüft die Klammer selbst. Er startet sich als Kindprozess, und nur das Kind trägt sie — mit
     // einem `CREATE TABLE`, das sie rot enden lassen muss. Der Elternlauf räumt die dabei bestätigte Probetabelle ab.*
     'no-write-ddl-check.php' => 'prüft die Klammer; nur der Kindprozess trägt sie',
+    // ⚠️ *Prüftor 2026-12-08: der Lauf prüft die eigene Transaktion eines Akts (Ablehnung, Zeitlimit, implizites Commit) in
+    // Kindprozessen — unter der Klammer stünde sie nicht für sich, und ein Kind sähe das Modell des Elternlaufs nicht. Er legt sein
+    // Modell als einen Akt an und nimmt ihn samt Beschriftungen am Ende zurück.*
+    'act-rollback-check.php' => 'prüft die eigene Transaktion eines Akts in Kindprozessen; räumt sein Modell per undo_act ab',
 ];
 
 /**

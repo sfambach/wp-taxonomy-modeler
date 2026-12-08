@@ -170,12 +170,38 @@ check('a fitting dry run answers fits and writes nothing', ! is_wp_error($fits) 
 $real = taxmod_apply(parts_list($ids, 3, false, false));
 check('a real run writes its parts (3 parts, 3 quantities)', ! is_wp_error($real) && $count() === $before + 6, is_wp_error($real) ? $real->get_error_message() : '');
 
-// Clean up: the real run, then the model.
+// Clean up: the real run, then the model — and the labels of its nodes and fields, which an undo keeps for the undo of the undo
+// (id-space-check counts them as orphans otherwise; Prüftor 08.12.).
+$labels = array_map('intval', array_merge(
+    $wpdb->get_col($wpdb->prepare("SELECT label_id FROM {$wpdb->prefix}taxmod_nodes WHERE id IN (%d, %d, %d)", $ids['halter'], $ids['teil'], $ids['menge'])) ?: [],
+    $wpdb->get_col($wpdb->prepare("SELECT label_id FROM {$wpdb->prefix}taxmod_relations WHERE id IN (%d, %d, %d)", $ids['teile_feld'], $ids['menge_feld'], $ids['zahl_feld'])) ?: []
+));
+
 foreach ([$real['act'] ?? null, $setup['act'] ?? null] as $act) {
     if ($act !== null) {
         $undo = taxmod_apply(['changes' => [['op' => 'undo_act', 'act' => (int) $act]]]);
         check('clean-up: act ' . $act . ' taken back', ! is_wp_error($undo), is_wp_error($undo) ? $undo->get_error_message() : '');
     }
+}
+
+$labels = array_values(array_filter($labels, static fn (int $id): bool => $id > 0));
+
+if ($labels !== []) {
+    $slots   = implode(',', array_fill(0, count($labels), '%d'));
+    $verwaist = array_map('intval', $wpdb->get_col($wpdb->prepare(
+        "SELECT l.id FROM {$wpdb->prefix}taxmod_labels l WHERE l.id IN ({$slots})
+           AND NOT EXISTS (SELECT 1 FROM {$wpdb->prefix}taxmod_nodes n WHERE n.label_id = l.id)
+           AND NOT EXISTS (SELECT 1 FROM {$wpdb->prefix}taxmod_relations r WHERE r.label_id = l.id)",
+        ...$labels
+    )) ?: []);
+
+    if ($verwaist !== []) {
+        $slots = implode(',', array_fill(0, count($verwaist), '%d'));
+        $wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->prefix}taxmod_label_texts WHERE label_id IN ({$slots})", ...$verwaist));
+        $wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->prefix}taxmod_labels WHERE id IN ({$slots})", ...$verwaist));
+    }
+
+    check('clean-up: the labels of the model are gone', count($verwaist) === count($labels), count($verwaist) . ' of ' . count($labels));
 }
 
 echo $bad === 0 ? "act-rollback-check: all green\n" : "act-rollback-check: {$bad} red\n";
