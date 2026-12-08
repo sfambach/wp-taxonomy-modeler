@@ -6147,7 +6147,7 @@ final class NodesScreen
                     continue;
                 }
 
-                $characters = self::typedText((string) $rawValue);
+                $characters = $this->typedFor($relation, (string) $rawValue);
 
                 if ($characters === '') {
                     $this->data->clear($partId, $innerId);
@@ -6658,7 +6658,7 @@ final class NodesScreen
             $relationId = absint($rawRelation);
 
             if (isset($attributes[$relationId]) && ! is_array($rawValue)) {
-                $typedIn[$relationId] = self::typedText((string) $rawValue);
+                $typedIn[$relationId] = $this->typedFor($attributes[$relationId], (string) $rawValue);
             }
         }
 
@@ -6826,7 +6826,7 @@ final class NodesScreen
                 continue;
             }
 
-            $characters = self::typedText((string) $rawValue);
+            $characters = $this->typedFor($relation, (string) $rawValue);
 
             if ($characters === '') {
                 // Empty means unanswered — the row goes, which is a third state beside a value
@@ -6948,7 +6948,7 @@ final class NodesScreen
 
             if (! is_array($rawValue)) {
                 // *The first level's plain values are checked by the loop in writeRecord already.*
-                if ($inPart && ($characters = self::typedText((string) $rawValue)) !== '') {
+                if ($inPart && ($characters = $this->typedFor($relation, (string) $rawValue)) !== '') {
                     $aus[] = [$relation, $characters];
                 }
 
@@ -9930,6 +9930,24 @@ final class NodesScreen
     private static function typedText(string $raw): string
     {
         return trim(str_replace('&lt;', '<', sanitize_text_field(wp_unslash($raw))));
+    }
+
+    /**
+     * Ein Wert, wie er für sein Feld gespeichert wird: Blockmarkup bleibt Markup, alles andere schlichter Text (D-1734).
+     *
+     * ⚠️ *Gemessen am 2026-12-08 (Akt 839435): `sanitize_text_field` nahm der Seitenvorlage «Retro Projekt» jedes Tag und jeden
+     * Zeilenumbruch aus «Vorgabe» — die Vorlage stand ohne Blöcke da. Ein Feld, dessen Code-Renderer die Sprache «html» trägt,
+     * behält sein Markup; wer `unfiltered_html` nicht hat, bekommt es durch `wp_kses_post`, wie WordPress einen Beitrag speichert.*
+     */
+    private function typedFor(Relation $relation, string $raw): string
+    {
+        if (! $this->rendering->holdsMarkup($relation)) {
+            return self::typedText($raw);
+        }
+
+        $text = wp_unslash($raw);
+
+        return trim(current_user_can('unfiltered_html') ? $text : wp_kses_post($text));
     }
 
     /**
