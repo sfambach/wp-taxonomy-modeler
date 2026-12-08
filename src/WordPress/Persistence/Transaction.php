@@ -17,12 +17,34 @@ namespace Taxmod\WordPress\Persistence;
  *   A -->|throws| B["ROLLBACK TO · ROLLBACK"]
  * ```
  *
+ * ⚠️ *Two leaks closed (08.12.2026: a dry run of taxmod/apply left two positions at revision 43770 after a refusal and a
+ * 60-s timeout). **Inside an act no statement may close the transaction** — DDL, `COMMIT`, a second `START TRANSACTION`,
+ * `LOCK TABLES`, `SET autocommit = 1` would confirm everything so far, and the rollback after it takes back only the rest:
+ * refused by name, so the act fails whole instead of standing in part. **An act cut off by the time limit, `exit` or a fatal
+ * error is rolled back first thing at shutdown** — `finally` does not run then, and the shutdown hooks of WordPress and other
+ * plugins (an option written, a table created on first use) would otherwise run inside the open transaction or commit it.*
+ *
  * @see docs/gestaltung-und-architektur.md R1
  */
 final class Transaction
 {
     /** How many are open in this request: only the outermost starts and commits; an inner one is a savepoint of its own (D-1419). */
     private static int $depth = 0;
+
+    /** Whether the outermost act started the transaction itself — only then does a cut-off act roll it back at shutdown. */
+    private static bool $ownOpen = false;
+
+    /** The guard and the shutdown rollback are hooked once per request. */
+    private static bool $hooked = false;
+
+    /** What closes a transaction in MySQL/MariaDB without being asked (implicit commit); temporary tables close nothing. */
+    private const CLOSES = '/^\s*(?:CREATE\s+(?!TEMPORARY\b)|ALTER\s|DROP\s+(?!TEMPORARY\b)|RENAME\s|TRUNCATE\s|COMMIT\b|BEGIN\b|ROLLBACK\b(?!\s+(?:WORK\s+)?TO\b)|START\s+TRANSACTION\b|LOCK\s+TABLES?\b|UNLOCK\s+TABLES?\b|SET\s+(?:SESSION\s+|@@)?autocommit\s*=\s*(?:1|ON)\b)/i';
+
+    /** Whether an act is open in this request. */
+    public static function open(): bool
+    {
+        return self::$depth > 0;
+    }
 
     /**
      * @template T
@@ -42,8 +64,11 @@ final class Transaction
         // ⚠️ *A nested act under the same name would replace the outer savepoint, and the outer rollback would then miss it.*
         $savepoint = $savepoint . '_' . self::$depth;
 
+        self::hook();
+
         if ($own) {
             $wpdb->query('START TRANSACTION');
+            self::$ownOpen = true;
         }
 
         $wpdb->query('SAVEPOINT ' . $savepoint);
@@ -57,6 +82,7 @@ final class Transaction
             $wpdb->query('ROLLBACK TO SAVEPOINT ' . $savepoint);
 
             if ($own) {
+                self::$ownOpen = false;
                 $wpdb->query('ROLLBACK');
             }
 
@@ -70,9 +96,55 @@ final class Transaction
         $wpdb->query('RELEASE SAVEPOINT ' . $savepoint);
 
         if ($own) {
+            self::$ownOpen = false;
             $wpdb->query('COMMIT');
         }
 
         return $outcome;
+    }
+
+    /**
+     * As a `query` filter: a statement that would close the open transaction is refused, naming it — the act then rolls back whole.
+     */
+    public static function refuseClosing(mixed $sql): mixed
+    {
+        if (self::$depth > 0 && is_string($sql) && preg_match(self::CLOSES, $sql) === 1) {
+            throw new \RuntimeException('Refused inside an act, it would commit the act in part: ' . substr((string) preg_replace('/\s+/', ' ', trim($sql)), 0, 120));
+        }
+
+        return $sql;
+    }
+
+    /**
+     * At shutdown: an act still open was cut off (time limit, `exit`, fatal error) — rolled back before anything else may write or
+     * commit. Hooked to the first `shutdown` callback and to PHP's own shutdown, whichever comes first; the second finds nothing.
+     */
+    public static function abandon(): void
+    {
+        if (self::$depth === 0) {
+            return;
+        }
+
+        $own          = self::$ownOpen;
+        self::$depth  = 0;
+        self::$ownOpen = false;
+
+        if ($own) {
+            global $wpdb;
+            $wpdb->query('ROLLBACK');
+            error_log('taxmod: an act was cut off before its end (time limit, exit or fatal error) and rolled back whole.');
+        }
+    }
+
+    private static function hook(): void
+    {
+        if (self::$hooked) {
+            return;
+        }
+
+        self::$hooked = true;
+        add_filter('query', [self::class, 'refuseClosing'], PHP_INT_MIN);
+        add_action('shutdown', [self::class, 'abandon'], PHP_INT_MIN);
+        register_shutdown_function([self::class, 'abandon']);
     }
 }

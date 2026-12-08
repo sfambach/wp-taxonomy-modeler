@@ -1349,6 +1349,7 @@ final class ModelAbilities
         $changelog->beginAct();
         $this->onlyRecords = $onlyData;
         $akt               = null;
+        $stehtGanz         = false;
         // *Nothing left from a call before this one (D-1554).*
         $this->screen()->takeReported();
         $this->altered = [];
@@ -1391,7 +1392,8 @@ final class ModelAbilities
             $probe ? \Taxmod\Core\Event\SharedListeners::silenced($lauf) : $lauf();
 
             // *The number of this act, for its undo (D-1410); null when nothing was journaled.*
-            $akt = $changelog->currentAct();
+            $akt       = $changelog->currentAct();
+            $stehtGanz = true;
         } catch (\RuntimeException $e) {
             if (! $probe) {
                 throw $e;
@@ -1401,6 +1403,13 @@ final class ModelAbilities
 
             return $this->probeAnswer($e instanceof ProbeRolledBack, $ergebnis, $refs, $e instanceof ProbeRolledBack ? null : $e->getMessage());
         } finally {
+            // ⚠️ *A refused act was rolled back whole; the rows it still remembers as unjournaled no longer exist, and the closing act
+            // would journal them as «rows written» — a change number for nothing (08.12.2026). Not inside an outer act, whose own
+            // rows still stand.*
+            if (! $stehtGanz && ! Persistence\Transaction::open()) {
+                Persistence\ActStamp::discard();
+            }
+
             $changelog->endAct();
             $this->onlyRecords = false;
         }
