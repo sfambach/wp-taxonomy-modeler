@@ -61,6 +61,21 @@ final class SettingsScreen
 
     public const TABS_FILTER = \Taxmod\WordPress\Plugin::CONFIG_TABS_FILTER;
 
+    /**
+     * D-1741 (Stefan 09.12.2026: «Sollen die API-Zugangsdaten … nach Logistik › Einstellungen umziehen? → ja»): where a module's
+     * tab is shown. `apply_filters(TAB_URL_FILTER, '', $slug)` → the address of the page that draws {@see moduleTab()}; unanswered,
+     * the tab stays here. The modeller only keeps the data and draws; which page a module's settings stand on is the logistics' word.
+     * Only the address moves: every option stays the module's own, under its old name, so nothing set is lost and going back
+     * is uninstalling the answer.
+     */
+    public const TAB_URL_FILTER = 'taxmod_config_tab_url';
+
+    /** The modeller's own tabs: they stay on Configuration, whatever the filter says. */
+    private const OWN_TABS = [ImportTab::SLUG, \Taxmod\WordPress\Printing\PrintTab::SLUG, \Taxmod\WordPress\Printing\ScannerTab::SLUG, \Taxmod\WordPress\Privacy\DataKeyTab::SLUG];
+
+    /** The tab {@see moduleTab()} drew in this request — a module's form outside the tab's form asks {@see shows()}. */
+    private static string $shown = '';
+
     /** Which language stands for *everywhere* — the row stored without a locale. */
     public const NEUTRAL_LOCALE = 'taxmod_neutral_locale';
     public const NEUTRAL_LOCALE_REPAIR = 'taxmod_neutral_locale_repair';
@@ -148,66 +163,11 @@ final class SettingsScreen
         $reiter = self::moduleTabs();
         $tab    = isset($_GET['tab']) ? sanitize_key(wp_unslash((string) $_GET['tab'])) : '';
 
-        if (isset($reiter[$tab]) && $reiter[$tab]['page'] !== null) {
-            return ListPage::page(__('Configuration', 'taxmod'), [], [['html' => (string) ($reiter[$tab]['page'])()]], tabs: $this->tabBar($reiter, $tab));
-        }
-
         if (isset($reiter[$tab])) {
-            // ⚠️ *Sein Wunsch vom 2026-10-21 (D-963): «bei jedem api modul einen kasten recht … der die ganze prozedure
-            // beschreibt wie man an die daten kommt und was man tun muss». The module gives the content, the page the place.*
-            $guide = $reiter[$tab]['guide'] === null ? '' : (string) ($reiter[$tab]['guide'])();
-            // ⚠️ *Sein Wunsch vom 2026-10-28 (D-1007): «der aufbau der module seiten soll möglicht gleich sein für alle also
-            // gleiche breiche». A module's tab shows every part, an empty one with a line saying so.*
-            $modul = $reiter[$tab]['source'] !== '' || $reiter[$tab]['reader'] !== null;
-            $form  = '<div' . ($guide === '' ? '' : ' class="taxmod-settings-main"') . '><form method="post" action="' . esc_url(admin_url('admin-post.php')) . '">'
-                . '<input type="hidden" name="action" value="' . esc_attr(self::ACTION) . '">'
-                . '<input type="hidden" name="tab" value="' . esc_attr($tab) . '">'
-                . wp_nonce_field(self::ACTION, '_taxmod_nonce', true, false)
-                // D-1308: the save on top, as the toolbar.
-                . Bar::buttons([\Taxmod\WordPress\Draw\ControlMarkup::button(\Taxmod\Core\Renderer\Control::saving('submit', '1', __('Save', 'taxmod'), __('Save the settings on this page', 'taxmod')))])
-                // ⚠️ *Sein Wunsch vom 2026-10-23 (D-981): «als standard und vielleicht an der gleichen stelle überall … also
-                // zugangsdaten, intervalle und ander einstellungen». The page gives the order, the module the content; a part
-                // the module does not give is left out with its heading.*
-                // ⚠️ *Das Modul gibt fertiges, selbst escaptes HTML zurück (`CD-8`), wie jeder Renderer.*
-                // ⚠️ *«kannst du die maileinstellungen in allen api modulen ganz oben hin machen ?» (D-1021).*
-                // Live-Check 38: on a module that reads no order mails — the mail module itself — the general line read as if the
-                // whole tab had nothing, above the settings it does have; the part says what it lacks.
-                . self::section(__('Mail', 'taxmod'), self::mailPart($reiter[$tab]), $modul, __('This module reads no order mails.', 'taxmod'))
-                // ⚠️ *Sein Wunsch vom 2026-10-23: «button test connection unter die einlogdaten und die mit einem save button versehen».*
-                . self::section(__('Access', 'taxmod'), $reiter[$tab]['credentials'] === null ? '' : (string) ($reiter[$tab]['credentials'])()
-                    // D-1308: «Save» stands once, in the toolbar on top; the same form, so it saves the access data too.
-                    . '<p>' . ($reiter[$tab]['test'] === null ? '' : ' ' . ListPage::button(__('Test connection', 'taxmod'), '', false, self::TEST, __('Test connection', 'taxmod')))
-                    // ⚠️ *«ja ein löschen button aber mit nachfrage wäre eine gute idee».*
-                    . ($reiter[$tab]['forget'] === null ? '' : ' ' . ListPage::button(__('Delete access data', 'taxmod'), '', false, self::FORGET, __('Delete access data', 'taxmod'), attributes: [
-                        'data-taxmod-confirm' => __('Delete the access data of this module? It cannot fetch until they are entered again.', 'taxmod'),
-                    ])) . '</p>', $modul)
-                . self::section(__('Fetching', 'taxmod'), ($quelle = self::fetchingSource($reiter[$tab])) === null ? '' : FetchInterval::field($quelle), $modul)
-                // ⚠️ *D-1066: «ein flag in den einstellungen der api module default gesetzt».*
-                . self::section($modul || $reiter[$tab]['credentials'] !== null || $quelle !== null ? __('Settings', 'taxmod') : '', ($modul ? AutoTake::moduleField($tab) : '') . (string) ($reiter[$tab]['render'])(), $modul)
-                . '</form>'
-                . self::section(__('Maintenance', 'taxmod'), self::maintenance($reiter[$tab], $tab, $reiter), $modul)
-                . '</div>';
-
-            return ListPage::page(__('Configuration', 'taxmod'), [], [['html' => ''
-                // ⚠️ *Seine Frage vom 2026-10-21: «warum haben die andern module nicht die version im reiter ?» — one place for it (D-968).*
-                // ⚠️ *Nur im Entwicklermodus: «kannst du die version mit in den reiter schreiben (wird mit Tax developer mode eingeschaltet)».*
-                . ($reiter[$tab]['version'] === '' || ! self::inDeveloperMode() ? '' : '<p class="description">' . esc_html(sprintf(
-                    /* translators: 1: tab title, 2: version */
-                    __('%1$s, version %2$s', 'taxmod'),
-                    $reiter[$tab]['title'],
-                    $reiter[$tab]['version']
-                )) . '</p>')
-                . $this->notice() . InboxScreen::pendingNotice()
-                . ($guide === ''
-                    ? $form
-                    // ⚠️ *Das Modul gibt fertiges, selbst escaptes HTML zurück (`CD-8`), auch für den Kasten.*
-                    // ⚠️ *Sein Wunsch vom 2026-10-23: «schrift in der erklärbox ruhig größer aufteilung bildschirm 60% / 40%».*
-                    : '<div class="taxmod-settings-beside-guide">' . $form
-                        . '<aside class="postbox taxmod-guide taxmod-settings-guide"><h2>'
-                        . esc_html__('How to connect', 'taxmod') . '</h2>' . $guide . '</aside></div>')]], tabs: $this->tabBar($reiter, $tab));
+            return ListPage::page(__('Configuration', 'taxmod'), [], [['html' => self::moduleTab($tab)]], tabs: $this->tabBar($reiter, $tab));
         }
 
-        $html = $this->notice()
+        $html = self::notice()
             . '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '">'
             . '<input type="hidden" name="action" value="' . esc_attr(self::ACTION) . '">'
             . wp_nonce_field(self::ACTION, '_taxmod_nonce', true, false)
@@ -247,6 +207,152 @@ final class SettingsScreen
             . PageTimesLog::table();
 
         return ListPage::page(__('Configuration', 'taxmod'), [], [['html' => $html]], tabs: $this->tabBar($reiter, ''));
+    }
+
+    /**
+     * One module's tab as HTML, for this screen or for the page the module's settings stand on ({@see TAB_URL_FILTER}): the
+     * same form, the same order (D-981, D-1007), the same «Save» — it posts here and comes back to {@see tabUrl()}.
+     */
+    public static function moduleTab(string $tab): string
+    {
+        if (! current_user_can(\Taxmod\WordPress\Rights::CONFIGURE)) {
+            return '';
+        }
+
+        $reiter = self::moduleTabs();
+
+        if (! isset($reiter[$tab])) {
+            return '';
+        }
+
+        self::$shown = $tab;
+
+        if ($reiter[$tab]['page'] !== null) {
+            return (string) ($reiter[$tab]['page'])();
+        }
+
+        // ⚠️ *Sein Wunsch vom 2026-10-21 (D-963): «bei jedem api modul einen kasten recht … der die ganze prozedure
+        // beschreibt wie man an die daten kommt und was man tun muss». The module gives the content, the page the place.*
+        $guide = $reiter[$tab]['guide'] === null ? '' : (string) ($reiter[$tab]['guide'])();
+        // ⚠️ *Sein Wunsch vom 2026-10-28 (D-1007): «der aufbau der module seiten soll möglicht gleich sein für alle also
+        // gleiche breiche». A module's tab shows every part, an empty one with a line saying so.*
+        $modul = $reiter[$tab]['source'] !== '' || $reiter[$tab]['reader'] !== null;
+        $form  = '<div' . ($guide === '' ? '' : ' class="taxmod-settings-main"') . '><form method="post" action="' . esc_url(admin_url('admin-post.php')) . '">'
+            . '<input type="hidden" name="action" value="' . esc_attr(self::ACTION) . '">'
+            . '<input type="hidden" name="tab" value="' . esc_attr($tab) . '">'
+            . wp_nonce_field(self::ACTION, '_taxmod_nonce', true, false)
+            // D-1308: the save on top, as the toolbar.
+            . Bar::buttons([\Taxmod\WordPress\Draw\ControlMarkup::button(\Taxmod\Core\Renderer\Control::saving('submit', '1', __('Save', 'taxmod'), __('Save the settings on this page', 'taxmod')))])
+            // ⚠️ *Sein Wunsch vom 2026-10-23 (D-981): «als standard und vielleicht an der gleichen stelle überall … also
+            // zugangsdaten, intervalle und ander einstellungen». The page gives the order, the module the content; a part
+            // the module does not give is left out with its heading.*
+            // ⚠️ *Das Modul gibt fertiges, selbst escaptes HTML zurück (`CD-8`), wie jeder Renderer.*
+            // ⚠️ *«kannst du die maileinstellungen in allen api modulen ganz oben hin machen ?» (D-1021).*
+            // Live-Check 38: on a module that reads no order mails — the mail module itself — the general line read as if the
+            // whole tab had nothing, above the settings it does have; the part says what it lacks.
+            . self::section(__('Mail', 'taxmod'), self::mailPart($reiter[$tab]), $modul, __('This module reads no order mails.', 'taxmod'))
+            // ⚠️ *Sein Wunsch vom 2026-10-23: «button test connection unter die einlogdaten und die mit einem save button versehen».*
+            . self::section(__('Access', 'taxmod'), $reiter[$tab]['credentials'] === null ? '' : (string) ($reiter[$tab]['credentials'])()
+                // D-1308: «Save» stands once, in the toolbar on top; the same form, so it saves the access data too.
+                . '<p>' . ($reiter[$tab]['test'] === null ? '' : ' ' . ListPage::button(__('Test connection', 'taxmod'), '', false, self::TEST, __('Test connection', 'taxmod')))
+                // ⚠️ *«ja ein löschen button aber mit nachfrage wäre eine gute idee».*
+                . ($reiter[$tab]['forget'] === null ? '' : ' ' . ListPage::button(__('Delete access data', 'taxmod'), '', false, self::FORGET, __('Delete access data', 'taxmod'), attributes: [
+                    'data-taxmod-confirm' => __('Delete the access data of this module? It cannot fetch until they are entered again.', 'taxmod'),
+                ])) . '</p>', $modul)
+            . self::section(__('Fetching', 'taxmod'), ($quelle = self::fetchingSource($reiter[$tab])) === null ? '' : FetchInterval::field($quelle), $modul)
+            // ⚠️ *D-1066: «ein flag in den einstellungen der api module default gesetzt».*
+            . self::section($modul || $reiter[$tab]['credentials'] !== null || $quelle !== null ? __('Settings', 'taxmod') : '', ($modul ? AutoTake::moduleField($tab) : '') . (string) ($reiter[$tab]['render'])(), $modul)
+            . '</form>'
+            . self::section(__('Maintenance', 'taxmod'), self::maintenance($reiter[$tab], $tab, $reiter), $modul)
+            . '</div>';
+
+        return ''
+            // ⚠️ *Seine Frage vom 2026-10-21: «warum haben die andern module nicht die version im reiter ?» — one place for it (D-968).*
+            // ⚠️ *Nur im Entwicklermodus: «kannst du die version mit in den reiter schreiben (wird mit Tax developer mode eingeschaltet)».*
+            . ($reiter[$tab]['version'] === '' || ! self::inDeveloperMode() ? '' : '<p class="description">' . esc_html(sprintf(
+                /* translators: 1: tab title, 2: version */
+                __('%1$s, version %2$s', 'taxmod'),
+                $reiter[$tab]['title'],
+                $reiter[$tab]['version']
+            )) . '</p>')
+            . self::notice() . InboxScreen::pendingNotice()
+            . ($guide === ''
+                ? $form
+                // ⚠️ *Das Modul gibt fertiges, selbst escaptes HTML zurück (`CD-8`), auch für den Kasten.*
+                // ⚠️ *Sein Wunsch vom 2026-10-23: «schrift in der erklärbox ruhig größer aufteilung bildschirm 60% / 40%».*
+                : '<div class="taxmod-settings-beside-guide">' . $form
+                    . '<aside class="postbox taxmod-guide taxmod-settings-guide"><h2>'
+                    . esc_html__('How to connect', 'taxmod') . '</h2>' . $guide . '</aside></div>');
+    }
+
+    /** Whether {@see moduleTab()} drew this tab in this request — for a module's own forms printed after the page. */
+    public static function shows(string $tab): bool
+    {
+        return self::$shown !== '' && self::$shown === $tab;
+    }
+
+    /**
+     * The address of a tab: the page the filter names ({@see TAB_URL_FILTER}), or this screen's tab.
+     *
+     * @param array<string, string> $args added to the address, such as `taxmod_saved`
+     */
+    public static function tabUrl(string $tab, array $args = []): string
+    {
+        $woanders = self::elsewhere($tab);
+
+        return $woanders !== ''
+            ? add_query_arg($args, $woanders)
+            : add_query_arg(['page' => 'taxmod-settings', 'tab' => $tab] + $args, admin_url('admin.php'));
+    }
+
+    /**
+     * The module tabs the logistics may take — every tab but the modeller's own.
+     *
+     * @return array<string, array{title: string, version: string}>
+     */
+    public static function movableTabs(): array
+    {
+        $reiter = [];
+
+        foreach (self::moduleTabs() as $slug => $tab) {
+            if (! in_array($slug, self::OWN_TABS, true)) {
+                $reiter[$slug] = ['title' => $tab['title'], 'version' => $tab['version']];
+            }
+        }
+
+        return $reiter;
+    }
+
+    /**
+     * load-<Configuration>: the old address of a tab that moved leads to its new page, with everything else the address carried
+     * (a bookmark, a «declined» return from eBay, a module's own redirect). Runs after admin_init, so a module that acts on its
+     * old address first still does.
+     */
+    public static function leadToMovedTab(): void
+    {
+        $tab = isset($_GET['tab']) ? sanitize_key(wp_unslash((string) $_GET['tab'])) : '';
+        $woanders = $tab === '' ? '' : self::elsewhere($tab);
+
+        if ($woanders === '') {
+            return;
+        }
+
+        $rest = array_diff_key(array_map(static fn ($wert): string => is_string($wert) ? sanitize_text_field(wp_unslash($wert)) : '', $_GET), ['page' => true, 'tab' => true]);
+        wp_safe_redirect(add_query_arg(array_map('rawurlencode', array_filter($rest, static fn (string $wert): bool => $wert !== '')), $woanders));
+
+        exit;
+    }
+
+    /** The page the filter names for a module's tab; '' for the modeller's own tabs and when nobody answers. */
+    private static function elsewhere(string $tab): string
+    {
+        if ($tab === '' || in_array($tab, self::OWN_TABS, true)) {
+            return '';
+        }
+
+        $url = apply_filters(self::TAB_URL_FILTER, '', $tab);
+
+        return is_string($url) ? esc_url_raw($url) : '';
     }
 
     /**
@@ -689,7 +795,7 @@ final class SettingsScreen
             if (isset($_POST[self::FORGET]) && $reiter[$tab]['forget'] !== null) {
                 ($reiter[$tab]['forget'])();
                 set_transient(self::TEST . get_current_user_id(), __('The access data are deleted.', 'taxmod'), 60);
-                wp_safe_redirect(add_query_arg(['page' => 'taxmod-settings', 'tab' => $tab, 'taxmod_saved' => '1'], admin_url('admin.php')));
+                wp_safe_redirect(self::tabUrl($tab, ['taxmod_saved' => '1']));
 
                 exit;
             }
@@ -714,10 +820,7 @@ final class SettingsScreen
                 set_transient(self::TEST . get_current_user_id(), (string) ($reiter[$tab]['test'])(), 60);
             }
 
-            wp_safe_redirect(add_query_arg(
-                ['page' => 'taxmod-settings', 'tab' => $tab, 'taxmod_saved' => '1'],
-                admin_url('admin.php')
-            ));
+            wp_safe_redirect(self::tabUrl($tab, ['taxmod_saved' => '1']));
 
             exit;
         }
@@ -937,13 +1040,18 @@ final class SettingsScreen
         $html = '<nav class="nav-tab-wrapper">' . $link('', __('General', 'taxmod'), $aktiv === '');
 
         foreach ($reiter as $slug => $tab) {
+            // D-1741: a tab that moved to the logistics is not offered here; its old address leads there (leadToMovedTab).
+            if (self::elsewhere($slug) !== '') {
+                continue;
+            }
+
             $html .= $link($slug, $tab['title'], $aktiv === $slug);
         }
 
         return $html . '</nav>';
     }
 
-    private function notice(): string
+    private static function notice(): string
     {
         if (! isset($_GET['taxmod_saved'])) {
             return '';

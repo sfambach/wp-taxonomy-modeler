@@ -37,6 +37,8 @@ add_filter(SettingsScreen::TABS_FILTER, static fn (array $tabs): array => array_
     'general' => ['title' => 'Clash', 'render' => static fn (): string => '', 'save' => static function (array $post): void {}],
 ]);
 
+// D-1741: the modeller alone — an active logistics module would move the test tabs (its own check guards that).
+remove_all_filters(SettingsScreen::TAB_URL_FILTER);
 $reiter = SettingsScreen::moduleTabs();
 $pruefe(array_key_first(SettingsScreen::moduleTabs()) === 'import', 'the Import tab stands before the module tabs');
 // ⚠️ *Seit dem Eingang der Import-Module meldet der Modeller selbst den Reiter «import» an (D-953); er steht vor dem Testmodul.*
@@ -139,5 +141,21 @@ $pruefe(! str_contains((new SettingsScreen())->render(), 'value="__ct_src"'), 't
 unset($_GET['tab']);
 $seite = (new SettingsScreen())->render();
 $pruefe(str_contains($seite, 'nav-tab') && ! str_contains($seite, '__ct-stock') && str_contains($seite, 'neutral_locale'), 'General still shows the installation settings');
+
+// ⚠️ *D-1741 (Stefan 09.12.2026): «Sollen die API-Zugangsdaten … nach Logistik › Einstellungen umziehen? → ja». A module tab whose
+// address the logistics names leaves the tab bar; the form stays the same, posts here and comes back there; the modeller's own tabs stay.*
+$woanders = static fn (string $url, string $slug): string => $slug === 'stock' || $slug === 'printing' ? 'http://example.org/wp-admin/admin.php?page=taxmod-lager-modul&module=__ct-' . $slug : $url;
+add_filter(SettingsScreen::TAB_URL_FILTER, $woanders, 10, 2);
+$pruefe(str_contains(SettingsScreen::tabUrl('stock', ['taxmod_saved' => '1']), 'page=taxmod-lager-modul') && str_contains(SettingsScreen::tabUrl('stock', ['taxmod_saved' => '1']), 'taxmod_saved=1'), 'a moved tab has the address the logistics names, with what the redirect adds');
+$pruefe(str_contains(SettingsScreen::tabUrl('printing'), 'page=taxmod-settings') && ! isset(SettingsScreen::movableTabs()['printing']) && isset(SettingsScreen::movableTabs()['stock']), 'the modeller\'s own tabs stay on Configuration and are not offered to move');
+$seite = (new SettingsScreen())->render();
+$pruefe(! str_contains($seite, 'tab=stock') && str_contains($seite, 'tab=printing'), 'a moved tab leaves the tab bar of Configuration');
+$pruefe(! SettingsScreen::shows('stock'), 'a tab not drawn last does not count as shown');
+$umgezogen = SettingsScreen::moduleTab('stock');
+$pruefe(str_contains($umgezogen, '__ct-stock') && str_contains($umgezogen, 'name="tab" value="stock"') && str_contains($umgezogen, 'name="action" value="' . SettingsScreen::ACTION . '"') && ! str_contains($umgezogen, 'nav-tab'), 'on its new page the tab is the same form, posting to the same save, without the tab bar');
+$pruefe(SettingsScreen::shows('stock') && ! SettingsScreen::shows('ctsrc'), 'a module\'s forms after the page know which tab was drawn');
+$pruefe(SettingsScreen::moduleTab('__nicht_da') === '', 'an unknown tab draws nothing');
+remove_filter(SettingsScreen::TAB_URL_FILTER, $woanders, 10);
+$pruefe(str_contains(SettingsScreen::tabUrl('stock'), 'page=taxmod-settings&tab=stock'), 'unanswered, a tab stays on Configuration — the way back is the answer leaving');
 
 exit($fehler === 0 ? 0 : 1);
