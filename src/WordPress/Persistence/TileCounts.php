@@ -25,7 +25,7 @@ final class TileCounts
     /** The print jobs table. */
     public const PRINT_JOBS = 'print_jobs';
 
-    private const GENERATION = 'taxmod_tile_generation';
+    public const GENERATION = 'taxmod_tile_generation';
 
     private const PREFIX = 'taxmod_tiles_';
 

@@ -864,15 +864,44 @@ final class ListPage
     /** @param array{label: string, control: string, for?: string} $row */
     private static function formRow(array $row, string $third): string
     {
-        $for = (string) ($row['for'] ?? '');
+        [$control, $for] = (string) ($row['for'] ?? '') !== '' ? [$row['control'], (string) $row['for']] : self::labelled($row['control']);
 
         return '<div class="taxmod-form-row">'
             . ($for === ''
                 ? '<span class="taxmod-form-label">' . esc_html($row['label']) . '</span>'
                 : '<label class="taxmod-form-label" for="' . esc_attr($for) . '">' . esc_html($row['label']) . '</label>')
-            . '<span class="taxmod-form-field">' . $row['control'] . '</span>'
+            . '<span class="taxmod-form-field">' . $control . '</span>'
             . $third
             . '</div>';
+    }
+
+    /**
+     * A11y (Prüftor 09.12., e2e Lager 0.64.347): a row's name is the label of its first visible input, in one place for every
+     * form — its id when it has one, else one given here. A row without an input (a text, a list of chips) keeps a plain name.
+     *
+     * @return array{0: string, 1: string} the control and the id its label points to, empty when none
+     */
+    private static function labelled(string $control): array
+    {
+        if (! preg_match('/<(?:input|select|textarea)\b(?![^>]*\btype=["\']?hidden)[^>]*>/i', $control, $found, PREG_OFFSET_CAPTURE)) {
+            return [$control, ''];
+        }
+
+        [$tag, $at] = $found[0];
+        $before     = substr($control, 0, $at);
+
+        // An input already inside a label of its own is named there; a second label would name it twice.
+        if (preg_match_all('/<label\b/i', $before) > substr_count(strtolower($before), '</label>')) {
+            return [$control, ''];
+        }
+
+        if (preg_match('/(?<![\w-])id=["\']([^"\']+)["\']/i', $tag, $id)) {
+            return [$control, preg_match('/<label\b[^>]*\bfor=["\']' . preg_quote($id[1], '/') . '["\']/i', $control) ? '' : $id[1]];
+        }
+
+        $id = wp_unique_id('taxmod-form-field-');
+
+        return [substr_replace($control, preg_replace('/^<(\w+)/', '<$1 id="' . esc_attr($id) . '"', $tag, 1), $at, strlen($tag)), $id];
     }
 
     /**

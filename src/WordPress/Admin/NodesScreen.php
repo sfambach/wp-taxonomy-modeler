@@ -6131,6 +6131,12 @@ final class NodesScreen
                 continue;
             }
 
+            // D-1692 (Earth profile 09.12.): a held part still empty, sent back with only the unit or currency the form presets beside an
+            // empty number, stays as it was — the preset is no change (8 writes per empty price on every save of an order head).
+            if (isset($gehalten[$partId]) && $this->holdsNothing($partId) && ! $this->holdsSomething($this->withoutShownWhenEmpty($this->withoutPresetUnit($inner)))) {
+                continue;
+            }
+
             foreach ($inner as $rawInner => $rawValue) {
                 $innerId  = absint($rawInner);
                 $relation = $innerId === 0 ? null : $this->editor->relationById($innerId);

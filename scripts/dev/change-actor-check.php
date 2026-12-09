@@ -148,6 +148,13 @@ check('undo puts the setting back', ! is_wp_error($undo) && get_option('taxmod__
 $redo = wp_get_ability('taxmod/apply')->execute(['changes' => [['op' => 'undo_act', 'act' => is_array($undo) ? (int) ($undo['results'][0]['undone_by'] ?? $undo['act']) : 0]]]);
 check('…and its undo brings the change again', ! is_wp_error($redo) && get_option('taxmod___ca_setting') === 'c', is_wp_error($redo) ? $redo->get_error_message() : '');
 
+// D-1692 (Earth profile 09.12.): the block stamps are state, not a setting — their write leaves no chronicle row.
+$stempelVorher = get_option(\Taxmod\WordPress\Persistence\BlockStamps::OPTION);
+$zeilenVorher  = (int) $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM ' . Schema::table('changelog') . ' WHERE owner_kind = %s AND owner_id = %d', SettingsJournal::KIND, crc32(\Taxmod\WordPress\Persistence\BlockStamps::OPTION)));
+SettingsJournal::watching(static fn (): bool => update_option(\Taxmod\WordPress\Persistence\BlockStamps::OPTION, ['model' => 1, 'nodes' => []]));
+update_option(\Taxmod\WordPress\Persistence\BlockStamps::OPTION, $stempelVorher);
+check('D-1692: writing the block stamps is no setting change', (int) $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM ' . Schema::table('changelog') . ' WHERE owner_kind = %s AND owner_id = %d', SettingsJournal::KIND, crc32(\Taxmod\WordPress\Persistence\BlockStamps::OPTION))) === $zeilenVorher);
+
 SettingsJournal::watching(static fn (): bool => update_option('taxmod___ca_token', 'geheim-123'));
 $secret = (string) $wpdb->get_var($wpdb->prepare('SELECT after_state FROM ' . Schema::table('changelog') . ' WHERE owner_kind = %s AND owner_id = %d ORDER BY id DESC LIMIT 1', SettingsJournal::KIND, crc32('taxmod___ca_token')));
 check('a secret setting is journaled without its value', $secret !== '' && ! str_contains($secret, 'geheim') && str_contains($secret, '"hidden":true'), $secret);
