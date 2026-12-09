@@ -321,8 +321,21 @@ final class Tiles
         return $title === '' ? $node->name : $title;
     }
 
+    /** D-1666, Design-Crawl 09.12.: a tile on a module's page opens the module's page for the node (filter), never the modeller's. */
     private static function nodeUrl(int $nodeId): string
     {
-        return add_query_arg(['page' => 'taxmod', 'taxmod_node' => $nodeId], admin_url('admin.php'));
+        $page = isset($_GET['page']) ? sanitize_key(wp_unslash((string) $_GET['page'])) : '';
+        $own  = add_query_arg(['page' => 'taxmod', 'taxmod_node' => $nodeId], admin_url('admin.php'));
+
+        if ($page === '' || $page === 'taxmod') {
+            return $own;
+        }
+
+        $url = apply_filters(self::NODE_HOME_FILTER, '', $nodeId, $page);
+
+        return is_string($url) ? $url : '';
     }
+
+    /** `(string $url, int $nodeId, string $page)`: a module's page for a node (its overview); empty leaves the tile without a link. */
+    public const NODE_HOME_FILTER = 'taxmod_node_home';
 }

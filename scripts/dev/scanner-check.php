@@ -67,7 +67,9 @@ $links = static fn (array $links, string $kind, int $record): array => $links + 
 add_filter(ScannerTab::LINKS_FILTER, $links, 10, 3);
 $_GET['code'] = 'Mß' . $satz;
 $gefunden = (new SettingsScreen())->render();
-$pruefe(str_contains($gefunden, 'M-' . $satz) && str_contains($gefunden, '__sc Material') && str_contains($gefunden, 'taxmod_open_record=' . $satz), 'a material code from a German keyboard opens its record, with the modeller link');
+// Design-Crawl 09.12. (D-1666, D-1682, his rule 29.11. «Links … nur ins Logistik-Modul, nie page=taxmod»): where a module gives its
+// own link for the code, the modeller's link is no longer offered.
+$pruefe(str_contains($gefunden, 'M-' . $satz) && str_contains($gefunden, '__sc Material') && ! str_contains($gefunden, 'page=taxmod&amp;taxmod_open_record=' . $satz) && ! str_contains($gefunden, 'page=taxmod&taxmod_open_record=' . $satz), 'a material code from a German keyboard opens its record through the module, without the modeller link');
 $pruefe(str_contains($gefunden, '__sc open in stock') && str_contains($gefunden, 'stock?thing=' . $satz), 'a module adds its own link for the kind of code');
 $pruefe(strpos($gefunden, 'Last scan') > strpos($gefunden, 'id="taxmod-scan-code"'), 'the field stays on top, ready for the next scan');
 remove_filter(ScannerTab::LINKS_FILTER, $links, 10);

@@ -358,6 +358,45 @@ final class ModelDoor
         return $this->applied([['op' => 'rename_node', 'node' => $node, 'name' => $name]]);
     }
 
+    /**
+     * D-1666 Gesamtbaum (Design-Crawl 09.12.): the branches that hold data — the model, the compositions, the constants — id → name,
+     * for a module's overview of the whole tree. The data types are the Feldkatalog's (D-1555).
+     *
+     * @return array<int, string>
+     */
+    public function dataBranches(): array
+    {
+        $framework = new Persistence\SeededFrameworkNodes(new Persistence\WpdbNodeRepository(), new Persistence\WpdbRelationRepository(), new Persistence\WpdbChangelog(new SystemClock()));
+        $out       = [];
+
+        foreach ([\Taxmod\Core\Model\Branch::Model, \Taxmod\Core\Model\Branch::Compositions, \Taxmod\Core\Model\Branch::Constants] as $branch) {
+            $node           = $framework->rootOf($branch);
+            $out[$node->id] = $node->name;
+        }
+
+        return $out;
+    }
+
+    /** D-1666: the data branch ({@see dataBranches()}) a node lies in — the branch itself included; 0 for none. */
+    public function branchOf(int $node): int
+    {
+        $found = $node > 0 ? (new Persistence\WpdbNodeRepository())->find($node) : null;
+
+        if ($found === null) {
+            return 0;
+        }
+
+        $line = [...$found->ancestorIds(), $found->id];
+
+        foreach (array_keys($this->dataBranches()) as $branch) {
+            if (in_array($branch, $line, true)) {
+                return $branch;
+            }
+        }
+
+        return 0;
+    }
+
     /** D-1474: the node every choice list hangs below (D-1474: «Konstanten», one category per module) — the framework says which. */
     public function constantsRoot(): int
     {
