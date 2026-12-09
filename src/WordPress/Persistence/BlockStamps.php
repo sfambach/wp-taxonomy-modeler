@@ -40,6 +40,12 @@ final class BlockStamps
         }
     }
 
+    /** Whether this request wrote rows that have not raised their nodes' stamps yet (D-1738). */
+    public static function hasPending(): bool
+    {
+        return self::$pending !== [];
+    }
+
     /** At the end of an act and of the request: the rows written so far raise their nodes' stamps, in one read and one write. */
     public static function flush(): void
     {
