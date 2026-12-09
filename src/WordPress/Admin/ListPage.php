@@ -888,9 +888,15 @@ final class ListPage
         }
 
         [$tag, $at] = $found[0];
+        $before     = substr($control, 0, $at);
+
+        // An input already inside a label of its own is named there; a second label would name it twice.
+        if (preg_match_all('/<label\b/i', $before) > substr_count(strtolower($before), '</label>')) {
+            return [$control, ''];
+        }
 
         if (preg_match('/(?<![\w-])id=["\']([^"\']+)["\']/i', $tag, $id)) {
-            return [$control, $id[1]];
+            return [$control, preg_match('/<label\b[^>]*\bfor=["\']' . preg_quote($id[1], '/') . '["\']/i', $control) ? '' : $id[1]];
         }
 
         $id = wp_unique_id('taxmod-form-field-');

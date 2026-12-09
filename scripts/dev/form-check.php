@@ -48,9 +48,11 @@ check('a row without «for» labels its first input with an id given here', (boo
 $own = ListPage::form([
     ['label' => 'Ort', 'control' => '<input type="hidden" name="h" value="1"><select class="x" id="ort" name="o"></select>'],
     ['label' => 'Chips', 'control' => '<span class="taxmod-chip">A</span>'],
+    ['label' => 'Quelle', 'control' => '<label><input type="checkbox" name="e"> leer</label>'],
 ]);
 check('a hidden input is passed over and an input\'s own id is kept', str_contains($own, '<label class="taxmod-form-label" for="ort">Ort</label>') && substr_count($own, 'id="ort"') === 1, $own);
 check('a row with no input keeps a plain name', str_contains($own, '<span class="taxmod-form-label">Chips</span>'), $own);
+check('an input inside a label of its own keeps that label alone, the row a plain name', str_contains($own, '<span class="taxmod-form-label">Quelle</span>') && str_contains($own, '<label><input type="checkbox" name="e"> leer</label>'), $own);
 $bar = ListPage::toolbar([['<button>' . \Taxmod\Core\Renderer\Control::SAVE_GLYPH . '</button>'], '', ['<button>A</button>', '<button>B</button>'], '<a>X</a>']);
 check('the toolbar draws a group per entry, a divider between them, empty groups fall away', substr_count($bar, 'taxmod-toolbar-group') === 3 && substr_count($bar, 'taxmod-toolbar-sep') === 2, $bar);
 check('no buttons, no toolbar', ListPage::toolbar(['', []]) === '');
