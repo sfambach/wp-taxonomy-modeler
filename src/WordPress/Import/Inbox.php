@@ -262,6 +262,7 @@ final class Inbox
             $id = $this->table->add($source->key(), $incoming, $receivedAt);
             $this->enrich($id, $proposal, $sources);
             $filed++;
+            self::report($id, $source->key(), $proposal);
         }
 
         return $filed;
@@ -313,6 +314,25 @@ final class Inbox
                 $proposal = $completed;
                 $this->table->replaceProposal($id, $proposal);
             }
+        }
+    }
+
+    /**
+     * D-NEU: the new row as a core event, for whoever listens (the push module). A failing listener never stops the fetch: the row is
+     * filed, the next one waits.
+     */
+    private static function report(int $id, string $source, OrderProposal $proposal): void
+    {
+        if ($id <= 0 || ! class_exists(\Taxmod\Core\Event\SharedListeners::class)) {
+            return;
+        }
+
+        try {
+            \Taxmod\Core\Event\SharedListeners::dispatcher()->dispatch(new \Taxmod\Core\Event\ProposalFiled(
+                $id, $source, $proposal->kind->value, $proposal->platform, $proposal->orderNumber, $proposal->counterparty, $proposal->total, $proposal->currency,
+            ));
+        } catch (\Throwable $failure) {
+            error_log('taxmod inbox: listener of ProposalFiled failed: ' . $failure->getMessage());
         }
     }
 
