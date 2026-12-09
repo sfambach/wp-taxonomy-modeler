@@ -860,6 +860,8 @@ final class Plugin
             'taxmod-settings',
             fn () => print (new SettingsScreen())->render()
         );
+        // D-NEU (09.12.2026): a module tab that moved to the logistics — its old address leads there.
+        add_action('load-' . (string) end($unterseiten), SettingsScreen::leadToMovedTab(...));
 
         // ⚠️ **`Cleanup` at last** ([D-247](../../docs/NewConcept/90-decision-log.md), decided
         // 2026-08-23): *«nodes that have no connections any more, or settings that broke because
