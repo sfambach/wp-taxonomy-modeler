@@ -28,7 +28,7 @@ final class PrintService
     public const OPTION = 'taxmod_print_service';
 
     /** Public ntfy server; the topic is a long random name, so only who knows it hears the push. */
-    public const NTFY_SERVER = 'https://ntfy.sh';
+    public const NTFY_SERVER = \Taxmod\WordPress\Push\Ntfy::SERVER;
 
     public static function boot(): void
     {
@@ -96,7 +96,7 @@ final class PrintService
             throw new \RuntimeException('Too many print services.');
         }
         if ($settings['topic'] === '' || $settings['wake'] === '') {
-            $settings['topic'] = 'taxmod-' . bin2hex(random_bytes(12));
+            $settings['topic'] = \Taxmod\WordPress\Push\Ntfy::topic();
             $settings['wake'] = bin2hex(random_bytes(12));
         }
         $key = bin2hex(random_bytes(6));
@@ -328,7 +328,7 @@ final class PrintService
         $written = file_put_contents($file, (string) ($counter + 1)) !== false;
 
         if ($settings['topic'] !== '') {
-            wp_remote_post(self::NTFY_SERVER . '/' . rawurlencode($settings['topic']), ['body' => '1', 'blocking' => false, 'timeout' => 2]);
+            \Taxmod\WordPress\Push\Ntfy::send($settings['topic']);
         }
 
         return $written;
