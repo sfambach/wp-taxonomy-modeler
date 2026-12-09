@@ -19,7 +19,7 @@ use Taxmod\WordPress\Plugin;
  * flowchart LR
  *   F["field, focused"] -->|code + Enter| G["GET tab=scanner&code=…"]
  *   G --> C[ScannedCode] --> R["record · node · fields"]
- *   R --> L["Open in the modeller + module links"]
+ *   R --> L["module links; the modeller link only where no module answers (D-1666)"]
  * ```
  *
  * A page of its own and not a form of settings: the tab gives `page` instead of `render`/`save`, so the Configuration
