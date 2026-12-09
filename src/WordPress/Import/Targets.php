@@ -102,6 +102,8 @@ final class Targets
             'orders'         => 149000110193,
         ],
         'invoice_states'    => ['open' => 149000110201, 'paid' => 149000110202],
+        // D-1739: the sellers under a marketplace — node «Verkäufer», its «Name» and «Marktplatz»; 0 until the model act made them.
+        'seller_fields'     => ['node' => 0, 'name' => 149000102666, 'marketplace' => 0],
         'currencies'        => ['EUR' => 8571, 'USD' => 8573, 'GBP' => 8582, 'AUD' => 149000109994],
     ];
 
@@ -150,6 +152,7 @@ final class Targets
             self::compositionsAmong([$orderFields['lines'] ?? 0, $saleFields['lines'] ?? 0]),
             null,
             self::quantityUnit((int) ($merged['purchase_fields']['quantity'] ?? 0)),
+            $ids((array) $merged['seller_fields']),
         );
     }
 
