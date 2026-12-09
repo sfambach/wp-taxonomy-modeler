@@ -3,7 +3,7 @@
 namespace Taxmod\WordPress\Push;
 
 /**
- * The one way the modeller and its modules send a push to a phone or a service (D-NEU, Prüftor 2026-12-09: «kein zweiter
+ * The one way the modeller and its modules send a push to a phone or a service (D-1742, Prüftor 2026-12-09: «kein zweiter
  * Push-Code»): an ntfy topic on a public or own server. The print service's wake (D-1100) and the push module's messages both
  * go through here.
  *

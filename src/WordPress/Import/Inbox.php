@@ -318,7 +318,7 @@ final class Inbox
     }
 
     /**
-     * D-NEU: the new row as a core event, for whoever listens (the push module). A failing listener never stops the fetch: the row is
+     * D-1742: the new row as a core event, for whoever listens (the push module). A failing listener never stops the fetch: the row is
      * filed, the next one waits.
      */
     private static function report(int $id, string $source, OrderProposal $proposal): void

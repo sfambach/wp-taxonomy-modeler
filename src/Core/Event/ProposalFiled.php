@@ -3,7 +3,7 @@
 namespace Taxmod\Core\Event;
 
 /**
- * A source filed a new proposal in the inbox (D-NEU, Stefan 2026-12-09 «Ereignis-Meldungen mit Handy-Push»): a new sale, a
+ * A source filed a new proposal in the inbox (D-1742, Stefan 2026-12-09 «Ereignis-Meldungen mit Handy-Push»): a new sale, a
  * parcel delivered, an order. The inbox only reports it, once the row is written; what follows — a push to the phone — belongs
  * to the module that listens (wp_tax_notify). Nothing is decided here and nothing waits for a listener.
  *
