@@ -4036,6 +4036,9 @@ a.taxmod-plain-link.taxmod-plain-link:is(:hover, :focus, :active) { text-decorat
    itself (EdgeDrawer::INDENT_IN_CSS). The logistics shell's own `!important` width still wins. A big tree had one style
    attribute per line (Sichtprüfung 03.12.: 1126 left on the node page). */
 .taxmod-tree-row.taxmod-tree-row-shut { display: none; }
+/* Suche im Baum (G7, Design-Crawl 09.12.): Treffer zeigen auch unter zugeklappten Vätern, Nicht-Treffer verschwinden. */
+.taxmod-tree-row.taxmod-tree-row-hit { display: flex; }
+.taxmod-tree-row.taxmod-tree-row-miss { display: none; }
 .taxmod-tree-row.taxmod-tree-row-highlighted { background: #e8f0fb; }
 .taxmod-tree-indent { width: var(--taxmod-indent, 0); }
 .taxmod-tree-row[data-depth="0"] { --taxmod-indent: 0.00em; }

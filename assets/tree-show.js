@@ -27,7 +27,14 @@
 			var gefragt  = typeof offen === 'function' ? offen( zeile, klapper ) : offen;
 			var auf      = !! klapper && ( gefragt === true || ( gefragt !== false && klapper.getAttribute( 'data-fold' ) === 'auf' ) );
 
-			zeile.style.display = sichtbar ? 'flex' : 'none';
+			// G7 (Design-Crawl 09.12.): sichtbar/verborgen über die Klasse, nicht als style-Attribut je Zeile.
+			zeile.style.removeProperty( 'display' );
+			zeile.classList.remove( 'taxmod-tree-row-hit', 'taxmod-tree-row-miss' );
+			zeile.classList.toggle( 'taxmod-tree-row-shut', ! sichtbar );
+
+			if ( zeile.getAttribute( 'style' ) === '' ) {
+				zeile.removeAttribute( 'style' );
+			}
 
 			if ( klapper ) {
 				klapper.setAttribute( 'data-fold', auf ? 'auf' : 'zu' );

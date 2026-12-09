@@ -676,10 +676,12 @@
 				|| zeilen[ i ].querySelector( '.taxmod-tree-label' );
 			var text = name ? name.textContent.toLowerCase() : '';
 
-			// Wieder 'flex' und nicht '': die Zeile traegt ihr display im style-Attribut, und ein
-			// leerer Wert loescht es. Der Baum fiel danach auseinander -- Namen untereinander, keine
-			// Einrueckung mehr. Er hat es beim Loeschen der Suchbuchstaben gesehen.
-			zeilen[ i ].style.display = ( gesucht === '' || text.indexOf( gesucht ) !== -1 ) ? 'flex' : 'none';
+			// Treffer zeigen, auch unter zugeklappten Vätern (wie vorher 'flex' im style-Attribut); seit G7 (Design-Crawl 09.12.)
+			// über Klassen, die Gestalt der Zeile (display:flex) steht in admin.css.
+			var treffer = gesucht === '' || text.indexOf( gesucht ) !== -1;
+			zeilen[ i ].style.removeProperty( 'display' );
+			zeilen[ i ].classList.toggle( 'taxmod-tree-row-hit', treffer );
+			zeilen[ i ].classList.toggle( 'taxmod-tree-row-miss', ! treffer );
 		}
 	} );
 
@@ -768,6 +770,7 @@
 
 			if ( zu ) {
 				naechste.style.display = '';
+				naechste.classList.remove( 'taxmod-tree-row-hit', 'taxmod-tree-row-miss' );
 				naechste.classList.add( 'taxmod-tree-row-shut' );
 
 				var innen = naechste.querySelector( '.taxmod-tree-fold' );
@@ -782,6 +785,7 @@
 				}
 			} else if ( eigene === tiefe + 1 ) {
 				naechste.style.display = '';
+				naechste.classList.remove( 'taxmod-tree-row-hit', 'taxmod-tree-row-miss' );
 				naechste.classList.remove( 'taxmod-tree-row-shut' );
 			}
 
