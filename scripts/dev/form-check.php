@@ -43,6 +43,16 @@ check('the label is escaped', str_contains($html, 'Menge &lt;1&gt;'));
 check('the hint is the «?» of the renderer, not a line of text', substr_count($html, 'taxmod-hint') >= 1 && str_contains($html, 'Wie viele'));
 // D-1308 (changed with the concept, PR-9): the buttons stand above the fields, as the toolbar — before, this checked «below».
 check('the buttons stand above the fields, in the toolbar (D-1308)', strpos($html, 'class="taxmod-toolbar"') !== false && strpos($html, 'class="taxmod-toolbar"') < strpos($html, 'taxmod-form-row') && str_contains($html, 'Buchen</button>'));
+// A11y (Prüftor 09.12., e2e Lager 0.64.347): every row's name is the label of its first visible input, centrally here.
+check('a row without «for» labels its first input with an id given here', (bool) preg_match('~<label class="taxmod-form-label" for="(taxmod-form-field-\d+)">Grund</label><span class="taxmod-form-field"><input id="\1" name="g">~', $html), $html);
+$own = ListPage::form([
+    ['label' => 'Ort', 'control' => '<input type="hidden" name="h" value="1"><select class="x" id="ort" name="o"></select>'],
+    ['label' => 'Chips', 'control' => '<span class="taxmod-chip">A</span>'],
+    ['label' => 'Quelle', 'control' => '<label><input type="checkbox" name="e"> leer</label>'],
+]);
+check('a hidden input is passed over and an input\'s own id is kept', str_contains($own, '<label class="taxmod-form-label" for="ort">Ort</label>') && substr_count($own, 'id="ort"') === 1, $own);
+check('a row with no input keeps a plain name', str_contains($own, '<span class="taxmod-form-label">Chips</span>'), $own);
+check('an input inside a label of its own keeps that label alone, the row a plain name', str_contains($own, '<span class="taxmod-form-label">Quelle</span>') && str_contains($own, '<label><input type="checkbox" name="e"> leer</label>'), $own);
 $bar = ListPage::toolbar([['<button>' . \Taxmod\Core\Renderer\Control::SAVE_GLYPH . '</button>'], '', ['<button>A</button>', '<button>B</button>'], '<a>X</a>']);
 check('the toolbar draws a group per entry, a divider between them, empty groups fall away', substr_count($bar, 'taxmod-toolbar-group') === 3 && substr_count($bar, 'taxmod-toolbar-sep') === 2, $bar);
 check('no buttons, no toolbar', ListPage::toolbar(['', []]) === '');
