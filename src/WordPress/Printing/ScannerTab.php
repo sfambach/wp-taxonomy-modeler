@@ -162,6 +162,17 @@ final class ScannerTab
             }
         }
 
+        // D-1666, Design-Crawl 09.12.: a module that keeps the record opens it; the modeller only where none does.
+        $home = apply_filters(\Taxmod\WordPress\Admin\NodesScreen::RECORD_HOME_FILTER, null, $code->record, $record->nodeId, $record->nodeId);
+
+        if (count($links) > 1 || is_string($home) && $home !== '') {
+            unset($links[__('Open in the modeller', 'taxmod')]);
+        }
+
+        if (is_string($home) && $home !== '' && ! in_array($home, $links, true)) {
+            $links = [__('Open', 'taxmod') => $home] + $links;
+        }
+
         $buttons = '';
 
         foreach (array_reverse($links, true) as $label => $url) {

@@ -505,6 +505,7 @@ return [
         '%s (opens in a new tab)'                                                        => '%s (öffnet in neuem Tab)',
         'View'                                                                           => 'Ansehen',
         'Open in its module'                                                             => 'In seinem Modul öffnen',
+        'Show the last messages'                                                         => 'Letzte Meldungen zeigen',
         'Open in the modeller'                                                           => 'Im Modeller öffnen',
         'Open the choice in a dialog instead of showing the tree in place.'              => 'Die Auswahl in einem Dialog öffnen, statt den Baum an Ort und Stelle zu zeigen.',
         'Open the chosen record in a new tab to complete it'                             => 'Den gewählten Satz in einem neuen Tab öffnen, um ihn zu vervollständigen',

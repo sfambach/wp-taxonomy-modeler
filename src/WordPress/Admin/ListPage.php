@@ -884,7 +884,7 @@ final class ListPage
     {
         $failed = self::takeFailure();
 
-        return '<span class="taxmod-messages" role="status" aria-live="polite"><button type="button" class="taxmod-messages-last" aria-expanded="false"></button>'
+        return '<span class="taxmod-messages" role="status" aria-live="polite"><button type="button" class="taxmod-messages-last" aria-expanded="false" title="' . esc_attr__('Show the last messages', 'taxmod') . '" aria-label="' . esc_attr__('Show the last messages', 'taxmod') . '"></button>'
             . '<ol class="taxmod-messages-list" hidden></ol></span>'
             . ($failed === '' ? '' : '<div class="notice notice-error"><p>' . esc_html($failed) . '</p></div>');
     }
