@@ -264,6 +264,9 @@ final class NodesScreen
     /** D-1483: `(?string $url, int $recordId, int $nodeId)` — the page of the module that owns a record, for every record link. */
     public const RECORD_HOME_FILTER = 'taxmod_record_home';
 
+    /** D-1666: `(string $url, int $nodeId, string $page)` — where a module page makes a record of the node; empty draws no link (Design-Crawl 09.12.). */
+    public const RECORD_CREATE_FILTER = 'taxmod_record_create_url';
+
     /** Der Akt, der eine Feldzeile auf- oder zuklappt. */
     private const TOGGLE_ROW_SETTINGS = 'toggle_field_settings';
 
@@ -7676,12 +7679,43 @@ final class NodesScreen
     {
         return [
             // ⚠️ *Ein neuer Satz entsteht auf der Seite seines Knotens — ohne Filter, Seite und geöffneten Satz von hier.*
-            fn (int $knoten): string => $this->backTo($knoten, [self::PREVIEW_RECORD => null, self::RECORD_PAGE => null, self::RECORD_FILTER => null]),
+            // D-1666, Design-Crawl 09.12.: on a module's page the link went to the modeller (`page=taxmod`) — there a module names its own
+            // page through the filter, else none is drawn and the dialog's own «Neu hier …» (D-1171) stays the way to make one.
+            fn (int $knoten): string => $this->creationAddress($knoten),
             __('Add a new record here — opens in a new tab; reload this page afterwards', 'taxmod'),
             // *Dazu das Feld im Dialog selbst (D-1171): Name tippen, «Anlegen», und der neue Satz ist gewählt.*
             __('New here …', 'taxmod'),
             __('Create «%s»', 'taxmod'),
         ];
+    }
+
+    /** Where a record of `$knoten` is made from a record dialog: the node page on the modeller's own pages, a module's page elsewhere. */
+    private function creationAddress(int $knoten): string
+    {
+        $own  = $this->backTo($knoten, [self::PREVIEW_RECORD => null, self::RECORD_PAGE => null, self::RECORD_FILTER => null]);
+        $here = self::requestedPage();
+
+        if ($here === '' || $here === 'taxmod' || $this->pageSlug() !== 'taxmod') {
+            return $own;
+        }
+
+        $url = apply_filters(self::RECORD_CREATE_FILTER, '', $knoten, $here);
+
+        return is_string($url) ? $url : '';
+    }
+
+    /** The admin page the drawing is for; an AJAX request (a dialog, a lazy section) is asked from the page it was sent from. */
+    private static function requestedPage(): string
+    {
+        $page = isset($_GET['page']) ? sanitize_key(wp_unslash((string) $_GET['page'])) : '';
+
+        if ($page === '' && wp_doing_ajax()) {
+            $from = wp_get_referer();
+            parse_str((string) wp_parse_url(is_string($from) ? $from : '', PHP_URL_QUERY), $query);
+            $page = sanitize_key((string) ($query['page'] ?? ''));
+        }
+
+        return $page;
     }
 
     /** Wie viele verweisende Sätze je Feld genannt werden, bevor der Rest nur gezählt wird (D-902). */
