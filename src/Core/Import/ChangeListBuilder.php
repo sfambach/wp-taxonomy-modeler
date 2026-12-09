@@ -50,9 +50,11 @@ final class ChangeListBuilder
 
         $currency = $this->target->currency($proposal->currency);
         $rate = $this->frozenRate($proposal);
+        // D-1739: «Händler» is the seller under its marketplace, created here when it is new; a shop stays the firm.
+        [$merchant, $sellerChanges] = $this->target->merchantValue($proposal->platform, $proposal->counterparty);
         $orderValues = $this->onOrder([
             'title'         => $this->orderTitle($proposal, $pickedLines),
-            'platform'      => $this->target->platformValue($proposal->platform),
+            'platform'      => $merchant,
             'order_number'  => $proposal->orderNumber,
             'merchant'      => $proposal->counterparty,
             'ordered_at'    => $proposal->orderDate,
@@ -66,7 +68,7 @@ final class ChangeListBuilder
             'shipped_at'    => $proposal->shippedDate,
         ]);
 
-        $changes = [['op' => 'create_record', 'node' => $this->target->ordersNode, 'ref' => 'o']];
+        $changes = [...$sellerChanges, ['op' => 'create_record', 'node' => $this->target->ordersNode, 'ref' => 'o']];
         $shares = self::costShares($proposal);
         $landed = $this->sharesKnown() ? [] : self::landedUnitPrices($proposal);
         $asParts = $this->target->linesAreParts();
@@ -225,9 +227,21 @@ final class ChangeListBuilder
         $currency = $this->target->currency($proposal->currency);
         $rate = $this->frozenRate($proposal);
         $values = [];
+        $sellerChanges = [];
 
         foreach (array_intersect($roles, array_keys($differences)) as $role) {
             $field = (string) $this->target->orderField($role);
+
+            // D-1739: a seller taken over lands in «Händler» — the same field as the platform — under its marketplace.
+            if ($this->target->keepsSellers() && in_array($role, ['platform', 'merchant'], true)) {
+                [$merchant, $sellerChanges] = $this->target->merchantValue($proposal->platform, $proposal->counterparty);
+                $values[(string) $this->target->orderField('platform')] = $merchant;
+
+                if ($role === 'platform') {
+                    continue;
+                }
+            }
+
             $values[$field] = match ($role) {
                 'platform'      => $this->target->platformValue($proposal->platform),
                 'merchant'      => $proposal->counterparty,
@@ -239,7 +253,7 @@ final class ChangeListBuilder
         }
 
         $values = $this->withoutEmpty($values);
-        $changes = $values === [] ? [] : [['op' => 'set_values', 'record' => (string) $order->recordId, 'values' => $values]];
+        $changes = $values === [] ? [] : [...$sellerChanges, ['op' => 'set_values', 'record' => (string) $order->recordId, 'values' => $values]];
 
         return [...$changes, ...$this->linePrices($order, $proposal, $currency, $rate)];
     }

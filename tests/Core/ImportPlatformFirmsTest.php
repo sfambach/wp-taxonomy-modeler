@@ -68,12 +68,44 @@ final class ImportPlatformFirmsTest extends TestCase
         self::assertSame([['op' => 'set_values', 'record' => '2', 'values' => ['105' => '46727']]], $filled);
     }
 
+    /** D-1739: «Händler» names the seller under its marketplace; the platform is calculated from it. */
+    public function testASellerIsFoundOrCreatedUnderItsMarketplace(): void
+    {
+        $firms = new PlatformFirms([46727 => 'AliExpress', 46801 => 'eBay', 35197 => 'Mouser Electronics'], [500 => ['it-rec', 46801]], [46727, 46801]);
+        $target = self::target($firms, ['node' => 77, 'name' => 301, 'marketplace' => 302]);
+
+        self::assertSame('eBay', $firms->wordOf(500), 'a seller answers with its marketplace: the key platform|number stays');
+        self::assertSame('it-rec', $firms->sellerName(500));
+        self::assertNull($firms->sellerName(46801));
+        self::assertSame(['500', []], $target->merchantValue('eBay', ' IT-REC '), 'found by name, case ignored');
+        self::assertSame(['35197', []], $target->merchantValue('Mouser', 'Mouser Electronics'), 'a shop stays the firm');
+        self::assertSame(['46801', []], $target->merchantValue('eBay', ''), 'no seller named: the marketplace');
+        self::assertSame(['46727', []], $target->merchantValue('AliExpress', 'aliexpress'), 'a seller named like its marketplace is none');
+        self::assertSame(['@v', [
+            ['op' => 'create_record', 'node' => 77, 'ref' => 'v'],
+            ['op' => 'set_values', 'record' => '@v', 'values' => ['301' => 'Mega Semi', '302' => '46727']],
+        ]], $target->merchantValue('AliExpress', 'Mega Semi'), 'a new seller is created under its marketplace');
+        self::assertSame(['46727', []], self::target($firms)->merchantValue('AliExpress', 'Mega Semi'), 'without seller targets: the firm, as before');
+
+        $line = [new ProposalLine('LM317', 1, '0.50', 'LM 317')];
+        $changes = (new ChangeListBuilder($target))->newOrder(new OrderProposal('AliExpress', '81', ProposalKind::Ordered, '2026-11-19', 'EUR', $line, counterparty: 'Mega Semi'), [0], '');
+
+        self::assertSame('create_record', $changes[0]['op']);
+        self::assertSame(77, $changes[0]['node'], 'the seller comes first, then the order');
+        self::assertSame('@v', end($changes)['values']['105']);
+
+        $empty = new ExistingOrder(2, values: ['platform' => 'AliExpress'], platformFirms: $firms);
+        $filled = (new ChangeListBuilder($target))->completed($empty, new OrderProposal('AliExpress', '81', ProposalKind::Ordered, counterparty: 'Mega Semi'), ['merchant']);
+        self::assertSame('@v', end($filled)['values']['105'], 'a seller taken over lands in «Händler»');
+    }
+
     private static function firms(): PlatformFirms
     {
         return new PlatformFirms([46727 => 'AliExpress', 46801 => 'eBay', 35197 => 'Mouser Electronics', 7 => 'Doppel', 8 => 'doppel', 9 => 'Conrad Electronic', 10 => 'Conrad Electronic SE']);
     }
 
-    private static function target(?PlatformFirms $firms = null): TargetModel
+    /** @param array<string, int> $sellers */
+    private static function target(?PlatformFirms $firms = null, array $sellers = []): TargetModel
     {
         return new TargetModel(10, 20, 99, 4234, 4236, [
             'title' => 101, 'origin' => 102, 'origin_note' => 103, 'order_number' => 104, 'platform' => 105,
@@ -81,6 +113,6 @@ final class ImportPlatformFirmsTest extends TestCase
         ], [
             'title' => 201, 'origin' => 202, 'quantity' => 203, 'article_number' => 204, 'unit_price' => 205,
             'total_price' => 206, 'origin_note' => 208,
-        ], ['EUR' => 8571], platformFirms: $firms);
+        ], ['EUR' => 8571], platformFirms: $firms, sellerFields: $sellers);
     }
 }

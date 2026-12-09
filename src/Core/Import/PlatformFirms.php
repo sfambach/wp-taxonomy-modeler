@@ -18,9 +18,25 @@ final class PlatformFirms
     /** @var array<string, int> lower-case word => firm id, only the unambiguous ones */
     private array $byWord = [];
 
-    /** @param array<int, string> $words firm record id => its own word */
-    public function __construct(private readonly array $words)
+    /** @var array<int, array<string, int>> marketplace id => lower-case seller name => seller id (D-1739) */
+    private array $sellersByMarket = [];
+
+    /**
+     * @param array<int, string>              $words        firm record id => its own word — never a seller
+     * @param array<int, array{0: string, 1: int}> $sellers seller record id => [name, marketplace firm id] (D-1739)
+     * @param list<int>                       $marketplaces the firms a seller may sit under — the choice of «Marktplatz»
+     */
+    public function __construct(private readonly array $words, private readonly array $sellers = [], private readonly array $marketplaces = [])
     {
+        foreach ($sellers as $id => [$name, $market]) {
+            $key = self::key($name);
+
+            // *Two sellers with one name under one marketplace: the older one is found — the data act leaves none (D-1739).*
+            if ($key !== '' && ! isset($this->sellersByMarket[$market][$key])) {
+                $this->sellersByMarket[$market][$key] = (int) $id;
+            }
+        }
+
         $seen = [];
 
         foreach ($words as $id => $word) {
@@ -57,10 +73,31 @@ final class PlatformFirms
         return count($hits) === 1 ? $hits[0] : null;
     }
 
-    /** The firm's own word; `null` for an id that is no firm of the field. */
+    /**
+     * The firm's own word; `null` for an id that is no firm of the field. A seller (D-1739) answers with its marketplace's word —
+     * the platform is calculated, so an order keeps its key «platform|number» whether «Händler» names the marketplace or a seller.
+     */
     public function wordOf(int $id): ?string
     {
-        return $this->words[$id] ?? null;
+        return isset($this->sellers[$id]) ? ($this->words[$this->sellers[$id][1]] ?? null) : ($this->words[$id] ?? null);
+    }
+
+    /** D-1739: the seller's name; `null` for a firm or an unknown id. */
+    public function sellerName(int $id): ?string
+    {
+        return $this->sellers[$id][0] ?? null;
+    }
+
+    /** D-1739: whether sellers sit under this firm — it is one of the choices of «Marktplatz». */
+    public function isMarketplace(int $id): bool
+    {
+        return in_array($id, $this->marketplaces, true);
+    }
+
+    /** D-1739: the seller of this name under this marketplace, case and outer spaces ignored; `null` when none is there yet. */
+    public function sellerOf(int $marketplace, string $name): ?int
+    {
+        return $this->sellersByMarket[$marketplace][self::key($name)] ?? null;
     }
 
     /**
