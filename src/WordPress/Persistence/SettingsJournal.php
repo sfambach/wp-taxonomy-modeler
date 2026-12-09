@@ -225,7 +225,16 @@ final class SettingsJournal
 
     private static function isSetting(string $name): bool
     {
-        $skip = apply_filters(self::SKIP_FILTER, [Schema::VERSION_OPTION]);
+        // D-1692 (Earth profile 09.12.): the tile generation, the block stamps and the page times are state the request keeps,
+        // not settings — 7 chronicle rows on one save of an order head.
+        $skip = apply_filters(self::SKIP_FILTER, [
+            Schema::VERSION_OPTION,
+            TileCounts::GENERATION,
+            BlockStamps::OPTION,
+            \Taxmod\WordPress\Admin\PageTimesLog::OPTION,
+            \Taxmod\WordPress\Admin\PageTimesLog::DETAIL_OPTION,
+            \Taxmod\WordPress\Admin\PageTimesLog::DAYS_OPTION,
+        ]);
 
         if (is_array($skip) && in_array($name, $skip, true)) {
             return false;
