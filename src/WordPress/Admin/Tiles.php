@@ -66,6 +66,19 @@ final class Tiles
         return TileCounts::remember($scope, $source, $count);
     }
 
+    /**
+     * D-1738: counts that name the model nodes whose records they read — kept until one of them or the model changes, not until
+     * any record anywhere is written. Without nodes they stay under {@see self::MODEL}.
+     *
+     * @param list<int> $nodes
+     * @param callable(): array<string, int|float> $count
+     * @return array<string, int|float>
+     */
+    public static function cachedCountsOf(array $nodes, string $source, callable $count): array
+    {
+        return TileCounts::rememberFor(array_values(array_unique(array_filter(array_map('intval', $nodes)))), $source, $count);
+    }
+
     /** A tile with a count: «0» is the shrunk empty form (design 6.3), null means the tile has no figure. */
     public static function counted(string $label, ?int $count, string $url, array $lines = [], bool $alert = false): Tile
     {

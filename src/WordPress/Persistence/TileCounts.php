@@ -63,6 +63,41 @@ final class TileCounts
         return $counts;
     }
 
+    /**
+     * D-1738: counts that name the nodes they read are kept until one of those nodes, or the model, changed — by the stamps of
+     * D-1733 ({@see BlockStamps}), not by the generation every record write raises. A computed field written into one of these
+     * nodes from another (D-1627) is a write in this node and counts. While this request has writes not yet stamped, nothing is
+     * kept or read: the stamp would still be the old one.
+     *
+     * @param list<int> $nodes
+     * @param callable(): array<string, int|float> $count
+     * @return array<string, int|float>
+     */
+    public static function rememberFor(array $nodes, string $source, callable $count): array
+    {
+        if ($nodes === []) {
+            return self::remember(self::MODEL, $source, $count);
+        }
+
+        sort($nodes);
+        $key     = self::key('nodes:' . implode(',', $nodes), $source);
+        $pending = BlockStamps::hasPending();
+        $stamp   = BlockStamps::stampOf($nodes);
+        $cached  = $pending ? false : get_transient($key);
+
+        if (is_array($cached) && ($cached['stamp'] ?? null) === $stamp && is_array($cached['counts'] ?? null)) {
+            return $cached['counts'];
+        }
+
+        $counts = array_map(static fn (int|float|string $v): int|float => is_string($v) ? +$v : $v, $count());
+
+        if (! $pending) {
+            set_transient($key, ['stamp' => $stamp, 'counts' => $counts], DAY_IN_SECONDS);
+        }
+
+        return $counts;
+    }
+
     public static function forget(string $scope): void
     {
         if (isset(self::$forgotten[$scope])) {

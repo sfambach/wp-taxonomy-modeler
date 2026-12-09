@@ -211,6 +211,26 @@ $pruefe($fremd === 0 || \Taxmod\WordPress\Persistence\BlockStamps::stampOf([$kno
 [$neu, $danach] = $abfragen(static fn (): string => $block->render($mitte));
 $pruefe($danach > 1 && $neu === $html, "nach einer Änderung wird neu gebaut ({$danach} Abfragen), gleiches Ergebnis");
 
+// D-1738 (Prüftor 09.12., Bedingung 5): counts that name their nodes stay through a write in another node and are counted
+// again after a write in one of theirs — on the stamps of D-1733, not on the generation every record write raises.
+$gezaehlt = 0;
+$zaehler  = static function () use (&$gezaehlt): array {
+    ++$gezaehlt;
+
+    return ['n' => $gezaehlt];
+};
+$quelle = '__record-block-check.' . $hoch;
+\Taxmod\WordPress\Admin\Tiles::cachedCountsOf([$knotenC], $quelle, $zaehler);
+\Taxmod\WordPress\Persistence\BlockStamps::noteWrite($hoch + 2, $fremd, 'record_value', '__record-block-check');
+\Taxmod\WordPress\Persistence\BlockStamps::flush();
+\Taxmod\WordPress\Admin\Tiles::cachedCountsOf([$knotenC], $quelle, $zaehler);
+$pruefe($fremd === 0 || $gezaehlt === 1, "D-1738: Zähler über Knoten #{$knotenC} bleiben nach einer Änderung an Satz #{$fremd} eines anderen Knotens ({$gezaehlt} Zählung)");
+\Taxmod\WordPress\Persistence\BlockStamps::noteWrite($hoch + 3, $c, 'record_value', '__record-block-check');
+\Taxmod\WordPress\Persistence\BlockStamps::flush();
+\Taxmod\WordPress\Admin\Tiles::cachedCountsOf([$knotenC], $quelle, $zaehler);
+$pruefe($gezaehlt === 2, "D-1738: nach einer Änderung in Knoten #{$knotenC} wird neu gezählt ({$gezaehlt} Zählungen)");
+delete_transient('taxmod_tiles_' . md5('nodes:' . $knotenC . '|' . $quelle));
+
 $verweis = $wpdb->get_row(
     "SELECT v.relation_id AS via, v.value_ref AS spalte, k.relation_id AS zeile, k.value_ref AS ziel, w.relation_id AS wert
        FROM {$p}relation_records v
