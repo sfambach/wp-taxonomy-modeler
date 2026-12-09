@@ -39,6 +39,8 @@ final class TargetModel
      *        text — read from the model like the compositions, never configured
      * @param int $quantityUnit D-1669: the unit a purchase's «quantity» is written with once that field holds unit values («Stück»);
      *        0 while it holds plain numbers — read from the model like the compositions, never configured
+     * @param array<string, int> $sellerFields D-1739: where a marketplace's sellers are kept — `node`, its `name` and `marketplace`
+     *        fields; while one is 0 «platform» takes the firm and «merchant» the seller's name as text, as before
      */
     public function __construct(
         public readonly int $ordersNode,
@@ -60,6 +62,7 @@ final class TargetModel
         public readonly array $compositions = [],
         public readonly ?PlatformFirms $platformFirms = null,
         public readonly int $quantityUnit = 0,
+        public readonly array $sellerFields = [],
     ) {
     }
 
@@ -86,7 +89,43 @@ final class TargetModel
             $this->compositions,
             $firms,
             $this->quantityUnit,
+            $this->sellerFields,
         );
+    }
+
+    /** D-1739: whether «platform» (shown as «Händler») names the seller under a marketplace. */
+    public function keepsSellers(): bool
+    {
+        return ($this->sellerFields['node'] ?? 0) > 0 && ($this->sellerFields['name'] ?? 0) > 0 && ($this->sellerFields['marketplace'] ?? 0) > 0;
+    }
+
+    /**
+     * D-1739: what «platform» — the order's «Händler» — is written as, and the changes that create a seller missing so far. A
+     * shop, or a marketplace without a seller named, is the firm itself ({@see self::platformValue()}); a seller under a
+     * marketplace is found by name or created beside the order under `@$ref`. A seller named like its marketplace is none.
+     *
+     * @return array{0: ?string, 1: list<array<string, mixed>>}
+     */
+    public function merchantValue(string $platform, ?string $seller, string $ref = 'v'): array
+    {
+        $firm = $this->platformValue($platform);
+        $name = trim((string) $seller);
+
+        if (! $this->keepsSellers() || $this->platformFirms === null || $firm === null || $name === '' || ! $this->platformFirms->isMarketplace((int) $firm)
+            || mb_strtolower($name) === mb_strtolower((string) $this->platformFirms->wordOf((int) $firm))) {
+            return [$firm, []];
+        }
+
+        $found = $this->platformFirms->sellerOf((int) $firm, $name);
+
+        if ($found !== null) {
+            return [(string) $found, []];
+        }
+
+        return ['@' . $ref, [
+            ['op' => 'create_record', 'node' => $this->sellerFields['node'], 'ref' => $ref],
+            ['op' => 'set_values', 'record' => '@' . $ref, 'values' => [(string) $this->sellerFields['name'] => $name, (string) $this->sellerFields['marketplace'] => $firm]],
+        ]];
     }
 
     /**

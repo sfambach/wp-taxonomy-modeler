@@ -11,6 +11,7 @@
  * Anbieter aus Feld (Text)    der Name im Feld findet den Anbieter, seine Vorlage gefüllt, URL-kodiert
  * Anbieter aus Feld (Verweis) der verwiesene Anbieter, ohne Namen
  * fester Anbieter             der Name in der Einstellung
+ * Pfad (D-1739)               Händler › Marktplatz: der letzte gefüllte Schritt gilt; ohne Marktplatz der Händler selbst
  * kein Link                   leerer Inhalt, unbekannter Anbieter, Name nur in einem anderen Text, zwei gleichnamige, Vorlage ohne http(s)
  * Bearbeiten                  bleibt das Eingabefeld
  * ```
@@ -95,6 +96,25 @@ $r     = $apply([
     ['op' => 'set_list', 'node' => $text->id, 'field' => '@nr3', 'attribute' => TextType::LINK_ANBIETER, 'members' => ['@firmen']],
     ['op' => 'set_list', 'node' => $text->id, 'field' => '@nr3', 'attribute' => TextType::LINK_VORLAGE, 'members' => ['@bestell']],
     ['op' => 'set_setting', 'node' => $text->id, 'field' => '@nr3', 'attribute' => TextType::LINK_FESTER_ANBIETER, 'value' => 'alishop'],
+    ['op' => 'create_node', 'ref' => 'verk', 'name' => '__fl Verkäufer', 'parent' => '@firmen'],
+    ['op' => 'add_field', 'ref' => 'markt', 'node' => '@verk', 'target' => '@firmen', 'name' => '__fl Marktplatz', 'kind' => 'aggregation', 'multiplicity' => '0..1'],
+    ['op' => 'create_record', 'ref' => 's1', 'node' => '@verk'],
+    ['op' => 'set_values', 'record' => '@s1', 'values' => ['@name' => 'it-rec', '@markt' => '@ali']],
+    ['op' => 'create_record', 'ref' => 's2', 'node' => '@verk'],
+    ['op' => 'set_values', 'record' => '@s2', 'values' => ['@name' => 'einsam']],
+    ['op' => 'add_field', 'ref' => 'haendler', 'node' => '@bestellung', 'target' => '@firmen', 'name' => '__fl Händler', 'kind' => 'aggregation', 'multiplicity' => '0..1'],
+    ['op' => 'add_field', 'ref' => 'nr4', 'node' => '@bestellung', 'target' => $text->id, 'name' => '__fl Nummer4'],
+    ['op' => 'set_list', 'node' => $text->id, 'field' => '@nr4', 'attribute' => TextType::LINK_ANBIETER, 'members' => ['@firmen']],
+    ['op' => 'set_list', 'node' => $text->id, 'field' => '@nr4', 'attribute' => TextType::LINK_VORLAGE, 'members' => ['@bestell']],
+    ['op' => 'set_list', 'node' => $text->id, 'field' => '@nr4', 'attribute' => TextType::LINK_QUELLE, 'members' => ['@haendler', '@markt']],
+    ['op' => 'create_record', 'ref' => 'b6', 'node' => '@bestellung'],
+    ['op' => 'set_values', 'record' => '@b6', 'values' => ['@haendler' => '@s1', '@nr4' => '41']],
+    ['op' => 'create_record', 'ref' => 'b7', 'node' => '@bestellung'],
+    ['op' => 'set_values', 'record' => '@b7', 'values' => ['@haendler' => '@ali', '@nr4' => '42']],
+    ['op' => 'create_record', 'ref' => 'b8', 'node' => '@bestellung'],
+    ['op' => 'set_values', 'record' => '@b8', 'values' => ['@haendler' => '@s2', '@nr4' => '43']],
+    ['op' => 'create_record', 'ref' => 'b9', 'node' => '@bestellung'],
+    ['op' => 'set_values', 'record' => '@b9', 'values' => ['@nr4' => '44']],
     ['op' => 'create_record', 'ref' => 'b1', 'node' => '@bestellung'],
     ['op' => 'set_values', 'record' => '@b1', 'values' => ['@plattform' => 'AliShop', '@firma' => '@ali', '@nr' => '8 1/2', '@nr2' => '77', '@nr3' => '99']],
     ['op' => 'create_record', 'ref' => 'b2', 'node' => '@bestellung'],
@@ -123,6 +143,12 @@ $say(! str_contains($eins, 'id=5"') && ! str_contains($eins, 'href="javascript')
 $say(! str_contains($eins, 'id=6"'), 'ein unbekannter Anbieter gibt keinen Link (#6)');
 $say(! str_contains($eins, 'id=7"'), 'nur das Satzwort zählt, nicht ein anderer Text des Anbieters (#7)');
 $say(! str_contains($eins, '.test/8"'), 'zwei Anbieter mit demselben Namen geben keinen Link (#8)');
+
+// D-1739: der Pfad Händler › Marktplatz — je Satz gezeigt, weil die Werte des offenen Satzes zählen.
+$say(str_contains($zeige($r['b6']), 'href="https://ali.test/order?id=41"'), 'Pfad: Verkäufer mit Marktplatz → Vorlage des Marktplatzes (#41)');
+$say(str_contains($zeige($r['b7']), 'href="https://ali.test/order?id=42"'), 'Pfad: Händler ohne Marktplatz-Feld → seine eigene Vorlage (#42)');
+$say(! str_contains($zeige($r['b8']), 'id=43"'), 'Pfad: Verkäufer ohne Marktplatz und ohne Vorlage → kein Link (#43)');
+$say(! str_contains($zeige($r['b9']), 'id=44"'), 'Pfad: leerer erster Schritt → kein Link (#44)');
 
 echo $failed === 0 ? "field-link-check: ok\n" : "field-link-check: {$failed} FAIL\n";
 exit($failed === 0 ? 0 : 1);
