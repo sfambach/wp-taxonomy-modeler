@@ -124,13 +124,13 @@ final class ChangesScreen
     /** @return array<string, string> */
     private static function actorChoices(): array
     {
-        return [
-            ''                                => __('All actors', 'taxmod'),
+        // D-1658 (Design-Crawl 09.12.): alphabetically, «All» stays on top.
+        return ['' => __('All actors', 'taxmod')] + \Taxmod\WordPress\Draw\SelectMarkup::ordered([
             ActorKind::Human->value           => __('Person', 'taxmod'),
             ActorKind::Ai->value              => __('AI', 'taxmod'),
             ActorKind::Process->value         => __('Process', 'taxmod'),
             WpdbChangelog::ACTOR_UNKNOWN      => __('Not recorded', 'taxmod'),
-        ];
+        ]);
     }
 
     /**

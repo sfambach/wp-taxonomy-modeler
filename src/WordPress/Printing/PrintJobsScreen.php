@@ -87,9 +87,12 @@ final class PrintJobsScreen
 
         $active = array_sum(array_map(static fn (string $s): int => $counts[$s] ?? 0, self::activeStatuses()));
         $options = ['' => __('All statuses', 'taxmod'), self::ACTIVE => __('Active', 'taxmod') . ' (' . $active . ')'];
+        $each    = [];
         foreach (PrintJobStatus::cases() as $case) {
-            $options[$case->value] = self::statusLabel($case) . ' (' . ($counts[$case->value] ?? 0) . ')';
+            $each[$case->value] = self::statusLabel($case) . ' (' . ($counts[$case->value] ?? 0) . ')';
         }
+        // D-1658 (Design-Crawl 09.12.): the statuses alphabetically, «All» and «Active» stay on top.
+        $options += \Taxmod\WordPress\Draw\SelectMarkup::ordered($each);
 
         $search = '<form method="get" id="taxmod-print-jobs-filter" action="' . esc_url(admin_url('admin.php')) . '">'
             . '<input type="hidden" name="page" value="' . esc_attr(sanitize_key((string) ($_GET['page'] ?? self::PAGE))) . '">'
