@@ -697,6 +697,12 @@ final class DataEntry
             return;
         }
 
+        // ⚠️ *Derselbe Wert ist kein Schreiben (D-1692, Stefan 09.12. «speichern kopf von bestellung braucht ewigkeiten»): der Satzeditor
+        // schickt das ganze Formular samt aller Positionen; jedes unveränderte Feld schrieb Schatten, Chronik und den Nachlauf — live 96 s.*
+        if ($alt !== null && $alt->equals($value) && $alt->referenceSpace === $value->referenceSpace) {
+            return;
+        }
+
         $neu = $vorhanden === []
             ? RelationRecord::direct($recordId, $relation->id, $value, $locale)
             : new RelationRecord($recordId, $relation->id, $locale, $value, $vorhanden[0]->id, $vorhanden[0]->position);
@@ -1823,8 +1829,9 @@ final class DataEntry
      */
     public function clear(int $recordId, int $relationId, string $locale = ''): void
     {
-        $this->wertLeeren($recordId, $relationId, $locale);
-        $this->angefasst($recordId);
+        if ($this->wertLeeren($recordId, $relationId, $locale)) {
+            $this->angefasst($recordId);
+        }
     }
 
     /**
@@ -1834,7 +1841,8 @@ final class DataEntry
      * «gelöscht, aber was?» ist keine Chronik. Die Version, die diese Änderung erzeugt hat, gibt der
      * Speicher zurück: es ist die, mit der die Zeile in den Schatten geht.*
      */
-    private function wertLeeren(int $recordId, int $relationId, string $locale): void
+    /** @return bool whether a value was there to take out */
+    private function wertLeeren(int $recordId, int $relationId, string $locale): bool
     {
         $vorher = null;
 
@@ -1845,15 +1853,18 @@ final class DataEntry
             }
         }
 
+        // D-1692: nothing there is nothing to take out — no statement for each empty field of a whole form.
+        if ($vorher === null) {
+            return false;
+        }
+
         $version = $this->records->forgetValue($recordId, $relationId, $locale);
 
         // ⚠️ *Nichts zu löschen ist kein Ereignis — ein Buch, das Nicht-Ereignisse aufschreibt, liest
         // niemand (dieselbe Regel wie bei {@see Labels}).*
-        if ($vorher === null && $version === null) {
-            return;
-        }
-
         $this->melden($recordId, 'record_value', 'value cleared', $vorher, null, $version);
+
+        return true;
     }
 
     /**

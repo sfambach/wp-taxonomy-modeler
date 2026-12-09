@@ -927,6 +927,31 @@ final class DataEntryTest extends TestCase
         self::assertContains($record->id, $gerufen);
     }
 
+    /**
+     * D-1692 (Stefan 09.12. «speichern kopf von bestellung braucht ewigkeiten»): the record editor sends the whole form; a field that
+     * keeps its value and an empty field left empty write nothing — no version, no after-write run.
+     */
+    #[Test]
+    public function an_unchanged_or_still_empty_field_writes_nothing(): void
+    {
+        $satz  = $this->data->create($this->part->id);
+        $menge = $this->editor->addField($this->part->id, $this->text->id, 'menge');
+        $this->data->put($satz->id, $this->description->id, TypedValue::ofText('a'));
+        $vorher = $this->data->stampOf([$satz->id])->versions[$satz->id];
+        $rufe   = [];
+        $this->data->afterWrite(static function (array $saetze) use (&$rufe): void {
+            $rufe[] = $saetze;
+        });
+
+        $this->data->put($satz->id, $this->description->id, TypedValue::ofText('a'));
+        $this->data->clear($satz->id, $menge->id);
+        $this->data->afterWrite(null);
+
+        self::assertSame([], $rufe);
+        self::assertSame($vorher, $this->data->stampOf([$satz->id])->versions[$satz->id]);
+        self::assertSame('a', $this->data->valuesOf($satz->id)[0]->value->text);
+    }
+
     /** D-1391: a settings change rewrites the derived fields of the records it names, once for all, each record once. */
     #[Test]
     public function rewriting_derived_fields_runs_the_hook_once_for_all(): void
