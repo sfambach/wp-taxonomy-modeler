@@ -257,6 +257,7 @@ final class ModelGateway
             $tracking = [];
             $received = null;
             $merchant = null;
+            $seller = null;
             $ordered = null;
             $title = '';
             $parts = [];
@@ -274,7 +275,7 @@ final class ModelGateway
                 }
 
                 match ((int) $value['relation_id']) {
-                    $platformField => $platform = $firms === null ? (string) $value['value'] : (string) $firms->wordOf((int) $value['value']),
+                    $platformField => [$platform, $seller] = $firms === null ? [(string) $value['value'], null] : [(string) $firms->wordOf((int) $value['value']), $firms->sellerName((int) $value['value'])],
                     $numberField   => $number = (string) $value['value'],
                     $trackingField => $tracking[] = (string) $value['value'],
                     $receivedField => $received = (string) $value['value'],
@@ -287,6 +288,9 @@ final class ModelGateway
                     default        => null,
                 };
             }
+
+            // D-1739: the seller «Händler» names is the merchant; the old text only where it names none.
+            $merchant = $seller ?? $merchant;
 
             if ($number !== '') {
                 $found[self::key($platform, $number)] = [(int) $record['id'], $tracking, $received, $merchant, $ordered, trim($title), $parts, $lines, $shipper, $shipped];
@@ -355,7 +359,9 @@ final class ModelGateway
         }
 
         $words = [];
+        $at = [];
         $offset = 0;
+        $sellerNode = $this->target->keepsSellers() ? (int) $this->target->sellerFields['node'] : 0;
 
         do {
             $page = $this->execute('taxmod/query', ['node' => (int) $field['target'], 'limit' => 500, 'offset' => $offset]);
@@ -365,13 +371,63 @@ final class ModelGateway
             }
 
             foreach ((array) ($page['records'] ?? []) as $record) {
+                // D-1739: a seller is no firm a source names — it is read below, with its marketplace.
+                if ($sellerNode > 0 && (int) ($record['node'] ?? 0) === $sellerNode) {
+                    continue;
+                }
+
                 $words[(int) $record['id']] = (string) ($record['word'] ?? '');
+                $at[(int) $record['id']] = (int) ($record['node'] ?? 0);
             }
 
             $offset += 500;
         } while ($offset < (int) ($page['total'] ?? 0));
 
-        return new PlatformFirms($words);
+        if ($sellerNode === 0) {
+            return new PlatformFirms($words);
+        }
+
+        $sellers = $this->sellers($sellerNode);
+
+        return $sellers instanceof WP_Error ? $sellers : new PlatformFirms($words, $sellers[0], array_keys(array_intersect($at, [$sellers[1]])));
+    }
+
+    /**
+     * D-1739: the sellers with their name and marketplace, and the node «Marktplatz» chooses from — read-node pages of 1000, ids
+     * as stored.
+     *
+     * @return array{0: array<int, array{0: string, 1: int}>, 1: int}|WP_Error
+     */
+    private function sellers(int $node): array|WP_Error
+    {
+        $name = (int) $this->target->sellerFields['name'];
+        $market = (int) $this->target->sellerFields['marketplace'];
+        $sellers = [];
+        $marketNode = 0;
+        $offset = 0;
+
+        do {
+            $page = $this->execute('taxmod/read-node', ['node' => $node, 'compact' => true, 'used_by' => false, 'fields' => [$name, $market], 'limit' => 1000, 'offset' => $offset]);
+
+            if ($page instanceof WP_Error) {
+                return $page;
+            }
+
+            foreach ((array) ($page['fields'] ?? []) as $field) {
+                if ((int) ($field['relation_id'] ?? 0) === $market) {
+                    $marketNode = (int) ($field['target'] ?? 0);
+                }
+            }
+
+            foreach ((array) ($page['records'] ?? []) as $record) {
+                $v = (array) ($record['v'] ?? []);
+                $sellers[(int) $record['id']] = [trim((string) ($v[$name] ?? '')), (int) ($v[$market] ?? 0)];
+            }
+
+            $offset += 1000;
+        } while ($offset < (int) ($page['total_records'] ?? 0));
+
+        return [$sellers, $marketNode];
     }
 
     /**

@@ -37,6 +37,8 @@ final class TextType extends SpecialisedType
 
     /**
      * «Anbieter aus Feld»: das Feld desselben Satzes, das den Anbieter nennt — ein Verweis auf ihn, oder sein Name als Text.
+     * Weitere Glieder sind ein Pfad ([D-1739](../../../../docs/NewConcept/90-decision-log.md)): jedes ist ein Feld des Satzes, auf den das
+     * vorige zeigt; ein leeres hält an, der zuletzt gefundene Satz gilt (Bestellung › Händler › Marktplatz).
      *
      * @var list<int> Kanten-Ids
      */

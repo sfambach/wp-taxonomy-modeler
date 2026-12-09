@@ -5072,12 +5072,23 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
             return null;
         }
 
-        $quelle  = $erstes($this->resolver->listOf($typKnoten, \Taxmod\Core\Model\Type\TextType::LINK_QUELLE, $relation));
+        // D-1739: `link_quelle` ist ein Pfad — das erste aktive Glied ist ein Feld dieses Satzes, jedes weitere ein Feld des Satzes,
+        // auf den der vorige Schritt zeigt. Ein leerer Schritt hält an: der zuletzt gefundene Satz gilt (Plattform = Marktplatz des
+        // Händlers, sonst der Händler selbst).
+        $pfad    = [];
+
+        foreach ($this->resolver->listOf($typKnoten, \Taxmod\Core\Model\Type\TextType::LINK_QUELLE, $relation) as $glied) {
+            if ($glied->aktiv && $glied->reference !== null) {
+                $pfad[] = (int) $glied->reference;
+            }
+        }
+
+        $quelle  = $pfad[0] ?? null;
         $genannt = $quelle === null ? null : ($values[$quelle] ?? null);
         $bekannt = $this->anbieterVon($ast, $vorlage);
 
         if ($genannt !== null && $genannt->referenceSpace === \Taxmod\Core\Model\ReferenceSpace::Record && $genannt->reference !== null) {
-            $satz = (int) $genannt->reference;
+            $satz = $this->pfadEnde((int) $genannt->reference, array_slice($pfad, 1));
         } else {
             $name = $quelle === null
                 ? trim((string) (($settings[\Taxmod\Core\Model\Type\TextType::LINK_FESTER_ANBIETER] ?? null)?->value->rawValue() ?? ''))
@@ -5086,6 +5097,33 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         }
 
         return $satz === null ? null : \Taxmod\Core\Model\Type\TextType::linkFrom($bekannt['werte'][$satz][$vorlage] ?? '', $inhalt);
+    }
+
+    /**
+     * D-1739: Vom Satz eines Verweises den weiteren Feldern folgen, solange jedes auf einen Satz zeigt; der letzte gefundene gilt.
+     *
+     * @param list<int> $schritte Kanten-Ids nach dem ersten Schritt
+     */
+    private function pfadEnde(int $satz, array $schritte): int
+    {
+        foreach ($schritte as $kante) {
+            $weiter = null;
+
+            foreach ($this->records?->valuesOfMany([$satz])[$satz] ?? [] as $zeile) {
+                if ($zeile->relationId === $kante && $zeile->value->referenceSpace === \Taxmod\Core\Model\ReferenceSpace::Record && $zeile->value->reference !== null) {
+                    $weiter = (int) $zeile->value->reference;
+                    break;
+                }
+            }
+
+            if ($weiter === null) {
+                break;
+            }
+
+            $satz = $weiter;
+        }
+
+        return $satz;
     }
 
     /**
