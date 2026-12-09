@@ -62,7 +62,7 @@ final class SettingsScreen
     public const TABS_FILTER = \Taxmod\WordPress\Plugin::CONFIG_TABS_FILTER;
 
     /**
-     * D-NEU (Stefan 09.12.2026: «Sollen die API-Zugangsdaten … nach Logistik › Einstellungen umziehen? → ja»): where a module's
+     * D-1741 (Stefan 09.12.2026: «Sollen die API-Zugangsdaten … nach Logistik › Einstellungen umziehen? → ja»): where a module's
      * tab is shown. `apply_filters(TAB_URL_FILTER, '', $slug)` → the address of the page that draws {@see moduleTab()}; unanswered,
      * the tab stays here. The modeller only keeps the data and draws; which page a module's settings stand on is the logistics' word.
      * Only the address moves: every option stays the module's own, under its old name, so nothing set is lost and going back
@@ -1040,7 +1040,7 @@ final class SettingsScreen
         $html = '<nav class="nav-tab-wrapper">' . $link('', __('General', 'taxmod'), $aktiv === '');
 
         foreach ($reiter as $slug => $tab) {
-            // D-NEU: a tab that moved to the logistics is not offered here; its old address leads there (leadToMovedTab).
+            // D-1741: a tab that moved to the logistics is not offered here; its old address leads there (leadToMovedTab).
             if (self::elsewhere($slug) !== '') {
                 continue;
             }

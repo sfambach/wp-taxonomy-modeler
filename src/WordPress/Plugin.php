@@ -51,7 +51,7 @@ use Taxmod\WordPress\Persistence\WpdbRelationRepository;
  */
 final class Plugin
 {
-    public const VERSION     = '0.2.364';
+    public const VERSION     = '0.2.365';
 
     /**
      * `apply_filters(UNDO_VETO_FILTER, null, $act, $removed, $restored)`: a module refuses to take back change `$act` — `$removed` the
@@ -860,7 +860,7 @@ final class Plugin
             'taxmod-settings',
             fn () => print (new SettingsScreen())->render()
         );
-        // D-NEU (09.12.2026): a module tab that moved to the logistics — its old address leads there.
+        // D-1741 (09.12.2026): a module tab that moved to the logistics — its old address leads there.
         add_action('load-' . (string) end($unterseiten), SettingsScreen::leadToMovedTab(...));
 
         // ⚠️ **`Cleanup` at last** ([D-247](../../docs/NewConcept/90-decision-log.md), decided

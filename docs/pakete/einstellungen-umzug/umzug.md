@@ -1,6 +1,6 @@
 # Modul-Einstellungen ziehen nach Logistik › Einstellungen
 
-**Entscheidung:** D-NEU (Nummer vergibt das Prüftor). Stefan 09.12.2026: *«Sollen die API-Zugangsdaten (z. B. eBay) aus der Modeller-Konfiguration nach Logistik › Einstellungen umziehen? → ja»*. Grundlage [D-1632](../../NewConcept/90-decision-log.md) (Modeller = Datenhaltung + Renderer). Überholt teilweise [D-945](../../NewConcept/90-decision-log.md) (Adresse `page=taxmod-settings&tab=<slug>`) und [D-981](../../NewConcept/90-decision-log.md) (Ort; Ordnung der Teile bleibt).
+**Entscheidung:** D-1741 (Nummer vergibt das Prüftor). Stefan 09.12.2026: *«Sollen die API-Zugangsdaten (z. B. eBay) aus der Modeller-Konfiguration nach Logistik › Einstellungen umziehen? → ja»*. Grundlage [D-1632](../../NewConcept/90-decision-log.md) (Modeller = Datenhaltung + Renderer). Überholt teilweise [D-945](../../NewConcept/90-decision-log.md) (Adresse `page=taxmod-settings&tab=<slug>`) und [D-981](../../NewConcept/90-decision-log.md) (Ort; Ordnung der Teile bleibt).
 **Wächter:** `scripts/dev/config-tabs-check.php` (Modeller), `scripts/dev/module-settings-check.php` (Lager), Design-Crawl ohne Ausnahme `taxmod-settings`.
 
 ```mermaid

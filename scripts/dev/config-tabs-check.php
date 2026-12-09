@@ -37,7 +37,7 @@ add_filter(SettingsScreen::TABS_FILTER, static fn (array $tabs): array => array_
     'general' => ['title' => 'Clash', 'render' => static fn (): string => '', 'save' => static function (array $post): void {}],
 ]);
 
-// D-NEU: the modeller alone — an active logistics module would move the test tabs (its own check guards that).
+// D-1741: the modeller alone — an active logistics module would move the test tabs (its own check guards that).
 remove_all_filters(SettingsScreen::TAB_URL_FILTER);
 $reiter = SettingsScreen::moduleTabs();
 $pruefe(array_key_first(SettingsScreen::moduleTabs()) === 'import', 'the Import tab stands before the module tabs');
@@ -142,7 +142,7 @@ unset($_GET['tab']);
 $seite = (new SettingsScreen())->render();
 $pruefe(str_contains($seite, 'nav-tab') && ! str_contains($seite, '__ct-stock') && str_contains($seite, 'neutral_locale'), 'General still shows the installation settings');
 
-// ⚠️ *D-NEU (Stefan 09.12.2026): «Sollen die API-Zugangsdaten … nach Logistik › Einstellungen umziehen? → ja». A module tab whose
+// ⚠️ *D-1741 (Stefan 09.12.2026): «Sollen die API-Zugangsdaten … nach Logistik › Einstellungen umziehen? → ja». A module tab whose
 // address the logistics names leaves the tab bar; the form stays the same, posts here and comes back there; the modeller's own tabs stay.*
 $woanders = static fn (string $url, string $slug): string => $slug === 'stock' || $slug === 'printing' ? 'http://example.org/wp-admin/admin.php?page=taxmod-lager-modul&module=__ct-' . $slug : $url;
 add_filter(SettingsScreen::TAB_URL_FILTER, $woanders, 10, 2);
