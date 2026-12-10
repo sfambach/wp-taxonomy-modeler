@@ -2073,13 +2073,17 @@ final class NodesScreen
             return $model;
         }
 
-        foreach ($this->tree->rowsUnder($model, [$this->framework->trash()->id]) as $zeile) {
-            if ($zeile['node']->id === $unter) {
-                return $zeile['node'];
-            }
+        // e2e 10.12. (Bezugsquelle › Firma, `under=13` «Organisation» unter Kontakt 3083): ein Ziel ausserhalb von Model ist auch ein
+        // Ziel — jeder Knoten, der Sätze hält, ausser im Papierkorb; nur Typen, Konstanten und Kombinierte nicht (D-183).
+        $knoten = (new \Taxmod\WordPress\Persistence\WpdbNodeRepository())->find($unter);
+        $zweig  = $knoten === null ? null : $this->framework->branchOf($knoten);
+        $muell  = $this->framework->trash();
+
+        if ($knoten === null || ($zweig !== null && ! $zweig->holdsData()) || $knoten->id === $muell->id || $knoten->isDescendantOf($muell)) {
+            return null;
         }
 
-        return null;
+        return $knoten;
     }
 
     /**
@@ -2486,9 +2490,11 @@ final class NodesScreen
         }
 
         $gefragt = isset($_GET['node']) ? absint($_GET['node']) : 0;
-        $knoten  = [];
+        // e2e 10.12.: a target outside Model (contacts) opens its branches too — the asked node lies under the field's target.
+        $wurzel  = $this->searchRoot() ?? $this->framework->rootOf(Branch::Model);
+        $knoten  = [$wurzel->id => $wurzel];
 
-        foreach ($this->tree->rowsUnder($this->framework->rootOf(Branch::Model), [$this->framework->trash()->id]) as $zeile) {
+        foreach ($this->tree->rowsUnder($wurzel, [$this->framework->trash()->id]) as $zeile) {
             $knoten[$zeile['node']->id] = $zeile['node'];
         }
 
@@ -2518,8 +2524,7 @@ final class NodesScreen
         }
 
         // *Auch im Baum gilt die Vorbelegung des Feldes: gefiltert bleibt gefiltert, Passendes steht vorn (D-1587).*
-        $wurzel = $this->searchRoot();
-        [$ids, $passend] = $this->shapedByPreset($wurzel === null ? null : $this->searchField($wurzel), $ids, self::ASTSAETZE);
+        [$ids, $passend] = $this->shapedByPreset($this->searchField($wurzel), $ids, self::ASTSAETZE);
 
         $kante = \Taxmod\Core\Model\Relation::attribute(0, $gefragt, $gefragt, \Taxmod\Core\Model\RelationKind::Aggregation, 'branch', 0);
         $worte = $ids === [] ? [] : ($this->rendering->summaryTextsOf([['relation' => $kante, 'records' => $ids]])[0] ?? []);
