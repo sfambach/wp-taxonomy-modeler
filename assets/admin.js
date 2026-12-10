@@ -1513,8 +1513,12 @@
 
 	// D-1587: *ein Feld mit sehr vielen Sätzen unter seinem Ziel sucht nur dort — der Wähler nennt den Knoten, der Rand prüft ihn.*
 	// *Der Träger der Adressen und Worte (D-958): «#taxmod-words» der Seite, sonst der eines Modulformulars (RecordPick::words, D-1587).*
-	function worteTraeger() {
-		return document.getElementById( 'taxmod-words' ) || document.querySelector( '.taxmod-pick-words[data-record-search]' );
+	// Stefan 10.12. (Bezugsquelle › Firma: «Material im Baum wählen», «Nichts gefunden»): *ein Feld mit Ziel (D-1587) sucht über die
+	// Adressen des Modellers, nicht über die eines Moduls, dessen «#taxmod-words» nur seine eigenen Sätze kennt (z. B. Material).*
+	function worteTraeger( wahl ) {
+		var eigene = wahl && wahl.hasAttribute( 'data-under' ) ? document.querySelector( '.taxmod-pick-words[data-record-search]' ) : null;
+
+		return eigene || document.getElementById( 'taxmod-words' ) || document.querySelector( '.taxmod-pick-words[data-record-search]' );
 	}
 
 	function unterZiel( wahl ) {
@@ -1533,7 +1537,7 @@
 
 	// D-1619: *ein Einsatz kann seine eigene Suche mitbringen (z. B. nur Bestand), sonst die der Seite.*
 	function sucheVon( wahl ) {
-		var worte = worteTraeger();
+		var worte = worteTraeger( wahl );
 
 		return ( wahl && wahl.getAttribute( 'data-record-search' ) ) || ( worte ? worte.getAttribute( 'data-record-search' ) || '' : '' );
 	}
@@ -1705,7 +1709,7 @@
 
 	// D-1642: *ein Wähler mit Vorgaben holt beim Öffnen die Kennwerte seines Richtsatzes als Chips, mit den Vorgaben seiner Zeile.*
 	function vorgabenLaden( wahl, danach ) {
-		var worte = worteTraeger();
+		var worte = worteTraeger( wahl );
 		var ort   = vorgabenOrt( wahl );
 
 		if ( ! wahl.getAttribute( 'data-browse-demands' ) || ! wahl.getAttribute( 'data-browse-guide' ) || wahl.hasAttribute( 'data-demand-fields' ) || ! ort || ! worte || ! worte.getAttribute( 'data-record-demands' ) ) {
@@ -1826,7 +1830,7 @@
 
 	function fernTreffer( feld, wahl ) {
 		var liste  = wahl.querySelector( '.taxmod-record-hits' );
-		var worte  = worteTraeger();
+		var worte  = worteTraeger( wahl );
 		var quelle = sucheVon( wahl );
 		var text   = feld.value.trim();
 		var chips  = chipsVon( wahl );
@@ -3095,7 +3099,7 @@
 	document.addEventListener( 'input', function ( ereignis ) {
 		var feld   = ereignis.target instanceof HTMLInputElement && ereignis.target.classList.contains( 'taxmod-record-many-search' ) ? ereignis.target : null;
 		var kasten = feld ? feld.closest( '.taxmod-record-many' ) : null;
-		var worte  = worteTraeger();
+		var worte  = worteTraeger( kasten );
 		var quelle = worte ? worte.getAttribute( 'data-record-search' ) : '';
 
 		if ( ! kasten ) {
@@ -3168,7 +3172,7 @@
 	// *Was der Dialog zeigt, solange er sucht: das Rad von WordPress und das Wort der Seite; ohne Wort bleibt das Rad allein.*
 	function baumSucht( dialog ) {
 		var liste = dialog.querySelector( '.taxmod-browse-list' );
-		var worte = worteTraeger();
+		var worte = worteTraeger( baumFuer );
 		var zeile = document.createElement( 'span' );
 		var rad   = document.createElement( 'span' );
 
@@ -3226,7 +3230,7 @@
 		dialog.removeAttribute( 'data-search-hits' );
 		baumGewaehlt( dialog, null );
 		var liste = dialog.querySelector( '.taxmod-browse-list' );
-		var worte = worteTraeger();
+		var worte = worteTraeger( baumFuer );
 
 		liste.innerHTML = '';
 
@@ -3346,7 +3350,7 @@
 	// sonst dem der Seite. Keine Zeile mit der Wahl daneben: die Wahl steht markiert in der Liste.*
 	function baumFuss( dialog ) {
 		var fuss  = dialog.querySelector( '.taxmod-browse-foot' );
-		var worte = worteTraeger();
+		var worte = worteTraeger( baumFuer );
 		var ok    = ( baumFuer && baumFuer.getAttribute( 'data-browse-ok' ) ) || ( worte && ( worte.getAttribute( 'data-take' ) || worte.getAttribute( 'data-ok' ) ) ) || '\u2713';
 
 		fuss.hidden = false;
@@ -3369,7 +3373,7 @@
 
 	document.addEventListener( 'click', function ( ereignis ) {
 		var knopf = ereignis.target instanceof Element ? ereignis.target.closest( '.taxmod-record-browse' ) : null;
-		var worte = worteTraeger();
+		var worte = worteTraeger( knopf ? knopf.closest( '.taxmod-record-pick' ) : null );
 
 		if ( ! knopf || ! worte || ! worte.getAttribute( 'data-record-nodes' ) ) {
 			return;
@@ -3529,7 +3533,7 @@
 		}
 
 		var id    = knoten.getAttribute( 'data-node' );
-		var worte = worteTraeger();
+		var worte = worteTraeger( baumFuer );
 
 		// D-1087: *ein Modul erfährt, welchen Ast er geöffnet hat — das Lager schlägt ihn für «Neues Material» vor.*
 		if ( baumFuer ) {
@@ -3598,7 +3602,7 @@
 		baumWurzel = null;
 		dialog.setAttribute( 'data-mode', 'node' );
 		dialog.hidden = false;
-		var worte  = worteTraeger();
+		var worte  = worteTraeger( wahl );
 
 		// *Ein Titel als Text (D-1436); wo der Kopf des alten Dialogs nur die Wahl zeigte, das Wort des Baumdialogs.*
 		dialog.querySelector( '.taxmod-browse-title' ).textContent = titel && ! titel.querySelector( '.taxmod-chooser-current' ) ? titel.textContent.trim()

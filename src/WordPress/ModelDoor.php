@@ -1831,6 +1831,40 @@ final class ModelDoor
         return ['result' => $result, 'act' => $act];
     }
 
+    /**
+     * Prüftor 10.12. (D-1611, D-1701): the act each record was created in, from the changelog — so a module's Storno can take back
+     * what the act it reverses created besides its bookings (e.g. a «Bezugsquelle» the Wareneingang added), without a mark of its own.
+     *
+     * @param list<int> $records
+     * @return array<int, int> record → act; a record without a «record created» entry in an act is left out
+     */
+    public static function createdInAct(array $records): array
+    {
+        global $wpdb;
+
+        $records = array_values(array_unique(array_filter(array_map('intval', $records), static fn (int $id): bool => $id > 0)));
+
+        if ($records === []) {
+            return [];
+        }
+
+        $table = Persistence\Schema::table('changelog');
+        $rows  = Persistence\Query::rows('Anlege-Akt von Saetzen lesen', $wpdb->prepare(
+            "SELECT owner_id, MAX(change_group_id) AS act FROM {$table}
+             WHERE owner_kind = 'record' AND what = 'record created' AND change_group_id IS NOT NULL
+               AND owner_id IN (" . implode(',', array_fill(0, count($records), '%d')) . ')
+             GROUP BY owner_id',
+            ...$records
+        ));
+        $out = [];
+
+        foreach ($rows ?: [] as $row) {
+            $out[(int) $row['owner_id']] = (int) $row['act'];
+        }
+
+        return $out;
+    }
+
     /** D-1629: the number of the act running now inside {@see inAct()}, once something in it was written; null outside or before. */
     public static function actNow(): ?int
     {
