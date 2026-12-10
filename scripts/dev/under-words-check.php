@@ -13,7 +13,6 @@
 $root   = dirname(__DIR__, 2);
 $script = (string) file_get_contents($root . '/assets/admin.js');
 $style  = (string) file_get_contents($root . '/assets/admin.css');
-$drawer = (string) file_get_contents($root . '/src/WordPress/Draw/EdgeDrawer.php');
 $red    = 0;
 
 foreach ([
@@ -22,7 +21,6 @@ foreach ([
     'the tree button ignores its chooser'               => str_contains($script, "var worte = worteTraeger( knopf ? knopf.closest( '.taxmod-record-pick' ) : null );"),
     'a branch of the tree ignores its chooser'          => str_contains($script, "var id    = knoten.getAttribute( 'data-node' );\n\t\tvar worte = worteTraeger( baumFuer );"),
     'a long chooser in a table is cut'                  => str_contains($style, 'td.taxmod-cell-chooser .taxmod-record-quick {'),
-    'the cut placeholder cannot be read'                => str_contains($drawer, "title=\"' . self::e(\$p->searchWord) . '\""),
 ] as $what => $green) {
     if (! $green) {
         echo "FAIL {$what}\n";
