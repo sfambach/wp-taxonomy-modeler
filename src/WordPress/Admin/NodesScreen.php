@@ -2074,13 +2074,31 @@ final class NodesScreen
         }
 
         // e2e 10.12. (Bezugsquelle › Firma, `under=13` «Organisation» unter Kontakt 3083): ein Ziel ausserhalb von Model ist auch ein
-        // Ziel — jeder Knoten, der Sätze hält, ausser im Papierkorb; nur Typen, Konstanten und Kombinierte nicht (D-183).
+        // Ziel, wenn sein Zweig Sätze hält. Prüftor 10.12. (D-958): nie die oberste Wurzel oder ein Knoten über einer Zweig-Wurzel
+        // (Primitives) — sonst wäre der ganze Baum durchsuchbar; nie Typen, Konstanten, Kombinierte (D-183); nie der Papierkorb.
         $knoten = (new \Taxmod\WordPress\Persistence\WpdbNodeRepository())->find($unter);
-        $zweig  = $knoten === null ? null : $this->framework->branchOf($knoten);
-        $muell  = $this->framework->trash();
 
-        if ($knoten === null || ($zweig !== null && ! $zweig->holdsData()) || $knoten->id === $muell->id || $knoten->isDescendantOf($muell)) {
+        if ($knoten === null || $knoten->parentId() === null) {
             return null;
+        }
+
+        $zweig = $this->framework->branchOf($knoten);
+        $muell = $this->framework->trash();
+
+        if ($zweig !== null && ! $zweig->holdsData()) {
+            return null;
+        }
+
+        if ($knoten->id === $muell->id || $knoten->isDescendantOf($muell)) {
+            return null;
+        }
+
+        foreach (Branch::cases() as $art) {
+            $wurzel = $this->framework->rootOf($art);
+
+            if ($zweig === null && ($wurzel->id === $knoten->id || $wurzel->isDescendantOf($knoten))) {
+                return null;
+            }
         }
 
         return $knoten;
