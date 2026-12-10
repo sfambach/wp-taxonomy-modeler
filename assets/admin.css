@@ -1392,6 +1392,13 @@ ol.taxmod-switch-cascade .taxmod-list-remove,
     max-width: 100%;
 }
 
+/* Stefan 10.12. (Bezugsquellen › Firma: «Alle Sätze durch…» abgeschnitten): a table cell that holds only one chooser asks for the
+ * same standard width with «taxmod-cell-chooser»; other table rows keep the narrow field. */
+td.taxmod-cell-chooser .taxmod-record-quick {
+    width: 22em;
+    max-width: 100%;
+}
+
 /* ⚠️ Eine versteckte Trefferliste wird nicht gezeichnet (sein Bild: «was sind das für striche»). `display: flex` unten schlug das
  * `hidden`-Attribut, und unter jeder Satzauswahl stand die leere Liste als schmaler Kasten mit Rahmen. */
 .taxmod-record-hits[hidden] {

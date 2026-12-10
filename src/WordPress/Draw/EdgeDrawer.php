@@ -449,7 +449,7 @@ final class EdgeDrawer implements Drawer
             . ($p->chips === [] ? '' : ' data-chips="' . self::e((string) json_encode($p->chips, JSON_UNESCAPED_UNICODE)) . '"')
             . implode('', array_map(static fn (string $key, string $value): string => ' data-' . ($key === 'search' || $key === 'branch' ? 'record-' . $key : 'browse-' . $key) . '="' . self::e($value) . '"', array_keys($p->browse), array_values($p->browse))) . '>'
             . '<span class="taxmod-record-choices" hidden>' . $knopf('', $nichts) . ($nichts ? '' : $knopf((string) $p->chosen, true)) . '</span>'
-            . '<input type="search" class="taxmod-record-quick" autocomplete="off" placeholder="' . self::e($p->searchWord) . '" aria-label="' . self::e($p->searchWord) . '"' . ($nichts ? '' : ' hidden') . '>'
+            . '<input type="search" class="taxmod-record-quick" autocomplete="off" placeholder="' . self::e($p->searchWord) . '" title="' . self::e($p->searchWord) . '" aria-label="' . self::e($p->searchWord) . '"' . ($nichts ? '' : ' hidden') . '>'
             . ($p->treeWord === '' ? '' : IconMarkup::lifted('<button type="button" class="button ' . ControlMarkup::ICON_ONLY . ' taxmod-record-browse"' . ($nichts ? '' : ' hidden') . ' title="' . self::e($p->treeWord) . '">'
                 . IconMarkup::dashicon('networking', $p->treeWord) . '</button>'))
             . $zeigt
