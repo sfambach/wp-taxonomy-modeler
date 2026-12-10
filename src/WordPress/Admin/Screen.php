@@ -50,14 +50,14 @@ final class Screen
 
     /**
      * A record page (D-1675 (2), D-1676, D-1677): the head «Modul › Kind – Name» with the log line, then in the first card the
-     * record's summary (picture, number, path, description, chips), its status ({@see StatusBar::status()}), the bar
+     * record's status ({@see StatusBar::status()}, on top: Konzept 15.11.), its summary (picture, number, path, description, chips), the bar
      * («← Zurück» always first, D-1671, then the module's buttons, {@see Bar::buttons()}), the key-figure tiles, the view tabs
      * ({@see self::recordViews()}) and the details below them. Each section follows as a card of its own — a list in a record
      * reads like every list (D-1675 (4)); a section not open is folded.
      *
      * ```mermaid
      * flowchart TB
-     *   H[head: Modul › Kind – Name · log · version] --> S[summary] --> B["bar: ← Zurück · buttons"] --> T[tiles] --> V[tabs + details]
+     *   H[head: Modul › Kind – Name · log · version] --> P[status] --> S[summary] --> B["bar: ← Zurück · buttons"] --> T[tiles] --> V[tabs + details]
      *   V --> C[section cards]
      * ```
      *
@@ -73,7 +73,8 @@ final class Screen
         $tiles = $record['tiles'] ?? [];
         $views = $record['views'] ?? '';
 
-        $top = ($record['summary'] ?? '') . ($record['status'] ?? '')
+        // Konzept 15.11. (D-1186): process steps on top, above the record's head data.
+        $top = ($record['status'] ?? '') . ($record['summary'] ?? '')
             . ($bar === '' ? '' : '<div class="taxmod-record-bar">' . $bar . '</div>')
             . ($tiles === [] ? '' : Tiles::grid($tiles))
             . ($views === '' ? '<div class="taxmod-record-details">' . $record['details'] . '</div>'
