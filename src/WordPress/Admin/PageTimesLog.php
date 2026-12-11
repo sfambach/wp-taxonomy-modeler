@@ -60,7 +60,8 @@ final class PageTimesLog
 
     public static function register(): void
     {
-        add_action('shutdown', [self::class, 'record']);
+        // Last at shutdown: the page has gone out (WordPress flushes its buffers at 1), and nothing after this writes to it.
+        add_action('shutdown', [self::class, 'record'], PHP_INT_MAX);
         // D-1692: whether an action wrote decides whether it is a booking — the count only sees writes after it starts watching.
         Query::modelWrites();
 
@@ -105,7 +106,24 @@ final class PageTimesLog
         $page = self::subject(is_admin(), wp_unslash($_GET), wp_unslash($_REQUEST));
 
         if ($page !== null) {
-            self::write($page, self::switches(wp_unslash($_GET) + wp_unslash($_POST)));
+            $switches = self::switches(wp_unslash($_GET) + wp_unslash($_POST));
+
+            self::finishResponse();
+            self::write($page, $switches);
+        }
+    }
+
+    /**
+     * Load time 11.12. (profile «Angekommen»: 430 ms of a call were the two writes of the details ring): the person does not wait
+     * for the log. The answer is complete here, so the server hands it over and closes the connection before the rings are
+     * written; where it cannot (no FastCGI or LiteSpeed), the log is written as before.
+     */
+    private static function finishResponse(): void
+    {
+        if (function_exists('fastcgi_finish_request')) {
+            fastcgi_finish_request();
+        } elseif (function_exists('litespeed_finish_request')) {
+            litespeed_finish_request();
         }
     }
 
