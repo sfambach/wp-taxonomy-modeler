@@ -1246,7 +1246,7 @@ final class ListPage
      */
     public static function date(int|string|\DateTimeInterface|null $value, bool $withTime = false): string
     {
-        [$day, $time, $zone] = self::$dateSettings ??= [(string) get_option('date_format', 'd.m.Y'), (string) get_option('time_format', 'H:i'), wp_timezone()];
+        [$day, $time, $zone] = self::$dateSettings ??= self::dateSettings();
         $format = $day . ($withTime ? ' ' . $time : '');
 
         if ($value instanceof \DateTimeInterface) {
@@ -1278,6 +1278,32 @@ final class ListPage
 
     /** @var array{0: string, 1: string, 2: \DateTimeZone}|null date format, time format and zone — read once per request (load time 11.12.: get_option 37 253× on «Archiviert») */
     private static ?array $dateSettings = null;
+
+    /**
+     * The site's date and time formats and zone, read once — and read again after any of them is saved in the request
+     * (Prüftor 11.12., format-blocks-check changes the date format and expects the next date in it).
+     *
+     * @return array{0: string, 1: string, 2: \DateTimeZone}
+     */
+    private static function dateSettings(): array
+    {
+        static $watched = false;
+
+        if (! $watched) {
+            $watched = true;
+            $forget  = static function (): void {
+                self::$dateSettings = null;
+            };
+
+            foreach (['date_format', 'time_format', 'timezone_string', 'gmt_offset'] as $option) {
+                add_action('update_option_' . $option, $forget);
+                add_action('add_option_' . $option, $forget);
+                add_action('delete_option_' . $option, $forget);
+            }
+        }
+
+        return [(string) get_option('date_format', 'd.m.Y'), (string) get_option('time_format', 'H:i'), wp_timezone()];
+    }
 
     /** A format of numbers only needs no translated names: PHP writes it; month or day names go through wp_date. */
     private static function formatted(string $format, int $timestamp, \DateTimeZone $zone): string
