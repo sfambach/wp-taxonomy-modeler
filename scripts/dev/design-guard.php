@@ -277,7 +277,8 @@ $rules = [
     // A single act beside its one input (scan, upload a file) is not a save and is not counted. Measured, not failing yet.
     'G10 save button below a form' => ['D-1308', static fn (string $f, string $c): int => preg_match(SHARED_BLOCKS, $f) ? 0 : preg_match_all("/submit_button\\(\\s*(?:esc_html)?__\\(\\s*'(?:Save|Speichern)/", $c)],
     // D-1316: a module file that draws a record editor draws a back link too — counted per file, one finding per file without one.
-    'G11 record page without back link' => ['D-1316', static fn (string $f, string $c): int => preg_match(SHARED_BLOCKS, $f) ? 0 : (str_contains($c, "apply_filters('taxmod_record_editor'") && ! str_contains($c, 'ListPage::back(') ? 1 : 0)],
+    // D-1665: a record page from Screen::record carries its way back as «back»/«backLabel», drawn first in its bar.
+    'G11 record page without back link' => ['D-1316', static fn (string $f, string $c): int => preg_match(SHARED_BLOCKS, $f) ? 0 : (str_contains($c, "apply_filters('taxmod_record_editor'") && ! str_contains($c, 'ListPage::back(') && ! str_contains($c, "'backLabel'") ? 1 : 0)],
     // D-1254 (V5): a refusal goes through ListPage::fail/act. A wp_die that only stands in when ListPage is missing (fallback right
     // after `ListPage::fail(` or a `method_exists(…ListPage…)`) is exempt. Measured, not failing yet.
     'G12 bare wp_die' => ['D-1254', static fn (string $f, string $c): int => preg_match(SHARED_BLOCKS, $f) ? 0 : bareDies($c)],

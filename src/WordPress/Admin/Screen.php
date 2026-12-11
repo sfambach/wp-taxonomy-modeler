@@ -68,7 +68,8 @@ final class Screen
     public static function record(string $screen, array $record, string $version = Plugin::VERSION, string $plugin = 'Taxonomy Modeller'): string
     {
         $name  = $record['name'] === '' ? $record['kind'] : $record['kind'] . ' – ' . $record['name'];
-        $back  = $record['back'] === '' ? '' : ListPage::button(($record['backLabel'] ?? '') === '' ? __('Back', 'taxmod') : (string) $record['backLabel'], $record['back'], icon: 'arrow-left-alt2');
+        // D-1377: the way back carries `taxmod-back`, as ListPage::back() does, so a module's check finds it on every record page.
+        $back  = $record['back'] === '' ? '' : ListPage::button(($record['backLabel'] ?? '') === '' ? __('Back', 'taxmod') : (string) $record['backLabel'], $record['back'], attributes: ['class' => 'taxmod-back'], icon: 'arrow-left-alt2');
         $bar   = $back . ($record['bar'] ?? '');
         $tiles = $record['tiles'] ?? [];
         $views = $record['views'] ?? '';
