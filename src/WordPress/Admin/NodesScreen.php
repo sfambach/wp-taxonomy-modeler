@@ -6399,6 +6399,18 @@ final class NodesScreen
         return true;
     }
 
+    /** How many input variables a request carried — each leaf counts once, as PHP counts them against max_input_vars. */
+    private static function inputCount(array $input): int
+    {
+        $count = 0;
+
+        foreach ($input as $value) {
+            $count += is_array($value) ? max(1, self::inputCount($value)) : 1;
+        }
+
+        return $count;
+    }
+
     /** Ob in einer geschickten Liste irgendwo ein Zeichen steht — ein leerer neuer Teil wird nicht angelegt. */
     private function holdsSomething(array $submitted): bool
     {
@@ -6620,6 +6632,17 @@ final class NodesScreen
 
     private function saveRecord(int $nodeId): void
     {
+        // PHP drops every input past max_input_vars without a word; a list field cut there would be saved shorter (Earth 11.12.: order form 5011 fields, live limit 4000).
+        $limit = (int) ini_get('max_input_vars');
+
+        if ($limit > 0 && self::inputCount($_POST) >= $limit) {
+            throw new \Taxmod\Core\Exception\RefusedByValidators(sprintf(
+                /* translators: %d: the server's max_input_vars. */
+                __('Not saved — the form sends more fields than the server accepts (max_input_vars %d); nothing was written.', 'taxmod'),
+                $limit
+            ), []);
+        }
+
         $recordId  = isset($_POST['node_record_id']) ? absint($_POST['node_record_id']) : 0;
         $submitted = isset($_POST[self::VALUE_FIELD]) && is_array($_POST[self::VALUE_FIELD])
             ? $_POST[self::VALUE_FIELD]
