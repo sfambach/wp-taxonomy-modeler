@@ -304,6 +304,12 @@ final class Surroundings
          * Nachkommastellen, Maßeinheit») are not gathered into a second question mark.
          */
         public readonly bool $partOfField = false,
+        /**
+         * Load time 11.12. (Eingebucht: 100 place choosers, ¼ of the page): what makes a shared chooser body what it is, without the
+         * field's name, form and choice — a second chooser with the same signature takes the body already shared instead of
+         * drawing and hashing it again. Empty: no shortcut.
+         */
+        public readonly string $sharedSignature = '',
     ) {
     }
 

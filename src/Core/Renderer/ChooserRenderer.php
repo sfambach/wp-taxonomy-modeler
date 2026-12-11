@@ -178,14 +178,20 @@ final class ChooserRenderer extends RendererNode
             return null;
         }
 
-        $wahl = $baum->chosen();
+        $wahl       = $baum->chosen();
+        $koerper    = $context->surroundings->sharedBodies;
+        $signatur   = $context->surroundings->sharedSignature;
+        $schluessel = $signatur === '' ? null : $koerper->keyFor($signatur);
 
-        // *Die Zeilen tragen den Feldnamen in ihrer Kennung («taxmod-choice-<Feld>-<Knoten>»); in der Vorlage steht dafür «{feld}», das
-        // Skript setzt ihn beim Einsetzen wieder ein.*
-        $neutral = $baum->neutral('taxmod-choice-' . preg_replace('/[^a-z0-9_-]/i', '', $einer->name) . '-');
+        if ($schluessel === null) {
+            // *Die Zeilen tragen den Feldnamen in ihrer Kennung («taxmod-choice-<Feld>-<Knoten>»); in der Vorlage steht dafür «{feld}», das
+            // Skript setzt ihn beim Einsetzen wieder ein.*
+            $schluessel = $koerper->share($baum->neutral('taxmod-choice-' . preg_replace('/[^a-z0-9_-]/i', '', $einer->name) . '-'));
+            $signatur === '' || $koerper->remember($signatur, $schluessel);
+        }
 
         return new SharedBody(
-            $context->surroundings->sharedBodies->share($neutral),
+            $schluessel,
             $einer->name,
             $einer->form,
             $wahl === null ? '' : (string) $wahl->value,

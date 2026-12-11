@@ -40,6 +40,21 @@ final class SharedBodies
         return $schluessel;
     }
 
+    /** @var array<string, string> Signatur ⇒ Schlüssel ({@see Surroundings::$sharedSignature}) */
+    private array $signaturen = [];
+
+    /** The key of a body already shared under this signature; null when none is. */
+    public function keyFor(string $signature): ?string
+    {
+        return $this->signaturen[$signature] ?? null;
+    }
+
+    /** Remembers which key a signature's body got, so the next chooser of the same tree takes it without drawing it. */
+    public function remember(string $signature, string $key): void
+    {
+        $this->signaturen[$signature] = $key;
+    }
+
     /**
      * Die Körper, einmal je Schlüssel — der Rand gibt sie als Vorlagen ausserhalb jedes Formulars aus, denn ihre Knöpfe haben noch keinen
      * Namen; ein grosser darf er auslagern ([D-898](../../../docs/NewConcept/90-decision-log.md), INF-065).
