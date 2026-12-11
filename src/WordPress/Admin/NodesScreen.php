@@ -5456,6 +5456,9 @@ final class NodesScreen
      * @param int|list<int> $labelField
      * @return array{0: array<int, int|null>, 1: array<int, string>} record ⇒ parent, record ⇒ word
      */
+    /** @var array<string, list<array{record: \Taxmod\Core\Model\RecordInTree, depth: int, hasChildren: bool}>> the walks of {@see self::recordChooserForModule()} */
+    private array $walkedTrees = [];
+
     private function recordsAsTree(int $node, int $parentField, int|array $labelField): array
     {
         $key = $node . '/' . $parentField . '/' . implode(',', (array) $labelField);
@@ -5516,18 +5519,24 @@ final class NodesScreen
             return '';
         }
 
-        [$links, $worte] = $this->recordsAsTree($node, $parentField, $labelField);
+        // Load time 11.12.: a page draws the same chooser once per row (Eingebucht: 100) — the tree is walked once.
+        $walkKey = md5(serialize([$node, $parentField, $labelField, $root, $exclude, $suffix, $preferred, $rank]));
+        $zeilen  = $this->walkedTrees[$walkKey] ?? null;
 
-        $eintraege = [];
+        if ($zeilen === null) {
+            [$links, $worte] = $this->recordsAsTree($node, $parentField, $labelField);
 
-        foreach ($links as $id => $parent) {
-            $wort        = trim((string) ($worte[$id] ?? ''));
-            $wort        = ($wort === '' ? '#' . $id : $wort) . (($suffix[$id] ?? '') === '' ? '' : ' ' . $suffix[$id]);
-            $eintraege[] = new \Taxmod\Core\Model\RecordInTree($id, $parent, $wort, isset($rank[$id]) ? (int) $rank[$id] : null);
+            $eintraege = [];
+
+            foreach ($links as $id => $parent) {
+                $wort        = trim((string) ($worte[$id] ?? ''));
+                $wort        = ($wort === '' ? '#' . $id : $wort) . (($suffix[$id] ?? '') === '' ? '' : ' ' . $suffix[$id]);
+                $eintraege[] = new \Taxmod\Core\Model\RecordInTree($id, $parent, $wort, isset($rank[$id]) ? (int) $rank[$id] : null);
+            }
+
+            $zeilen = \Taxmod\Core\Service\RecordTree::walk($eintraege, $root > 0 ? $root : null, $exclude);
+            $zeilen = $this->walkedTrees[$walkKey] = \Taxmod\Core\Service\RecordTree::preferredOnTop($zeilen, $preferred, __('Preferred', 'taxmod'));
         }
-
-        $zeilen = \Taxmod\Core\Service\RecordTree::walk($eintraege, $root > 0 ? $root : null, $exclude);
-        $zeilen = \Taxmod\Core\Service\RecordTree::preferredOnTop($zeilen, $preferred, __('Preferred', 'taxmod'));
 
         // ⚠️ *Die Seite des Moduls gibt keine geteilten Vorlagen aus (D-866) — der Baum muss im Stück selbst stehen; es sei denn, das
         // Modul sagt `shared` und gibt die Vorlagen selbst aus ({@see self::moduleTemplates()}).*

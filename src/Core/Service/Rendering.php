@@ -2943,6 +2943,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         string $confirm,
         array $settings,
         string $chooses = '',
+        string $signature = '',
     ): RenderResult {
         $tree = $this->renderers->byName(TreeRenderer::NAME)->render(
             $subject,
@@ -2981,6 +2982,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                     dialogWords: $this->dialogWords,
                     sharedBodies: $this->geteilteKoerper,
                     chooses: $chooses,
+                    sharedSignature: $signature,
                 ),
             )
         );
@@ -3042,7 +3044,16 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         $cell = $this->renderers->byName(ChooserCellRenderer::NAME);
         $rows = [];
 
-        foreach ($walked as $row) {
+        // ⚠️ *Load time 11.12. (Eingebucht: 100 rows, one «Umbuchen» place chooser each, ¼ of the page): shared, the tree is a template
+        // that is the same for every field — only the name, the form and the choice differ, and they stand in the placeholder. A chooser
+        // whose tree was shared already draws only the rows the placeholder reads (the first offered one, the chosen one) and takes the
+        // template by its signature ({@see SharedBodies::keyFor()}).*
+        $signature = $geteilt ? $this->sharedSignature($walked, $unpickable, $chosen, $nothingToChoose, $locale, $level, $settings, $chooses) : '';
+        $drawn     = $signature !== '' && $this->geteilteKoerper->keyFor($signature) !== null
+            ? $this->placeholderRows($walked, $barred, $chosen)
+            : $walked;
+
+        foreach ($drawn as $row) {
             $record = $row['record'];
             $rows[] = new DrawnRow(
                 $row['depth'],
@@ -3088,8 +3099,55 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
             '',
             $settings,
             // Stefan 03.12. «Wählen: Bauteile» on the place chooser of «Umbuchen»: the caller names what is chosen (D-1436).
-            $chooses
+            $chooses,
+            $signature
         );
+    }
+
+    /**
+     * What makes a shared record tree what it is: its rows, what cannot be chosen, the choice (it may mark its row), the words and
+     * settings — not the field's name nor its form, which the template leaves out.
+     *
+     * @param list<array{record: RecordInTree, depth: int, hasChildren: bool}> $walked
+     * @param list<int>                                                        $unpickable
+     * @param array<string, ResolvedSetting>                                   $settings
+     */
+    private function sharedSignature(array $walked, array $unpickable, ?int $chosen, string $nothingToChoose, string $locale, Level $level, array $settings, string $chooses): string
+    {
+        $rows = [];
+
+        foreach ($walked as $row) {
+            $r      = $row['record'];
+            $rows[] = $r->id . ':' . ($r->parentId ?? '') . ':' . ($r->rank ?? '') . ':' . $row['depth'] . ':' . ($row['hasChildren'] ? 1 : 0) . ':' . $r->label();
+        }
+
+        return md5(serialize([$rows, $unpickable, $chosen, $nothingToChoose, $locale, $level->name, $settings, $chooses]));
+    }
+
+    /**
+     * The rows a placeholder reads, in the order of the walk: the first (the dialog's subject), the first offered one (its name and
+     * form) and the chosen one.
+     *
+     * @param list<array{record: RecordInTree, depth: int, hasChildren: bool}> $walked
+     * @param array<int, true>                                                 $barred
+     * @return list<array{record: RecordInTree, depth: int, hasChildren: bool}>
+     */
+    private function placeholderRows(array $walked, array $barred, ?int $chosen): array
+    {
+        $keep    = [];
+        $offered = false;
+
+        foreach ($walked as $i => $row) {
+            $id    = $row['record']->id;
+            $first = ! $offered && ! isset($barred[$id]);
+            $offered = $offered || $first;
+
+            if ($i === 0 || $first || $id === $chosen) {
+                $keep[] = $row;
+            }
+        }
+
+        return $keep;
     }
 
     /**

@@ -1246,10 +1246,11 @@ final class ListPage
      */
     public static function date(int|string|\DateTimeInterface|null $value, bool $withTime = false): string
     {
-        $format = (string) get_option('date_format', 'd.m.Y') . ($withTime ? ' ' . (string) get_option('time_format', 'H:i') : '');
+        [$day, $time, $zone] = self::$dateSettings ??= self::dateSettings();
+        $format = $day . ($withTime ? ' ' . $time : '');
 
         if ($value instanceof \DateTimeInterface) {
-            return wp_date($format, $value->getTimestamp()) ?: '';
+            return self::formatted($format, $value->getTimestamp(), $zone);
         }
 
         if ($value === null || $value === '' || $value === 0) {
@@ -1257,22 +1258,61 @@ final class ListPage
         }
 
         if (is_int($value) || ctype_digit($value)) {
-            return wp_date($format, (int) $value) ?: '';
+            return self::formatted($format, (int) $value, $zone);
         }
 
         if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) === 1) {
-            $day = \DateTimeImmutable::createFromFormat('!Y-m-d', $value, wp_timezone());
+            $calendar = \DateTimeImmutable::createFromFormat('!Y-m-d', $value, $zone);
 
-            return $day === false ? '' : (wp_date((string) get_option('date_format', 'd.m.Y'), $day->getTimestamp()) ?: '');
+            return $calendar === false ? '' : self::formatted($day, $calendar->getTimestamp(), $zone);
         }
 
         try {
-            $moment = new \DateTimeImmutable($value, wp_timezone());
+            $moment = new \DateTimeImmutable($value, $zone);
         } catch (\Exception) {
             return '';
         }
 
-        return wp_date($format, $moment->getTimestamp()) ?: '';
+        return self::formatted($format, $moment->getTimestamp(), $zone);
+    }
+
+    /** @var array{0: string, 1: string, 2: \DateTimeZone}|null date format, time format and zone — read once per request (load time 11.12.: get_option 37 253× on «Archiviert») */
+    private static ?array $dateSettings = null;
+
+    /**
+     * The site's date and time formats and zone, read once — and read again after any of them is saved in the request
+     * (Prüftor 11.12., format-blocks-check changes the date format and expects the next date in it).
+     *
+     * @return array{0: string, 1: string, 2: \DateTimeZone}
+     */
+    private static function dateSettings(): array
+    {
+        static $watched = false;
+
+        if (! $watched) {
+            $watched = true;
+            $forget  = static function (): void {
+                self::$dateSettings = null;
+            };
+
+            foreach (['date_format', 'time_format', 'timezone_string', 'gmt_offset'] as $option) {
+                add_action('update_option_' . $option, $forget);
+                add_action('add_option_' . $option, $forget);
+                add_action('delete_option_' . $option, $forget);
+            }
+        }
+
+        return [(string) get_option('date_format', 'd.m.Y'), (string) get_option('time_format', 'H:i'), wp_timezone()];
+    }
+
+    /** A format of numbers only needs no translated names: PHP writes it; month or day names go through wp_date. */
+    private static function formatted(string $format, int $timestamp, \DateTimeZone $zone): string
+    {
+        if (preg_match('/(?<!\\\\)[DlNSFMaABe]/', $format) !== 1) {
+            return (new \DateTimeImmutable('@' . $timestamp))->setTimezone($zone)->format($format);
+        }
+
+        return wp_date($format, $timestamp, $zone) ?: '';
     }
 
     /**

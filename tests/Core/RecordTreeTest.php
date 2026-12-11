@@ -218,6 +218,36 @@ final class RecordTreeTest extends TestCase
         self::assertStringNotContainsString('Ziel-Lagerort', $plain, 'without a word the first row still names it');
     }
 
+    /**
+     * Load time 11.12. (Eingebucht: 100 «Umbuchen» place choosers): a shared tree drawn once more for another field takes the template
+     * already shared and draws only what its placeholder reads — the piece is the same as drawing the whole tree again.
+     */
+    #[Test]
+    public function aSharedTreeDrawnAgainGivesTheSamePieceWithoutDrawingTheTree(): void
+    {
+        $rows   = RecordTree::walk([new RecordInTree(1, null, 'Lager'), new RecordInTree(2, 1, 'Regal'), new RecordInTree(3, 2, 'Box A'), new RecordInTree(4, 2, 'Box B'), new RecordInTree(5, null, 'Werkstatt')]);
+        $dialog = ChooserRenderer::asDialog();
+        $level  = \Taxmod\Core\Renderer\Level::Admin;
+        $draw   = static fn (Rendering $r, string $name, ?int $chosen, string $form): string => (string) preg_replace(
+            '/taxmod-dialog-[A-Za-z0-9_-]+/',
+            'D',
+            \Taxmod\WordPress\Draw\Markup::of($r->recordChooser($rows, $name, $chosen, [1], '', '', $level, $form, $dialog, 'Ziel-Lagerort'))
+        );
+
+        foreach ([null, 3] as $chosen) {
+            $once  = $this->rendering()->withSharedRecordBodies($kept = new \Taxmod\Core\Renderer\SharedBodies());
+            $draw($once, 'relocate[7]', $chosen, 'f7');
+            $again = $draw($once, 'relocate[8]', $chosen, 'f8');
+
+            $fresh = $this->rendering()->withSharedRecordBodies($alone = new \Taxmod\Core\Renderer\SharedBodies());
+            $whole = $draw($fresh, 'relocate[8]', $chosen, 'f8');
+
+            self::assertSame($whole, $again, 'the placeholder is the same, chosen: ' . var_export($chosen, true));
+            self::assertSame(array_keys($alone->bodies()), array_keys($kept->bodies()), 'one template, the same one');
+            self::assertStringContainsString('relocate[8]', $again);
+        }
+    }
+
     private function rendering(): Rendering
     {
         $relations = new InMemoryRelations();
