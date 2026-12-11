@@ -655,6 +655,7 @@ return [
         'Sold item'                                                                      => 'Verkaufter Artikel',
         'Sold item fields a line must fill (ids, comma separated)'                       => 'Felder verkaufter Artikel, die eine Position füllen muss (IDs, durch Komma getrennt)',
         'Sold items node'                                                                => 'Knoten verkaufte Artikel',
+        'Not saved — the form sends more fields than the server accepts (max_input_vars %d); nothing was written. Reload the page and save again; if this repeats, raise max_input_vars in the PHP settings of the server.' => 'Nicht gespeichert – das Formular schickt mehr Felder, als der Server annimmt (max_input_vars %d); nichts wurde geschrieben. Seite neu laden und erneut speichern; wiederholt es sich, max_input_vars in den PHP-Einstellungen des Servers erhöhen.',
         'Somebody else saved this record in the meantime. Nothing was written.'          => 'Jemand anderes hat diesen Satz inzwischen gespeichert. Nichts wurde geschrieben.',
         'Somebody else took or discarded this message in the meantime. Nothing was written.' => 'Jemand anderes hat diese Nachricht inzwischen übernommen oder verworfen. Nichts wurde geschrieben.',
         'Sort the backlog'                                                               => 'Rückstand sortieren',
