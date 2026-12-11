@@ -6638,7 +6638,7 @@ final class NodesScreen
         if ($limit > 0 && self::inputCount($_POST) >= $limit) {
             throw new \Taxmod\Core\Exception\RefusedByValidators(sprintf(
                 /* translators: %d: the server's max_input_vars. */
-                __('Not saved — the form sends more fields than the server accepts (max_input_vars %d); nothing was written.', 'taxmod'),
+                __('Not saved — the form sends more fields than the server accepts (max_input_vars %d); nothing was written. Reload the page and save again; if this repeats, raise max_input_vars in the PHP settings of the server.', 'taxmod'),
                 $limit
             ), []);
         }

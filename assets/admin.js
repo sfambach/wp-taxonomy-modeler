@@ -5275,3 +5275,100 @@
 		all();
 	}
 }() );
+
+/**
+ * A big record form sends only the fields that changed (Earth 11.12.: an order form with 5011 inputs, the live server takes 4000 and
+ * dropped the rest without a word). The save touches only what it is sent, so an unchanged field left out stays as it is.
+ *
+ * ⚠️ A field is judged as a whole: a list (`[values]`) goes complete or not at all, and a field that lost or gained an input counts
+ * as changed. What a script added after loading is always sent. Small forms are untouched.
+ */
+( function () {
+	'use strict';
+
+	var PREFIX = 'taxmod_value[';
+	var FROM   = 900;
+	var start  = new WeakMap();
+	var counts = new WeakMap();
+
+	function group( name ) {
+		var at = name.indexOf( '[values]' );
+		return at === -1 ? name : name.slice( 0, at );
+	}
+
+	function state( el ) {
+		if ( el.type === 'checkbox' || el.type === 'radio' ) {
+			return el.checked ? '1' : '0';
+		}
+		if ( el.tagName === 'SELECT' ) {
+			return Array.prototype.map.call( el.options, function ( o ) {
+				return o.selected ? '1' : '0';
+			} ).join( '' );
+		}
+		return el.value;
+	}
+
+	function fields( form ) {
+		return Array.prototype.filter.call( form.elements, function ( el ) {
+			return el.name && el.name.indexOf( PREFIX ) === 0;
+		} );
+	}
+
+	function tally( list ) {
+		var out = {};
+		list.forEach( function ( el ) {
+			var g = group( el.name );
+			out[ g ] = ( out[ g ] || 0 ) + 1;
+		} );
+		return out;
+	}
+
+	function remember() {
+		document.querySelectorAll( 'form' ).forEach( function ( form ) {
+			var list = fields( form );
+			list.forEach( function ( el ) {
+				start.set( el, state( el ) );
+			} );
+			counts.set( form, tally( list ) );
+		} );
+	}
+
+	document.addEventListener( 'formdata', function ( event ) {
+		var form = event.target;
+		var data = event.formData;
+		var before = counts.get( form );
+		var list, now, changed = {}, names = {};
+
+		if ( ! before ) {
+			return;
+		}
+		list = fields( form );
+		if ( list.length < FROM ) {
+			return;
+		}
+		now = tally( list );
+		list.forEach( function ( el ) {
+			var g = group( el.name );
+			names[ el.name ] = g;
+			if ( ! start.has( el ) || start.get( el ) !== state( el ) || now[ g ] !== before[ g ] ) {
+				changed[ g ] = true;
+			}
+		} );
+		Object.keys( before ).forEach( function ( g ) {
+			if ( ! now[ g ] ) {
+				changed[ g ] = true;
+			}
+		} );
+		Object.keys( names ).forEach( function ( name ) {
+			if ( ! changed[ names[ name ] ] ) {
+				data.delete( name );
+			}
+		} );
+	}, true );
+
+	if ( document.readyState === 'loading' ) {
+		document.addEventListener( 'DOMContentLoaded', remember );
+	} else {
+		remember();
+	}
+}() );
