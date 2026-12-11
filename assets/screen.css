@@ -347,6 +347,11 @@
 	border-color: #c3c4c7;
 	border-radius: 6px;
 }
+/* Review 10.12. (live, Einkauf › Bedarf: «Ganze Tabelle filt»): the head's own filter is wide enough for its word. */
+.taxmod-list-head-search {
+	min-width: 15em;
+	max-width: 100%;
+}
 .taxmod-page .taxmod-toolbar-sep {
 	background: var(--taxmod-line);
 }
