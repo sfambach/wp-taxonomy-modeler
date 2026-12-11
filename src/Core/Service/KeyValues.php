@@ -146,6 +146,34 @@ final class KeyValues
         return implode("\x1C", $keys);
     }
 
+    /** Load time 11.12. (Fertigung Bereitstellung, KeyValues::differing 5768×): what a record says per field, worked out once. */
+    private array $memo = [];
+
+    /** @return list<int> */
+    private function compared(int $record): array
+    {
+        return $this->memo['c'][$record] ??= $this->comparedNow($record);
+    }
+
+    private function numberless(int $record, int $field): bool
+    {
+        return $this->memo['n'][$record][$field] ??= $this->numberlessNow($record, $field);
+    }
+
+    private function fieldKey(int $record, int $field): string
+    {
+        return $this->memo['k'][$record][$field] ??= $this->fieldKeyNow($record, $field);
+    }
+
+    private function measure(int $record, int $field): ?array
+    {
+        if (! isset($this->memo['m'][$record]) || ! array_key_exists($field, $this->memo['m'][$record])) {
+            $this->memo['m'][$record][$field] = $this->measureNow($record, $field);
+        }
+
+        return $this->memo['m'][$record][$field];
+    }
+
     /**
      * D-1619 F2: stand-ins that differ from the record in exactly one key value whose rule is «nearest», the nearest first —
      * offered only for a record nothing matches outright ({@see self::matching()}); the person decides (Stefan 01.12.).
@@ -217,7 +245,7 @@ final class KeyValues
      *
      * @return list<int>
      */
-    private function compared(int $record): array
+    private function comparedNow(int $record): array
     {
         return array_values(array_filter($this->keyFields[$record] ?? [], fn (int $field): bool => ($this->rules[$field] ?? SubstituteRule::Equal) !== SubstituteRule::Ignore));
     }
@@ -271,7 +299,7 @@ final class KeyValues
      * D-1718: the record says no number for this field — it holds no value, or its one value is a part without a number (a unit
      * alone). A choice (a package) is never numberless: it names a node.
      */
-    private function numberless(int $record, int $field): bool
+    private function numberlessNow(int $record, int $field): bool
     {
         $rows = array_values(array_filter($this->rows[$record] ?? [], static fn (RelationRecord $row): bool => $row->relationId === $field));
 
@@ -292,7 +320,7 @@ final class KeyValues
         return true;
     }
 
-    private function fieldKey(int $record, int $field): string
+    private function fieldKeyNow(int $record, int $field): string
     {
         $values = [];
 
@@ -312,7 +340,7 @@ final class KeyValues
      *
      * @return array{0: string, 1: string}|null
      */
-    private function measure(int $record, int $field): ?array
+    private function measureNow(int $record, int $field): ?array
     {
         $rows = array_values(array_filter($this->rows[$record] ?? [], static fn (RelationRecord $row): bool => $row->relationId === $field));
         $part = count($rows) === 1 && $rows[0]->value->reference !== null && $rows[0]->value->referenceSpace === ReferenceSpace::Record
