@@ -26,7 +26,6 @@ const PAGING_PENDING = [
     'wp_tax_manufacturing/src/WordPress/Admin/OrdersPage.php',
     'wp_tax_stock/src/WordPress/Admin/ChoiceListsPage.php',
     'wp_tax_stock/src/WordPress/Admin/ContactsPage.php',
-    'wp_tax_stock/src/WordPress/Admin/InboundPage.php',
     'wp_tax_stock/src/WordPress/Admin/PurchasePage.php',
     'wp_tax_stock/src/WordPress/Admin/StockPage.php',
     'wp_tax_stock/src/WordPress/Admin/TestRulesPage.php',
