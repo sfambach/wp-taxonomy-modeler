@@ -51,7 +51,7 @@ use Taxmod\WordPress\Persistence\WpdbRelationRepository;
  */
 final class Plugin
 {
-    public const VERSION     = '0.2.381';
+    public const VERSION     = '0.2.382';
 
     /**
      * `apply_filters(UNDO_VETO_FILTER, null, $act, $removed, $restored)`: a module refuses to take back change `$act` — `$removed` the
@@ -983,6 +983,14 @@ final class Plugin
             plugins_url('assets/messages.js', WP_PLUGIN_DIR . '/' . basename(dirname($this->file)) . '/' . basename($this->file)),
             [],
             (string) (@filemtime($this->path('assets/messages.js')) ?: self::VERSION),
+            true
+        );
+        // D-1668 (5), D-1671: «Speichern» is grey until its form changed. Small, and wherever the stylesheet is, as the two above.
+        wp_enqueue_script(
+            'taxmod-save-state',
+            plugins_url('assets/save-state.js', WP_PLUGIN_DIR . '/' . basename(dirname($this->file)) . '/' . basename($this->file)),
+            [],
+            (string) (@filemtime($this->path('assets/save-state.js')) ?: self::VERSION),
             true
         );
         // The live building block (D-1340): a search answers without loading the page, and what is typed stays.

@@ -595,3 +595,280 @@
 	border-right: 0;
 	padding-right: 0;
 }
+
+/* D-1751, D-1754 · Nacht-Review 12.12. (befunde.md D4, D5, D9, N1–N7; Stefan 12.12. «es sollten mindestens 4 Knöpfe reingehen»): the list table.
+ * 1. A column is as wide as what it holds; a width asked by the page (`data-taxmod-width`) no longer keeps room in an empty
+ *    column while a name beside it breaks at every syllable.
+ * 2. A word breaks only when it is long (head 12, cell 14 letters) and never leaves fewer than five letters on a line.
+ * 3. The actions column holds four buttons side by side (4 × 32 px + gaps); only a fifth goes to a second row (D-1668: ≤ 4 × 2).
+ *    A form or box around a button no longer puts it on a line of its own. The rules hold for a last cell that holds
+ *    buttons only — a list drawn without actions keeps its last column as it is, and its empty «Aktionen» head asks for
+ *    no room and does not stay over the column beside it (Inventur).
+ * 4. A list wider than its card rolls inside its frame (Table::list); the actions column stays in sight at the right. */
+.taxmod-page table.taxmod-list > :is(thead, tfoot) > tr > th[data-taxmod-width]:not(.taxmod-actions-head) {
+	width: auto;
+}
+.taxmod-page table.taxmod-list > :is(thead, tfoot) > tr > th {
+	hyphenate-limit-chars: 12 5 5;
+	overflow-wrap: normal;
+}
+.taxmod-page table.taxmod-list > tbody > tr > td {
+	hyphenate-limit-chars: 14 6 6;
+}
+.taxmod-page table.taxmod-list > :is(thead, tfoot) > tr > th.taxmod-actions-head {
+	width: 1%;
+	white-space: nowrap;
+}
+.taxmod-page table.taxmod-list:has(> tbody > tr > td:last-child:not([colspan]) .button) > :is(thead, tfoot) > tr > th.taxmod-actions-head {
+	min-width: 144px;
+}
+.taxmod-page table.taxmod-list > tbody > tr:not(.taxmod-list-details):not(.no-items) > td:last-child:not([colspan]):has(.button) {
+	min-width: 144px;
+	text-align: right;
+}
+.taxmod-page table.taxmod-list > tbody > tr > td:last-child:not([colspan]):has(.button) > :is(form, div):not([hidden]):not([class*="taxmod-dialog"]) {
+	display: inline-block;
+	vertical-align: middle;
+}
+.taxmod-page .taxmod-table-scroll > table.taxmod-list:has(> tbody > tr > td:last-child:not([colspan]) .button) > :is(thead, tfoot) > tr > th.taxmod-actions-head,
+.taxmod-page .taxmod-table-scroll > table.taxmod-list > tbody > tr:not(.taxmod-list-details):not(.no-items) > td:last-child:not([colspan]):has(.button) {
+	position: sticky;
+	right: 0;
+	background: #fff;
+}
+.taxmod-page .taxmod-table-scroll > table.taxmod-list > tbody > tr:hover > td:last-child:not([colspan]):has(.button) {
+	background: var(--taxmod-blue-pale);
+}
+.taxmod-page .taxmod-table-scroll > table.taxmod-list > tbody > tr:target > td:last-child:not([colspan]):has(.button) {
+	background: #fff8c5;
+}
+
+/* Nacht-Review 12.12. (D11): a stage of the process bar shows its whole word — «In Bereitstellung», «Fehlgeschlagen» — on two
+ * lines where one is too short, instead of «In Bereitste…». A stage is as wide as its word plus an equal share of the
+ * rest, so the long words get their room first. */
+.taxmod-page .taxmod-step-label {
+	white-space: normal;
+	overflow: visible;
+	text-overflow: clip;
+	hyphens: auto;
+	hyphenate-limit-chars: 6 3 3;
+	overflow-wrap: break-word;
+	line-height: 1.15;
+}
+.taxmod-page .taxmod-steps li:not(.taxmod-steps-ends):not(.taxmod-steps-total) > .taxmod-step {
+	padding-right: 20px;
+	padding-left: 22px;
+}
+.taxmod-page .taxmod-steps li:first-child:not(.taxmod-steps-ends):not(.taxmod-steps-total) > .taxmod-step {
+	padding-left: 12px;
+}
+.taxmod-page .taxmod-steps li {
+	flex: 1 1 auto;
+}
+.taxmod-page .taxmod-steps-ends .taxmod-step {
+	padding: 2px 12px 2px 26px;
+}
+.taxmod-page .taxmod-steps-ends .taxmod-step-label {
+	line-height: 1.05;
+}
+
+/* Nacht-Review 12.12. (D9, N3; Stefan 12.12. «Zur Liste … abgedriftet»): the search of a bar. In the list bar it was what the
+ * other controls left over (78 px for «Material, Nummer, Gruppe …»): it asks for 12em now and takes the next line where the bar is
+ * full. In the bar of a record WordPress's own `p.search-box { margin: 11px 0; float: right }` made its group 54 px high, and
+ * the buttons beside it — centred on that — stood 11 px lower than «Zur Liste». */
+.taxmod-page .tablenav.taxmod-list-bar > :is(form:has(> p.search-box), p.search-box) {
+	flex: 4 1 12em;
+	min-width: 12em;
+}
+/* The count stays one word group («2 Bestellungen») and takes the next line where the bar is full; a chooser may show a word
+ * of 14em («Alle Bestellungen» was cut at 10em). */
+.taxmod-page .tablenav.taxmod-list-bar > .tablenav-pages {
+	flex: 1 0 auto;
+	white-space: nowrap;
+}
+.wp-core-ui .taxmod-page .tablenav.taxmod-list-bar select {
+	max-width: 14em;
+}
+.taxmod-page :is(.taxmod-list-bar, .taxmod-toolbar, .taxmod-record-bar) p.search-box {
+	float: none;
+	margin: 0;
+}
+.taxmod-page .taxmod-list-bar > form > p.search-box {
+	flex: 1 1 auto;
+}
+.taxmod-page .taxmod-list-bar > form > p.search-box > input[type="search"] {
+	flex: 1 1 auto;
+	width: 100%;
+	min-width: 0;
+}
+.taxmod-page :is(.taxmod-toolbar, .taxmod-list-bar, .taxmod-record-bar) select {
+	flex: 0 0 auto;
+}
+
+/* Nacht-Review 12.12. (D3 rest): the fields D-1746 did not reach — the filter above a tree (it stands in the
+ * column beside the page, outside `.taxmod-page`), date with time; and the buttons above that tree. */
+.taxmod-tree-search > input.taxmod-tree-filter,
+.taxmod-page input:is([type="datetime-local"], [type="time"], [type="month"], [type="week"]) {
+	box-sizing: border-box;
+	height: 32px;
+	min-height: 32px;
+	border-color: #c3c4c7;
+	border-radius: 6px;
+	line-height: 30px;
+}
+
+/* Nacht-Review 12.12. (D10): an icon alone in a bar is a button like its neighbours — frame, corners, one height. */
+.taxmod-page :is(.taxmod-toolbar, .taxmod-list-bar, .taxmod-record-bar) .button.taxmod-icon-button {
+	box-sizing: border-box;
+	min-width: 32px;
+	height: 32px;
+	min-height: 32px;
+	border: 1px solid #c3c4c7;
+	border-radius: 6px;
+	background: #fff;
+}
+.taxmod-page .button.button-small:not(.button-primary):not(.taxmod-icon-button) {
+	min-height: 32px;
+	border-radius: 6px;
+	line-height: 30px;
+}
+
+.taxmod-side-tree-tools .button {
+	box-sizing: border-box;
+	min-width: 32px;
+	height: 32px;
+	min-height: 32px;
+	border: 1px solid #c3c4c7;
+	border-radius: 6px;
+	background: #fff;
+	color: #1d2327;
+	line-height: 30px;
+}
+.taxmod-side-tree-tools .button:is(:hover, :focus) {
+	border-color: #2271b1;
+	color: #2271b1;
+}
+
+/* Stefan 12.12. (Material › Bearbeiten, «Schnittstelle»: «unten ein Plus außerhalb»): in the form of a record the «+» of the last
+ * group stands inside the form — the float beside the acts of the Modeller's preview (D-785) hung it on the frame here, where
+ * no acts follow. */
+.taxmod-page .taxmod-record-editor .taxmod-node > .taxmod-complex-block:last-child > .taxmod-part-add {
+	float: none;
+	margin: .2em 0 0;
+}
+/* The same picture («Spannung»): a field in a table inside a cell is never wider than its column — the 207 px field was cut by
+ * its 88 px cell. And a table of parts that is wider than the form rolls inside itself (as in a group, D-823), instead of
+ * running out of the card («Teile» of a Platzart). */
+:is(.taxmod-table td, .taxmod-list-record) .taxmod-table td > :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+	box-sizing: border-box;
+	max-width: 100%;
+}
+.taxmod-page .taxmod-record-editor .taxmod-table.taxmod-table-horizontal:not(.taxmod-table .taxmod-table) {
+	display: block;
+	max-width: 100%;
+	overflow-x: auto;
+	position: relative;
+}
+/* A chooser as wide as the model says (D-659) grows with the word chosen in it — «B/s - Byte pro Sekunde» was cut at
+ * «Sekun» —, and a chooser of the list bar is as wide as its chosen word, not as its longest one, so the search keeps room.
+ * Only where the browser can size a field by its content; elsewhere it stays as it was. */
+@supports (field-sizing: content) {
+	.taxmod-page .taxmod-list-bar select {
+		field-sizing: content;
+	}
+	.taxmod-page select.taxmod-width-ch.taxmod-width-ch {
+		field-sizing: content;
+		width: auto;
+		min-width: var(--taxmod-width);
+	}
+}
+
+/* Stefan 12.12. («Spalten laufen rechts aus dem Kasten»): a group that rolls inside itself (D-823) shows that there is more —
+ * a shade at the edge where content is hidden; it fades once that edge is reached. */
+.taxmod-page :is(.taxmod-complex-block > .taxmod-table, .taxmod-record-editor .taxmod-table.taxmod-table-horizontal:not(.taxmod-table .taxmod-table)) {
+	background:
+		linear-gradient(to right, #fff 40%, rgba(255, 255, 255, 0)) left center / 36px 100% no-repeat local,
+		linear-gradient(to left, #fff 40%, rgba(255, 255, 255, 0)) right center / 36px 100% no-repeat local,
+		linear-gradient(to right, rgba(0, 0, 0, .18), rgba(0, 0, 0, 0)) left center / 12px 100% no-repeat scroll,
+		linear-gradient(to left, rgba(0, 0, 0, .18), rgba(0, 0, 0, 0)) right center / 12px 100% no-repeat scroll;
+}
+
+/* Nacht-Review 12.12. (D5): the menu «Spalten» opens towards the page, not out of its right edge. */
+.taxmod-page details.taxmod-columns > .taxmod-columns-panel {
+	right: 0;
+}
+
+/* D-1752 · Stefan 12.12. («die 2 Felder, die so nach unten verrückt sind bei Polzahl, weil da noch 'ne Überschrift drüber ist. Diese
+ * Überschriften sollen ausgeblendet werden» — «in dieser Tabellenansicht mehr oder minder Standard»): in a row of a table the
+ * parts of a compound field («Wert», «Präfix», «Einheit») carry no line of their own above them, so its fields stand on one
+ * line with the fields beside it. The words stay in the markup for a screen reader (as `.screen-reader-text`). The same in a
+ * row of a list that is filled in (Inventur: «Menge», «Wert je Stück»). */
+.taxmod-table td .taxmod-compact-horizontal .taxmod-compact-label,
+.taxmod-page table.taxmod-list td .taxmod-compact-horizontal .taxmod-compact-label {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	margin: -1px;
+	padding: 0;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+.taxmod-table td .taxmod-compact-horizontal .taxmod-compact-part,
+.taxmod-page table.taxmod-list td .taxmod-compact-horizontal .taxmod-compact-part {
+	position: relative;
+}
+
+/* D-1668 (5), D-1671 (Stefan 12.12.: «dass der Speichern-Knopf nur … aktiviert wird, wenn was geändert wurde»): «Speichern» is
+ * grey until its form changed, then blue — a state, not a main button (D-1671). assets/save-state.js sets the two classes. */
+.button.taxmod-save.taxmod-save-idle,
+.button.taxmod-save.taxmod-save-idle:is(:hover, :focus) {
+	opacity: .4;
+	cursor: default;
+	box-shadow: none;
+}
+.wp-core-ui .button.taxmod-save.taxmod-save-changed,
+.wp-core-ui .taxmod-page .button.taxmod-save.taxmod-save-changed:not(.button-primary) {
+	border: 1px solid #2271b1;
+	background: #2271b1;
+	color: #fff;
+}
+
+/* D-1753 · Stefan 12.12. (Material › Technische Daten auf breitem Schirm: «dass sich das so 'n bisschen auseinanderzieht … die linke Spalte
+ * sollte eigentlich danach bemessen werden, nach dem längsten Text. Dann bisschen Platz und dann rechts daneben die
+ * Information»): in a record read on a page the column of names is as wide as its longest name, the value follows after a
+ * gap — the browser no longer shares the width of a wide screen between the two. */
+.taxmod-page .taxmod-record-block .taxmod-form > .taxmod-form-row > .taxmod-form-label {
+	width: 1%;
+	padding-right: 2em;
+	white-space: nowrap;
+}
+
+/* D-1754: the rolling frame of a list and of a plain grid (Table::list, Table::plain). A list brings the rule with its own style; a
+ * page that draws only a grid has it from here. On paper nothing rolls — the whole table is printed (pick list, Fertigung). */
+.taxmod-table-scroll {
+	max-width: 100%;
+	overflow-x: auto;
+}
+@media print {
+	.taxmod-table-scroll {
+		overflow: visible;
+	}
+}
+
+/* D-1754 · Nacht-Review 12.12. (N7, D5): a plain grid in its rolling frame. A head of one long word («Mindestmenge») breaks like a
+ * list's head instead of keeping the column wide; the cell with the row's button stays in sight at the right while the
+ * rest rolls; a quantity and its button in that cell stand on one line. */
+.taxmod-page table.taxmod-grid > thead > tr > th {
+	white-space: normal;
+	hyphens: auto;
+	hyphenate-limit-chars: 12 5 5;
+}
+.taxmod-page .taxmod-table-scroll > table.taxmod-grid > tbody > tr > td:last-child:not([colspan]):has(.button) {
+	position: sticky;
+	right: 0;
+	background: inherit;
+}
+.taxmod-page table.taxmod-grid > tbody > tr > td > form.taxmod-control-row {
+	flex-wrap: nowrap;
+}

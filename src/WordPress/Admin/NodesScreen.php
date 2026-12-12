@@ -3027,8 +3027,9 @@ final class NodesScreen
         $nameOf = function (Node $node) use ($inside): string {
             return $inside($node) ? '<a href="' . esc_url($this->backTo($node->id)) . '">' . esc_html($node->name) . '</a>' : esc_html($node->name);
         };
-        $row    = static fn (string ...$cells): string => '<tr><th scope="row" class="check-column"></th><td>' . implode('</td><td>', $cells) . '</td></tr>';
-        $empty  = static fn (int $columns, string $word): string => '<tr class="no-items"><td class="colspanchange" colspan="' . ($columns + 1) . '">' . esc_html($word) . '</td></tr>';
+        $row    = static fn (string ...$cells): string => '<tr><th scope="row" class="check-column"></th><td>' . implode('</td><td>', $cells) . '</td><td></td></tr>';
+        // Nacht-Review 12.12.: `Table::list` always draws the tick and the actions column — a row has a cell for both (the head counted five, a row four).
+        $empty  = static fn (int $columns, string $word): string => '<tr class="no-items"><td class="colspanchange" colspan="' . ($columns + 2) . '">' . esc_html($word) . '</td></tr>';
 
         $fields  = $this->editor->fieldsOf($selected->id);
         $usedBy  = $this->editor->usedBy($selected->id);
