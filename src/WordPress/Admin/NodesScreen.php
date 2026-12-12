@@ -1937,7 +1937,10 @@ final class NodesScreen
 
         $html .= $picker . ($nurBaum ? '' : $times->measure(__('Record dialogs', 'taxmod'), fn (): string => \Taxmod\WordPress\Draw\SharedTemplates::of($this->rendering->sharedRecordBodies(), new \Taxmod\WordPress\Draw\EdgeDrawer(), $this->grosseKoerperAuslagern(...)))) . $worte;
 
-        return ListPage::page(__('Model', 'taxmod'), [], [['html' => $html . $times->line(strlen($html))]], attributes: $attributes);
+        // e2e 12.12.: embedded in a module's page (Gesamtbaum, Materialgruppen, Feldkatalog) the head names that page, not «Modell».
+        $title = $this->pageSlug() !== 'taxmod' && function_exists('get_admin_page_title') ? trim(wp_strip_all_tags((string) get_admin_page_title())) : '';
+
+        return ListPage::page($title !== '' ? $title : __('Model', 'taxmod'), [], [['html' => $html . $times->line(strlen($html))]], attributes: $attributes);
     }
 
     /** Ab welcher Grösse ein Satzdialog-Körper nachgeladen wird statt in der Seite zu stehen ([D-898](../../../docs/NewConcept/90-decision-log.md)). */
