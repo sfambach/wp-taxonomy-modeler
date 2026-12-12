@@ -4282,6 +4282,27 @@ final class RenderingTest extends TestCase
     }
 
     #[Test]
+    public function a_list_whose_target_other_fields_point_at_too_stays_a_chooser_under_the_complex_renderer(): void
+    {
+        // Stefan 12.12.: «wir haben schon für Schnittstellen einen Datensatz … das ist ein Designfehler» — master data is chosen, not edited inline.
+        [$bestellung, $positionen, , $satz] = $this->bestellungMitPositionen();
+        $rechnung = $this->thing('Rechnungen');
+        $this->editor->addField($rechnung->id, $positionen->toNodeId, 'Posten', RelationKind::Aggregation);
+        $this->einstellung($bestellung, 'renderer', TypedValue::ofText(ComplexRenderer::NAME));
+        $rendering = $this->rendering->withPartActs('Add row', 'Remove this row', 'Add several', 'Insert', 'Unlink');
+
+        $felder = $rendering->fieldsFor([$positionen], [], Purpose::Edit, 'v[' . $satz . ']', recordId: $satz, recordListsAsTables: true);
+
+        self::assertSame([], $felder[0]->rows, 'ein Ziel mehrerer Felder: keine Tabelle seiner Sätze');
+
+        $this->einstellung($positionen, 'renderer', TypedValue::ofText(ComplexRenderer::NAME));
+        $rendering = $this->rendering->withPartActs('Add row', 'Remove this row', 'Add several', 'Insert', 'Unlink');
+        $gewaehlt  = \Taxmod\WordPress\Draw\Markup::of($rendering->nodeAsForm($bestellung, [$positionen], [], Purpose::Edit, 'v[' . $satz . ']', recordParts: $rendering->partsOfRecord($satz, [$positionen]), recordId: $satz));
+
+        self::assertStringContainsString('unlink_part', $gewaehlt, 'eine Wahl am Feld gilt weiter');
+    }
+
+    #[Test]
     public function a_single_reference_and_a_list_of_constants_stay_choosers_under_the_complex_renderer(): void
     {
         [$bestellung, $positionen, , $satz] = $this->bestellungMitPositionen();
