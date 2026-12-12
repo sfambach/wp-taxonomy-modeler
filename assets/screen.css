@@ -582,3 +582,16 @@
 	color: var(--taxmod-ink);
 	font-weight: 600;
 }
+
+/* e2e 12.12. (Gesamtbaum, Materialgruppen): the tree inside the page's card has no second frame of its own (D-1746), only a line
+ * towards the detail beside it. */
+.taxmod-page .taxmod-card .taxmod-tree-pane {
+	border: 0;
+	border-right: 1px solid var(--taxmod-line);
+	border-radius: 0;
+	padding: 0 .8em 0 0;
+}
+.taxmod-page .taxmod-card .taxmod-tree-column-full .taxmod-tree-pane {
+	border-right: 0;
+	padding-right: 0;
+}
