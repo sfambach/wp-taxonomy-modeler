@@ -4734,4 +4734,37 @@ final class RenderingTest extends TestCase
         self::assertFalse($this->rendering->takesNewValues($draussen->id));
         self::assertFalse($this->rendering->takesNewValues(0));
     }
+
+    /** D-1755, e2e 12.12. («Verdrahtung» ohne «+»): a list with a renderer at its node is drawn by the chooser — the «+» comes along. */
+    #[Test]
+    public function a_flat_list_with_a_renderer_at_its_node_keeps_its_plus(): void
+    {
+        foreach ([\Taxmod\Core\Renderer\ChoiceRenderer::NAME, \Taxmod\Core\Renderer\ComplexRenderer::NAME, \Taxmod\Core\Renderer\ChooserRenderer::NAME] as $renderer) {
+            $liste = $this->editor->createNode('Verdrahtungen ' . $renderer, $this->branchRoot['constants']->id, \Taxmod\Core\Model\NodeClass\Choice::class);
+            $this->editor->createNode('1:1 (Patch)', $liste->id);
+            $this->editor->createNode('Nullmodem', $liste->id);
+            $feld  = $this->editor->addField($this->thing('Kabel')->id, $liste->id, 'Verdrahtung ' . $renderer, RelationKind::Aggregation);
+            $this->einstellung($liste, 'renderer', TypedValue::ofText($renderer));
+
+            $wahl = $this->rendering->fieldsFor([$feld], [], Purpose::Edit, 'v')[0]->result->piece;
+
+            self::assertInstanceOf(\Taxmod\Core\Description\Choosing::class, $wahl, $renderer);
+            self::assertSame($liste->id, $wahl->growsUnder, $renderer);
+            self::assertSame($feld->id, $wahl->growsField, $renderer);
+        }
+    }
+
+    /** D-1477 for lists with levels only — e2e 12.12.: «Beziehung» offered «Bezeichnungsbeziehungen» itself as a value. */
+    #[Test]
+    public function a_flat_constant_list_does_not_offer_itself(): void
+    {
+        $liste = $this->editor->createNode('Bezeichnungsbeziehungen', $this->branchRoot['constants']->id, \Taxmod\Core\Model\NodeClass\Choice::class);
+        $syn   = $this->editor->createNode('Synonym', $liste->id);
+        $alt   = $this->editor->createNode('Altname', $liste->id);
+        $feld  = $this->editor->addField($this->thing('Bezeichnung')->id, $liste->id, 'Beziehung', RelationKind::Aggregation);
+        $this->neuZeichnen();
+
+        self::assertSame([$syn->id => 'Synonym', $alt->id => 'Altname'], $this->rendering->offeredFor($feld));
+        self::assertArrayNotHasKey($liste->id, $this->rendering->fieldsFor([$feld], [], Purpose::Edit, 'v')[0]->result->piece->options);
+    }
 }
