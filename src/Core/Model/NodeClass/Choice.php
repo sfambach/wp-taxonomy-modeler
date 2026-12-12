@@ -38,6 +38,16 @@ final class Choice implements NodeClass
     #[Attribut(listOf: 'relation')]
     public array $target_columns = [];
 
+    /**
+     * Ob neben dem Auswahlfeld ein «+» einen neuen Wert in diese Liste legt (D-1755). *Stefan 12.12.: «Ja, ein Plus an erweiterbaren
+     * Listen. Die Frage ist, wie definieren wir erweiterbar?»* — eine Eigenschaft der Liste, kein Code je Liste. Vorgabe an; aus bei
+     * Listen, deren Werte der Code kennt (Status, Vorgangsarten …). Wirkt nur unter «Konstanten» und bei flachen Listen.
+     */
+    #[Attribut]
+    public bool $extendable = true;
+
+    public const EXTENDABLE = 'extendable';
+
     public static function allowedChildClasses(): array
     {
         // ⚠️ *Eine Auswahl darf Auswahlen enthalten — sein Wort am 2026-09-12: «typ choice sollte choice als untertyp

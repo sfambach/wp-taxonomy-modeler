@@ -4431,3 +4431,21 @@ textarea.taxmod-cart-list { width: 100%; max-width: 480px; font-family: monospac
 .taxmod-file-dialog-as-raw:checked ~ .taxmod-file-dialog-table {
     display: none;
 }
+
+/* D-1755: «+» beside a choice list and the name field it opens in place. */
+.taxmod-choice-grows,
+.taxmod-choice-new {
+	display: inline-flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 4px;
+}
+
+.taxmod-choice-new[hidden] {
+	display: none;
+}
+
+.taxmod-choice-grows.is-busy {
+	opacity: 0.6;
+	pointer-events: none;
+}

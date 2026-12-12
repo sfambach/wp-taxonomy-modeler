@@ -590,6 +590,12 @@ final class Plugin
             static fn () => $plugin->screen()->handleRecordCreate()
         );
 
+        // D-1755: «+» beside a choice list — a new value in the list.
+        add_action(
+            'admin_post_' . \Taxmod\WordPress\Draw\EdgeDrawer::CHOICE_ADD_ACTION,
+            static fn () => $plugin->screen()->handleChoiceAdd()
+        );
+
         // ⚠️ *Die Zeilen der geerbten Felder, auf Wunsch nachgeladen (D-871) — derselbe Rückweg.*
         add_action(
             'admin_post_' . NodesScreen::INHERITED_ACTION,

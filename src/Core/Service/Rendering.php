@@ -2468,6 +2468,11 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                     // Angabe.***
                     mayBeNothing: $dieWahl->mayBeNothing,
                     formId: $formId,
+                    // D-1755: a single choice from a flat list of the constants, switched on, gets «+» beside it.
+                    growsUnder: $istWahl && ($this->flacheListen[$relation->toNodeId] ?? false) && ! $relation->multiplicity->allowsMany()
+                        && ! isset($allowedChoices[$relation->id])
+                        && ((($settings[\Taxmod\Core\Model\NodeClass\Choice::EXTENDABLE] ?? null)?->value->asBool()) ?? true)
+                        ? $relation->toNodeId : 0,
                 ),
                 shown: $type === SimpleType::Jump ? $this->jumpWord : ($this->convertedCharacters($value, $settings, $type) ?? $this->decimalShown($value, $type, $minDecimals)),
             );
@@ -10450,6 +10455,10 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         foreach ($konstanten as $id => $ziel) {
             $angebot[$id] = [$id => $ziel->name];
             $this->unterMitWeg($id, '', $kinder, $angebot[$id]);
+            // D-1755: a flat list of the constants takes new values beside its select (whether it is switched on decides the use site).
+            $this->flacheListen[$id] = $ziel->klasse === \Taxmod\Core\Model\NodeClass\Choice::class
+                && ! $this->framework->isProtected($ziel)
+                && array_filter($kinder[$id] ?? [], static fn (Node $kind): bool => ($kinder[$kind->id] ?? []) !== []) === [];
         }
 
         $sonst = array_values(array_diff($parentIds, array_keys($konstanten)));
@@ -10461,6 +10470,34 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         }
 
         return $angebot;
+    }
+
+    /** @var array<int, bool> D-1755: target id ⇒ a flat choice list under «Konstanten» that is no framework node. */
+    private array $flacheListen = [];
+
+    /**
+     * D-1755: whether «+» beside a select may add a value to this list — Stefan 12.12. «ein Plus an erweiterbaren Listen»: a flat choice
+     * list under «Konstanten» (as Stammdaten › Auswahllisten keeps them, D-1474), not a framework node, and its switch `extendable` on.
+     * The server asks this before it creates anything; the form asks the same through {@see self::$flacheListen} and its use site.
+     */
+    public function takesNewValues(int $nodeId, int $fieldId = 0): bool
+    {
+        $ziel = $nodeId > 0 ? $this->gemerkterKnoten($nodeId) : null;
+
+        if ($ziel === null) {
+            return false;
+        }
+
+        $this->offeredUnder([$nodeId]);
+
+        // *Wie jede Einstellung: die Liste gibt die Vorgabe, das Feld (die Verwendungsstelle) entscheidet — Stefan 12.12.: «wir benutzen
+        // Felder … aus'm Feldkatalog».*
+        $feld = $fieldId > 0 ? $this->relations?->byId($fieldId) : null;
+        $feld = $feld !== null && $feld->toNodeId === $nodeId ? $feld : null;
+        $gesetzt = $feld !== null ? ($this->resolver?->forUseSite($feld, $ziel) ?? []) : ($this->resolver?->forNode($ziel) ?? []);
+
+        return ($this->flacheListen[$nodeId] ?? false)
+            && (($gesetzt[\Taxmod\Core\Model\NodeClass\Choice::EXTENDABLE] ?? null)?->value->asBool() ?? true);
     }
 
     /** Wie tief eine Konstantenauswahl hinabsteigt — eine Grenze gegen einen Fehler im Baum, keine des Modells (D-1477). */
