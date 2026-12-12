@@ -3536,7 +3536,9 @@
 
 		baumPlatz( dialog, baumFuer );
 		dialog.removeAttribute( 'data-mode' );
-		dialog.querySelector( '.taxmod-browse-filter' ).placeholder = worte.getAttribute( 'data-browse-filter' ) || '';
+		// *e2e 12.12.: der Shop-Wähler zeigte «Material oder Gruppe suchen …» — das Suchwort des eigenen Felds geht vor dem Wort der Seite.*
+		var eigenesWort = baumFuer && ! baumFuer.classList.contains( 'taxmod-record-remote' ) ? baumFuer.querySelector( 'input[type="search"]' ) : null;
+		dialog.querySelector( '.taxmod-browse-filter' ).placeholder = ( eigenesWort && eigenesWort.placeholder ) || worte.getAttribute( 'data-browse-filter' ) || '';
 		dialog.hidden = false;
 		dialog.querySelector( '.taxmod-browse-title' ).textContent = ( baumFuer && baumFuer.getAttribute( 'data-browse-title' ) ) || worte.getAttribute( 'data-browse-title' ) || '';
 		baumChips( dialog );
