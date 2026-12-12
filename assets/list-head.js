@@ -298,8 +298,15 @@
 		} );
 	}
 
+	// The list stands in its rolling frame (Table::list); what belongs above the list stands above the frame.
+	function frame( table ) {
+		var parent = table.parentElement;
+
+		return parent && parent.classList.contains( 'taxmod-table-scroll' ) ? parent : table;
+	}
+
 	function precedingNav( table ) {
-		var above = table.previousElementSibling;
+		var above = frame( table ).previousElementSibling;
 
 		while ( above && ( above.tagName === 'STYLE' || above.tagName === 'SCRIPT' ) ) {
 			above = above.previousElementSibling;
@@ -380,7 +387,7 @@
 				// In the bar's row, on the right, before the count (D-1462).
 				( nav.querySelector( '.tablenav-pages' ) || nav.lastElementChild ).before( box );
 			} else {
-				table.before( box );
+				frame( table ).before( box );
 			}
 		}
 
@@ -795,7 +802,7 @@
 				}
 			}
 
-			table.before( bar );
+			frame( table ).before( bar );
 		}
 
 		draw();

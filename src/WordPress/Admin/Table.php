@@ -78,7 +78,7 @@ final class Table
             }
         }
 
-        $ranked = ($ranked === '' ? '' : ":has(>#{$table}){container-type:inline-size}@container (max-width:" . ListPage::NARROW . "){{$ranked}{display:none}}")
+        $ranked = ($ranked === '' ? '' : ":has(>.taxmod-table-scroll>#{$table}){container-type:inline-size}@container (max-width:" . ListPage::NARROW . "){{$ranked}{display:none}}")
             // Live-Check 30.11. (2): a value of a short column is not hyphenated («Be-reit-stel-lung», «No-vem-ber»); its head is.
             . ($fit === '' ? '' : "{$fit}{overflow-wrap:normal;hyphens:manual}{$fitHead}{overflow-wrap:normal}");
 
@@ -102,10 +102,12 @@ final class Table
             . '.taxmod-list > tbody > tr:not(.taxmod-list-details):not(.no-items) > td:last-child{white-space:normal}'
             . '.taxmod-list > tbody > tr > td:last-child .button{white-space:nowrap;margin-bottom:2px}'
             . '.taxmod-list-under{display:block;font-weight:400;color:#50575e}'
+            // Nacht-Review 12.12. (D5): a list wider than its card rolls inside this frame instead of running out of the card.
+            . '.taxmod-table-scroll{overflow-x:auto;max-width:100%}'
             . ListPage::detailsStyle() . $ranked . '</style>' . ListPage::detailsScript()
-            . '<table' . ($table === '' ? '' : ' id="' . $table . '"') . ' class="wp-list-table widefat fixed striped table-view-list taxmod-list"' . ($complete ? ' data-taxmod-complete' : '') . '><thead>' . $head . $filterRow . '</thead><tbody>' . $rows . '</tbody>'
+            . '<div class="taxmod-table-scroll"><table' . ($table === '' ? '' : ' id="' . $table . '"') . ' class="wp-list-table widefat fixed striped table-view-list taxmod-list"' . ($complete ? ' data-taxmod-complete' : '') . '><thead>' . $head . $filterRow . '</thead><tbody>' . $rows . '</tbody>'
             // His screenshot 2026-11-19 05:47: on a table with no rows the foot reads as the head twice; it repeats the head only below rows.
-            . (trim($rows) === '' || str_contains($rows, 'class="no-items') ? '' : '<tfoot>' . $head . '</tfoot>') . '</table>';
+            . (trim($rows) === '' || str_contains($rows, 'class="no-items') ? '' : '<tfoot>' . $head . '</tfoot>') . '</table></div>';
     }
 
     /**
@@ -116,6 +118,7 @@ final class Table
      */
     public static function plain(array $columns, array $rows, string $empty = '', string $class = ''): string
     {
-        return \Taxmod\WordPress\Draw\GridMarkup::table($columns, $rows, $empty, $class);
+        // Nacht-Review 12.12. (D5): a grid wider than its card rolls inside the same frame as a list.
+        return '<div class="taxmod-table-scroll">' . \Taxmod\WordPress\Draw\GridMarkup::table($columns, $rows, $empty, $class) . '</div>';
     }
 }
