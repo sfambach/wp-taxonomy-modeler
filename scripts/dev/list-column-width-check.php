@@ -36,6 +36,8 @@ foreach ([
     'a width asked by the page keeps an empty column wide'  => str_contains($look, 'th[data-taxmod-width]:not(.taxmod-actions-head) {' . "\n\twidth: auto;"),
     'a short word breaks at its syllables'                  => str_contains($look, 'hyphenate-limit-chars: 14 6 6;'),
     // Stefan 12.12. 09:53 («Diese Überschriften sollen ausgeblendet werden … Standard»).
+    // Stefan 12.12. 10:02 («die linke Spalte … nach dem längsten Text»).
+    'a record read on a page shares its width between names and values' => str_contains($look, ".taxmod-page .taxmod-record-block .taxmod-form > .taxmod-form-row > .taxmod-form-label {\n\twidth: 1%;"),
     'part headings push the fields of a table row down'     => str_contains($look, '.taxmod-table td .taxmod-compact-horizontal .taxmod-compact-label {' . "\n\tposition: absolute;"),
 ] as $what => $green) {
     if (! $green) {

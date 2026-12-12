@@ -827,3 +827,13 @@
 	background: #2271b1;
 	color: #fff;
 }
+
+/* Stefan 12.12. (Material › Technische Daten auf breitem Schirm: «dass sich das so 'n bisschen auseinanderzieht … die linke Spalte
+ * sollte eigentlich danach bemessen werden, nach dem längsten Text. Dann bisschen Platz und dann rechts daneben die
+ * Information»): in a record read on a page the column of names is as wide as its longest name, the value follows after a
+ * gap — the browser no longer shares the width of a wide screen between the two. */
+.taxmod-page .taxmod-record-block .taxmod-form > .taxmod-form-row > .taxmod-form-label {
+	width: 1%;
+	padding-right: 2em;
+	white-space: nowrap;
+}
