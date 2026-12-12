@@ -2039,6 +2039,8 @@ final class NodesScreen
             . ' data-searching="' . esc_attr__('Searching …', 'taxmod') . '"'
             . ' data-ok="' . esc_attr__('OK', 'taxmod') . '"'
             . ' data-take="' . esc_attr__('Take', 'taxmod') . '"'
+            // D-804/K2 (Nacht-Review 12.12. D7): *der Baumdialog hat unten wie jeder Dialog «Abbrechen» neben seinem Knopf.*
+            . ' data-cancel="' . esc_attr__('Cancel', 'taxmod') . '"'
             . ' data-failed="' . esc_attr__('Search failed: the server did not answer. Please try again.', 'taxmod') . '"'
             // ⚠️ *Was das Speichern im Hintergrund sagt, wenn keine Antwort kommt (D-1089).*
             . ' data-save-failed="' . esc_attr__('Not saved — the connection failed. Your input is still here.', 'taxmod') . '"';
@@ -6426,8 +6428,18 @@ final class NodesScreen
     /** Ob in einer geschickten Liste irgendwo ein Zeichen steht — ein leerer neuer Teil wird nicht angelegt. */
     private function holdsSomething(array $submitted): bool
     {
-        foreach ($submitted as $wert) {
-            if (is_array($wert) ? $this->holdsSomething($wert) : trim((string) $wert) !== '') {
+        foreach ($submitted as $schluessel => $wert) {
+            if (is_array($wert) && (string) $schluessel === 'values') {
+                if ($this->holdsSomething($wert)) {
+                    return true;
+                }
+
+                continue;
+            }
+
+            // ⚠️ Stefan 12.12. (Kabelende 134372, auch 88103): a nested part (Polzahl) sent only its preset unit, counted as input, and an
+            // empty Kabelende was made whose inner part was then rightly skipped. Inner levels drop the presets as the first one does.
+            if (is_array($wert) ? $this->holdsSomething($this->withoutShownWhenEmpty($this->withoutPresetUnit($wert))) : trim((string) $wert) !== '') {
                 return true;
             }
         }
@@ -6677,6 +6689,11 @@ final class NodesScreen
 
         // D-1334: a field a module claimed is changed only through its dialog — a stale or forged form value is dropped here.
         $submitted = array_diff_key($submitted, $this->claimedFields($recordId, $nodeId));
+
+        // ⚠️ Stefan 12.12., Material 46990 (twice): «Verdrahtung» was emptied by a save that never touched it — the form still held the
+        // state from before somebody else set it. A plain field the form says it did not change (admin.js `taxmod_changed[]`) is not
+        // written; lists and parts go as before. A form that sends no list is written whole, as before.
+        $submitted = $this->withoutUntouchedPlainFields($submitted, $recordId);
 
         $this->writeRecord(
             $nodeId,
@@ -10410,6 +10427,8 @@ final class NodesScreen
             self::OWN_VALUE_FIELD => isset($_POST[self::OWN_VALUE_FIELD]) ? (string) $_POST[self::OWN_VALUE_FIELD] : null,
             'record_type'         => isset($_POST['record_type']) ? (string) $_POST['record_type'] : null,
             'label_locale'        => isset($_POST['label_locale']) ? (string) $_POST['label_locale'] : null,
+            // Stefan 12.12. (Material 46990): which fields the person changed — only these are written «anyway» (admin.js sends them).
+            self::CHANGED_FIELDS  => isset($_POST[self::CHANGED_FIELDS]) && is_array($_POST[self::CHANGED_FIELDS]) ? array_map('strval', $_POST[self::CHANGED_FIELDS]) : null,
         ], HOUR_IN_SECONDS);
 
         return $key;
@@ -10428,6 +10447,15 @@ final class NodesScreen
 
         delete_transient($name);
 
+        // ⚠️ Stefan 12.12., Material 46990: somebody else had set «Verdrahtung» meanwhile; «save mine anyway» wrote the whole old form
+        // and emptied it. Only what the person changed is written now; a form that did not say what changed is written whole, as before.
+        $geaendert = $kept[self::CHANGED_FIELDS] ?? null;
+        unset($kept[self::CHANGED_FIELDS]);
+
+        if (is_array($geaendert) && is_array($kept[self::VALUE_FIELD] ?? null)) {
+            $kept[self::VALUE_FIELD] = self::onlyChanged($kept[self::VALUE_FIELD], array_fill_keys(array_map(static fn (string $g): string => wp_unslash($g), $geaendert), true), self::VALUE_FIELD);
+        }
+
         foreach ($kept as $feld => $wert) {
             if ($wert !== null) {
                 $_POST[$feld] = $wert;
@@ -10435,6 +10463,62 @@ final class NodesScreen
         }
 
         $this->saveRecord($nodeId);
+    }
+
+    /**
+     * The submitted values without the plain (one-input) fields the form reports untouched.
+     *
+     * @param array<int|string, mixed> $submitted relation id ⇒ characters or rows, as posted
+     * @return array<int|string, mixed>
+     */
+    private function withoutUntouchedPlainFields(array $submitted, int $recordId): array
+    {
+        // A new record takes what its form shows, presets included; only an existing record keeps what nobody touched.
+        if ($recordId === 0 || ! isset($_POST[self::CHANGED_FIELDS]) || ! is_array($_POST[self::CHANGED_FIELDS])) {
+            return $submitted;
+        }
+
+        $changed = array_fill_keys(array_map(static fn (mixed $g): string => wp_unslash((string) $g), $_POST[self::CHANGED_FIELDS]), true);
+
+        return array_filter($submitted, static function (mixed $value, int|string $relation) use ($changed, $recordId): bool {
+            if (is_array($value)) {
+                return true;
+            }
+
+            return isset($changed[self::VALUE_FIELD . '[' . $relation . ']'])
+                || isset($changed[self::VALUE_FIELD . '[' . $recordId . '][' . $relation . ']']);
+        }, ARRAY_FILTER_USE_BOTH);
+    }
+
+    /** The form field names a person changed, as admin.js names them (`taxmod_changed[]`). */
+    private const CHANGED_FIELDS = 'taxmod_changed';
+
+    /**
+     * The submitted values whose field is among the changed ones — a field is named like its inputs up to `[values]` (admin.js `group()`).
+     *
+     * @param array<int|string, mixed> $submitted
+     * @param array<string, true>      $changed
+     * @return array<int|string, mixed>
+     */
+    private static function onlyChanged(array $submitted, array $changed, string $prefix): array
+    {
+        $out = [];
+
+        foreach ($submitted as $key => $value) {
+            $name = $prefix . '[' . $key . ']';
+
+            if (isset($changed[$name])) {
+                $out[$key] = $value;
+            } elseif (is_array($value) && (string) $key !== 'values') {
+                $inner = self::onlyChanged($value, $changed, $name);
+
+                if ($inner !== []) {
+                    $out[$key] = $inner;
+                }
+            }
+        }
+
+        return $out;
     }
 
     /** The one conflict dialog (D-1148, D-804): what happened, the current state behind it, and the way to write one's own input anyway. */

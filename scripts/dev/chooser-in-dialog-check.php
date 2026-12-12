@@ -48,6 +48,21 @@ $say(preg_match('/\.taxmod-dialog-panel \.taxmod-chooser > \.taxmod-dialog-open,
     && preg_match('/\.taxmod-dialog-panel \.taxmod-chooser > \.taxmod-dialog > \.taxmod-dialog-panel \{[^}]*min-width: 0;/', $css) === 1, 'D-1488: im Dialog Feld mit Baumknopf, die Liste klappt darunter auf, ohne Mindestbreite');
 $say(preg_match('/\.taxmod-dialog-panel\s*\{[^}]*transform\s*:/', $css) !== 1, 'die Tafel steht ohne transform');
 
+// Stefan 12.12. (Sprache): «Im Grunde ist es ja immer nur ein Dialog … für den Baum … Wenn wir mehrere Felder haben … dann soll der
+// Baum da inline gezeigt werden, weil Dialog in Dialog irgendwie blöd ist». Live 12.12.: der eine Baumdialog (D-1619) ging aus
+// «Umbuchen», «Falsches Material» u. a. als zweites Fenster über deren Dialog auf.
+echo "\n== Ein Baumdialog, keine Kaskade (12.12.) ==\n";
+$adminJs = (string) file_get_contents(dirname(__DIR__, 2) . '/assets/admin.js');
+$say(str_contains($adminJs, "fuer.closest( '.taxmod-dialog-panel' )") && str_contains($adminJs, "dialog.classList.add( 'is-inline' )")
+    && substr_count($adminJs, 'baumPlatz( dialog, ') >= 2, 'ein Wähler in einem Dialog öffnet den Baumdialog an Ort und Stelle (beide Wege: Satz und Knoten)');
+$say((bool) preg_match('/\.taxmod-browse\.is-inline \.taxmod-browse-panel \{[^}]*position: static;/', $css)
+    && (bool) preg_match('/\.taxmod-browse\.is-inline \.taxmod-browse-shade,[^{]*\{\s*display: none;/', $css), 'inline: ohne Schatten, im Fluss des Dialogs');
+$say(str_contains($adminJs, 'function einzigerWaehler') && str_contains($adminJs, 'schicken.knopf.click()'), 'ein Dialog mit nur einem Wähler ist der Baumdialog selbst; die Wahl schickt sein Formular ab');
+$say(str_contains($adminJs, 'taxmod-browse-filter\' ) ) ) {') || str_contains($adminJs, "classList.contains( 'taxmod-browse-filter' )"), 'Enter im Suchfeld des Baums schickt den Dialog nicht ab');
+$say((bool) preg_match('/\.taxmod-browse-head \{[^}]*background: var\(--wp-admin-theme-color/', $css) && str_contains($adminJs, 'taxmod-browse-cancel'), 'D7: Baumdialog mit farbiger Titelleiste und «Abbrechen»');
+$say(str_contains($adminJs, 'function satzWahlOeffnen') && str_contains($adminJs, "setAttribute( 'data-mode', 'static' )") && str_contains($adminJs, 'function satzWahlAnlegen'),
+    'Stefan 12.12.: auch der alte Satzdialog (Sätze in der Seite) ist der eine Baumdialog, «+ anlegen» bleibt');
+
 echo "\n== Wähler ==\n";
 global $wpdb;
 $node = (int) $wpdb->get_var("SELECT node_id FROM {$wpdb->prefix}taxmod_node_records GROUP BY node_id ORDER BY COUNT(*) DESC, node_id LIMIT 1");
