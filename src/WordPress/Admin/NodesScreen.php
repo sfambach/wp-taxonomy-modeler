@@ -6690,6 +6690,11 @@ final class NodesScreen
         // D-1334: a field a module claimed is changed only through its dialog — a stale or forged form value is dropped here.
         $submitted = array_diff_key($submitted, $this->claimedFields($recordId, $nodeId));
 
+        // ⚠️ Stefan 12.12., Material 46990 (twice): «Verdrahtung» was emptied by a save that never touched it — the form still held the
+        // state from before somebody else set it. A plain field the form says it did not change (admin.js `taxmod_changed[]`) is not
+        // written; lists and parts go as before. A form that sends no list is written whole, as before.
+        $submitted = $this->withoutUntouchedPlainFields($submitted, $recordId);
+
         $this->writeRecord(
             $nodeId,
             $recordId,
@@ -10458,6 +10463,31 @@ final class NodesScreen
         }
 
         $this->saveRecord($nodeId);
+    }
+
+    /**
+     * The submitted values without the plain (one-input) fields the form reports untouched.
+     *
+     * @param array<int|string, mixed> $submitted relation id ⇒ characters or rows, as posted
+     * @return array<int|string, mixed>
+     */
+    private function withoutUntouchedPlainFields(array $submitted, int $recordId): array
+    {
+        // A new record takes what its form shows, presets included; only an existing record keeps what nobody touched.
+        if ($recordId === 0 || ! isset($_POST[self::CHANGED_FIELDS]) || ! is_array($_POST[self::CHANGED_FIELDS])) {
+            return $submitted;
+        }
+
+        $changed = array_fill_keys(array_map(static fn (mixed $g): string => wp_unslash((string) $g), $_POST[self::CHANGED_FIELDS]), true);
+
+        return array_filter($submitted, static function (mixed $value, int|string $relation) use ($changed, $recordId): bool {
+            if (is_array($value)) {
+                return true;
+            }
+
+            return isset($changed[self::VALUE_FIELD . '[' . $relation . ']'])
+                || isset($changed[self::VALUE_FIELD . '[' . $recordId . '][' . $relation . ']']);
+        }, ARRAY_FILTER_USE_BOTH);
     }
 
     /** The form field names a person changed, as admin.js names them (`taxmod_changed[]`). */
