@@ -2920,7 +2920,9 @@
 			+ '<button type="button" class="button taxmod-browse-cancel"></button></div></div>';
 		dialog.querySelector( '.taxmod-browse-title' ).textContent = worte ? ( worte.getAttribute( 'data-browse-title' ) || '' ) : '';
 		// D-804/K2 (Nacht-Review 12.12. D7): *«Abbrechen» neben dem Knopf, wie in jedem Dialog.*
-		dialog.querySelector( '.taxmod-browse-cancel' ).textContent = ( worte && worte.getAttribute( 'data-cancel' ) ) || '\u00d7';
+		// *Ein Modul mit eigenem `#taxmod-words` (Lager) kennt das Wort nicht — dann vom Träger des Wählers (RecordPick), live 12.12. «×».*
+		var abbrechen = worte && worte.hasAttribute( 'data-cancel' ) ? worte : document.querySelector( '.taxmod-pick-words[data-cancel], [data-cancel]' );
+		dialog.querySelector( '.taxmod-browse-cancel' ).textContent = ( abbrechen && abbrechen.getAttribute( 'data-cancel' ) ) || '\u00d7';
 		dialog.querySelector( '.taxmod-browse-filter' ).placeholder = worte ? ( worte.getAttribute( 'data-browse-filter' ) || '' ) : '';
 		dialog.querySelector( '.taxmod-browse-filter' ).addEventListener( 'input', function () {
 			knotenFiltern( dialog, this.value );
@@ -3858,6 +3860,43 @@
 		dialog.querySelector( '.taxmod-browse-list' ).appendChild( knopf );
 	}
 
+	// *Die bisherige Wahl steht sichtbar da: jeder Ast über ihr ist offen und zeigt ALLE seine Kinder, nicht nur den Weg — live 12.12.
+	// (Stefan, Standard-Lagerort): unter «Regal 1 › Fach 3» stand nur der gewählte Platz, die Plätze daneben fehlten.*
+	function wegAufklappen( knopf ) {
+		var tiefe = parseInt( knopf.getAttribute( 'data-depth' ) || '0', 10 );
+		var aeste = [];
+
+		knopf.hidden = false;
+
+		for ( var lauf = knopf.previousElementSibling; lauf && tiefe > 0; lauf = lauf.previousElementSibling ) {
+			var eigene = parseInt( lauf.getAttribute( 'data-depth' ) || '0', 10 );
+
+			if ( eigene < tiefe ) {
+				aeste.push( lauf );
+				tiefe = eigene;
+			}
+		}
+
+		aeste.forEach( function ( ast ) {
+			var astTiefe = parseInt( ast.getAttribute( 'data-depth' ) || '0', 10 );
+
+			ast.hidden = false;
+			ast.classList.add( 'is-open' );
+
+			for ( var kind = ast.nextElementSibling; kind; kind = kind.nextElementSibling ) {
+				var kindTiefe = parseInt( kind.getAttribute( 'data-depth' ) || '0', 10 );
+
+				if ( kindTiefe <= astTiefe ) {
+					break;
+				}
+
+				if ( kindTiefe === astTiefe + 1 ) {
+					kind.hidden = false;
+				}
+			}
+		} );
+	}
+
 	function satzWahlOeffnen( wurzel ) {
 		var dialog = baumDialog();
 		var wahl   = wurzel.querySelector( '.taxmod-chooser.taxmod-pick' );
@@ -3879,25 +3918,24 @@
 		dialog.querySelector( '.taxmod-browse-filter' ).placeholder = worte ? worte.getAttribute( 'data-browse-filter' ) || '' : '';
 		knotenZeichnen( dialog, reihen );
 
-		// *Der Ast der bisherigen Wahl steht offen da, mit allen Ästen über ihm.*
+		// *Der Ast der bisherigen Wahl steht offen da, mit allen Ästen über ihm — und rechts seine Sätze, die Wahl markiert.*
+		var gewaehlt = null;
+
 		dialog.querySelectorAll( '.taxmod-browse-node' ).forEach( function ( knopf, i ) {
 			if ( ! reihen[ i ].an ) {
 				return;
 			}
 
-			var tiefe = reihen[ i ].depth;
-
-			for ( var lauf = knopf; lauf; lauf = lauf.previousElementSibling ) {
-				var eigene = parseInt( lauf.getAttribute( 'data-depth' ) || '0', 10 );
-
-				if ( eigene <= tiefe ) {
-					lauf.hidden = false;
-					tiefe = eigene - 1;
-				}
-			}
+			wegAufklappen( knopf );
+			knopf.classList.add( 'is-active' );
+			gewaehlt = gewaehlt || knopf;
 		} );
 
-		saetzeZeichnen( dialog, satzWahlSaetze( wurzel, null, '' ) );
+		saetzeZeichnen( dialog, satzWahlSaetze( wurzel, gewaehlt ? gewaehlt.getAttribute( 'data-node' ) : null, '' ) );
+
+		if ( gewaehlt && gewaehlt.scrollIntoView ) {
+			gewaehlt.scrollIntoView( { block: 'center' } );
+		}
 
 		var fuss = dialog.querySelector( '.taxmod-browse-foot' );
 
@@ -3965,16 +4003,7 @@
 
 			// *Die bisherige Wahl steht markiert und sichtbar da, mit allen Knoten über ihr.*
 			knopf.classList.add( 'is-active' );
-			var tiefe = reihen[ i ].depth;
-
-			for ( var lauf = knopf; lauf; lauf = lauf.previousElementSibling ) {
-				var eigene = parseInt( lauf.getAttribute( 'data-depth' ) || '0', 10 );
-
-				if ( eigene <= tiefe ) {
-					lauf.hidden = false;
-					tiefe = eigene - 1;
-				}
-			}
+			wegAufklappen( knopf );
 		} );
 
 		var aktiv = dialog.querySelector( '.taxmod-browse-node.is-active' );
