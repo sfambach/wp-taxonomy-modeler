@@ -630,6 +630,16 @@
 	display: inline-block;
 	vertical-align: middle;
 }
+/* Earth e2e 12.12. (Inventur, run 20261212-173810-s2, photo 81): a list always draws the column «Aktionen» last (Table::list),
+ * also where no row holds an act — the count rows of the Inventur end with an empty cell. The column was then as wide as its
+ * word, and on the Inventur exactly what pushed the table (978 px) out of its frame (916 px): the only thing reached by
+ * rolling was an empty column. A column «Aktionen» in which no row holds anything is not drawn; the first act in any row
+ * brings it back. A row that opens (details) or says «nothing here» spans the table and does not count, and a list without
+ * rows keeps its head as it is. */
+.taxmod-page table.taxmod-list:has(> tbody > tr:not(.taxmod-list-details):not(.no-items) > td:last-child:not([colspan]):empty):not(:has(> tbody > tr:not(.taxmod-list-details):not(.no-items) > td:last-child:not([colspan]):not(:empty))) > :is(thead, tfoot) > tr > th.taxmod-actions-head,
+.taxmod-page table.taxmod-list:has(> thead > tr > th.taxmod-actions-head):not(:has(> tbody > tr:not(.taxmod-list-details):not(.no-items) > td:last-child:not([colspan]):not(:empty))) > tbody > tr:not(.taxmod-list-details):not(.no-items) > td:last-child:not([colspan]):empty {
+	display: none;
+}
 .taxmod-page .taxmod-table-scroll > table.taxmod-list:has(> tbody > tr > td:last-child:not([colspan]) .button) > :is(thead, tfoot) > tr > th.taxmod-actions-head,
 .taxmod-page .taxmod-table-scroll > table.taxmod-list > tbody > tr:not(.taxmod-list-details):not(.no-items) > td:last-child:not([colspan]):has(.button) {
 	position: sticky;

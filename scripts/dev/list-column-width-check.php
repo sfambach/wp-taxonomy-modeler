@@ -49,6 +49,9 @@ foreach ([
     // card. It gets room below instead, measured by the script.
     'the frame cuts the hits of a search field in a row'    => str_contains($look, ".taxmod-table-scroll {\n\tpadding-bottom: var(--taxmod-float-room, 0px);") && str_contains($script, "rahmen.style.setProperty( RAUM, mehr + 'px' )")
         && str_contains($script, "var RAUM    = '--taxmod-float-room';"),
+    // Earth e2e 12.12. (Inventur): the column «Aktionen» of a list in which no row holds an act is not drawn.
+    'an empty actions column takes room'                    => str_contains($look, "> td:last-child:not([colspan]):empty):not(:has(> tbody > tr:not(.taxmod-list-details):not(.no-items) > td:last-child:not([colspan]):not(:empty))) > :is(thead, tfoot) > tr > th.taxmod-actions-head,")
+        && str_contains($look, "> td:last-child:not([colspan]):empty {\n\tdisplay: none;"),
     'the table runs out of its card while a hit list is open' => ! str_contains($look, ".taxmod-table-scroll:has(.taxmod-record-hits"),
     'a long head keeps a grid column wide'                  => str_contains($look, ".taxmod-page table.taxmod-grid > thead > tr > th {\n\twhite-space: normal;\n\thyphens: auto;"),
 ] as $what => $green) {
