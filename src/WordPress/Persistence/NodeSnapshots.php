@@ -36,6 +36,9 @@ final class NodeSnapshots
     /** From so many records a node is kept. */
     public const MIN_RECORDS = 500;
 
+    /** `apply_filters(MIN_FILTER, MIN_RECORDS)`: the threshold — the check lowers it to try a small test node. */
+    public const MIN_FILTER = 'taxmod_node_snapshots_min_records';
+
     private const FORMAT = 1;
 
     private const GUARD = "<?php exit; ?>\n";
@@ -68,7 +71,7 @@ final class NodeSnapshots
 
         $rows = $read();
 
-        if (count($rows) >= self::MIN_RECORDS && self::stamp() === $stamp && ! self::holdsConfidential($rows)) {
+        if (count($rows) >= (int) apply_filters(self::MIN_FILTER, self::MIN_RECORDS) && self::stamp() === $stamp && ! self::holdsConfidential($rows)) {
             self::store($dir, $file, ['format' => self::FORMAT, 'node' => $node, 'stamp' => $stamp, 'rows' => $rows]);
         }
 
