@@ -3915,7 +3915,11 @@
 			: ( worte ? worte.getAttribute( 'data-browse-title' ) || '' : '' );
 		dialog.querySelector( '.taxmod-browse-chips' ).hidden = true;
 		dialog.querySelector( '.taxmod-browse-filter' ).value = '';
-		dialog.querySelector( '.taxmod-browse-filter' ).placeholder = worte ? worte.getAttribute( 'data-browse-filter' ) || '' : '';
+		// *e2e 12.12. («Shop hinzufügen»): das Suchwort eines Moduls («Material oder Gruppe suchen …») passt nicht zu jeder Satzwahl —
+		// hier das allgemeine des Baums, vom Träger des Wählers, wenn der Seitenträger es nicht kennt.*
+		var suchwort = worte && worte.hasAttribute( 'data-node-filter' ) ? worte : document.querySelector( '.taxmod-pick-words[data-node-filter], [data-node-filter]' );
+
+		dialog.querySelector( '.taxmod-browse-filter' ).placeholder = suchwort ? suchwort.getAttribute( 'data-node-filter' ) || '' : '';
 		knotenZeichnen( dialog, reihen );
 
 		// *Der Ast der bisherigen Wahl steht offen da, mit allen Ästen über ihm — und rechts seine Sätze, die Wahl markiert.*
