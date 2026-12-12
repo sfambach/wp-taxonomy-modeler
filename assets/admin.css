@@ -2722,6 +2722,14 @@ fieldset.taxmod-read-only {
     box-sizing: border-box;
 }
 
+/* Stefan 12.12. (Bild Kabel: «AWG» über die ganze Breite, «Adern» daneben schmal): eine Zahl ist kein Text — ein Zahlfeld allein in
+ * der Zeile ist so breit wie das Wertfeld einer Einheitenzahl (D-1140), nicht wie ein Textfeld (D-1521 gilt für Text). */
+.taxmod-form-field > input[type="text"][inputmode="numeric"],
+.taxmod-form-field > input[type="text"][inputmode="decimal"] {
+    width: 7em;
+    max-width: 100%;
+}
+
 
 /* ── Ein geschachteltes Formular: Trennzeile mit dem Namen, die Felder darunter links (D-725) ────── */
 .taxmod-form-group {
