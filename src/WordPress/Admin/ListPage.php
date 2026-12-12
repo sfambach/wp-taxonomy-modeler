@@ -627,22 +627,24 @@ final class ListPage
     }
 
     /**
-     * The module a page belongs to: the name a module passes, else the menu entry of the page (Logistik), else the menu it hangs
+     * The module a page belongs to: the name the filter `taxmod_page_module` gives (Logistik), else the name a module passes, else
+     * the menu entry of the page, else the menu it hangs
      * under; `$fallback` outside a menu.
      */
     private static function menuTitle(string $fallback): string
     {
         global $menu, $submenu, $plugin_page;
 
-        if ($fallback !== 'Taxonomy Modeller') {
-            return $fallback;
-        }
-
-        // A module whose pages hang in the modeller's menu names itself here, `(string $module, string $page)`.
+        // A module whose pages hang in the modeller's menu names itself here, `(string $module, string $page)`. Asked first: a page
+        // drawn inside the logistics menu says «Logistik» even when its module passes its own name (Nacht-Review 12.12. D13, D-1675 (1)).
         $named = trim((string) apply_filters('taxmod_page_module', '', (string) $plugin_page));
 
         if ($named !== '') {
             return $named;
+        }
+
+        if ($fallback !== 'Taxonomy Modeller') {
+            return $fallback;
         }
 
         $parent = function_exists('get_admin_page_parent') ? (string) get_admin_page_parent() : '';
