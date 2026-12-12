@@ -60,6 +60,8 @@ $say((bool) preg_match('/\.taxmod-browse\.is-inline \.taxmod-browse-panel \{[^}]
 $say(str_contains($adminJs, 'function einzigerWaehler') && str_contains($adminJs, 'schicken.knopf.click()'), 'ein Dialog mit nur einem Wähler ist der Baumdialog selbst; die Wahl schickt sein Formular ab');
 $say(str_contains($adminJs, 'taxmod-browse-filter\' ) ) ) {') || str_contains($adminJs, "classList.contains( 'taxmod-browse-filter' )"), 'Enter im Suchfeld des Baums schickt den Dialog nicht ab');
 $say((bool) preg_match('/\.taxmod-browse-head \{[^}]*background: var\(--wp-admin-theme-color/', $css) && str_contains($adminJs, 'taxmod-browse-cancel'), 'D7: Baumdialog mit farbiger Titelleiste und «Abbrechen»');
+$say(str_contains($adminJs, 'function satzWahlOeffnen') && str_contains($adminJs, "setAttribute( 'data-mode', 'static' )") && str_contains($adminJs, 'function satzWahlAnlegen'),
+    'Stefan 12.12.: auch der alte Satzdialog (Sätze in der Seite) ist der eine Baumdialog, «+ anlegen» bleibt');
 
 echo "\n== Wähler ==\n";
 global $wpdb;
