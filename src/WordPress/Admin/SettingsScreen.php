@@ -212,8 +212,10 @@ final class SettingsScreen
     /**
      * One module's tab as HTML, for this screen or for the page the module's settings stand on ({@see TAB_URL_FILTER}): the
      * same form, the same order (D-981, D-1007), the same «Save» — it posts here and comes back to {@see tabUrl()}.
+     *
+     * @param bool $versionLine the line «DHL, version …» (D-968); a page whose head already names the module's version leaves it out
      */
-    public static function moduleTab(string $tab): string
+    public static function moduleTab(string $tab, bool $versionLine = true): string
     {
         if (! current_user_can(\Taxmod\WordPress\Rights::CONFIGURE)) {
             return '';
@@ -269,7 +271,7 @@ final class SettingsScreen
         return ''
             // ⚠️ *Seine Frage vom 2026-10-21: «warum haben die andern module nicht die version im reiter ?» — one place for it (D-968).*
             // ⚠️ *Nur im Entwicklermodus: «kannst du die version mit in den reiter schreiben (wird mit Tax developer mode eingeschaltet)».*
-            . ($reiter[$tab]['version'] === '' || ! self::inDeveloperMode() ? '' : '<p class="description">' . esc_html(sprintf(
+            . ($reiter[$tab]['version'] === '' || ! $versionLine || ! self::inDeveloperMode() ? '' : '<p class="description">' . esc_html(sprintf(
                 /* translators: 1: tab title, 2: version */
                 __('%1$s, version %2$s', 'taxmod'),
                 $reiter[$tab]['title'],
