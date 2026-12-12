@@ -5708,7 +5708,7 @@
 			return;
 		}
 		list = fields( form );
-		if ( list.length < FROM ) {
+		if ( list.length === 0 ) {
 			return;
 		}
 		now = tally( list );
@@ -5724,6 +5724,15 @@
 				changed[ g ] = true;
 			}
 		} );
+		// Stefan 12.12. (Material 46990): «Meine Eingabe trotzdem speichern» schrieb die ganze alte Maske und löschte so die Verdrahtung,
+		// die ein anderer inzwischen gesetzt hatte. Jedes Formular sagt darum mit, welche Felder es geändert hat; nur diese schreibt
+		// «trotzdem speichern» (D-1148). Das normale Speichern liest die Liste nicht.
+		Object.keys( changed ).forEach( function ( g ) {
+			data.append( 'taxmod_changed[]', g );
+		} );
+		if ( list.length < FROM ) {
+			return;
+		}
 		Object.keys( names ).forEach( function ( name ) {
 			if ( ! changed[ names[ name ] ] ) {
 				data.delete( name );

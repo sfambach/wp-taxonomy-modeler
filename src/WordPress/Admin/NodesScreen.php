@@ -6428,8 +6428,18 @@ final class NodesScreen
     /** Ob in einer geschickten Liste irgendwo ein Zeichen steht — ein leerer neuer Teil wird nicht angelegt. */
     private function holdsSomething(array $submitted): bool
     {
-        foreach ($submitted as $wert) {
-            if (is_array($wert) ? $this->holdsSomething($wert) : trim((string) $wert) !== '') {
+        foreach ($submitted as $schluessel => $wert) {
+            if (is_array($wert) && (string) $schluessel === 'values') {
+                if ($this->holdsSomething($wert)) {
+                    return true;
+                }
+
+                continue;
+            }
+
+            // ⚠️ Stefan 12.12. (Kabelende 134372, auch 88103): a nested part (Polzahl) sent only its preset unit, counted as input, and an
+            // empty Kabelende was made whose inner part was then rightly skipped. Inner levels drop the presets as the first one does.
+            if (is_array($wert) ? $this->holdsSomething($this->withoutShownWhenEmpty($this->withoutPresetUnit($wert))) : trim((string) $wert) !== '') {
                 return true;
             }
         }
@@ -10412,6 +10422,8 @@ final class NodesScreen
             self::OWN_VALUE_FIELD => isset($_POST[self::OWN_VALUE_FIELD]) ? (string) $_POST[self::OWN_VALUE_FIELD] : null,
             'record_type'         => isset($_POST['record_type']) ? (string) $_POST['record_type'] : null,
             'label_locale'        => isset($_POST['label_locale']) ? (string) $_POST['label_locale'] : null,
+            // Stefan 12.12. (Material 46990): which fields the person changed — only these are written «anyway» (admin.js sends them).
+            self::CHANGED_FIELDS  => isset($_POST[self::CHANGED_FIELDS]) && is_array($_POST[self::CHANGED_FIELDS]) ? array_map('strval', $_POST[self::CHANGED_FIELDS]) : null,
         ], HOUR_IN_SECONDS);
 
         return $key;
@@ -10430,6 +10442,15 @@ final class NodesScreen
 
         delete_transient($name);
 
+        // ⚠️ Stefan 12.12., Material 46990: somebody else had set «Verdrahtung» meanwhile; «save mine anyway» wrote the whole old form
+        // and emptied it. Only what the person changed is written now; a form that did not say what changed is written whole, as before.
+        $geaendert = $kept[self::CHANGED_FIELDS] ?? null;
+        unset($kept[self::CHANGED_FIELDS]);
+
+        if (is_array($geaendert) && is_array($kept[self::VALUE_FIELD] ?? null)) {
+            $kept[self::VALUE_FIELD] = self::onlyChanged($kept[self::VALUE_FIELD], array_fill_keys(array_map(static fn (string $g): string => wp_unslash($g), $geaendert), true), self::VALUE_FIELD);
+        }
+
         foreach ($kept as $feld => $wert) {
             if ($wert !== null) {
                 $_POST[$feld] = $wert;
@@ -10437,6 +10458,37 @@ final class NodesScreen
         }
 
         $this->saveRecord($nodeId);
+    }
+
+    /** The form field names a person changed, as admin.js names them (`taxmod_changed[]`). */
+    private const CHANGED_FIELDS = 'taxmod_changed';
+
+    /**
+     * The submitted values whose field is among the changed ones — a field is named like its inputs up to `[values]` (admin.js `group()`).
+     *
+     * @param array<int|string, mixed> $submitted
+     * @param array<string, true>      $changed
+     * @return array<int|string, mixed>
+     */
+    private static function onlyChanged(array $submitted, array $changed, string $prefix): array
+    {
+        $out = [];
+
+        foreach ($submitted as $key => $value) {
+            $name = $prefix . '[' . $key . ']';
+
+            if (isset($changed[$name])) {
+                $out[$key] = $value;
+            } elseif (is_array($value) && (string) $key !== 'values') {
+                $inner = self::onlyChanged($value, $changed, $name);
+
+                if ($inner !== []) {
+                    $out[$key] = $inner;
+                }
+            }
+        }
+
+        return $out;
     }
 
     /** The one conflict dialog (D-1148, D-804): what happened, the current state behind it, and the way to write one's own input anyway. */
