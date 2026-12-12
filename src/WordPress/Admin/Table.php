@@ -118,7 +118,7 @@ final class Table
      */
     public static function plain(array $columns, array $rows, string $empty = '', string $class = ''): string
     {
-        // Nacht-Review 12.12. (D5): a grid wider than its card rolls inside the same frame as a list.
+        // D-1754 (Nacht-Review 12.12., D5): a grid wider than its card rolls inside the same frame as a list.
         return '<div class="taxmod-table-scroll">' . \Taxmod\WordPress\Draw\GridMarkup::table($columns, $rows, $empty, $class) . '</div>';
     }
 }

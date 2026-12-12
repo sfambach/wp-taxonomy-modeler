@@ -596,7 +596,7 @@
 	padding-right: 0;
 }
 
-/* Nacht-Review 12.12. (befunde.md D4, D5, D9, N1–N7; Stefan 12.12. «es sollten mindestens 4 Knöpfe reingehen»): the list table.
+/* D-1751, D-1754 · Nacht-Review 12.12. (befunde.md D4, D5, D9, N1–N7; Stefan 12.12. «es sollten mindestens 4 Knöpfe reingehen»): the list table.
  * 1. A column is as wide as what it holds; a width asked by the page (`data-taxmod-width`) no longer keeps room in an empty
  *    column while a name beside it breaks at every syllable.
  * 2. A word breaks only when it is long (head 12, cell 14 letters) and never leaves fewer than five letters on a line.
@@ -798,7 +798,7 @@
 	right: 0;
 }
 
-/* Stefan 12.12. («die 2 Felder, die so nach unten verrückt sind bei Polzahl, weil da noch 'ne Überschrift drüber ist. Diese
+/* D-1752 · Stefan 12.12. («die 2 Felder, die so nach unten verrückt sind bei Polzahl, weil da noch 'ne Überschrift drüber ist. Diese
  * Überschriften sollen ausgeblendet werden» — «in dieser Tabellenansicht mehr oder minder Standard»): in a row of a table the
  * parts of a compound field («Wert», «Präfix», «Einheit») carry no line of their own above them, so its fields stand on one
  * line with the fields beside it. The words stay in the markup for a screen reader (as `.screen-reader-text`). The same in a
@@ -834,7 +834,7 @@
 	color: #fff;
 }
 
-/* Stefan 12.12. (Material › Technische Daten auf breitem Schirm: «dass sich das so 'n bisschen auseinanderzieht … die linke Spalte
+/* D-1753 · Stefan 12.12. (Material › Technische Daten auf breitem Schirm: «dass sich das so 'n bisschen auseinanderzieht … die linke Spalte
  * sollte eigentlich danach bemessen werden, nach dem längsten Text. Dann bisschen Platz und dann rechts daneben die
  * Information»): in a record read on a page the column of names is as wide as its longest name, the value follows after a
  * gap — the browser no longer shares the width of a wide screen between the two. */
@@ -844,7 +844,7 @@
 	white-space: nowrap;
 }
 
-/* The rolling frame of a list and of a plain grid (Table::list, Table::plain). A list brings the rule with its own style; a
+/* D-1754: the rolling frame of a list and of a plain grid (Table::list, Table::plain). A list brings the rule with its own style; a
  * page that draws only a grid has it from here. On paper nothing rolls — the whole table is printed (pick list, Fertigung). */
 .taxmod-table-scroll {
 	max-width: 100%;
@@ -856,7 +856,7 @@
 	}
 }
 
-/* Nacht-Review 12.12. (N7, D5): a plain grid in its rolling frame. A head of one long word («Mindestmenge») breaks like a
+/* D-1754 · Nacht-Review 12.12. (N7, D5): a plain grid in its rolling frame. A head of one long word («Mindestmenge») breaks like a
  * list's head instead of keeping the column wide; the cell with the row's button stays in sight at the right while the
  * rest rolls; a quantity and its button in that cell stand on one line. */
 .taxmod-page table.taxmod-grid > thead > tr > th {
