@@ -2928,13 +2928,63 @@ fieldset.taxmod-read-only {
     box-shadow: 0 8px 40px rgba(0, 0, 0, .35);
 }
 
+/* Nacht-Review 12.12. D7 (D-1436): der Baumdialog trägt dieselbe farbige Titelleiste wie jeder Dialog, nicht einen weissen Kopf. */
 .taxmod-browse-head {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: .6em 1em;
-    border-bottom: 1px solid #dcdcde;
+    gap: .6em;
+    padding: .55em .8em;
+    background: var(--wp-admin-theme-color, #2271b1);
+    color: #fff;
+    border-radius: 4px 4px 0 0;
+}
+
+.taxmod-browse-title {
+    font-size: 1.1em;
     font-weight: 600;
+    line-height: 1.3;
+}
+
+.taxmod-browse-head .taxmod-browse-close {
+    color: inherit;
+}
+
+/* Stefan 12.12. «immer nur ein Dialog … Wenn wir mehrere Felder haben … soll der Baum da inline gezeigt werden» (D-1467/D-1488):
+ * steht der Wähler in einem Dialog, steht der eine Baumdialog unter seiner Zeile — ohne Schatten, ohne Titelleiste, so breit wie
+ * der Dialog; «×» klappt ihn zu, der Knopf übernimmt. */
+.taxmod-browse.is-inline {
+    display: block;
+    grid-column: 1 / -1;
+    margin: .2em 0 .6em;
+}
+
+.taxmod-browse.is-inline[hidden] {
+    display: none;
+}
+
+.taxmod-browse.is-inline .taxmod-browse-shade,
+.taxmod-browse.is-inline .taxmod-browse-title,
+.taxmod-browse.is-inline .taxmod-browse-cancel {
+    display: none;
+}
+
+.taxmod-browse.is-inline .taxmod-browse-panel {
+    position: static;
+    inset: auto;
+    margin: 0;
+    width: 100%;
+    height: min(24em, 60vh);
+    border: 1px solid #8c8f94;
+    border-radius: 3px;
+    box-shadow: none;
+}
+
+.taxmod-browse.is-inline .taxmod-browse-head {
+    justify-content: flex-end;
+    padding: 0 .4em;
+    background: none;
+    color: #50575e;
 }
 
 /* D-1619, Stefan 01.12. «sollte das so aussehen wie das andere»: das runde Suchfeld der Materialsuche, die Chips darüber. */

@@ -2916,8 +2916,11 @@
 			+ '<span class="taxmod-browse-chips" hidden></span>'
 			+ '<span class="taxmod-browse-field"><span class="dashicons dashicons-search" aria-hidden="true"></span><input type="search" class="taxmod-browse-filter" autocomplete="off"></span>'
 			+ '<div class="taxmod-browse-columns"><div class="taxmod-browse-nodes"></div><div class="taxmod-browse-list"></div></div>'
-			+ '<div class="taxmod-browse-foot" hidden><button type="button" class="button button-primary taxmod-browse-ok"></button></div></div>';
+			+ '<div class="taxmod-browse-foot" hidden><button type="button" class="button button-primary taxmod-browse-ok"></button>'
+			+ '<button type="button" class="button taxmod-browse-cancel"></button></div></div>';
 		dialog.querySelector( '.taxmod-browse-title' ).textContent = worte ? ( worte.getAttribute( 'data-browse-title' ) || '' ) : '';
+		// D-804/K2 (Nacht-Review 12.12. D7): *«Abbrechen» neben dem Knopf, wie in jedem Dialog.*
+		dialog.querySelector( '.taxmod-browse-cancel' ).textContent = ( worte && worte.getAttribute( 'data-cancel' ) ) || '\u00d7';
 		dialog.querySelector( '.taxmod-browse-filter' ).placeholder = worte ? ( worte.getAttribute( 'data-browse-filter' ) || '' ) : '';
 		dialog.querySelector( '.taxmod-browse-filter' ).addEventListener( 'input', function () {
 			knotenFiltern( dialog, this.value );
@@ -2939,6 +2942,8 @@
 			dialog.hidden = true;
 		}
 
+		baumAbschicken = null;
+
 		if ( baumFuer ) {
 			var knopf = baumFuer.querySelector( '.taxmod-record-browse' );
 
@@ -2948,6 +2953,124 @@
 		}
 
 		baumFuer = null;
+	}
+
+	// ⚠️ **Ein Baum, ein Dialog, keine Kaskade** (Stefan 12.12.: «Im Grunde ist es ja immer nur ein Dialog … für den Baum … Wenn wir
+	// mehrere Felder haben … dann soll der Baum da inline gezeigt werden, weil Dialog in Dialog irgendwie blöd ist»; D-1467/D-1488,
+	// D-1619). *Live 12.12.: «Umbuchen», «Falsches Material» u. a. öffneten den Baumdialog als zweites Fenster über ihrem Dialog.*
+	// Steht der Wähler in einem Dialog, steht der eine Baumdialog an Ort und Stelle unter seiner Zeile, sonst über der Seite.
+	function baumPlatz( dialog, fuer ) {
+		var tafel = fuer && ! baumAbschicken ? fuer.closest( '.taxmod-dialog-panel' ) : null;
+
+		if ( ! tafel ) {
+			if ( dialog.parentNode !== document.body ) {
+				document.body.appendChild( dialog );
+			}
+
+			dialog.classList.remove( 'is-inline' );
+
+			return;
+		}
+
+		var zeile = fuer.closest( '.taxmod-form-row' ) || fuer;
+
+		if ( zeile.nextSibling !== dialog ) {
+			zeile.parentNode.insertBefore( dialog, zeile.nextSibling );
+		}
+
+		dialog.classList.add( 'is-inline' );
+	}
+
+	// *Ein Dialog, der nur einen Wähler trägt, ist der eine Baumdialog selbst (Stefan 12.12., D-1619): sein Titel, sein Knopf; die Wahl
+	// schickt das Formular des Dialogs ab. Ein Dialog, dessen Inhalt erst beim Öffnen kommt, bleibt, wie er ist — der Baum darin inline.*
+	var baumAbschicken = null;
+
+	function einzigerWaehler( tafel ) {
+		var koerper = tafel ? tafel.querySelector( ':scope > .taxmod-dialog-body' ) : null;
+		var knopf   = tafel ? tafel.querySelector( ':scope > .taxmod-dialog-foot .button-primary' ) : null;
+
+		if ( ! koerper || ! knopf || ! knopf.form ) {
+			return null;
+		}
+
+		var waehler = Array.prototype.filter.call( koerper.querySelectorAll( '.taxmod-chooser.taxmod-pick, .taxmod-record-pick' ), function ( w ) {
+			return ! w.parentElement.closest( '.taxmod-chooser.taxmod-pick, .taxmod-record-pick' );
+		} );
+
+		if ( waehler.length !== 1 ) {
+			return null;
+		}
+
+		var wahl = waehler[ 0 ];
+		var baum = wahl.matches( '.taxmod-record-pick' ) ? wahl.querySelector( '.taxmod-record-browse' )
+			: wahl.querySelector( '.taxmod-chooser-tree .taxmod-chooser-row input[type="radio"]' );
+
+		// *Nur ein Satz oder ein Knoten — wer einen Bestand oder mehrere wählt, behält seinen Dialog.*
+		if ( ! baum || wahl.closest( '.taxmod-shared-pick' ) || wahl.getAttribute( 'data-browse-choose' ) || wahl.querySelector( '.taxmod-record-many' ) ) {
+			return null;
+		}
+
+		var andere = Array.prototype.some.call( koerper.querySelectorAll( 'input, select, textarea' ), function ( feld ) {
+			return ! wahl.contains( feld ) && feld.type !== 'hidden' && ! feld.classList.contains( 'taxmod-dialog-switch' );
+		} );
+
+		return andere ? null : { wahl: wahl, knopf: knopf, titel: tafel.querySelector( ':scope > .taxmod-dialog-head .taxmod-dialog-title' ) };
+	}
+
+	function baumAbschliessen( schicken ) {
+		if ( ! schicken || ! schicken.knopf.form ) {
+			return;
+		}
+
+		// *Der Knopf des Dialogs selbst schickt ab — derselbe Weg wie ein Klick darauf, mit seinem Namen und Wert.*
+		window.setTimeout( function () {
+			schicken.knopf.click();
+		}, 0 );
+	}
+
+	// *Gerufen vom Zuhörer des einen Baumdialogs auf jeden Dialog-Schalter (unten): true, wenn er den Dialog durch den Baumdialog ersetzt.*
+	function einzigerWaehlerOeffnen( schalter ) {
+		if ( ! schalter.checked || schalter.closest( '.taxmod-dialog-panel' ) ) {
+			return false;
+		}
+
+		var tafel   = schalter.parentNode.querySelector( ':scope > .taxmod-dialog > .taxmod-dialog-panel' );
+		var einzige = einzigerWaehler( tafel );
+
+		if ( ! einzige ) {
+			return false;
+		}
+
+		schalter.checked = false;
+
+		var titel = einzige.titel ? einzige.titel.textContent.trim() : '';
+		var wort  = einzige.knopf.textContent.trim() || einzige.knopf.value || '';
+
+		baumAbschicken = einzige;
+
+		if ( einzige.wahl.matches( '.taxmod-record-pick' ) ) {
+			einzige.wahl.querySelector( '.taxmod-record-browse' ).click();
+		} else {
+			knotenWahlOeffnen( einzige.wahl );
+		}
+
+		var dialog = document.querySelector( '.taxmod-browse' );
+
+		if ( ! dialog || dialog.hidden ) {
+			baumAbschicken = null;
+
+			return true;
+		}
+
+		if ( titel ) {
+			dialog.querySelector( '.taxmod-browse-title' ).textContent = titel;
+		}
+
+		if ( wort ) {
+			dialog.querySelector( '.taxmod-browse-ok' ).textContent = wort;
+		}
+
+		return true;
 	}
 
 	function holen( adresse, danach ) {
@@ -3162,9 +3285,9 @@
 		}
 	} );
 
-	// *Enter im Suchfeld schickt nicht das Formular des Satzes ab.*
+	// *Enter im Suchfeld schickt nicht das Formular des Satzes ab — auch nicht das Suchfeld des Baums, der inline in einem Dialog steht.*
 	document.addEventListener( 'keydown', function ( ereignis ) {
-		if ( ereignis.key === 'Enter' && ereignis.target instanceof HTMLInputElement && ereignis.target.classList.contains( 'taxmod-record-many-search' ) ) {
+		if ( ereignis.key === 'Enter' && ereignis.target instanceof HTMLInputElement && ( ereignis.target.classList.contains( 'taxmod-record-many-search' ) || ereignis.target.classList.contains( 'taxmod-browse-filter' ) ) ) {
 			ereignis.preventDefault();
 		}
 	} );
@@ -3196,6 +3319,8 @@
 			return;
 		}
 
+		var schicken = baumAbschicken && baumAbschicken.wahl === fuer ? baumAbschicken : null;
+
 		baumZu();
 
 		if ( bestand ) {
@@ -3223,6 +3348,8 @@
 			trefferNehmen( hit );
 			hit.remove();
 		}
+
+		baumAbschliessen( schicken );
 	}
 
 	function saetzeZeichnen( dialog, saetze ) {
@@ -3385,6 +3512,7 @@
 
 		var dialog = baumDialog();
 
+		baumPlatz( dialog, baumFuer );
 		dialog.removeAttribute( 'data-mode' );
 		dialog.querySelector( '.taxmod-browse-filter' ).placeholder = worte.getAttribute( 'data-browse-filter' ) || '';
 		dialog.hidden = false;
@@ -3463,7 +3591,7 @@
 			return;
 		}
 
-		if ( ziel.closest( '.taxmod-browse-close' ) || ziel.classList.contains( 'taxmod-browse-shade' ) ) {
+		if ( ziel.closest( '.taxmod-browse-close' ) || ziel.closest( '.taxmod-browse-cancel' ) || ziel.classList.contains( 'taxmod-browse-shade' ) ) {
 			baumZu();
 
 			return;
@@ -3598,6 +3726,7 @@
 		var fuss   = dialog.querySelector( '.taxmod-browse-foot' );
 
 		baumFuer = wahl;
+		baumPlatz( dialog, wahl );
 		// *Der nächste Satz-Wähler zeichnet seinen Baum neu — hier stand ein anderer.*
 		baumWurzel = null;
 		dialog.setAttribute( 'data-mode', 'node' );
@@ -3656,6 +3785,7 @@
 			var radio    = gewaehlt ? Array.prototype.find.call( wahl.querySelectorAll( '.taxmod-chooser-tree .taxmod-chooser-row input[type="radio"]' ), function ( r ) {
 				return r.value === gewaehlt.getAttribute( 'data-node' );
 			} ) : null;
+			var schicken = baumAbschicken && baumAbschicken.wahl === wahl ? baumAbschicken : null;
 
 			baumZu();
 
@@ -3673,6 +3803,7 @@
 
 				radio.dispatchEvent( new Event( 'change', { bubbles: true } ) );
 				window.taxmodWahlZeigen( wahl.closest( '.taxmod-record-pick' ) );
+				baumAbschliessen( schicken );
 			}
 
 			return;
@@ -3713,6 +3844,13 @@
 	// Baumdialog. Die übrigen Zuhörer des Schalters (Merken, Fokus) erfahren nichts, denn ihr Dialog bleibt zu.*
 	document.addEventListener( 'change', function ( ereignis ) {
 		var schalter = ereignis.target instanceof HTMLInputElement && ereignis.target.classList.contains( 'taxmod-dialog-switch' ) ? ereignis.target : null;
+
+		if ( schalter && einzigerWaehlerOeffnen( schalter ) ) {
+			ereignis.stopImmediatePropagation();
+
+			return;
+		}
+
 		var wahl     = schalter && schalter.checked ? schalter.closest( '.taxmod-chooser.taxmod-pick' ) : null;
 
 		if ( ! wahl || schalter.parentNode !== wahl || wahl.closest( '.taxmod-shared-pick' ) || ! wahl.querySelector( '.taxmod-chooser-tree .taxmod-chooser-row input[type="radio"]' ) ) {

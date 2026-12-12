@@ -2039,6 +2039,8 @@ final class NodesScreen
             . ' data-searching="' . esc_attr__('Searching …', 'taxmod') . '"'
             . ' data-ok="' . esc_attr__('OK', 'taxmod') . '"'
             . ' data-take="' . esc_attr__('Take', 'taxmod') . '"'
+            // D-804/K2 (Nacht-Review 12.12. D7): *der Baumdialog hat unten wie jeder Dialog «Abbrechen» neben seinem Knopf.*
+            . ' data-cancel="' . esc_attr__('Cancel', 'taxmod') . '"'
             . ' data-failed="' . esc_attr__('Search failed: the server did not answer. Please try again.', 'taxmod') . '"'
             // ⚠️ *Was das Speichern im Hintergrund sagt, wenn keine Antwort kommt (D-1089).*
             . ' data-save-failed="' . esc_attr__('Not saved — the connection failed. Your input is still here.', 'taxmod') . '"';
