@@ -1,7 +1,7 @@
 <?php declare(strict_types=1);
 
 /**
- * The snapshots of large nodes (Stefan 12.12. 01:27, card «Ja, Tabellen-Cache je Knoten»): a second read takes the file and gives
+ * The snapshots of large nodes ([D-1744](../../docs/NewConcept/90-decision-log.md), Stefan 12.12. 01:27, card «Ja, Tabellen-Cache je Knoten»): a second read takes the file and gives
  * the same rows; the switch, a write of this request and a new chronicle row each send the read to the database.
  *
  *     php scripts/dev/node-snapshots-check.php

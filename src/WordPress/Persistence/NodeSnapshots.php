@@ -3,7 +3,7 @@
 namespace Taxmod\WordPress\Persistence;
 
 /**
- * The raw values of a large node, kept between requests until anything in the model is written (Stefan 12.12. 01:27, card
+ * The raw values of a large node, kept between requests until anything in the model is written ([D-1744](../../../docs/NewConcept/90-decision-log.md); Stefan 12.12. 01:27, card
  * «Ja, Tabellen-Cache je Knoten»).
  *
  * ⚠️ *Live 12.12.: «Eingebucht» 4,6 s, «Angekommen» 3,6 s — each streamed about ten whole nodes (Bestellpositionen 36 886 rows,
