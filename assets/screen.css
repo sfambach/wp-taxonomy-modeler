@@ -497,7 +497,7 @@
 	white-space: normal;
 }
 
-/* Nacht-Review 12.12. (befunde.md D1, D3, D6, D8): the look of the bar, the field and the table held only inside the bars and the
+/* D-1746 (Nacht-Review 12.12., befunde.md D1, D3, D6, D8): the look of the bar, the field and the table held only inside the bars and the
  * list (rules above), so the same button, field or table looked different one block further down. One look on the whole page. */
 .taxmod-page .button:not(.button-primary):not(.taxmod-step):not(.taxmod-record-view) {
 	border-color: #c3c4c7;
