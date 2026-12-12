@@ -4708,6 +4708,14 @@ final class RenderingTest extends TestCase
 
         self::assertSame(0, $this->rendering->fieldsFor([$feld], [], Purpose::Edit, 'v')[0]->result->piece->growsUnder);
         self::assertFalse($this->rendering->takesNewValues($liste->id));
+
+        // Like every setting: the list presets, the field decides — form and server answer alike.
+        $this->einstellung($feld, \Taxmod\Core\Model\NodeClass\Choice::EXTENDABLE, TypedValue::ofBool(true));
+
+        self::assertSame($liste->id, $this->rendering->fieldsFor([$feld], [], Purpose::Edit, 'v')[0]->result->piece->growsUnder);
+        self::assertSame($feld->id, $this->rendering->fieldsFor([$feld], [], Purpose::Edit, 'v')[0]->result->piece->growsField);
+        self::assertTrue($this->rendering->takesNewValues($liste->id, $feld->id));
+        self::assertFalse($this->rendering->takesNewValues($liste->id));
     }
 
     /** D-1755: a list with levels (and a list outside the constants) keeps its select alone — «+» would not know where the value goes. */

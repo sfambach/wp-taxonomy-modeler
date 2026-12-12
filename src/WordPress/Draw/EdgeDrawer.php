@@ -1160,7 +1160,7 @@ final class EdgeDrawer implements Drawer
     {
         $neu = __('New value', 'taxmod');
 
-        return '<span class="taxmod-choice-grows" data-taxmod-grow="' . $wahl->growsUnder . '" data-taxmod-grow-url="' . self::e(add_query_arg([
+        return '<span class="taxmod-choice-grows" data-taxmod-grow="' . $wahl->growsUnder . '" data-taxmod-grow-field="' . $wahl->growsField . '" data-taxmod-grow-url="' . self::e(add_query_arg([
             'action'      => self::CHOICE_ADD_ACTION,
             '_ajax_nonce' => wp_create_nonce(self::CHOICE_ADD_ACTION),
         ], admin_url('admin-post.php'))) . '">'

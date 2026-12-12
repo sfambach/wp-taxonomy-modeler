@@ -10480,7 +10480,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
      * list under «Konstanten» (as Stammdaten › Auswahllisten keeps them, D-1474), not a framework node, and its switch `extendable` on.
      * The server asks this before it creates anything; the form asks the same through {@see self::$flacheListen} and its use site.
      */
-    public function takesNewValues(int $nodeId): bool
+    public function takesNewValues(int $nodeId, int $fieldId = 0): bool
     {
         $ziel = $nodeId > 0 ? $this->gemerkterKnoten($nodeId) : null;
 
@@ -10490,8 +10490,14 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
 
         $this->offeredUnder([$nodeId]);
 
+        // *Wie jede Einstellung: die Liste gibt die Vorgabe, das Feld (die Verwendungsstelle) entscheidet — Stefan 12.12.: «wir benutzen
+        // Felder … aus'm Feldkatalog».*
+        $feld = $fieldId > 0 ? $this->relations?->byId($fieldId) : null;
+        $feld = $feld !== null && $feld->toNodeId === $nodeId ? $feld : null;
+        $gesetzt = $feld !== null ? ($this->resolver?->forUseSite($feld, $ziel) ?? []) : ($this->resolver?->forNode($ziel) ?? []);
+
         return ($this->flacheListen[$nodeId] ?? false)
-            && ((($this->resolver?->forNode($ziel) ?? [])[\Taxmod\Core\Model\NodeClass\Choice::EXTENDABLE] ?? null)?->value->asBool() ?? true);
+            && (($gesetzt[\Taxmod\Core\Model\NodeClass\Choice::EXTENDABLE] ?? null)?->value->asBool() ?? true);
     }
 
     /** Wie tief eine Konstantenauswahl hinabsteigt — eine Grenze gegen einen Fehler im Baum, keine des Modells (D-1477). */

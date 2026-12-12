@@ -2673,7 +2673,9 @@ final class NodesScreen
             wp_send_json_error(['message' => __('Enter a name first.', 'taxmod')], 400);
         }
 
-        if (! $this->rendering->takesNewValues($liste)) {
+        $feld = isset($_POST['field']) ? absint($_POST['field']) : 0;
+
+        if (! $this->rendering->takesNewValues($liste, $feld)) {
             wp_send_json_error(['message' => __('This list takes no new values.', 'taxmod')], 409);
         }
 

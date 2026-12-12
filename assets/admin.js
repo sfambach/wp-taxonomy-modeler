@@ -4474,6 +4474,7 @@
 		var daten = new FormData();
 
 		daten.append( 'node', huelle.getAttribute( 'data-taxmod-grow' ) || '' );
+		daten.append( 'field', huelle.getAttribute( 'data-taxmod-grow-field' ) || '' );
 		daten.append( 'name', name );
 		huelle.classList.add( 'is-busy' );
 

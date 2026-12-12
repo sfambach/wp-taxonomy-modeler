@@ -44,6 +44,8 @@ final class Choosing implements Describes
         public readonly int $valueOf = 0,
         /** D-1755: the choice list a «+» beside the select adds a new value to; 0 for none. */
         public readonly int $growsUnder = 0,
+        /** D-1755: the field (relation id) whose setting decides with the list — sent along with a new value. */
+        public readonly int $growsField = 0,
     ) {
     }
 
@@ -69,6 +71,7 @@ final class Choosing implements Describes
         int $kindFieldsFrom = 0,
         int $valueOf = 0,
         int $growsUnder = 0,
+        int $growsField = 0,
     ): self {
         $wahl = Choice::forSetting($options, ! $mayBeNothing, $now === null || $now === '' ? null : TypedValue::ofText($now), $editable);
 
@@ -92,6 +95,7 @@ final class Choosing implements Describes
             $kindFieldsFrom,
             $valueOf,
             $growsUnder,
+            $growsField,
         );
     }
 

@@ -122,6 +122,7 @@ final class ChoiceRenderer extends RendererNode
             hint: $unsatisfiable ? ($context->surroundings->refersTo ?? '') : null,
             // D-1755: «+» beside a list that takes new values — only where it can be typed into.
             growsUnder: $context->editable ? $context->surroundings->growsUnder : 0,
+            growsField: $subject instanceof Relation ? $subject->id : 0,
         ));
     }
 
