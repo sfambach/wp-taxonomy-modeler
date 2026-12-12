@@ -139,7 +139,11 @@ final class ModelDoor
     {
         $this->fresh();
 
-        return $this->read[$node] ??= $this->shown((new WpdbRecordRepository())->rawValuesOfNode($node), $this->addonsAt($node));
+        // D-1744, Stefan 12.12. (card «Tabellen-Cache je Knoten»): a large node's rows from its snapshot while nothing was written.
+        return $this->read[$node] ??= $this->shown(
+            Persistence\NodeSnapshots::remember($node, static fn (): array => (new WpdbRecordRepository())->rawValuesOfNode($node)),
+            $this->addonsAt($node)
+        );
     }
 
     /** @return array<int, list<string>> relation id → the names of the add-ons on that field */
