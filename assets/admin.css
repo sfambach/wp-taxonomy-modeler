@@ -4441,6 +4441,16 @@ textarea.taxmod-cart-list { width: 100%; max-width: 480px; font-family: monospac
 	gap: 4px;
 }
 
+/* e2e 12.12.: in a narrow table cell the «+» fell below the select — select and «+» stay on one line, the name field may wrap. */
+.taxmod-choice-grows > .taxmod-choice,
+.taxmod-choice-grows > .taxmod-choice-add {
+	flex: 0 0 auto;
+}
+
+.taxmod-choice-grows > .taxmod-choice {
+	max-width: calc(100% - 3em);
+}
+
 .taxmod-choice-new[hidden] {
 	display: none;
 }

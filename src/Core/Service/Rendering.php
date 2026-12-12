@@ -2473,6 +2473,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                         && ! isset($allowedChoices[$relation->id])
                         && ((($settings[\Taxmod\Core\Model\NodeClass\Choice::EXTENDABLE] ?? null)?->value->asBool()) ?? true)
                         ? $relation->toNodeId : 0,
+                    growsField: $relation->id,
                 ),
                 shown: $type === SimpleType::Jump ? $this->jumpWord : ($this->convertedCharacters($value, $settings, $type) ?? $this->decimalShown($value, $type, $minDecimals)),
             );
@@ -2513,7 +2514,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                     // ⚠️ *Auch ein Auswahlfeld bietet nur die erlaubten an (D-783): in «Abmessung» stand an der Einheit `choice`, und es bot
                     // die Gruppen «With prefix / Without prefix» statt «m» an — sein Befund: «das auswahlfeld wird nicht richtig gerendert» (D-1140).*
                     ? (($renderer instanceof ChooserRenderer || ($renderer instanceof ChoiceRenderer && isset($allowedChoices[$relation->id]))
-                        ? $this->chooserMarkup($this->gemerkterKnoten($relation->toNodeId), $renderer, $context->settings, $value, $context->fieldName, $formId, $locale, $level, $allowedChoices[$relation->id] ?? null, $relation->multiplicity->requiresOne(), $this->wurzelnAt[$relation->id] ?? [], $editable && ! $relation->multiplicity->requiresOne() && ! $relation->multiplicity->allowsMany(), $relation->label())
+                        ? $this->chooserMarkup($this->gemerkterKnoten($relation->toNodeId), $renderer, $context->settings, $value, $context->fieldName, $formId, $locale, $level, $allowedChoices[$relation->id] ?? null, $relation->multiplicity->requiresOne(), $this->wurzelnAt[$relation->id] ?? [], $editable && ! $relation->multiplicity->requiresOne() && ! $relation->multiplicity->allowsMany(), $relation->label(), $context->surroundings->growsUnder, $relation->id)
                         : null) ?? $renderer->render($relation, $context))
                     : $this->chosenAndItsFields($relation, $type, $renderer, $context, $tiefer['result'])),
                 // Carried for the **layout**: R75 puts read-only values first, as context rather
@@ -7362,7 +7363,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
      * @param array<string, ResolvedSetting> $settings Die aufgelösten Angaben der Stelle — darunter `dialog` und `display_size` des Wählers.
      */
     /** @param list<int> $wurzeln the roots the choice offers (D-1546); empty is the whole target */
-    private function chooserMarkup(?Node $target, Renderer $renderer, array $settings, TypedValue $value, string $fieldName, string $formId, string $locale, Level $level, ?array $erlaubt = null, bool $required = false, array $wurzeln = [], bool $clearable = false, string $chooses = ''): ?RenderResult
+    private function chooserMarkup(?Node $target, Renderer $renderer, array $settings, TypedValue $value, string $fieldName, string $formId, string $locale, Level $level, ?array $erlaubt = null, bool $required = false, array $wurzeln = [], bool $clearable = false, string $chooses = '', int $growsUnder = 0, int $growsField = 0): ?RenderResult
     {
         if ($target === null || ! ($renderer instanceof ChooserRenderer || ($renderer instanceof ChoiceRenderer && $erlaubt !== null))) {
             return null;
@@ -7445,7 +7446,8 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                     editable: true,
                     fieldName: $fieldName,
                     type: SimpleType::NodeRef,
-                    surroundings: new Surroundings(options: $options, mayBeNothing: true, formId: $formId),
+                    // D-1755, e2e 12.12.: a list with a renderer at its node comes this way — the «+» comes with it.
+                    surroundings: new Surroundings(options: $options, mayBeNothing: true, formId: $formId, growsUnder: $growsUnder, growsField: $growsField),
                 ));
             }
         }
@@ -10453,12 +10455,13 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         }
 
         foreach ($konstanten as $id => $ziel) {
-            $angebot[$id] = [$id => $ziel->name];
+            $flach = array_filter($kinder[$id] ?? [], static fn (Node $kind): bool => ($kinder[$kind->id] ?? []) !== []) === [];
+            // D-1477 «Vaterknoten auswählen … dann weiß man, dass es alles ist» gilt für Listen mit Ebenen; eine flache Liste bietet nur
+            // ihre Werte an — e2e 12.12.: «Beziehung» bot «Bezeichnungsbeziehungen» selbst als Wert an. Ein gespeicherter Wert bleibt (D-360).
+            $angebot[$id] = $flach && ($kinder[$id] ?? []) !== [] ? [] : [$id => $ziel->name];
             $this->unterMitWeg($id, '', $kinder, $angebot[$id]);
             // D-1755: a flat list of the constants takes new values beside its select (whether it is switched on decides the use site).
-            $this->flacheListen[$id] = $ziel->klasse === \Taxmod\Core\Model\NodeClass\Choice::class
-                && ! $this->framework->isProtected($ziel)
-                && array_filter($kinder[$id] ?? [], static fn (Node $kind): bool => ($kinder[$kind->id] ?? []) !== []) === [];
+            $this->flacheListen[$id] = $flach && $ziel->klasse === \Taxmod\Core\Model\NodeClass\Choice::class && ! $this->framework->isProtected($ziel);
         }
 
         $sonst = array_values(array_diff($parentIds, array_keys($konstanten)));

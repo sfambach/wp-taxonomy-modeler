@@ -315,6 +315,8 @@ final class Surroundings
          * id; 0 where the list is fixed (not under «Konstanten», not flat, or switched off by `extendable`, D-1755).
          */
         public readonly int $growsUnder = 0,
+        /** D-1755: the field (relation id) whose setting decides with the list, sent with a new value. */
+        public readonly int $growsField = 0,
     ) {
     }
 
