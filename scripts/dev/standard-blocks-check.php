@@ -94,7 +94,6 @@ const BACK_BUTTON = '/ListPage::back\s*\(/';
 
 /** Known before D-1521; each falls out when its page takes ListPage::head, and turns red when gone but still listed. */
 const BACK_PENDING = [
-    'wp_tax_api_jlcpcb/src/WordPress/ReorderPage.php'       => 'JLCPCB, next release',
     'wp_tax_shipping/src/WordPress/ShippingPage.php'        => 'Versand, next release',
 ];
 
