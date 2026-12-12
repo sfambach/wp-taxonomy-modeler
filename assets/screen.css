@@ -646,10 +646,11 @@
 	right: 0;
 	background: #fff;
 }
-.taxmod-page .taxmod-table-scroll > table.taxmod-list > tbody > tr:hover > td:last-child:not([colspan]):has(.button) {
+/* e2e 12.12. (Lager 0.64.390): as specific as the sticky cell's white, or the row's hover stops before the actions. */
+.taxmod-page .taxmod-table-scroll > table.taxmod-list > tbody > tr:not(.taxmod-list-details):not(.no-items):hover > td:last-child:not([colspan]):has(.button) {
 	background: var(--taxmod-blue-pale);
 }
-.taxmod-page .taxmod-table-scroll > table.taxmod-list > tbody > tr:target > td:last-child:not([colspan]):has(.button) {
+.taxmod-page .taxmod-table-scroll > table.taxmod-list > tbody > tr:not(.taxmod-list-details):not(.no-items):target > td:last-child:not([colspan]):has(.button) {
 	background: #fff8c5;
 }
 

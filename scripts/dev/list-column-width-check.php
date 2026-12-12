@@ -54,6 +54,8 @@ foreach ([
         && str_contains($look, "> td:last-child:not([colspan]):empty {\n\tdisplay: none;"),
     'the table runs out of its card while a hit list is open' => ! str_contains($look, ".taxmod-table-scroll:has(.taxmod-record-hits"),
     'a long head keeps a grid column wide'                  => str_contains($look, ".taxmod-page table.taxmod-grid > thead > tr > th {\n\twhite-space: normal;\n\thyphens: auto;"),
+    // e2e 12.12. (Lager 0.64.390): the row's hover reaches the sticky actions cell, as specific as its white.
+    'the hover stops before the sticky actions'             => str_contains($look, "> tbody > tr:not(.taxmod-list-details):not(.no-items):hover > td:last-child:not([colspan]):has(.button) {"),
 ] as $what => $green) {
     if (! $green) {
         echo "FAIL {$what}\n";
