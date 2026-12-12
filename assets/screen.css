@@ -856,6 +856,13 @@
 	}
 }
 
+/* D-1754, Nachtrag 12.12.: `overflow-x: auto` makes the frame cut downwards too. A list of three rows (Material › Bestand) then
+ * shows the hits of a search field in its row only behind a scroll bar of its own, and the word of a hint is cut the same
+ * way. While a hit list stands open or a hint is shown, the frame cuts nothing; a list that fits its card does not move. */
+.taxmod-table-scroll:has(.taxmod-record-hits:not([hidden]), .taxmod-hint:is(:hover, :focus, :focus-within)) {
+	overflow: visible;
+}
+
 /* D-1754 · Nacht-Review 12.12. (N7, D5): a plain grid in its rolling frame. A head of one long word («Mindestmenge») breaks like a
  * list's head instead of keeping the column wide; the cell with the row's button stays in sight at the right while the
  * rest rolls; a quantity and its button in that cell stand on one line. */
