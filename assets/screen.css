@@ -496,3 +496,89 @@
 .taxmod-page .taxmod-tree-node:is(:hover, :focus-within) > .taxmod-tree-select {
 	white-space: normal;
 }
+
+/* Nacht-Review 12.12. (befunde.md D1, D3, D6, D8): the look of the bar, the field and the table held only inside the bars and the
+ * list (rules above), so the same button, field or table looked different one block further down. One look on the whole page. */
+.taxmod-page .button:not(.button-primary):not(.taxmod-step):not(.taxmod-record-view) {
+	border-color: #c3c4c7;
+	border-radius: 6px;
+	background: #fff;
+	color: var(--taxmod-ink);
+}
+.taxmod-page .button:not(.button-primary):not(.taxmod-step):not(.taxmod-record-view):is(:hover, :focus) {
+	border-color: var(--taxmod-blue);
+	color: var(--taxmod-blue);
+}
+.taxmod-page .button.button-primary {
+	border-radius: 6px;
+}
+.taxmod-page :is(input:is([type="text"], [type="number"], [type="search"], [type="email"], [type="url"], [type="password"], [type="date"], [type="tel"], :not([type])), select) {
+	box-sizing: border-box;
+	min-height: 32px;
+	border-color: #c3c4c7;
+	border-radius: 6px;
+	line-height: 30px;
+}
+.taxmod-page :is(input:is([type="text"], [type="number"], [type="search"], [type="email"], [type="url"], [type="password"], [type="date"], [type="tel"], :not([type])), select):not([multiple]) {
+	height: 32px;
+}
+.taxmod-page textarea {
+	border-color: #c3c4c7;
+	border-radius: 6px;
+}
+/* D-1672 (2), D-1673 for the read-only table (Table::plain) as well: no frame, no stripes, small grey capitals in the head. */
+.taxmod-page table.taxmod-grid {
+	border: 0;
+	box-shadow: none;
+}
+.taxmod-page table.taxmod-grid > thead > tr > th {
+	border-bottom: 1px solid var(--taxmod-line);
+	color: var(--taxmod-mute);
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: .04em;
+	text-transform: uppercase;
+}
+.taxmod-page table.taxmod-grid > tbody > tr,
+.taxmod-page table.taxmod-grid.striped > tbody > :nth-child(odd) {
+	background: #fff;
+}
+.taxmod-page table.taxmod-grid > tbody > tr > :is(th, td) {
+	border-bottom: 1px solid var(--taxmod-grey);
+	vertical-align: middle;
+}
+/* Tabs drawn as WordPress `nav-tab` (StatusBar::views, older module pages) look like the record's views (D-1677). */
+.taxmod-page .nav-tab-wrapper {
+	display: flex;
+	flex-wrap: wrap;
+	margin: 0;
+	padding: 0;
+	border-bottom: 1px solid #c3c4c7;
+}
+.taxmod-page .nav-tab {
+	float: none;
+	margin: 0 4px -1px 0;
+	padding: 9px 18px;
+	border: 1px solid #c3c4c7;
+	border-bottom: 0;
+	border-radius: 6px 6px 0 0;
+	background: var(--taxmod-grey);
+	color: #50575e;
+	font-size: 14px;
+	font-weight: 400;
+	line-height: 1.4;
+	text-decoration: none;
+}
+.taxmod-page .nav-tab:is(:hover, :focus) {
+	background: #fff;
+	color: var(--taxmod-blue);
+}
+.taxmod-page .nav-tab.nav-tab-active,
+.taxmod-page .nav-tab.nav-tab-active:hover {
+	padding-top: 7px;
+	border-top: 3px solid var(--taxmod-blue);
+	border-bottom: 1px solid #fff;
+	background: #fff;
+	color: var(--taxmod-ink);
+	font-weight: 600;
+}
