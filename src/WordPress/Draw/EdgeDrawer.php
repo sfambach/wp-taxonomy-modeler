@@ -1132,6 +1132,12 @@ final class EdgeDrawer implements Drawer
             }
         }
 
+        // D-1755 (Stefan 12.12. «ein Plus an erweiterbaren Listen»): beside a list that takes new values, «+» opens a name field in
+        // place (no dialog in a dialog, D-1747); the new value is created in the list and chosen.
+        if ($wahl->swatches === [] && $wahl->purpose === ChoicePurpose::Value && $wahl->growsUnder > 0 && current_user_can(\Taxmod\WordPress\Rights::MODEL)) {
+            return self::growingChoice($wahl, $merkmale);
+        }
+
         // *Auch ein Verweis auf Sätze mit Farbwert zeigt sein Kästchen vor der Auswahl (D-1635).*
         if ($wahl->swatches === []) {
             return SelectMarkup::select($wahl, $merkmale);
@@ -1140,6 +1146,33 @@ final class EdgeDrawer implements Drawer
         $merkmale['data-taxmod-swatches'] = (string) json_encode($wahl->swatches);
 
         return '<span class="taxmod-color-choice">' . self::swatch($wahl->swatches[(int) $wahl->now] ?? '') . SelectMarkup::select($wahl, $merkmale) . '</span>';
+    }
+
+    /** Action of «+» beside a choice list (D-1755): a new value in the list, by its name. */
+    public const CHOICE_ADD_ACTION = 'taxmod_choice_add';
+
+    /**
+     * A select with «+» beside it and the hidden name field it opens (D-1755) — admin.js sends the name, adds the option and chooses it.
+     *
+     * @param array<string, string> $merkmale
+     */
+    private static function growingChoice(Choosing $wahl, array $merkmale): string
+    {
+        $neu = __('New value', 'taxmod');
+
+        return '<span class="taxmod-choice-grows" data-taxmod-grow="' . $wahl->growsUnder . '" data-taxmod-grow-field="' . $wahl->growsField . '" data-taxmod-grow-url="' . self::e(add_query_arg([
+            'action'      => self::CHOICE_ADD_ACTION,
+            '_ajax_nonce' => wp_create_nonce(self::CHOICE_ADD_ACTION),
+        ], admin_url('admin-post.php'))) . '">'
+            . SelectMarkup::select($wahl, $merkmale)
+            . IconMarkup::lifted('<button type="button" class="button ' . ControlMarkup::ICON_ONLY . ' taxmod-choice-add taxmod-ink" title="'
+                . self::e(__('Add a new value to this list', 'taxmod')) . '">'
+                . IconMarkup::dashicon('plus-alt2', __('Add a new value to this list', 'taxmod')) . '</button>')
+            . '<span class="taxmod-choice-new" hidden>'
+            . '<input type="text" class="taxmod-choice-new-name" autocomplete="off" placeholder="' . self::e($neu) . '" aria-label="' . self::e($neu) . '">'
+            . '<button type="button" class="button taxmod-choice-new-go">' . self::e(__('Create', 'taxmod')) . '</button>'
+            . '<button type="button" class="button-link taxmod-choice-new-cancel">' . self::e(__('Cancel', 'taxmod')) . '</button>'
+            . '</span></span>';
     }
 
     /** The patch of a chosen colour; dashed where the colour is not one a browser draws. */

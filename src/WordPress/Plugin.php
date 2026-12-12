@@ -51,7 +51,7 @@ use Taxmod\WordPress\Persistence\WpdbRelationRepository;
  */
 final class Plugin
 {
-    public const VERSION     = '0.2.382';
+    public const VERSION     = '0.2.383';
 
     /**
      * `apply_filters(UNDO_VETO_FILTER, null, $act, $removed, $restored)`: a module refuses to take back change `$act` — `$removed` the
@@ -588,6 +588,12 @@ final class Plugin
         add_action(
             'admin_post_' . NodesScreen::RECORD_CREATE_ACTION,
             static fn () => $plugin->screen()->handleRecordCreate()
+        );
+
+        // D-1755: «+» beside a choice list — a new value in the list.
+        add_action(
+            'admin_post_' . \Taxmod\WordPress\Draw\EdgeDrawer::CHOICE_ADD_ACTION,
+            static fn () => $plugin->screen()->handleChoiceAdd()
         );
 
         // ⚠️ *Die Zeilen der geerbten Felder, auf Wunsch nachgeladen (D-871) — derselbe Rückweg.*
