@@ -177,8 +177,8 @@ final class PrintJobsScreen
         $details = '<dl class="taxmod-job-facts">'
             . '<dt>' . esc_html__('Second line', 'taxmod') . '</dt><dd>' . esc_html($job['subtitle'] !== '' ? $job['subtitle'] : '—') . '</dd>'
             . '<dt>' . esc_html__('Printer queue', 'taxmod') . '</dt><dd>' . esc_html(($job['queue'] ?? '') !== '' ? $job['queue'] : '—') . '</dd>'
-            . '<dt>' . esc_html__('Fetched by the service', 'taxmod') . '</dt><dd>' . esc_html($job['claimed_at'] !== '' ? $job['claimed_at'] . ' UTC' . (($job['claimed_by'] ?? '') !== '' ? ' · ' . $job['claimed_by'] : '') : '—') . '</dd>'
-            . '<dt>' . esc_html__('Finished', 'taxmod') . '</dt><dd>' . esc_html($job['finished_at'] !== '' ? $job['finished_at'] . ' UTC' : '—') . '</dd>'
+            . '<dt>' . esc_html__('Fetched by the service', 'taxmod') . '</dt><dd>' . esc_html($job['claimed_at'] !== '' ? self::when($job['claimed_at']) . (($job['claimed_by'] ?? '') !== '' ? ' · ' . $job['claimed_by'] : '') : '—') . '</dd>'
+            . '<dt>' . esc_html__('Finished', 'taxmod') . '</dt><dd>' . esc_html($job['finished_at'] !== '' ? self::when($job['finished_at']) : '—') . '</dd>'
             . '</dl>';
 
         return ListPage::row(self::FORM, $job['id'], [
@@ -187,9 +187,39 @@ final class PrintJobsScreen
             esc_html($job['code']),
             esc_html($job['title']) . ($job['is_test'] === '1' ? ' <span class="description">(' . esc_html__('test', 'taxmod') . ')</span>' : ''),
             esc_html(self::statusLabel($status)) . self::unserved($status, (string) ($job['queue'] ?? '')),
-            esc_html($job['created_at'] . ' UTC'),
+            self::whenCell((string) $job['created_at']),
             esc_html($job['message']),
         ], $buttons, $details);
+    }
+
+    /**
+     * Nacht-Review 12.12. (D-1500): a moment the queue stored in UTC, shown in the site's date format and time zone like every
+     * other list — not as «2026-12-07 15:24:54 UTC». What cannot be read stays as stored.
+     */
+    private static function when(string $utc): string
+    {
+        $moment = self::moment($utc);
+        $shown  = $moment === null ? '' : ListPage::date($moment, true);
+
+        return $shown !== '' ? $shown : $utc . ' UTC';
+    }
+
+    /** The same for the list's cell: escaped, and sorted by the moment, not by its words ({@see ListPage::dateCell()}). */
+    private static function whenCell(string $utc): string
+    {
+        $moment = self::moment($utc);
+        $cell   = $moment === null ? '' : ListPage::dateCell($moment, true);
+
+        return $cell !== '' ? $cell : esc_html($utc . ' UTC');
+    }
+
+    private static function moment(string $utc): ?\DateTimeImmutable
+    {
+        try {
+            return new \DateTimeImmutable($utc . ' UTC');
+        } catch (\Exception) {
+            return null;
+        }
     }
 
     /** D-1336: a waiting job for a queue no print service reports would wait for ever; the list says so. */
