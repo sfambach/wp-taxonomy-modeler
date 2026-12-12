@@ -16,6 +16,7 @@ $root = dirname(__DIR__, 2);
 $page = (string) file_get_contents($root . '/src/WordPress/Admin/ListPage.php') . file_get_contents($root . '/src/WordPress/Admin/Table.php'); // D-1665: the table and its bar are drawn by Table now
 $look = (string) file_get_contents($root . '/assets/screen.css');
 $head = (string) file_get_contents($root . '/assets/list-head.js');
+$script = (string) file_get_contents($root . '/assets/admin.js');
 $red  = 0;
 
 foreach ([
@@ -44,7 +45,11 @@ foreach ([
     'the button of a grid row rolls out of sight'           => str_contains($look, ".taxmod-table-scroll > table.taxmod-grid > tbody > tr > td:last-child:not([colspan]):has(.button) {\n\tposition: sticky;"),
     'a page with only a grid has no rolling frame'          => str_contains($look, ".taxmod-table-scroll {\n\tmax-width: 100%;\n\toverflow-x: auto;\n}"),
     'a printed table is cut at the frame'                   => str_contains($look, "@media print {\n\t.taxmod-table-scroll {\n\t\toverflow: visible;"),
-    'the frame cuts the hits of a search field in a row'    => str_contains($look, ".taxmod-table-scroll:has(.taxmod-record-hits:not([hidden]), .taxmod-hint:is(:hover, :focus, :focus-within)) {\n\toverflow: visible;"),
+    // Earth e2e 12.12. (photos 81, 83): the frame no longer stops cutting while a hit list is open — the table then ran out of its
+    // card. It gets room below instead, measured by the script.
+    'the frame cuts the hits of a search field in a row'    => str_contains($look, ".taxmod-table-scroll {\n\tpadding-bottom: var(--taxmod-float-room, 0px);") && str_contains($script, "rahmen.style.setProperty( RAUM, mehr + 'px' )")
+        && str_contains($script, "var RAUM    = '--taxmod-float-room';"),
+    'the table runs out of its card while a hit list is open' => ! str_contains($look, ".taxmod-table-scroll:has(.taxmod-record-hits"),
     'a long head keeps a grid column wide'                  => str_contains($look, ".taxmod-page table.taxmod-grid > thead > tr > th {\n\twhite-space: normal;\n\thyphens: auto;"),
 ] as $what => $green) {
     if (! $green) {

@@ -858,9 +858,15 @@
 
 /* D-1754, Nachtrag 12.12.: `overflow-x: auto` makes the frame cut downwards too. A list of three rows (Material › Bestand) then
  * shows the hits of a search field in its row only behind a scroll bar of its own, and the word of a hint is cut the same
- * way. While a hit list stands open or a hint is shown, the frame cuts nothing; a list that fits its card does not move. */
-.taxmod-table-scroll:has(.taxmod-record-hits:not([hidden]), .taxmod-hint:is(:hover, :focus, :focus-within)) {
-	overflow: visible;
+ * way. The first answer (0.2.385) let the frame cut nothing while a hit list stood open — but then the whole table ran out
+ * of its card (Earth e2e 12.12., Inventur: 978 px in a frame of 916 px) and the list hung below the page's main area.
+ * Now the frame stays a frame: the script (admin.js, «Platz für Schwebendes») gives it below exactly the room the open
+ * list or the shown hint reaches beyond it. The card grows with it, the table keeps rolling inside. */
+.taxmod-table-scroll {
+	padding-bottom: var(--taxmod-float-room, 0px);
+}
+.taxmod-table-scroll .taxmod-record-hits {
+	scroll-margin-block: 12px;
 }
 
 /* D-1754 · Nacht-Review 12.12. (N7, D5): a plain grid in its rolling frame. A head of one long word («Mindestmenge») breaks like a

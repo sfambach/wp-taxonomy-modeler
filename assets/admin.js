@@ -5893,3 +5893,134 @@
 		remember();
 	}
 }() );
+
+/**
+ * Platz für Schwebendes im Rollrahmen (D-1754, zweiter Nachtrag 12.12., Earth-e2e Fotos 81/83).
+ *
+ * Der Rollrahmen einer Liste (`.taxmod-table-scroll`) rollt waagerecht und schneidet darum auch nach unten: die Trefferliste
+ * einer Satzauswahl und der Satz eines Hinweises in den letzten Zeilen wären nur hinter einem eigenen Rollbalken zu sehen.
+ * 0.2.385 liess den Rahmen nichts schneiden, solange etwas offen stand — dann ragte aber die ganze Tabelle über ihre Karte,
+ * und die Liste hing unter dem Hauptbereich der Seite. Darum bleibt der Rahmen jetzt ein Rahmen und bekommt unten genau so
+ * viel Platz (`--taxmod-float-room`, screen.css), wie das Schwebende über ihn hinausragt; die offene Trefferliste wird in
+ * Sicht gerollt. Im Dialog steht die Liste im Fluss (admin.css) und braucht nichts davon.
+ */
+( function () {
+	'use strict';
+
+	var RAUM    = '--taxmod-float-room';
+	var RAHMEN  = '.taxmod-table-scroll';
+	var LISTE   = '.taxmod-record-hits';
+	var HINWEIS = '.taxmod-hint';
+	var LUFT    = 8; // der Schatten der Liste und ein Rand darunter
+
+	function schwebendes( rahmen ) {
+		var teile = Array.prototype.slice.call( rahmen.querySelectorAll( LISTE + ':not([hidden])' ) );
+
+		Array.prototype.forEach.call( rahmen.querySelectorAll( HINWEIS + ':hover, ' + HINWEIS + ':focus, ' + HINWEIS + ':focus-within' ), function ( hinweis ) {
+			var satz = hinweis.querySelector( '.taxmod-hint-text' );
+
+			if ( satz ) {
+				teile.push( satz );
+			}
+		} );
+
+		return teile;
+	}
+
+	/** Wie weit das Schwebende unter den Inhalt des Rahmens reicht — gemessen ohne den Platz, den er schon bekommen hat. */
+	function ueberhang( rahmen ) {
+		var schon  = parseFloat( rahmen.style.getPropertyValue( RAUM ) ) || 0;
+		var balken = rahmen.offsetHeight - rahmen.clientHeight;
+		var unten  = rahmen.getBoundingClientRect().bottom - balken - schon;
+		var mehr   = 0;
+
+		schwebendes( rahmen ).forEach( function ( teil ) {
+			mehr = Math.max( mehr, teil.getBoundingClientRect().bottom - unten );
+		} );
+
+		return mehr > 0 ? Math.ceil( mehr ) + LUFT : 0;
+	}
+
+	function raumGeben( rahmen ) {
+		var runde;
+		var mehr;
+
+		// Zweimal: der erste Platz nimmt dem Rahmen seinen senkrechten Balken, und damit kann der waagerechte kommen oder gehen.
+		for ( runde = 0; runde < 2; runde++ ) {
+			mehr = ueberhang( rahmen );
+
+			if ( mehr > 0 ) {
+				rahmen.style.setProperty( RAUM, mehr + 'px' );
+			} else {
+				rahmen.style.removeProperty( RAUM );
+			}
+		}
+
+		rahmen.scrollTop = 0;
+	}
+
+	function rahmenVon( knoten ) {
+		return knoten && knoten.nodeType === 1 && knoten.closest ? knoten.closest( RAHMEN ) : null;
+	}
+
+	function listeVon( knoten ) {
+		return knoten && knoten.nodeType === 1 && knoten.closest ? knoten.closest( LISTE ) : null;
+	}
+
+	if ( ! window.MutationObserver || ! document.body ) {
+		return;
+	}
+
+	// Trefferlisten: geöffnet, geschlossen oder mit anderen Treffern gefüllt.
+	new MutationObserver( function ( aenderungen ) {
+		var rahmen = [];
+		var offen  = [];
+
+		aenderungen.forEach( function ( aenderung ) {
+			var liste = listeVon( aenderung.target );
+			var um    = liste ? rahmenVon( liste ) : null;
+
+			if ( ! um ) {
+				return;
+			}
+
+			if ( rahmen.indexOf( um ) < 0 ) {
+				rahmen.push( um );
+			}
+
+			if ( ! liste.hidden && offen.indexOf( liste ) < 0 ) {
+				offen.push( liste );
+			}
+		} );
+
+		rahmen.forEach( raumGeben );
+		// «nearest» rollt nur, wenn die Liste nicht schon ganz zu sehen ist — auch den Hauptbereich der Seite.
+		offen.forEach( function ( liste ) {
+			if ( liste.scrollIntoView ) {
+				liste.scrollIntoView( { block: 'nearest', inline: 'nearest' } );
+			}
+		} );
+	} ).observe( document.body, { subtree: true, childList: true, attributes: true, attributeFilter: [ 'hidden' ] } );
+
+	// Hinweise zeigt das Stylesheet allein (D-661); gemessen wird, wenn der Zeiger oder der Fokus sie erreicht oder verlässt.
+	[ 'mouseover', 'mouseout', 'focusin', 'focusout' ].forEach( function ( art ) {
+		document.addEventListener( art, function ( ereignis ) {
+			var ziel   = ereignis.target && ereignis.target.nodeType === 1 && ereignis.target.closest ? ereignis.target.closest( HINWEIS ) : null;
+			var rahmen = ziel ? rahmenVon( ziel ) : null;
+
+			if ( rahmen ) {
+				window.setTimeout( function () {
+					raumGeben( rahmen );
+				}, 0 );
+			}
+		} );
+	} );
+
+	window.addEventListener( 'resize', function () {
+		Array.prototype.forEach.call( document.querySelectorAll( RAHMEN ), function ( rahmen ) {
+			if ( rahmen.style.getPropertyValue( RAUM ) || rahmen.querySelector( LISTE + ':not([hidden])' ) ) {
+				raumGeben( rahmen );
+			}
+		} );
+	} );
+}() );
