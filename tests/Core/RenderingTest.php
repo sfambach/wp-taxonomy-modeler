@@ -4677,4 +4677,53 @@ final class RenderingTest extends TestCase
         self::assertStringNotContainsString('Choose: SMD', $markup);
         self::assertStringContainsString('<span class="screen-reader-text">Bauform</span>', $markup, 'the empty choice names the field for a reader');
     }
+
+    /** D-1755 (Stefan 12.12. «ein Plus an erweiterbaren Listen»): a flat choice list under «Konstanten» gets «+» beside its select. */
+    #[Test]
+    public function a_flat_choice_list_of_the_constants_takes_new_values_beside_its_select(): void
+    {
+        $liste = $this->editor->createNode('Verdrahtungen', $this->branchRoot['constants']->id, \Taxmod\Core\Model\NodeClass\Choice::class);
+        $this->editor->createNode('1:1 (Patch)', $liste->id);
+        $this->editor->createNode('Nullmodem', $liste->id);
+        $feld  = $this->editor->addField($this->thing('Kabel')->id, $liste->id, 'Verdrahtung', RelationKind::Aggregation);
+        $this->neuZeichnen();
+
+        $wahl = $this->rendering->fieldsFor([$feld], [], Purpose::Edit, 'v')[0]->result->piece;
+
+        self::assertInstanceOf(\Taxmod\Core\Description\Choosing::class, $wahl);
+        self::assertSame($liste->id, $wahl->growsUnder);
+        self::assertTrue($this->rendering->takesNewValues($liste->id));
+        self::assertSame(0, $this->rendering->fieldsFor([$feld], [], Purpose::Display, 'v')[0]->result->piece?->growsUnder ?? 0, 'shown, not typed: no «+»');
+    }
+
+    /** D-1755: a list whose values the code knows is switched off at the list — no «+», and the server refuses. */
+    #[Test]
+    public function a_choice_list_switched_off_takes_no_new_values(): void
+    {
+        $liste = $this->editor->createNode('Bestellstatus', $this->branchRoot['constants']->id, \Taxmod\Core\Model\NodeClass\Choice::class);
+        $this->editor->createNode('offen', $liste->id);
+        $this->editor->createNode('bestellt', $liste->id);
+        $feld  = $this->editor->addField($this->thing('Bestellung')->id, $liste->id, 'Status', RelationKind::Aggregation);
+        $this->einstellung($liste, \Taxmod\Core\Model\NodeClass\Choice::EXTENDABLE, TypedValue::ofBool(false));
+
+        self::assertSame(0, $this->rendering->fieldsFor([$feld], [], Purpose::Edit, 'v')[0]->result->piece->growsUnder);
+        self::assertFalse($this->rendering->takesNewValues($liste->id));
+    }
+
+    /** D-1755: a list with levels (and a list outside the constants) keeps its select alone — «+» would not know where the value goes. */
+    #[Test]
+    public function a_choice_list_with_levels_or_outside_the_constants_takes_no_new_values(): void
+    {
+        $systeme = $this->editor->createNode('Computer-Systeme', $this->branchRoot['constants']->id, \Taxmod\Core\Model\NodeClass\Choice::class);
+        $pc      = $this->editor->createNode('PC', $systeme->id, \Taxmod\Core\Model\NodeClass\Choice::class);
+        $this->editor->createNode('XT', $pc->id);
+        $draussen = $this->editor->createNode('Formen', $this->thing('Teil')->id, \Taxmod\Core\Model\NodeClass\Choice::class);
+        $this->editor->createNode('rund', $draussen->id);
+        $this->editor->createNode('eckig', $draussen->id);
+        $this->neuZeichnen();
+
+        self::assertFalse($this->rendering->takesNewValues($systeme->id));
+        self::assertFalse($this->rendering->takesNewValues($draussen->id));
+        self::assertFalse($this->rendering->takesNewValues(0));
+    }
 }

@@ -9,6 +9,11 @@ return [
         // D-1623: the clock of the scheduled jobs.
         // D-1675 (3): the view tabs of a record.
         'Views' => 'Ansichten',
+        // D-1755: «+» beside a choice list.
+        'New value' => 'Neuer Wert',
+        'Add a new value to this list' => 'Neuen Wert in dieser Liste anlegen',
+        'Create' => 'Anlegen',
+        'This list takes no new values.' => 'Diese Liste nimmt keine neuen Werte auf.',
         'Back to the tree' => 'Zurück zum Baum',
         'Clock of the scheduled jobs' => 'Taktgeber der geplanten Aufgaben',
         'WordPress (page views)' => 'WordPress (Seitenaufrufe)',

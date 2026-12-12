@@ -2650,6 +2650,56 @@ final class NodesScreen
         wp_send_json_success(['id' => $satz->id, 'word' => $name, 'act' => $akt]);
     }
 
+    /**
+     * «+» beside a choice list (D-1755): a new value in the list by its name, as JSON — id and word. *Stefan 12.12. «Und 1:1 Patch, Kreuz,
+     * Null-Modem … würde ich da gerne hinzufügen, aber hier fehlt wieder der Plus-Button»; Karte «'+' an erweiterbaren Listen».* Only a
+     * list the renderer offers it for ({@see \Taxmod\Core\Service\Rendering::takesNewValues()}); a name already in the list is that
+     * value, not a second one. One act — undone like every creation.
+     */
+    public function handleChoiceAdd(): void
+    {
+        if (! current_user_can(\Taxmod\WordPress\Rights::MODEL)) {
+            wp_send_json_error(['message' => __('You are not allowed to shape the model.', 'taxmod')], 403);
+        }
+
+        if (! check_ajax_referer(\Taxmod\WordPress\Draw\EdgeDrawer::CHOICE_ADD_ACTION, false, false)) {
+            wp_send_json_error(['message' => __('This page is out of date. Please reload it.', 'taxmod')], 403);
+        }
+
+        $liste = isset($_POST['node']) ? absint($_POST['node']) : 0;
+        $name  = isset($_POST['name']) ? trim(sanitize_text_field(wp_unslash($_POST['name']))) : '';
+
+        if ($name === '') {
+            wp_send_json_error(['message' => __('Enter a name first.', 'taxmod')], 400);
+        }
+
+        if (! $this->rendering->takesNewValues($liste)) {
+            wp_send_json_error(['message' => __('This list takes no new values.', 'taxmod')], 409);
+        }
+
+        $knoten = new \Taxmod\WordPress\Persistence\WpdbNodeRepository();
+        $vater  = $knoten->find($liste);
+
+        foreach ($vater === null ? [] : $knoten->childrenOf($vater) as $kind) {
+            if (mb_strtolower(trim($kind->name)) === mb_strtolower($name)) {
+                wp_send_json_success(['id' => $kind->id, 'word' => $kind->name, 'act' => null]);
+            }
+        }
+
+        $this->changelog->beginAct();
+
+        try {
+            $neu = $this->createChild($name, $liste, null);
+            $akt = $this->changelog->currentAct();
+        } catch (DomainError $error) {
+            wp_send_json_error(['message' => $error->getMessage()], 422);
+        } finally {
+            $this->changelog->endAct();
+        }
+
+        wp_send_json_success(['id' => $neu->id, 'word' => $neu->name, 'act' => $akt]);
+    }
+
     // ---------------------------------------------------------------- the tree
 
     /**

@@ -310,6 +310,11 @@ final class Surroundings
          * drawing and hashing it again. Empty: no shortcut.
          */
         public readonly string $sharedSignature = '',
+        /**
+         * Stefan 12.12. (Karte «'+' an erweiterbaren Listen»): the choice list a new value may be added to beside the select — its node
+         * id; 0 where the list is fixed (not under «Konstanten», not flat, or switched off by `extendable`, D-1755).
+         */
+        public readonly int $growsUnder = 0,
     ) {
     }
 

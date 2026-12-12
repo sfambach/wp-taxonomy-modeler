@@ -4430,6 +4430,119 @@
 	// *Name tippen, «Anlegen» oder Enter: der Server legt den Satz am Knoten der Gruppe an, er steht in der Liste und ist gewählt — wie ein
 	// Klick auf einen vorhandenen. Gespeichert wird die Wahl wie jede andere mit «OK»; der Satz selbst ist schon da und lässt sich auf
 	// seiner Seite ergänzen oder löschen.*
+	// D-1755 (Stefan 12.12. «ein Plus an erweiterbaren Listen»): «+» beside a choice list opens a name field in place — no dialog in a
+	// dialog (D-1747). «Anlegen» or Enter creates the value in the list, adds it to the select and chooses it; Escape closes the field.
+	function listeWaechst( huelle ) {
+		var feld    = huelle.querySelector( '.taxmod-choice-new-name' );
+		var auswahl = huelle.querySelector( 'select' );
+		var name    = feld ? feld.value.trim() : '';
+		var worte   = worteTraeger();
+
+		if ( ! feld || ! auswahl || name === '' || huelle.classList.contains( 'is-busy' ) ) {
+			return;
+		}
+
+		var daten = new FormData();
+
+		daten.append( 'node', huelle.getAttribute( 'data-taxmod-grow' ) || '' );
+		daten.append( 'name', name );
+		huelle.classList.add( 'is-busy' );
+
+		fetch( huelle.getAttribute( 'data-taxmod-grow-url' ) || '', { method: 'POST', body: daten, credentials: 'same-origin' } ).then( function ( antwort ) {
+			return antwort.json();
+		} ).then( function ( antwort ) {
+			huelle.classList.remove( 'is-busy' );
+
+			if ( ! antwort || ! antwort.success ) {
+				window.alert( antwort && antwort.data && antwort.data.message ? antwort.data.message : ( worte ? worte.getAttribute( 'data-save-failed' ) || '' : '' ) );
+
+				return;
+			}
+
+			var wert   = String( antwort.data.id );
+			var option = Array.prototype.find.call( auswahl.options, function ( o ) { return o.value === wert; } );
+
+			if ( ! option ) {
+				option = new Option( String( antwort.data.word ), wert );
+				auswahl.add( option );
+			}
+
+			auswahl.disabled = false;
+			auswahl.classList.remove( 'taxmod-grey-when-disabled' );
+			auswahl.value = wert;
+			auswahl.dispatchEvent( new Event( 'change', { bubbles: true } ) );
+			listeWaechstZu( huelle );
+		} ).catch( function () {
+			huelle.classList.remove( 'is-busy' );
+			window.alert( worte ? worte.getAttribute( 'data-save-failed' ) || '' : '' );
+		} );
+	}
+
+	function listeWaechstZu( huelle ) {
+		var platz = huelle.querySelector( '.taxmod-choice-new' );
+		var feld  = huelle.querySelector( '.taxmod-choice-new-name' );
+
+		if ( platz ) {
+			platz.hidden = true;
+		}
+
+		if ( feld ) {
+			feld.value = '';
+		}
+
+		var plus = huelle.querySelector( '.taxmod-choice-add' );
+
+		if ( plus ) {
+			plus.focus();
+		}
+	}
+
+	document.addEventListener( 'click', function ( ereignis ) {
+		var ziel   = ereignis.target instanceof Element ? ereignis.target : null;
+		var huelle = ziel ? ziel.closest( '.taxmod-choice-grows' ) : null;
+
+		if ( ! huelle ) {
+			return;
+		}
+
+		if ( ziel.closest( '.taxmod-choice-add' ) ) {
+			ereignis.preventDefault();
+			var platz = huelle.querySelector( '.taxmod-choice-new' );
+
+			if ( platz ) {
+				platz.hidden = ! platz.hidden;
+
+				if ( ! platz.hidden ) {
+					platz.querySelector( '.taxmod-choice-new-name' ).focus();
+				}
+			}
+		} else if ( ziel.closest( '.taxmod-choice-new-go' ) ) {
+			ereignis.preventDefault();
+			listeWaechst( huelle );
+		} else if ( ziel.closest( '.taxmod-choice-new-cancel' ) ) {
+			ereignis.preventDefault();
+			listeWaechstZu( huelle );
+		}
+	} );
+
+	document.addEventListener( 'keydown', function ( ereignis ) {
+		var ziel   = ereignis.target instanceof Element ? ereignis.target : null;
+		var huelle = ziel && ziel.classList.contains( 'taxmod-choice-new-name' ) ? ziel.closest( '.taxmod-choice-grows' ) : null;
+
+		if ( ! huelle ) {
+			return;
+		}
+
+		if ( ereignis.key === 'Enter' ) {
+			ereignis.preventDefault();
+			listeWaechst( huelle );
+		} else if ( ereignis.key === 'Escape' ) {
+			ereignis.preventDefault();
+			ereignis.stopPropagation();
+			listeWaechstZu( huelle );
+		}
+	} );
+
 	function neuAnlegen( platz, name ) {
 		var baum    = platz ? platz.closest( '.taxmod-record-tree' ) : null;
 		// *Die Adresse steht am Wortträger der Seite oder, in einem Modul, an einem eigenen (D-1182).*
