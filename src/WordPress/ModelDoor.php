@@ -451,6 +451,32 @@ final class ModelDoor
         return $out;
     }
 
+    /**
+     * D-1755: whether «+» beside a select may add values to these choice lists — the list's own switch `extendable`; a list without one
+     * is extendable (the default). Stammdaten › Auswahllisten shows it and switches it.
+     *
+     * @param  list<int>         $nodes
+     * @return array<int, bool>
+     */
+    public function extendableLists(array $nodes): array
+    {
+        $out = array_fill_keys(array_map('intval', $nodes), true);
+
+        foreach ((new Persistence\WpdbSettingsRepository())->valuesNamed(\Taxmod\Core\Model\NodeClass\Choice::EXTENDABLE) as $row) {
+            if ($row->relationId === null && isset($out[(int) $row->nodeId])) {
+                $out[(int) $row->nodeId] = $row->value->asBool() ?? true;
+            }
+        }
+
+        return $out;
+    }
+
+    /** D-1755: switch «+» for a choice list on or off — one act, its change number takes it back. */
+    public function setExtendable(int $node, bool $on): int
+    {
+        return $this->applied([['op' => 'set_setting', 'node' => $node, 'attribute' => \Taxmod\Core\Model\NodeClass\Choice::EXTENDABLE, 'value' => $on ? '1' : '0']]);
+    }
+
     /** D-1458, D-1474: every choice of `$from` chooses `$into`, `$from` goes to the trash; the modeller's rules refuse with a reason. */
     public function mergeConstant(int $from, int $into): int
     {
