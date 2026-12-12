@@ -44,6 +44,7 @@ foreach ([
     'the button of a grid row rolls out of sight'           => str_contains($look, ".taxmod-table-scroll > table.taxmod-grid > tbody > tr > td:last-child:not([colspan]):has(.button) {\n\tposition: sticky;"),
     'a page with only a grid has no rolling frame'          => str_contains($look, ".taxmod-table-scroll {\n\tmax-width: 100%;\n\toverflow-x: auto;\n}"),
     'a printed table is cut at the frame'                   => str_contains($look, "@media print {\n\t.taxmod-table-scroll {\n\t\toverflow: visible;"),
+    'the frame cuts the hits of a search field in a row'    => str_contains($look, ".taxmod-table-scroll:has(.taxmod-record-hits:not([hidden]), .taxmod-hint:is(:hover, :focus, :focus-within)) {\n\toverflow: visible;"),
     'a long head keeps a grid column wide'                  => str_contains($look, ".taxmod-page table.taxmod-grid > thead > tr > th {\n\twhite-space: normal;\n\thyphens: auto;"),
 ] as $what => $green) {
     if (! $green) {
