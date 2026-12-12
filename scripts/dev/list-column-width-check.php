@@ -31,14 +31,20 @@ foreach ([
     'a list wider than its card runs out of it'             => str_contains($page, '<div class="taxmod-table-scroll"><table') && str_contains($page, '.taxmod-table-scroll{overflow-x:auto;max-width:100%}'),
     'the narrow-list rule lost its container'               => str_contains($page, ':has(>.taxmod-table-scroll>#{$table}){container-type:inline-size}'),
     'the head looks for its bar inside the frame'           => str_contains($head, 'frame( table ).previousElementSibling') && str_contains($head, 'frame( table ).before( bar )'),
-    'the actions column holds fewer than four buttons'      => str_contains($look, "th.taxmod-actions-head {\n\twidth: 1%;\n\tmin-width: 144px;"),
+    'the actions column holds fewer than four buttons'      => str_contains($look, "td:last-child:not([colspan]) .button) > :is(thead, tfoot) > tr > th.taxmod-actions-head {\n\tmin-width: 144px;"),
+    'a list without row buttons keeps an empty actions column wide' => ! str_contains($look, "th.taxmod-actions-head {\n\twidth: 1%;\n\tmin-width: 144px;"),
     'a form around a button of a row stands on its own line' => str_contains($look, '> td:last-child:not([colspan]):has(.button) > :is(form, div):not([hidden]):not([class*="taxmod-dialog"]) {'),
     'a width asked by the page keeps an empty column wide'  => str_contains($look, 'th[data-taxmod-width]:not(.taxmod-actions-head) {' . "\n\twidth: auto;"),
     'a short word breaks at its syllables'                  => str_contains($look, 'hyphenate-limit-chars: 14 6 6;'),
     // Stefan 12.12. 09:53 («Diese Überschriften sollen ausgeblendet werden … Standard»).
     // Stefan 12.12. 10:02 («die linke Spalte … nach dem längsten Text»).
     'a record read on a page shares its width between names and values' => str_contains($look, ".taxmod-page .taxmod-record-block .taxmod-form > .taxmod-form-row > .taxmod-form-label {\n\twidth: 1%;"),
-    'part headings push the fields of a table row down'     => str_contains($look, '.taxmod-table td .taxmod-compact-horizontal .taxmod-compact-label {' . "\n\tposition: absolute;"),
+    'part headings push the fields of a table row down'     => str_contains($look, ".taxmod-table td .taxmod-compact-horizontal .taxmod-compact-label,\n.taxmod-page table.taxmod-list td .taxmod-compact-horizontal .taxmod-compact-label {\n\tposition: absolute;"),
+    // Nacht-Review 12.12. (N7): the plain grid in its frame.
+    'the button of a grid row rolls out of sight'           => str_contains($look, ".taxmod-table-scroll > table.taxmod-grid > tbody > tr > td:last-child:not([colspan]):has(.button) {\n\tposition: sticky;"),
+    'a page with only a grid has no rolling frame'          => str_contains($look, ".taxmod-table-scroll {\n\tmax-width: 100%;\n\toverflow-x: auto;\n}"),
+    'a printed table is cut at the frame'                   => str_contains($look, "@media print {\n\t.taxmod-table-scroll {\n\t\toverflow: visible;"),
+    'a long head keeps a grid column wide'                  => str_contains($look, ".taxmod-page table.taxmod-grid > thead > tr > th {\n\twhite-space: normal;\n\thyphens: auto;"),
 ] as $what => $green) {
     if (! $green) {
         echo "FAIL {$what}\n";

@@ -602,7 +602,8 @@
  * 2. A word breaks only when it is long (head 12, cell 14 letters) and never leaves fewer than five letters on a line.
  * 3. The actions column holds four buttons side by side (4 × 32 px + gaps); only a fifth goes to a second row (D-1668: ≤ 4 × 2).
  *    A form or box around a button no longer puts it on a line of its own. The rules hold for a last cell that holds
- *    buttons only — a list drawn without actions keeps its last column as it is.
+ *    buttons only — a list drawn without actions keeps its last column as it is, and its empty «Aktionen» head asks for
+ *    no room and does not stay over the column beside it (Inventur).
  * 4. A list wider than its card rolls inside its frame (Table::list); the actions column stays in sight at the right. */
 .taxmod-page table.taxmod-list > :is(thead, tfoot) > tr > th[data-taxmod-width]:not(.taxmod-actions-head) {
 	width: auto;
@@ -616,8 +617,10 @@
 }
 .taxmod-page table.taxmod-list > :is(thead, tfoot) > tr > th.taxmod-actions-head {
 	width: 1%;
-	min-width: 144px;
 	white-space: nowrap;
+}
+.taxmod-page table.taxmod-list:has(> tbody > tr > td:last-child:not([colspan]) .button) > :is(thead, tfoot) > tr > th.taxmod-actions-head {
+	min-width: 144px;
 }
 .taxmod-page table.taxmod-list > tbody > tr:not(.taxmod-list-details):not(.no-items) > td:last-child:not([colspan]):has(.button) {
 	min-width: 144px;
@@ -627,7 +630,7 @@
 	display: inline-block;
 	vertical-align: middle;
 }
-.taxmod-page .taxmod-table-scroll > table.taxmod-list > :is(thead, tfoot) > tr > th.taxmod-actions-head,
+.taxmod-page .taxmod-table-scroll > table.taxmod-list:has(> tbody > tr > td:last-child:not([colspan]) .button) > :is(thead, tfoot) > tr > th.taxmod-actions-head,
 .taxmod-page .taxmod-table-scroll > table.taxmod-list > tbody > tr:not(.taxmod-list-details):not(.no-items) > td:last-child:not([colspan]):has(.button) {
 	position: sticky;
 	right: 0;
@@ -798,8 +801,10 @@
 /* Stefan 12.12. («die 2 Felder, die so nach unten verrückt sind bei Polzahl, weil da noch 'ne Überschrift drüber ist. Diese
  * Überschriften sollen ausgeblendet werden» — «in dieser Tabellenansicht mehr oder minder Standard»): in a row of a table the
  * parts of a compound field («Wert», «Präfix», «Einheit») carry no line of their own above them, so its fields stand on one
- * line with the fields beside it. The words stay in the markup for a screen reader (as `.screen-reader-text`). */
-.taxmod-table td .taxmod-compact-horizontal .taxmod-compact-label {
+ * line with the fields beside it. The words stay in the markup for a screen reader (as `.screen-reader-text`). The same in a
+ * row of a list that is filled in (Inventur: «Menge», «Wert je Stück»). */
+.taxmod-table td .taxmod-compact-horizontal .taxmod-compact-label,
+.taxmod-page table.taxmod-list td .taxmod-compact-horizontal .taxmod-compact-label {
 	position: absolute;
 	width: 1px;
 	height: 1px;
@@ -809,7 +814,8 @@
 	clip-path: inset(50%);
 	white-space: nowrap;
 }
-.taxmod-table td .taxmod-compact-horizontal .taxmod-compact-part {
+.taxmod-table td .taxmod-compact-horizontal .taxmod-compact-part,
+.taxmod-page table.taxmod-list td .taxmod-compact-horizontal .taxmod-compact-part {
 	position: relative;
 }
 
@@ -836,4 +842,33 @@
 	width: 1%;
 	padding-right: 2em;
 	white-space: nowrap;
+}
+
+/* The rolling frame of a list and of a plain grid (Table::list, Table::plain). A list brings the rule with its own style; a
+ * page that draws only a grid has it from here. On paper nothing rolls — the whole table is printed (pick list, Fertigung). */
+.taxmod-table-scroll {
+	max-width: 100%;
+	overflow-x: auto;
+}
+@media print {
+	.taxmod-table-scroll {
+		overflow: visible;
+	}
+}
+
+/* Nacht-Review 12.12. (N7, D5): a plain grid in its rolling frame. A head of one long word («Mindestmenge») breaks like a
+ * list's head instead of keeping the column wide; the cell with the row's button stays in sight at the right while the
+ * rest rolls; a quantity and its button in that cell stand on one line. */
+.taxmod-page table.taxmod-grid > thead > tr > th {
+	white-space: normal;
+	hyphens: auto;
+	hyphenate-limit-chars: 12 5 5;
+}
+.taxmod-page .taxmod-table-scroll > table.taxmod-grid > tbody > tr > td:last-child:not([colspan]):has(.button) {
+	position: sticky;
+	right: 0;
+	background: inherit;
+}
+.taxmod-page table.taxmod-grid > tbody > tr > td > form.taxmod-control-row {
+	flex-wrap: nowrap;
 }
