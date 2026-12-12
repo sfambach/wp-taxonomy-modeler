@@ -5510,6 +5510,22 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
      *
      * @param array<string, ResolvedSetting> $resolved
      */
+    /** @var array<int, bool> whether more than one field points at a node (CD-7: once per node and request) */
+    private array $geteilteZiele = [];
+
+    /** Whether more than one field points at this node — its records are then master data shared by several holders. */
+    private function sharedTarget(int $nodeId): bool
+    {
+        if ($this->relations === null) {
+            return false;
+        }
+
+        return $this->geteilteZiele[$nodeId] ??= count(array_filter(
+            $this->relations->fieldRelationsTo([$nodeId]),
+            static fn (Relation $r): bool => ! $r->isSetting()
+        )) > 1;
+    }
+
     private function listsRecordsAsTable(Relation $relation, ?SimpleType $type, array $resolved): bool
     {
         // ⚠️ *Und wer dort den Komplex-Renderer wählt, bekommt dieselben Sätze untereinander statt als Tabelle
@@ -5520,6 +5536,14 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         // an «Revisionen» — der Akt war gesetzt, die Zeile der Kante nannte das Objekt des Knotens, und die Tabelle blieb.*
         if ($wahl === '' && $this->holdsComplexAtEdge($resolved)) {
             $wahl = \Taxmod\Core\Renderer\ComplexRenderer::NAME;
+        }
+
+        // ⚠️ Stefan 12.12. (Kabel › Schnittstelle: «wir haben schon für Schnittstellen einen Datensatz … das ist ein Designfehler»):
+        // a list whose target several fields point at holds master data (Stammdaten) — it is chosen (Feld · Baum · Anlegen · Ansehen),
+        // never edited inline as rows; saving an empty row there made empty master records. Without a choice at the field only a
+        // target of this one field stays a table of its records (D-937). A choice at the field (table, complex) still holds.
+        if ($wahl === '' && $this->sharedTarget($relation->toNodeId)) {
+            return false;
         }
 
         return $relation->kind === RelationKind::Aggregation
