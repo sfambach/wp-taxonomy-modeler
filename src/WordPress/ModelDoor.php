@@ -370,6 +370,15 @@ final class ModelDoor
      */
     public function dataBranches(): array
     {
+        $this->fresh();
+
+        // Revisionen-Seite 13.12. (4,95 s): asked once per node of every record dialog's tree — the roots do not move in a request.
+        return $this->shapeAnswers['data-branches'] ??= $this->dataBranchesRead();
+    }
+
+    /** @return array<int, string> */
+    private function dataBranchesRead(): array
+    {
         $framework = new Persistence\SeededFrameworkNodes(new Persistence\WpdbNodeRepository(), new Persistence\WpdbRelationRepository(), new Persistence\WpdbChangelog(new SystemClock()));
         $out       = [];
 
@@ -383,6 +392,17 @@ final class ModelDoor
 
     /** D-1666: the data branch ({@see dataBranches()}) a node lies in — the branch itself included; 0 for none. */
     public function branchOf(int $node): int
+    {
+        if ($node <= 0) {
+            return 0;
+        }
+
+        $this->fresh();
+
+        return $this->shapeAnswers['branch|' . $node] ??= $this->branchOfRead($node);
+    }
+
+    private function branchOfRead(int $node): int
     {
         $found = $node > 0 ? (new Persistence\WpdbNodeRepository())->find($node) : null;
 

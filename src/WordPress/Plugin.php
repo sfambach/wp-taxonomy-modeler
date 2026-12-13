@@ -51,7 +51,7 @@ use Taxmod\WordPress\Persistence\WpdbRelationRepository;
  */
 final class Plugin
 {
-    public const VERSION     = '0.2.388';
+    public const VERSION     = '0.2.389';
 
     /**
      * `apply_filters(UNDO_VETO_FILTER, null, $act, $removed, $restored)`: a module refuses to take back change `$act` — `$removed` the
@@ -333,7 +333,8 @@ final class Plugin
 
             $plugin->enqueueStyle();
 
-            return $plugin->screen()->recordEditor($recordId, $returnTo, array_values(array_filter($toolbar, static fn (mixed $group): bool => is_string($group) || is_array($group))), $roots);
+            // Revisionen-Seite 13.12.: the form asked the labels and help texts of the same nodes 45 times — one read per owner (D-814).
+            return Persistence\WpdbLabelRepository::whileDrawing(fn (): string => $plugin->screen()->recordEditor($recordId, $returnTo, array_values(array_filter($toolbar, static fn (mixed $group): bool => is_string($group) || is_array($group))), $roots));
         }, 10, 5);
 
         // D-1666: a record to look at on a module's page — read-only; changing it stays with the record editor and its right.
