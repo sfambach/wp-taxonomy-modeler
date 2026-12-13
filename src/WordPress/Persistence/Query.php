@@ -225,6 +225,18 @@ final class Query
         return $took[intdiv(count($took), 2)];
     }
 
+    /** Wie viele Zeichenläufe ({@see self::remembering()}) dieser Prozess begonnen hat. */
+    private static int $runs = 0;
+
+    /**
+     * Der laufende Zeichenlauf, oder `null` ausserhalb eines solchen — wer selbst etwas behält, behält es nur für diesen Lauf und
+     * nie darüber hinaus (ein Wächter schreibt über einen zweiten Prozess, den der Filter nicht sieht).
+     */
+    public static function rememberingRun(): ?int
+    {
+        return self::$depth > 0 ? self::$runs : null;
+    }
+
     /** Ob gerade behalten wird — dann lohnt es, eine Frage breiter zu stellen und die Antwort für die nächsten mitzunehmen. */
     public static function isRemembering(): bool
     {
@@ -245,6 +257,7 @@ final class Query
     {
         if (self::$depth === 0) {
             self::forget();
+            self::$runs++;
         }
 
         self::$depth++;

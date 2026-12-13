@@ -301,7 +301,7 @@ final class WpdbRelationRepository implements RelationRepository
     }
 
     /**
-     * @var array<string, array{at: int, byId: array<int, ?Relation>, owners: array<int, list<Relation>>, targets: array<int, list<Relation>>}> locale → the fields read in
+     * @var array<string, array{at: string, byId: array<int, ?Relation>, owners: array<int, list<Relation>>, targets: array<int, list<Relation>>}> locale → the fields read in
      *      this request, by id and by owner
      *
      * ⚠️ *Revisionen-Seite 13.12. (4,95 s, 455 Abfragen): one record form asked the fields 142 times, each time for another handful
@@ -310,13 +310,17 @@ final class WpdbRelationRepository implements RelationRepository
      */
     private static array $gelesen = [];
 
-    /** @return array{at: int, byId: array<int, ?Relation>, owners: array<int, list<Relation>>, targets: array<int, list<Relation>>} */
+    /** @return array{at: string, byId: array<int, ?Relation>, owners: array<int, list<Relation>>, targets: array<int, list<Relation>>} */
     private function memo(): array
     {
         $locale = $this->readLocale();
-        $now    = Query::modelShapeWrites();
+        $lauf   = Query::rememberingRun();
 
-        if ((self::$gelesen[$locale]['at'] ?? -1) !== $now) {
+        // Only within one drawing run ({@see Query::remembering()}), like the exact-text memory: outside it every read asks the
+        // database, and a new run starts empty — a guard writes through a second process this one does not see.
+        $now = $lauf === null ? '' : $lauf . '|' . Query::modelShapeWrites();
+
+        if ($now === '' || (self::$gelesen[$locale]['at'] ?? '') !== $now) {
             self::$gelesen[$locale] = ['at' => $now, 'byId' => [], 'owners' => [], 'targets' => []];
         }
 
