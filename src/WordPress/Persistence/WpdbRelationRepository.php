@@ -300,15 +300,78 @@ final class WpdbRelationRepository implements RelationRepository
         }
     }
 
+    /**
+     * @var array<string, array{at: int, byId: array<int, ?Relation>, owners: array<int, list<Relation>>, targets: array<int, list<Relation>>}> locale → the fields read in
+     *      this request, by id and by owner
+     *
+     * ⚠️ *Revisionen-Seite 13.12. (4,95 s, 455 Abfragen): one record form asked the fields 142 times, each time for another handful
+     * of ids or owners — the exact-text memory of {@see Query} never met the same statement twice. A field changes only with a write
+     * to the model's shape ({@see Query::modelShapeWrites()}), so what was read stays until then; a locking read is not served here.*
+     */
+    private static array $gelesen = [];
+
+    /** @return array{at: int, byId: array<int, ?Relation>, owners: array<int, list<Relation>>, targets: array<int, list<Relation>>} */
+    private function memo(): array
+    {
+        $locale = $this->readLocale();
+        $now    = Query::modelShapeWrites();
+
+        if ((self::$gelesen[$locale]['at'] ?? -1) !== $now) {
+            self::$gelesen[$locale] = ['at' => $now, 'byId' => [], 'owners' => [], 'targets' => []];
+        }
+
+        return self::$gelesen[$locale];
+    }
+
+    /** Forgets every field read in this request — for tests that change the tables behind the repository's back. */
+    public static function forgetRead(): void
+    {
+        self::$gelesen = [];
+    }
+
     public function byIds(array $relationIds): array
     {
-        global $wpdb;
-
         $relationIds = array_values(array_unique(array_map(intval(...), $relationIds)));
 
         if ($relationIds === []) {
             return [];
         }
+
+        $memo   = $this->memo();
+        $fehlt  = array_values(array_filter($relationIds, static fn (int $id): bool => ! array_key_exists($id, $memo['byId'])));
+        $locale = $this->readLocale();
+
+        if ($fehlt !== []) {
+            $neu = $this->byIdsRead($fehlt);
+
+            foreach ($fehlt as $id) {
+                self::$gelesen[$locale]['byId'][$id] = $neu[$id] ?? null;
+            }
+        }
+
+        $aus = [];
+
+        // Keyed by id, in the order of the ids.
+        foreach ($relationIds as $id) {
+            $kante = self::$gelesen[$locale]['byId'][$id] ?? null;
+
+            if ($kante !== null) {
+                $aus[$id] = $kante;
+            }
+        }
+
+        ksort($aus);
+
+        return $aus;
+    }
+
+    /**
+     * @param  list<int>            $relationIds
+     * @return array<int, Relation>
+     */
+    private function byIdsRead(array $relationIds): array
+    {
+        global $wpdb;
 
         $places = implode(',', array_fill(0, count($relationIds), '%d'));
         $rows   = Query::rows('Kanten lesen', $wpdb->prepare(
@@ -328,14 +391,7 @@ final class WpdbRelationRepository implements RelationRepository
 
     public function byId(int $relationId): ?Relation
     {
-        global $wpdb;
-
-        $row = Query::row('Kante lesen', $wpdb->prepare(
-            'SELECT ' . self::COLUMNS . self::fromRelations() . 'WHERE r.id = %d',
-            ...[...$this->nameArgs(), $relationId]
-        ));
-
-        return $row === null ? null : $this->hydrate($row);
+        return $this->byIds([$relationId])[$relationId] ?? null;
     }
 
     // ⚠️ **Hier standen die fünf Leser des Baumes** — `inheritanceRelationTo()`, `childRelationsOf()`,
@@ -359,11 +415,45 @@ final class WpdbRelationRepository implements RelationRepository
 
     public function fieldRelationsOf(array $ownerIds): array
     {
-        global $wpdb;
-
         if ($ownerIds === []) {
             return [];
         }
+
+        // The owners in the caller's order, each once — the first place an owner is named is its rank, as in the CASE below.
+        $ids    = array_values(array_unique(array_map(intval(...), $ownerIds)));
+        $memo   = $this->memo();
+        $fehlt  = array_values(array_filter($ids, static fn (int $id): bool => ! isset($memo['owners'][$id])));
+        $locale = $this->readLocale();
+
+        if ($fehlt !== []) {
+            $jeBesitzer = array_fill_keys($fehlt, []);
+
+            foreach ($this->fieldRelationsRead($fehlt) as $kante) {
+                $jeBesitzer[$kante->fromNodeId][] = $kante;
+                self::$gelesen[$locale]['byId'][$kante->id] = $kante;
+            }
+
+            foreach ($jeBesitzer as $besitzer => $kanten) {
+                self::$gelesen[$locale]['owners'][$besitzer] = $kanten;
+            }
+        }
+
+        $aus = [];
+
+        foreach ($ids as $besitzer) {
+            array_push($aus, ...self::$gelesen[$locale]['owners'][$besitzer]);
+        }
+
+        return $aus;
+    }
+
+    /**
+     * @param  list<int>      $ownerIds
+     * @return list<Relation>
+     */
+    private function fieldRelationsRead(array $ownerIds): array
+    {
+        global $wpdb;
 
         // The id list is built from integers we cast ourselves, so it carries no user input —
         // but it is still assembled with placeholders rather than glued in (`CD-6`).
@@ -430,11 +520,47 @@ final class WpdbRelationRepository implements RelationRepository
 
     public function fieldRelationsTo(array $targetIds): array
     {
-        global $wpdb;
-
         if ($targetIds === []) {
             return [];
         }
+
+        $ids    = array_values(array_unique(array_map(intval(...), $targetIds)));
+        $memo   = $this->memo();
+        $fehlt  = array_values(array_filter($ids, static fn (int $id): bool => ! isset($memo['targets'][$id])));
+        $locale = $this->readLocale();
+
+        if ($fehlt !== []) {
+            $jeZiel = array_fill_keys($fehlt, []);
+
+            foreach ($this->fieldRelationsToRead($fehlt) as $kante) {
+                $jeZiel[$kante->toNodeId][] = $kante;
+                self::$gelesen[$locale]['byId'][$kante->id] = $kante;
+            }
+
+            foreach ($jeZiel as $ziel => $kanten) {
+                self::$gelesen[$locale]['targets'][$ziel] = $kanten;
+            }
+        }
+
+        $aus = [];
+
+        foreach ($ids as $ziel) {
+            array_push($aus, ...self::$gelesen[$locale]['targets'][$ziel]);
+        }
+
+        // The order the statement gave: by owner, then the owner's order (see below).
+        usort($aus, static fn (Relation $a, Relation $b): int => [$a->fromNodeId, $a->sortOrder, $a->id] <=> [$b->fromNodeId, $b->sortOrder, $b->id]);
+
+        return $aus;
+    }
+
+    /**
+     * @param  list<int>      $targetIds
+     * @return list<Relation>
+     */
+    private function fieldRelationsToRead(array $targetIds): array
+    {
+        global $wpdb;
 
         $places = implode(',', array_fill(0, count($targetIds), '%d'));
 
