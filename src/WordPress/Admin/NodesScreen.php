@@ -1613,13 +1613,13 @@ final class NodesScreen
     }
 
     /**
-     * D-1765: the variants stand free again with their parent's values; an empty parent goes.
+     * D-1765: the variants stand free again with their parent's values; the parent stays.
      *
-     * @return array{released: list<int>, removed: list<int>}
+     * @return array{released: list<int>, parents: list<int>}
      */
     public function releaseVariants(array $recordIds): array
     {
-        return ['released' => array_values(array_map('intval', $recordIds)), 'removed' => $this->variantMaker()->release($recordIds)];
+        return ['released' => array_values(array_map('intval', $recordIds)), 'parents' => $this->variantMaker()->release($recordIds)];
     }
 
     private function variantMaker(): \Taxmod\Core\Service\VariantMaker

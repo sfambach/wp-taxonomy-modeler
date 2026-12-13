@@ -84,7 +84,7 @@ final class ModelAbilities
         'make_variants' => '{records} — records of one node become the variants of a new parent: the parent takes the values they share, each keeps its «Je Variante» values, id, stock and labels; refused naming field and records where they differ elsewhere, or where one already is or has a variant; the node needs a field with «Variante von»; one change number (D-1482)',
         'add_variant' => '{record, values?} — a new variant beside record (of its parent, of itself when it has variants, else record first becomes the only variant of a new parent); values only on «Je Variante» fields (D-1482)',
         'join_variants' => '{into, records} — free records of into\'s node join the variant group of into (its parent, or the parent of the variant named); same rule as make_variants: every field outside «Je Variante» equal to the parent\'s, else refused naming field and records; the values are cleared at the joining records; a free into makes a new group of all; one change number (D-1765)',
-        'release_variants' => '{records} — the way back: each variant takes its parent\'s shared values as its own again and stands free (id, stock, labels stay); a parent left without variants and referrers is removed in the same act; one change number (D-1765)',
+        'release_variants' => '{records} — the way back: each variant takes its parent\'s shared values as its own again and stands free (id, stock, labels stay); the parent stays, also without variants (never delete); one change number, undo_act takes it back (D-1765)',
         'merge_record' => '{from, into} — a doubled record: every reference to from points at into, a reference that would then stand twice falls, from and the modules\' own records of it (Lager-Stammsatz) go to the trash; one change number. Refused unless both stand in the same node, where from holds a value into lacks or holds differently (fields named), where a module vetoes, or where a taxmod/record block in a post names from (post ids named). The answer names moved per field, dropped, trashed (D-1480)',
         'merge_constant' => '{from, into} — a doubled constant: every value (records and settings) that chose from chooses into, a value that would then stand twice in the same field falls, from goes to the trash; one change number, so undo_act takes it back. Refused if from has children, is a field target, or a field holding it cannot choose into (retarget_field first) (D-1458)',
         'merge_field' => '{node, field, into, under?, first?} — moves the values of the field onto another field with the same target and parks it; refused if a record would end up outside «into» or already holds values there; with under only records below that node, and the field stays; with first the values go to the front of the other field\'s list, its own values move back and a value already there stands only once (D-1205)',
@@ -137,7 +137,7 @@ final class ModelAbilities
     /** @var array{moved: array<int, int>, dropped: int, trashed: list<int>}|null what the last merge_record did, for its answer line (D-1480) */
     private ?array $merged = null;
 
-    /** @var array{released: list<int>, removed: list<int>}|null what the last release_variants freed and removed (D-1765) */
+    /** @var array{released: list<int>, parents: list<int>}|null what the last release_variants freed and removed (D-1765) */
     private ?array $released = null;
 
     /**
@@ -1733,7 +1733,7 @@ final class ModelAbilities
                 return $screen->joinVariants($at('into'), array_map(fn (mixed $one): int => $this->resolve($one, $refs, 'records'), is_array($change['records'] ?? null) ? $change['records'] : []));
 
             case 'release_variants':
-                // D-1765: the way back — the variants stand free again; an empty parent goes.
+                // D-1765: the way back — the variants stand free again; the parent stays.
                 $this->released = $screen->releaseVariants(array_map(fn (mixed $one): int => $this->resolve($one, $refs, 'records'), is_array($change['records'] ?? null) ? $change['records'] : []));
 
                 return null;

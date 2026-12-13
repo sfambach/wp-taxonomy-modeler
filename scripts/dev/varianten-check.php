@@ -210,10 +210,10 @@ $answer = $apply->execute(['changes' => [['op' => 'release_variants', 'records' 
 check('release_variants refuses a record that is no variant', is_wp_error($answer), $why($answer));
 $all    = $apply->execute(['changes' => [['op' => 'release_variants', 'records' => [$r['g1'] ?? 0, $r['g2'] ?? 0]]]]);
 $shown  = (new ModelDoor())->records($ref['m']);
-check('release_variants of the last variants removes the empty parent', ! is_wp_error($all) && ! isset($shown[$gp]) && ($shown[$r['g1'] ?? 0][$ref['name']] ?? []) === ['GBS-8200'], $why($all));
+check('release_variants of the last variants: the parent stays, never deleted (Prüftor 13.12.)', ! is_wp_error($all) && isset($shown[$gp]) && ($shown[$gp][$ref['name']] ?? []) === ['GBS-8200'] && ($shown[$r['g1'] ?? 0][$ref['von']] ?? []) === [] && ($shown[$r['g1'] ?? 0][$ref['name']] ?? []) === ['GBS-8200'], $why($all));
 $undo   = $apply->execute(['changes' => [['op' => 'undo_act', 'act' => (int) ($all['act'] ?? 0)]]]);
 $shown  = (new ModelDoor())->records($ref['m']);
-check('undo takes release_variants back as one act', ! is_wp_error($undo) && isset($shown[$gp]) && ($shown[$r['g1'] ?? 0][$ref['von']] ?? []) === [(string) $gp], $why($undo));
+check('undo takes release_variants back as one act', ! is_wp_error($undo) && ($shown[$r['g1'] ?? 0][$ref['von']] ?? []) === [(string) $gp], $why($undo));
 
 echo "Merging a doubled record (D-1480)\n";
 

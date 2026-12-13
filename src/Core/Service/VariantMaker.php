@@ -170,10 +170,10 @@ final class VariantMaker
 
     /**
      * The way back of {@see make()} and {@see join()}: each variant takes its parent's shared values as its own again and
-     * stands free; id, stock and labels stay. A parent left without variants and without referrers goes in the same act.
+     * stands free; id, stock and labels stay. The parent stays, even when it has no variant left (never delete).
      *
      * @param list<int> $recordIds
-     * @return list<int> the parents removed
+     * @return list<int> the parents the variants left
      */
     public function release(array $recordIds): array
     {
@@ -217,16 +217,8 @@ final class VariantMaker
             $parents[$parent] = true;
         }
 
-        $removed = [];
-
-        foreach (array_keys($parents) as $parent) {
-            if ($this->data->referrersOf($parent) === []) {
-                $this->data->removeRecord($parent);
-                $removed[] = $parent;
-            }
-        }
-
-        return $removed;
+        // Prüftor 13.12. (never delete): a parent left without variants stays as it is — undo of the act takes the release back.
+        return array_keys($parents);
     }
 
     private function parentOf(int $recordId, int $variantOf): int
