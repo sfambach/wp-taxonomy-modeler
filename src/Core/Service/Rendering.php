@@ -1472,6 +1472,8 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         if ($mitVerweislisten) {
             $typen    = $this->typesOf($relations);
             $angaben  = $this->settingsForUseSites($relations);
+            // Read with the first target asked, not before — a page that never asks reads nothing more (CD-7).
+            $this->geteiltVorgemerkt = array_map(static fn (Relation $kante): int => $kante->toNodeId, $relations);
 
             foreach ($relations as $kante) {
                 if ($this->listsRecordsAsTable($kante, $typen[$kante->id] ?? null, $angaben[$kante->id] ?? [])) {
@@ -5520,10 +5522,44 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
     private array $geteilteZiele = [];
 
     /** Whether more than one field points at this node — its records are then master data shared by several holders. */
+    /**
+     * {@see self::sharedTarget()} for many targets in one read — Revisionen-Seite 13.12.: 26 reads, one per field of a parts list.
+     *
+     * @param list<int> $nodeIds
+     */
+    private function sharedTargets(array $nodeIds): void
+    {
+        $offen = array_values(array_diff(array_unique($nodeIds), array_keys($this->geteilteZiele)));
+
+        if ($this->relations === null || $offen === []) {
+            return;
+        }
+
+        $zahl = array_fill_keys($offen, 0);
+
+        foreach ($this->relations->fieldRelationsTo($offen) as $r) {
+            if (! $r->isSetting() && isset($zahl[$r->toNodeId])) {
+                $zahl[$r->toNodeId]++;
+            }
+        }
+
+        foreach ($zahl as $id => $n) {
+            $this->geteilteZiele[$id] = $n > 1;
+        }
+    }
+
+    /** @var list<int> targets {@see self::sharedTarget()} will be asked about next, read together with the first one asked */
+    private array $geteiltVorgemerkt = [];
+
     private function sharedTarget(int $nodeId): bool
     {
         if ($this->relations === null) {
             return false;
+        }
+
+        if (! isset($this->geteilteZiele[$nodeId])) {
+            $this->sharedTargets([$nodeId, ...$this->geteiltVorgemerkt]);
+            $this->geteiltVorgemerkt = [];
         }
 
         return $this->geteilteZiele[$nodeId] ??= count(array_filter(
@@ -10226,7 +10262,10 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
 
         // D-1642: a field naming a record (the guide material of a position) offers the fields of the record's node — one read.
         if ($value->referenceSpace === \Taxmod\Core\Model\ReferenceSpace::Record) {
-            return (int) ($this->records?->find((int) $value->reference)?->nodeId ?? 0);
+            // Revisionen-Seite 13.12.: the rows' chosen records are read in one go ({@see self::gemerkteSaetze()}); 19 single reads before.
+            $id = (int) $value->reference;
+
+            return (int) ((array_key_exists($id, $this->gelesenSaetze) ? $this->gelesenSaetze[$id] : $this->records?->find($id))?->nodeId ?? 0);
         }
 
         return (int) $value->reference;
