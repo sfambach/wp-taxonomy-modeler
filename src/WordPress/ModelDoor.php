@@ -207,6 +207,25 @@ final class ModelDoor
     }
 
     /**
+     * D-1762 (Fertigung, Bestück-Reihenfolge nach Höhe): every field that points at this node — e.g. each «Höhe» of the Feldkatalog
+     * element, wherever it is used. One query, whatever the number of owners (CD-7); setting edges are left out.
+     *
+     * @return list<int> relation ids
+     */
+    public function fieldsPointingAt(int $node): array
+    {
+        $out = [];
+
+        foreach ($node > 0 ? (new Persistence\WpdbRelationRepository())->fieldRelationsTo([$node]) : [] as $relation) {
+            if ($relation->kind !== \Taxmod\Core\Model\RelationKind::Setting) {
+                $out[] = (int) $relation->id;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
      * The records among these that still need a review: created with their name only, not yet saved in the full form (D-1255).
      *
      * @param list<int> $records
