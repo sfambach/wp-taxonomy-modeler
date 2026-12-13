@@ -1603,14 +1603,35 @@ final class NodesScreen
     /** D-1482: the records become the variants of a new parent; answers the parent. One act when called inside the apply bracket. */
     public function makeVariants(array $recordIds): int
     {
-        return (new \Taxmod\Core\Service\VariantMaker(
+        return $this->variantMaker()->make($recordIds);
+    }
+
+    /** D-1765: free records join the variant group of $into; answers the parent. One act when called inside the apply bracket. */
+    public function joinVariants(int $into, array $recordIds): int
+    {
+        return $this->variantMaker()->join($into, $recordIds);
+    }
+
+    /**
+     * D-1765: the variants stand free again with their parent's values; an empty parent goes.
+     *
+     * @return array{released: list<int>, removed: list<int>}
+     */
+    public function releaseVariants(array $recordIds): array
+    {
+        return ['released' => array_values(array_map('intval', $recordIds)), 'removed' => $this->variantMaker()->release($recordIds)];
+    }
+
+    private function variantMaker(): \Taxmod\Core\Service\VariantMaker
+    {
+        return new \Taxmod\Core\Service\VariantMaker(
             $this->data,
             new \Taxmod\WordPress\Persistence\WpdbRelationRepository(),
             new \Taxmod\WordPress\Persistence\WpdbNodeRepository(),
             $this->framework,
             $this->types ?? throw new \LogicException('No type nodes.'),
             $this->rendering
-        ))->make($recordIds);
+        );
     }
 
     /**

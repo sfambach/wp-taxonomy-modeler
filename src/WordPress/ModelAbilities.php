@@ -83,6 +83,8 @@ final class ModelAbilities
         'drop_unfit_values' => '{node, field} — removes the stored values of the field that do not fit its target, e.g. numbers left on a field that now holds unit-value parts (D-1371)',
         'make_variants' => '{records} — records of one node become the variants of a new parent: the parent takes the values they share, each keeps its «Je Variante» values, id, stock and labels; refused naming field and records where they differ elsewhere, or where one already is or has a variant; the node needs a field with «Variante von»; one change number (D-1482)',
         'add_variant' => '{record, values?} — a new variant beside record (of its parent, of itself when it has variants, else record first becomes the only variant of a new parent); values only on «Je Variante» fields (D-1482)',
+        'join_variants' => '{into, records} — free records of into\'s node join the variant group of into (its parent, or the parent of the variant named); same rule as make_variants: every field outside «Je Variante» equal to the parent\'s, else refused naming field and records; the values are cleared at the joining records; a free into makes a new group of all; one change number (D-1765)',
+        'release_variants' => '{records} — the way back: each variant takes its parent\'s shared values as its own again and stands free (id, stock, labels stay); a parent left without variants and referrers is removed in the same act; one change number (D-1765)',
         'merge_record' => '{from, into} — a doubled record: every reference to from points at into, a reference that would then stand twice falls, from and the modules\' own records of it (Lager-Stammsatz) go to the trash; one change number. Refused unless both stand in the same node, where from holds a value into lacks or holds differently (fields named), where a module vetoes, or where a taxmod/record block in a post names from (post ids named). The answer names moved per field, dropped, trashed (D-1480)',
         'merge_constant' => '{from, into} — a doubled constant: every value (records and settings) that chose from chooses into, a value that would then stand twice in the same field falls, from goes to the trash; one change number, so undo_act takes it back. Refused if from has children, is a field target, or a field holding it cannot choose into (retarget_field first) (D-1458)',
         'merge_field' => '{node, field, into, under?, first?} — moves the values of the field onto another field with the same target and parks it; refused if a record would end up outside «into» or already holds values there; with under only records below that node, and the field stays; with first the values go to the front of the other field\'s list, its own values move back and a value already there stands only once (D-1205)',
@@ -127,13 +129,16 @@ final class ModelAbilities
     // D-1098: a part changing its head is data too — the stock moves a purchase between a requirement and a supplier draft.
     // D-1135: copying a record is data too — the stock copies a material and a storage place.
     // D-1482: making variants changes records only — the stock asks it of its own material list.
-    private const DATA_OPS = ['create_record', 'set_values', 'remove_record', 'make_variants', 'add_variant', 'merge_record', 'move_record', 'move_part', 'reorder_values', 'duplicate_record', 'undo_act'];
+    private const DATA_OPS = ['create_record', 'set_values', 'remove_record', 'make_variants', 'add_variant', 'join_variants', 'release_variants', 'merge_record', 'move_record', 'move_part', 'reorder_values', 'duplicate_record', 'undo_act'];
 
     /** Whether the running change list came through `write-data` — an undo there may only take back record rows (D-1410). */
     private bool $onlyRecords = false;
 
     /** @var array{moved: array<int, int>, dropped: int, trashed: list<int>}|null what the last merge_record did, for its answer line (D-1480) */
     private ?array $merged = null;
+
+    /** @var array{released: list<int>, removed: list<int>}|null what the last release_variants freed and removed (D-1765) */
+    private ?array $released = null;
 
     /**
      * D-1736: text values the store kept other than they were sent (a filter took tags or line breaks), per call.
@@ -239,7 +244,7 @@ final class ModelAbilities
         wp_register_ability('taxmod/apply', [
             'label'               => __('Change the model', 'taxmod'),
             'description'         => __(
-                'Applies a list of changes as one act (one change number, all or nothing). The answer names its change number as "act"; undo_act {act} takes a change back. Ops: create_node, rename_node, trash_node, trash_unused_constant, move_node, add_field, rename_field, remove_field, move_field, retarget_field, convert_to_unit_value, merge_field, create_record, set_values, remove_record, make_variants, add_variant, merge_record, move_part, reorder_values, duplicate_record, set_kind, set_multiplicity, move_record, set_list, set_label, set_addons, set_setting, hide_field, set_confidential. Fields and rules of one op: taxmod/help {op}. Any op may carry "ref"; later ops use "@ref" in place of an id. Values are typed as on the admin screen. brief: true answers with the count and the refs only. dry_run: true writes nothing: a list of only merge_field answers what each would move (records, both, duplicates); any other list is run whole and rolled back, answering fits, not_asked (module vetoes are not asked), applied, refs, reported, altered (text values stored other than sent: record, field, sent and stored length) and the first refusal.',
+                'Applies a list of changes as one act (one change number, all or nothing). The answer names its change number as "act"; undo_act {act} takes a change back. Ops: create_node, rename_node, trash_node, trash_unused_constant, move_node, add_field, rename_field, remove_field, move_field, retarget_field, convert_to_unit_value, merge_field, create_record, set_values, remove_record, make_variants, add_variant, join_variants, release_variants, merge_record, move_part, reorder_values, duplicate_record, set_kind, set_multiplicity, move_record, set_list, set_label, set_addons, set_setting, hide_field, set_confidential. Fields and rules of one op: taxmod/help {op}. Any op may carry "ref"; later ops use "@ref" in place of an id. Values are typed as on the admin screen. brief: true answers with the count and the refs only. dry_run: true writes nothing: a list of only merge_field answers what each would move (records, both, duplicates); any other list is run whole and rolled back, answering fits, not_asked (module vetoes are not asked), applied, refs, reported, altered (text values stored other than sent: record, field, sent and stored length) and the first refusal.',
                 'taxmod'
             ),
             'category'            => self::CATEGORY,
@@ -253,7 +258,7 @@ final class ModelAbilities
                         'items'    => [
                             'type'       => 'object',
                             'properties' => [
-                                'op'          => ['type' => 'string', 'enum' => ['create_node', 'rename_node', 'set_class', 'trash_node', 'trash_unused_constant', 'move_node', 'add_field', 'rename_field', 'remove_field', 'move_field', 'merge_field', 'merge_constant', 'retarget_field', 'convert_to_unit_value', 'drop_unfit_values', 'create_record', 'set_values', 'remove_record', 'make_variants', 'add_variant', 'merge_record', 'move_record', 'move_part', 'reorder_values', 'duplicate_record', 'set_kind', 'set_multiplicity', 'set_list', 'set_setting', 'hide_field', 'set_confidential', 'set_label', 'set_addons', 'undo_act']],
+                                'op'          => ['type' => 'string', 'enum' => ['create_node', 'rename_node', 'set_class', 'trash_node', 'trash_unused_constant', 'move_node', 'add_field', 'rename_field', 'remove_field', 'move_field', 'merge_field', 'merge_constant', 'retarget_field', 'convert_to_unit_value', 'drop_unfit_values', 'create_record', 'set_values', 'remove_record', 'make_variants', 'add_variant', 'join_variants', 'release_variants', 'merge_record', 'move_record', 'move_part', 'reorder_values', 'duplicate_record', 'set_kind', 'set_multiplicity', 'set_list', 'set_setting', 'hide_field', 'set_confidential', 'set_label', 'set_addons', 'undo_act']],
                                 'act'         => ['type' => 'integer', 'minimum' => 1],
                                 'ref'         => ['type' => 'string', 'pattern' => '^[A-Za-z0-9_-]+$'],
                                 'name'        => ['type' => 'string'],
@@ -356,7 +361,7 @@ final class ModelAbilities
         wp_register_ability('taxmod/write-data', [
             'label'               => __('Write records', 'taxmod'),
             'description'         => __(
-                'Like taxmod/apply, but only for data: create_record, set_values, remove_record, make_variants, add_variant, merge_record, move_record, move_part, reorder_values, duplicate_record on user records, and undo_act {act} for a change that wrote records only. Nodes, fields and settings cannot be changed here. One change number, all or nothing; "ref" and "@ref" work as in apply. A value a form validator (shape, syntax) refuses — also a row of a field taking several or a field of a part — refuses the whole list with error taxmod_invalid, its data listing every complaint (validator, key, values, node, field, record). A value outside its range is saved and listed under reported, with the same places (D-1554).',
+                'Like taxmod/apply, but only for data: create_record, set_values, remove_record, make_variants, add_variant, join_variants, release_variants, merge_record, move_record, move_part, reorder_values, duplicate_record on user records, and undo_act {act} for a change that wrote records only. Nodes, fields and settings cannot be changed here. One change number, all or nothing; "ref" and "@ref" work as in apply. A value a form validator (shape, syntax) refuses — also a row of a field taking several or a field of a part — refuses the whole list with error taxmod_invalid, its data listing every complaint (validator, key, values, node, field, record). A value outside its range is saved and listed under reported, with the same places (D-1554).',
                 'taxmod'
             ),
             'category'            => self::CATEGORY,
@@ -1377,8 +1382,9 @@ final class ModelAbilities
                         $refs[(string) $change['ref']] = $id;
                     }
 
-                    $ergebnis[] = ['op' => (string) $change['op'], 'id' => $id] + ($this->merged === null ? [] : ['merged' => $this->merged]);
+                    $ergebnis[] = ['op' => (string) $change['op'], 'id' => $id] + ($this->merged === null ? [] : ['merged' => $this->merged]) + ($this->released === null ? [] : ['released' => $this->released]);
                     $this->merged = null;
+                    $this->released = null;
                 }
 
                 // ⚠️ *Der Probelauf jeder Op (Prüftor 21.11. 11:37, Pflicht vor einem grossen Umzug): dieselbe Liste, dieselben Prüfungen,
@@ -1722,6 +1728,16 @@ final class ModelAbilities
                 // D-1482: «Als Varianten zusammenfassen» — refused with field and records named where they differ outside «Je Variante».
                 return $screen->makeVariants(array_map(fn (mixed $one): int => $this->resolve($one, $refs, 'records'), is_array($change['records'] ?? null) ? $change['records'] : []));
 
+            case 'join_variants':
+                // D-1765: free records join an existing variant group — the logistics' «Zu Variantengruppe».
+                return $screen->joinVariants($at('into'), array_map(fn (mixed $one): int => $this->resolve($one, $refs, 'records'), is_array($change['records'] ?? null) ? $change['records'] : []));
+
+            case 'release_variants':
+                // D-1765: the way back — the variants stand free again; an empty parent goes.
+                $this->released = $screen->releaseVariants(array_map(fn (mixed $one): int => $this->resolve($one, $refs, 'records'), is_array($change['records'] ?? null) ? $change['records'] : []));
+
+                return null;
+
             case 'add_variant':
                 // D-1482: «Variante anlegen» at a record; its own values in the same act.
                 $variant = $screen->addVariant($at('record'));
@@ -1913,7 +1929,7 @@ final class ModelAbilities
         $op = (string) ($change['op'] ?? '');
 
         if (! in_array($op, self::DATA_OPS, true)) {
-            throw new \InvalidArgumentException("{$op} changes the model; only create_record, set_values, remove_record, make_variants, add_variant, merge_record, move_record, move_part, reorder_values, duplicate_record and undo_act are allowed here.");
+            throw new \InvalidArgumentException("{$op} changes the model; only create_record, set_values, remove_record, make_variants, add_variant, join_variants, release_variants, merge_record, move_record, move_part, reorder_values, duplicate_record and undo_act are allowed here.");
         }
 
         if (isset($change['record_type']) && (string) $change['record_type'] !== RecordType::User->value) {
@@ -1926,7 +1942,8 @@ final class ModelAbilities
             in_array($op, ['create_record', 'undo_act'], true) => [],
             $op === 'move_part'                               => [['part', $change['part'] ?? null], ['to', $change['to'] ?? null]],
             $op === 'merge_record'                            => [['from', $change['from'] ?? null], ['into', $change['into'] ?? null]],
-            $op === 'make_variants'                           => array_map(static fn (mixed $one): array => ['records', $one], is_array($change['records'] ?? null) ? $change['records'] : []),
+            $op === 'join_variants'                           => [['into', $change['into'] ?? null], ...array_map(static fn (mixed $one): array => ['records', $one], is_array($change['records'] ?? null) ? $change['records'] : [])],
+            in_array($op, ['make_variants', 'release_variants'], true) => array_map(static fn (mixed $one): array => ['records', $one], is_array($change['records'] ?? null) ? $change['records'] : []),
             default                                           => [['record', $change['record'] ?? null]],
         };
 
