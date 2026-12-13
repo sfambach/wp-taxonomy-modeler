@@ -7826,6 +7826,15 @@ final class NodesScreen
     /** Where a record of `$knoten` is made from a record dialog: the node page on the modeller's own pages, a module's page elsewhere. */
     private function creationAddress(int $knoten): string
     {
+        // Revisionen-Seite 13.12.: every row of a parts list draws the same tree again — one address per node and page.
+        return $this->anlegenAdressen[$knoten] ??= $this->creationAddressBuilt($knoten);
+    }
+
+    /** @var array<int, string> node id → where a record of it is made, built once per page */
+    private array $anlegenAdressen = [];
+
+    private function creationAddressBuilt(int $knoten): string
+    {
         $own  = $this->backTo($knoten, [self::PREVIEW_RECORD => null, self::RECORD_PAGE => null, self::RECORD_FILTER => null]);
         $here = self::requestedPage();
 
