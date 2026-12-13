@@ -65,7 +65,23 @@ check('a rule is written', is_array($set), is_wp_error($set) ? $set->get_error_m
 
 $rule   = is_array($set) ? (int) $set['refs']['rule'] : 0;
 $roots  = [(int) $ref['knoten'] => [(int) $ref['a'], (int) $ref['c']]];
-$offers = static fn (string $html, string $id): bool => (bool) preg_match('/\[' . $ref['knoten'] . '\][^>]*value="' . $id . '"|value="' . $id . '"[^>]*name="[^"]*\[' . $ref['knoten'] . '\]/', $html);
+// D-1760: the record editor shares its chooser bodies — the field carries a stub naming its body, the template's buttons get the
+// field's name when the script puts the body in; an offer is a named button or a button in the body the field's stub names.
+$offers = static function (string $html, string $id) use ($ref): bool {
+    if (preg_match('/\[' . $ref['knoten'] . '\][^>]*value="' . $id . '"|value="' . $id . '"[^>]*name="[^"]*\[' . $ref['knoten'] . '\]/', $html) === 1) {
+        return true;
+    }
+
+    preg_match_all('/data-taxmod-body="(b[0-9a-f]+)"[^>]*data-taxmod-name="[^"]*\[' . $ref['knoten'] . '\]"/', $html, $stubs);
+
+    foreach (array_unique($stubs[1]) as $key) {
+        if (preg_match('/<template class="taxmod-shared-body" data-taxmod-body="' . $key . '">(.*?)<\/template>/s', $html, $body) === 1 && preg_match('/<input type="radio"(?![^>]*disabled)[^>]*value="' . $id . '"/', $body[1]) === 1) {
+            return true;
+        }
+    }
+
+    return false;
+};
 
 $whole  = (string) apply_filters(\Taxmod\WordPress\Plugin::RECORD_EDITOR_FILTER, '', $rule, '');
 check('without roots the choice offers the whole target', str_contains($whole, '__crc Ast B') && str_contains($whole, '__crc Ast A'), substr($whole, 0, 2000));

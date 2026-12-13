@@ -484,6 +484,10 @@ final class NodesScreen
 
         // ⚠️ *Auf der Seite eines Moduls steht weder der gemeinsame Auswahlbaum noch die Vorlage der Satzdialoge — also zeichnet der
         // Editor beides selbst (D-1135). Sein Befund an der Platzart: «teile platzart kann ich nicht auswählen» — der Dialog war leer.*
+        // ⚠️ *Gleiche Satzdialoge einmal als Vorlage am Ende des Editors, grosse nur als Adresse (D-866, D-898). Gemessen 13.12. an Revision
+        // 43508: 48 Dialoge = 682 KB von 1 MB, 21× derselbe «Wählen: Einheit» — Stefan: «Dialoge erst bei Klick».*
+        $koerper = new \Taxmod\Core\Renderer\SharedBodies();
+
         return '<div class="taxmod-preview-side taxmod-record-editor" id="taxmod-preview-edit">'
             // A22: on a module's page the refused save comes back here — the same dialog, and «anyway» comes back here too.
             . $this->conflictDialog($knoten->id, $returnTo)
@@ -507,7 +511,7 @@ final class NodesScreen
                 [Control::saving('do', 'save_record', __('Save', 'taxmod'), __('Write these values', 'taxmod'))->at(Address::ofRecord($knoten->id, $recordId)), $this->moveRecordControl($satz, $knoten)]
             ), ...$toolbar]) . '</div>'
             . $this->claimedRows($recordId, $felder, $claimed)
-            . \Taxmod\WordPress\Draw\Markup::of($this->rendering->withRootsAt(self::rootLists($roots))->withoutSharedRecordBodies()->withoutSharedPicker()->withPartActs(__('Add row', 'taxmod'), __('Remove this row', 'taxmod'), __('Add several', 'taxmod'), __('Insert a row below this one', 'taxmod'), __('Remove from this list — the record itself stays', 'taxmod'))
+            . \Taxmod\WordPress\Draw\Markup::of($this->rendering->withRootsAt(self::rootLists($roots))->withSharedRecordBodies($koerper)->withoutSharedPicker()->withPartActs(__('Add row', 'taxmod'), __('Remove this row', 'taxmod'), __('Add several', 'taxmod'), __('Insert a row below this one', 'taxmod'), __('Remove from this list — the record itself stays', 'taxmod'))
                 ->withRecordLinks(fn (int $andererSatz, int $knoten = 0, int $eigener = 0): string => $this->recordAddress($andererSatz, $knoten, $eigener))
                 // ⚠️ *Ohne die Adresse blieb ein Sprung (D-769) im Formular eines Moduls eine leere Zeile — gemessen an Satz 46700, «Kompatibilität».*
                 ->withJumps($this->jumpAddress(...), __('Open the matching records', 'taxmod'))
@@ -530,6 +534,7 @@ final class NodesScreen
                     addable: $this->compactFields($knoten, $shown, $held),
                     addWords: ['add' => __('+ Setting', 'taxmod'), 'remove' => __('Remove this setting', 'taxmod'), 'choose' => __('— choose —', 'taxmod')],
                 ))
+            . \Taxmod\WordPress\Draw\SharedTemplates::of($koerper->bodies(), new \Taxmod\WordPress\Draw\EdgeDrawer(), $this->grosseKoerperAuslagern(...))
             . '</div>' . RecordPick::words();
     }
 
