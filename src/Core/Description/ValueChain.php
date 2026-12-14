@@ -10,7 +10,7 @@ namespace Taxmod\Core\Description;
  */
 final class ValueChain implements Describes
 {
-    /** @param list<array{value: string, word: string}> $entries */
+    /** @param list<array{value: string, word: string, thumbnail?: string}> $entries */
     public function __construct(
         public readonly string $name,
         public readonly string $form,

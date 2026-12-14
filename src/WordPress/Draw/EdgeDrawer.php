@@ -392,6 +392,7 @@ final class EdgeDrawer implements Drawer
         foreach ($k->entries as $platz => $glied) {
             $html .= '<li class="taxmod-switch-chosen" data-taxmod-id="' . self::e($glied['value']) . '">'
                 . '<input type="hidden" class="taxmod-switch-member" name="' . self::e($k->name) . '" value="' . self::e($glied['value']) . '"' . $form . '>'
+                . (($glied['thumbnail'] ?? '') === '' ? '' : '<img class="taxmod-media-thumb" src="' . self::e($glied['thumbnail']) . '" alt="" loading="lazy"> ')
                 . '<span class="taxmod-switch-name">' . self::e($glied['word']) . '</span> '
                 . $this->chainButtons($glied['word'], $platz === 0, $platz === $zahl - 1) . '</li>';
         }
