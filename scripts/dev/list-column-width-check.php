@@ -47,6 +47,7 @@ foreach ([
     'a printed table is cut at the frame'                   => str_contains($look, "@media print {\n\t.taxmod-table-scroll {\n\t\toverflow: visible;"),
     // Earth e2e 12.12. (photos 81, 83): the frame no longer stops cutting while a hit list is open — the table then ran out of its
     // card. It gets room below instead, measured by the script.
+    'a table of parts rolls beside an empty column'          => str_contains($look, ".taxmod-form-row > .taxmod-form-field:has(> .taxmod-table) {\n\tgrid-column: 2 / -1;"),
     'the frame cuts the hits of a search field in a row'    => str_contains($look, ".taxmod-table-scroll {\n\tpadding-bottom: var(--taxmod-float-room, 0px);") && str_contains($script, "rahmen.style.setProperty( RAUM, mehr + 'px' )")
         && str_contains($script, "var RAUM    = '--taxmod-float-room';"),
     // Earth e2e 12.12. (Inventur): the column «Aktionen» of a list in which no row holds an act is not drawn.

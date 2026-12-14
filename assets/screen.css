@@ -780,6 +780,13 @@
 	overflow-x: auto;
 	position: relative;
 }
+/* Stefan 14.12. (Platzart «Projektbox klein», «Beiträge» und «Teile»: «warum sind da Scrollbalken … ist doch genug Platz»): the field
+ * column of a form ends at 40em (D-1521) and the third column beside it stays empty in a record's form — a table of parts rolled
+ * at 40em while the card had room to its right. A field that holds a table takes both columns; it still rolls when the card is
+ * narrower than the table. */
+.taxmod-form-row > .taxmod-form-field:has(> .taxmod-table) {
+	grid-column: 2 / -1;
+}
 /* A chooser as wide as the model says (D-659) grows with the word chosen in it — «B/s - Byte pro Sekunde» was cut at
  * «Sekun» —, and a chooser of the list bar is as wide as its chosen word, not as its longest one, so the search keeps room.
  * Only where the browser can size a field by its content; elsewhere it stays as it was. */
