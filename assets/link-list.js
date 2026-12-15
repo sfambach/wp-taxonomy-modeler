@@ -268,7 +268,14 @@
 			reihe.className = 'taxmod-link-dialog-row';
 			name.className  = 'taxmod-link-dialog-label';
 			wert.className  = 'taxmod-link-dialog-field';
-			name.textContent = beschriftung;
+			// *Der Kopf der Spalte samt seinem «?» (D-662) — als Kopie, die Tabelle behält ihren.*
+			if ( beschriftung instanceof Element ) {
+				Array.prototype.forEach.call( beschriftung.childNodes, function ( teil ) {
+					name.appendChild( teil.cloneNode( true ) );
+				} );
+			} else {
+				name.textContent = beschriftung;
+			}
 			reihe.appendChild( name );
 			reihe.appendChild( wert );
 			kasten.appendChild( reihe );
@@ -388,9 +395,7 @@
 			return;
 		}
 
-		var koepfe = Array.prototype.map.call( tabelle.tHead ? tabelle.tHead.rows[ 0 ].cells : [], function ( th ) {
-			return th.textContent.trim();
-		} );
+		var koepfe = tabelle.tHead ? Array.prototype.slice.call( tabelle.tHead.rows[ 0 ].cells ) : [];
 		var liste  = document.createElement( 'ul' );
 		var neu    = null;
 
