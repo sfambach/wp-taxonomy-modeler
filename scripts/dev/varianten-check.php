@@ -215,6 +215,28 @@ $undo   = $apply->execute(['changes' => [['op' => 'undo_act', 'act' => (int) ($a
 $shown  = (new ModelDoor())->records($ref['m']);
 check('undo takes release_variants back as one act', ! is_wp_error($undo) && ($shown[$r['g1'] ?? 0][$ref['von']] ?? []) === [(string) $gp], $why($undo));
 
+echo "A path from a data element does not block (GBS-8200, 15.12.)\n";
+
+$pathType = (new WpdbNodeRepository())->byImplementations([\Taxmod\Core\Model\Type\PathType::class])[\Taxmod\Core\Model\Type\PathType::class] ?? null;
+$made     = $apply->execute(['changes' => [
+    // As live: the field points at a data element «Path» below the type, not at the seeded type node itself.
+    ['op' => 'create_node', 'ref' => 'weg', 'name' => '__va Path', 'parent' => $pathType?->id ?? 0],
+    ['op' => 'add_field', 'ref' => 'wegfeld', 'node' => $ref['m'], 'target' => '@weg', 'name' => '__va Weg', 'kind' => 'composition'],
+    ['op' => 'create_record', 'ref' => 't1', 'node' => '@weg'],
+    ['op' => 'create_record', 'ref' => 't2', 'node' => '@weg'],
+    ['op' => 'create_record', 'ref' => 'w1', 'node' => $ref['m'], 'values' => [(string) $ref['name'] => 'GBS-8200', (string) $ref['farbe'] => 'V4.0']],
+    ['op' => 'create_record', 'ref' => 'w2', 'node' => $ref['m'], 'values' => [(string) $ref['name'] => 'GBS-8200', (string) $ref['farbe'] => 'V5.2']],
+]]);
+$r      = is_array($made) ? $made['refs'] : [];
+
+// As live (562 rows at «Hardware»): each material holds a part of the path element from before.
+foreach (['w1' => 't1', 'w2' => 't2'] as $satz => $teil) {
+    $wpdb->insert($wpdb->prefix . 'taxmod_relation_records', ['node_record_id' => $r[$satz] ?? 0, 'relation_id' => $r['wegfeld'] ?? 0, 'locale' => '', 'position' => 0, 'version' => 1, 'value_ref' => $r[$teil] ?? 0, 'value_ref_kind' => 'record']);
+}
+check('the path field stands, with stored leftovers that differ', is_array($made) && isset($r['w1'], $r['w2']), $why($made));
+$answer = $apply->execute(['changes' => [['op' => 'make_variants', 'records' => [$r['w1'] ?? 0, $r['w2'] ?? 0]]]]);
+check('make_variants passes over a path field (drawn, never stored)', ! is_wp_error($answer), $why($answer));
+
 echo "Merging a doubled record (D-1480)\n";
 
 $made   = $apply->execute(['changes' => [
