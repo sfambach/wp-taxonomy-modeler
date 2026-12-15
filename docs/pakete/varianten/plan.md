@@ -47,6 +47,7 @@ Each step ends with something the owner can operate, and both test runs stay gre
 
 - Name: the summary writer names a variant «parent's name · its own words» — only «Je Variante» fields that say a word (a choice, a text, a number); pictures and parts such as the pin assignment stay out (D-1473). A parent's change renames its variants. A derived value (name, calculation) is written past the variant's lock (`DataEntry::putDerived`).
 - Op `make_variants {records}`: a new parent takes the values the records share; each keeps its id and its «Je Variante» values; refused naming field and records where they differ elsewhere, where a non-flag field holds parts, or where one already is or has a variant. One act, undo.
+- D-1765: Op `join_variants {into, records}` (zu bestehender Gruppe, freies into = neue Gruppe) und `release_variants {records}` (Rückweg, Eltern bleibt stehen). Knöpfe dazu nur im Lager.
 - Op `add_variant {record, values}`: beside a variant, under a parent, or — at a plain record — the record first becomes the only variant of a new parent.
 - Modeller screen: toolbar icon «New variant» at a record of a node with «Variante von»; a line «Variants» / «Variant of» with links.
 - ⚠️ Not built here: the modeller's record list has no ticks, so «Als Varianten zusammenfassen …» as a bulk action comes with the stock's material list (step 7); the form does not yet draw the parent's fields locked (the write refuses them with the parent named).
