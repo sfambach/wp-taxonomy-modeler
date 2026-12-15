@@ -247,6 +247,8 @@
 			return;
 		}
 
+		// *Das Formular vor dem Umzug lesen: im noch nicht eingehängten Dialog hat ein Feld keines.*
+		var form   = e.adresse ? e.adresse.form : null;
 		var huelle = document.createElement( 'div' );
 		var kasten = document.createElement( 'div' );
 		var kopf   = document.createElement( 'h2' );
@@ -326,6 +328,9 @@
 		} );
 
 		var alt   = merken( felder );
+		// *War das Formular vorher unverändert, ist es nach «Abbrechen» wieder unverändert — «Speichern» wird grau (save-state.js).*
+		var schonGeaendert = ! form || !! document.querySelector( '.taxmod-save.taxmod-save-changed[form="' + form.getAttribute( 'id' ) + '"]' )
+			|| !! form.querySelector( '.taxmod-save.taxmod-save-changed' );
 		var fuss  = document.createElement( 'div' );
 		var abbr  = document.createElement( 'button' );
 		var ok    = document.createElement( 'button' );
@@ -346,6 +351,10 @@
 		var schliessen = function ( behalten ) {
 			if ( ! behalten ) {
 				zuruecksetzen( felder, alt );
+
+				if ( ! schonGeaendert ) {
+					document.dispatchEvent( new CustomEvent( 'taxmod:saved', { detail: { form: form } } ) );
+				}
 			}
 
 			zurueck.forEach( function ( z ) {
