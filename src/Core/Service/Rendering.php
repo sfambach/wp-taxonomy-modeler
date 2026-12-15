@@ -5454,7 +5454,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
             $ziel = $type === SimpleType::NodeRef ? $this->gemerkterKnoten($relation->toNodeId) : null;
 
             if ($ziel === null
-                || in_array($ziel->klasse, [\Taxmod\Core\Model\NodeClass\Choice::class, \Taxmod\Core\Model\NodeClass\Constant::class, \Taxmod\Core\Model\NodeClass\Unit::class], true)
+                || in_array($ziel->klasse, [\Taxmod\Core\Model\NodeClass\Choice::class, \Taxmod\Core\Model\NodeClass\Constant::class, \Taxmod\Core\Model\NodeClass\Unit::class, \Taxmod\Core\Model\NodeClass\Quantity::class], true)
                 // ⚠️ *Ohne benannten Ast hält ein Knoten Sätze, solange er kein Rahmenknoten ist ([D-890](../../../docs/NewConcept/90-decision-log.md)).
                 // Sein Bild an BerryBase: «übernommen durch» → `Organisation` unter `Kontakt` stand ohne Auswahl da, weil hier `false` der Rückfall war.*
                 || ! ($this->framework->branchOf($ziel)?->holdsData() ?? ! $this->framework->isProtected($ziel))
@@ -10300,7 +10300,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         $relation = $relationId > 0 ? $this->relations?->byId($relationId) : null;
         $ziel     = $relation === null || $relation->isSetting() ? null : $this->gemerkterKnoten($relation->toNodeId);
 
-        if ($ziel === null || ! in_array($ziel->klasse, [\Taxmod\Core\Model\NodeClass\Choice::class, \Taxmod\Core\Model\NodeClass\Constant::class, \Taxmod\Core\Model\NodeClass\Unit::class], true)) {
+        if ($ziel === null || ! in_array($ziel->klasse, [\Taxmod\Core\Model\NodeClass\Choice::class, \Taxmod\Core\Model\NodeClass\Constant::class, \Taxmod\Core\Model\NodeClass\Unit::class, \Taxmod\Core\Model\NodeClass\Quantity::class], true)) {
             return [];
         }
 

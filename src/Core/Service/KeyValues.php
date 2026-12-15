@@ -38,7 +38,7 @@ final class KeyValues
      * @param array<int, list<int>>                                         $keyFields   record → its key fields
      * @param array<int, list<RelationRecord>>                              $rows        record → its rows
      * @param array<int, list<RelationRecord>>                              $partRows    part record → its rows
-     * @param array<int, array{factor: string, offset: string}> $conversions node → its conversion
+     * @param array<int, array{factor: string, offset: string, quantity?: int}> $conversions node → its conversion
      */
     public function __construct(
         private readonly array $keyFields,
@@ -420,7 +420,16 @@ final class KeyValues
             $others[] = $row->relationId . "\x1D" . $row->locale . "\x1D" . json_encode($value->rawValue());
         }
 
-        $number = Amounts::folded((string) $numbers[0]->value->decimal, Amounts::conversionsOf($rows, $this->conversions));
+        $folded = Amounts::conversionsOf($rows, $this->conversions);
+        $number = Amounts::folded((string) $numbers[0]->value->decimal, $folded);
+
+        // D-1770: a unit folded into its reference unit leaves the key, its quantity stays — 8 Bit and 1 Byte meet, 1 Byte and 1 m do not.
+        foreach ($folded as $conversion) {
+            if (isset($conversion['quantity'])) {
+                $others[] = 'quantity' . "\x1D" . $conversion['quantity'];
+            }
+        }
+
         $others[] = $numbers[0]->relationId . "\x1D" . 'number:' . self::normal($number);
         sort($others);
 

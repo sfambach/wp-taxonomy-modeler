@@ -1121,10 +1121,11 @@ final class ModelDoor
     }
 
     /**
-     * The conversions (factor, offset) of these nodes; a node without one is absent.
+     * The conversions (factor, offset) of these nodes; a node without one is absent. D-1770: a unit under a «Größe» carries that
+     * quantity, and the quantity's reference unit is there as × 1, marked `reference` (still the base, no conversion, for a writer).
      *
      * @param list<int> $ids
-     * @return array<int, array{factor: string, offset: string}>
+     * @return array<int, array{factor: string, offset: string, quantity?: int, reference?: bool}>
      */
     private function conversionsOfNodes(array $ids): array
     {
@@ -1135,18 +1136,53 @@ final class ModelDoor
         }
 
         $resolver = $this->resolver();
-        $resolver->preload(array_values($nodes));
+        $repository = new Persistence\WpdbNodeRepository();
+
+        // D-1770: a unit belongs to its quantity — the parent of class «Größe» that names a reference unit. One read for
+        // the parents of all units asked (CD-7).
+        $elternIds = [];
+
+        foreach ($nodes as $node) {
+            if ($node->klasse === \Taxmod\Core\Model\NodeClass\Unit::class && $node->parentNodeId !== null) {
+                $elternIds[(int) $node->parentNodeId] = true;
+            }
+        }
+
+        $eltern = $elternIds === [] ? [] : $repository->byIds(array_keys($elternIds));
+        $resolver->preload([...array_values($nodes), ...array_values($eltern)]);
+        $bezug = [];
+
+        foreach ($eltern as $groesse) {
+            if ($groesse->klasse === \Taxmod\Core\Model\NodeClass\Quantity::class) {
+                $bezug[(int) $groesse->id] = (int) ($resolver->referenceAt($groesse, \Taxmod\Core\Model\NodeClass\Quantity::BEZUGSEINHEIT) ?? 0);
+            }
+        }
+
         $out = [];
 
         foreach ($nodes as $node) {
             $settings = $resolver->forNode($node);
             $factor   = isset($settings['factor']) && $settings['factor']->fromOwnerId !== 0 ? $settings['factor']->value->rawValue() : null;
 
+            $groesse = $node->klasse === \Taxmod\Core\Model\NodeClass\Unit::class ? (int) ($node->parentNodeId ?? 0) : 0;
+
+            // D-1770: the reference unit of a quantity folds as × 1 into that quantity — it stays the base (no conversion) for a writer.
+            if ($groesse !== 0 && ($bezug[$groesse] ?? 0) === (int) $node->id) {
+                $out[(int) $node->id] = ['factor' => '1', 'offset' => '0', 'quantity' => $groesse, 'reference' => true];
+
+                continue;
+            }
+
             if ($factor !== null && $factor !== '') {
                 $out[(int) $node->id] = [
                     'factor' => (string) $factor,
                     'offset' => isset($settings['offset']) ? (string) $settings['offset']->value->rawValue() : '0',
                 ];
+
+                // D-1770: a unit under a quantity carries it, so only units of one quantity meet.
+                if ($groesse !== 0 && isset($bezug[$groesse])) {
+                    $out[(int) $node->id]['quantity'] = $groesse;
+                }
             }
         }
 
@@ -1324,7 +1360,7 @@ final class ModelDoor
             }
         }
 
-        $baseUnits = array_values(array_diff($allowed, array_keys($this->conversionsOfNodes($allowed))));
+        $baseUnits = array_values(array_diff($allowed, array_keys(array_filter($this->conversionsOfNodes($allowed), static fn (array $conversion): bool => ! ($conversion['reference'] ?? false)))));
 
         if (count($baseUnits) !== 1) {
             throw ModelDoorRefused::because(sprintf('Field %d allows %d units without a conversion; one is needed.', $field, count($baseUnits)));

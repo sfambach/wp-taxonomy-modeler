@@ -186,14 +186,14 @@ final class UnitScaffold
      * Units that take no prefix.
      *
      * ⚠️ **`Celsius` is the one that needs D-274's second half.** It is `Kelvin` shifted, not
-     * scaled: `°C = K − 273.15`. *Without an offset the commonest conversion of all would fall
+     * scaled: `K = °C × 1 + 273.15` — the direction of D-1770 (reference value = value × factor + offset). *Without an offset the commonest conversion of all would fall
      * outside the rule, which is why D-274 named both.*
      *
      * @var array<string, array{factor?: string, offset?: string}>
      */
     private const WITHOUT_PREFIX = [
         'Kelvin'  => [],
-        'Celsius' => ['factor' => '1', 'offset' => '-273.15'],
+        'Celsius' => ['factor' => '1', 'offset' => '273.15'],
         'Stück'   => [],
     ];
 
@@ -285,7 +285,7 @@ final class UnitScaffold
         // ⚠️ *And the value has a home without a trick:* [D-026](../../../docs/NewConcept/90-decision-log.md)
         // — *at model level there are no values, only defaults* — so each prefix's `default` **is**
         // its model-level value, which is what a default has always been.
-        $exponent = $this->field($prefixes, 'exponent', 'int', self::fieldOption('exponent'));
+        // D-1770: the exponent is no longer stored nor read — a prefix's one source is its `factor` (kibi = 1024 is no power of ten).
 
         // ⚠️ **Hier stand bis 2026-09-01 `persistent = false`, und es ist mit [D-538](../../../docs/NewConcept/90-decision-log.md)
         // ersatzlos gefallen.** *Der Eigentümer hat es selbst hergeleitet: «diese nicht persistenten

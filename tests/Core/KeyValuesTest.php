@@ -236,4 +236,40 @@ final class KeyValuesTest extends TestCase
         self::assertSame('0', KeyValues::add('-1.5', '1.50'));
         self::assertSame('12', KeyValues::normal('012.000'));
     }
+
+    /** D-1770: 8 Bit = 1 Byte through the reference unit of their quantity; another quantity with the same number does not meet. */
+    #[Test]
+    public function units_of_one_quantity_meet_in_their_reference_unit(): void
+    {
+        $bit = 920;
+        $byte = 921;
+        $meter = 930;
+        $kibi = 901;
+        $parts = self::values([
+            201 => ['8', null, $bit],
+            202 => ['1', null, $byte],
+            203 => ['1', null, $meter],
+            204 => ['8192', null, $bit],
+            205 => ['1', $kibi, $byte],
+        ]);
+        $rows = [];
+
+        foreach ([1 => 201, 2 => 202, 3 => 203, 4 => 204, 5 => 205] as $id => $part) {
+            $rows[$id] = [new RelationRecord($id, self::VALUE, '', TypedValue::ofRecordReference($part))];
+        }
+
+        $keys = new KeyValues(
+            array_fill_keys(array_keys($rows), [self::VALUE]),
+            $rows,
+            $parts,
+            [
+                $bit   => ['factor' => '0.125', 'offset' => '0', 'quantity' => 77],
+                $byte  => ['factor' => '1', 'offset' => '0', 'quantity' => 77],
+                $meter => ['factor' => '1', 'offset' => '0', 'quantity' => 78],
+                $kibi  => ['factor' => '1024', 'offset' => '0'],
+            ],
+        );
+
+        self::assertSame([1 => [2], 4 => [5]], $keys->matching([1 => [2, 3], 4 => [5, 3]]));
+    }
 }

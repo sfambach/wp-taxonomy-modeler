@@ -1044,7 +1044,7 @@ final class DataEntry
             return false;
         }
 
-        $auswahl = in_array($target->klasse, [Choice::class, Constant::class, Unit::class], true);
+        $auswahl = in_array($target->klasse, [Choice::class, Constant::class, Unit::class, \Taxmod\Core\Model\NodeClass\Quantity::class], true);
 
         return Storage::forField($relation->kind, $this->framework->branchOf($target), $auswahl) === Storage::OwnRecords;
     }

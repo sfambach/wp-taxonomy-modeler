@@ -33,11 +33,11 @@ final class NodeClassTest extends TestCase
     {
         $all = Contracts::all();
 
-        // D-1553: the sixth is the composite data type of the Feldkatalog (concept change, PR-9).
-        self::assertCount(6 + count(SpecialisedTypes::CLASSES), $all);
+        // D-1553: the sixth is the composite data type of the Feldkatalog (concept change, PR-9); D-1770: the seventh is the quantity.
+        self::assertCount(7 + count(SpecialisedTypes::CLASSES), $all);
         self::assertSame(count($all), count(array_unique($all)), 'keine Klasse doppelt');
 
-        foreach ([Category::class, Choice::class, Constant::class, Unit::class, UnitValue::class, IntType::class] as $class) {
+        foreach ([Category::class, Choice::class, Constant::class, Unit::class, UnitValue::class, IntType::class, \Taxmod\Core\Model\NodeClass\Quantity::class] as $class) {
             self::assertTrue(Contracts::isKnown($class), $class);
         }
 
