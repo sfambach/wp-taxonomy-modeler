@@ -1455,7 +1455,7 @@ final class ModelAbilities
         $text = [];
 
         foreach ($this->screen()->fieldsWithTypes($nodeId) as ['relation' => $feld, 'type' => $typ]) {
-            if ($typ === \Taxmod\Core\Model\SimpleType::Text && isset($values[$feld->id]) && is_string($values[$feld->id]) && trim($values[$feld->id]) !== '') {
+            if (in_array($typ, [\Taxmod\Core\Model\SimpleType::Text, \Taxmod\Core\Model\SimpleType::Media], true) && isset($values[$feld->id]) && is_string($values[$feld->id]) && trim($values[$feld->id]) !== '') {
                 $text[$feld->id] = trim($values[$feld->id]);
             }
         }

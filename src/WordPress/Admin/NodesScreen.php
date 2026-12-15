@@ -10132,7 +10132,23 @@ final class NodesScreen
      */
     private static function typedText(string $raw): string
     {
-        return trim(str_replace('&lt;', '<', sanitize_text_field(wp_unslash($raw))));
+        return trim(str_replace('&lt;', '<', self::keepingOctets(wp_unslash($raw), 'sanitize_text_field')));
+    }
+
+    /**
+     * Sanitises a text but keeps its percent-encoded octets.
+     *
+     * ⚠️ *`sanitize_text_field` and `sanitize_textarea_field` drop every `%xx`: a source link sent as `…/ISA%20Ram%20Board%20v1.pdf` was
+     * stored as `…/ISARamBoardv1.pdf` — a dead link, and `altered` said nothing because the field is a media field (record 136464,
+     * acts 857732/857735). The octets are hidden from the filter and put back afterwards; the value is stored as sent, not decoded.*
+     *
+     * @param callable(string): string $sanitize
+     */
+    private static function keepingOctets(string $text, callable $sanitize): string
+    {
+        $mark = "\u{E000}";
+
+        return str_replace($mark, '%', $sanitize((string) preg_replace('/%([0-9A-Fa-f]{2})/', $mark . '$1', str_replace($mark, '', $text))));
     }
 
     /**
@@ -10147,7 +10163,7 @@ final class NodesScreen
         if (! $this->rendering->holdsMarkup($relation)) {
             // D-1735: a multi-line field (textarea, code) keeps its line breaks; every other text stays one line.
             return $this->rendering->isMultiline($relation)
-                ? trim(str_replace('&lt;', '<', sanitize_textarea_field(wp_unslash($raw))))
+                ? trim(str_replace('&lt;', '<', self::keepingOctets(wp_unslash($raw), 'sanitize_textarea_field')))
                 : self::typedText($raw);
         }
 
