@@ -7,6 +7,14 @@ return [
     'plural-forms'       => 'nplurals=2; plural=(n != 1);',
     'messages'           => [
         // D-1623: the clock of the scheduled jobs.
+        // Stefan 15.12.: a list of links in a record's form, its fields in a dialog with a search of the posts.
+        'Add link' => 'Link hinzufügen',
+        'Edit link' => 'Link bearbeiten',
+        'New link' => 'Neuer Link',
+        'Find post' => 'Beitrag suchen',
+        'Title of a post or page …' => 'Titel eines Beitrags oder einer Seite …',
+        'Nothing found' => 'Nichts gefunden',
+        'Take over' => 'Übernehmen',
         // D-1675 (3): the view tabs of a record.
         'Views' => 'Ansichten',
         // D-1755: «+» beside a choice list.

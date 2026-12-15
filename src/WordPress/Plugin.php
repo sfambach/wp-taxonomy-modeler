@@ -1068,6 +1068,26 @@ final class Plugin
             'is'    => __('Title picture', 'taxmod'),
         ]) . ';', 'before');
 
+        // Stefan 15.12.2026: an address with its caption in a record's form is a list of links, its fields in a dialog with a search of
+        // the posts (assets/link-list.js); the table stays in the form and sends as before.
+        wp_enqueue_script(
+            'taxmod-link-list',
+            plugins_url('assets/link-list.js', WP_PLUGIN_DIR . '/' . basename(dirname($this->file)) . '/' . basename($this->file)),
+            ['taxmod-admin'],
+            (string) (@filemtime($this->path('assets/link-list.js')) ?: self::VERSION),
+            true
+        );
+        wp_add_inline_script('taxmod-link-list', 'window.taxmodLinkListWords=' . wp_json_encode([
+            'add'        => __('Add link', 'taxmod'),
+            'edit'       => __('Edit link', 'taxmod'),
+            'empty'      => __('New link', 'taxmod'),
+            'search'     => __('Find post', 'taxmod'),
+            'searchHint' => __('Title of a post or page …', 'taxmod'),
+            'none'       => __('Nothing found', 'taxmod'),
+            'cancel'     => __('Cancel', 'taxmod'),
+            'apply'      => __('Take over', 'taxmod'),
+        ]) . ';', 'before');
+
         // ⚠️ *Der Code-Editor (D-1180) ist der von WordPress — CodeMirror mit Hervorhebung und JSON-Prüfung beim Tippen. Wer die
         // Hervorhebung im Profil abgeschaltet hat, bekommt `false` und behält das schlichte Textfeld.*
         $codeEditor = wp_enqueue_code_editor(['type' => 'application/json']);
