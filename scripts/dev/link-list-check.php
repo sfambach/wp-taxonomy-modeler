@@ -143,6 +143,8 @@ $pruefe(str_contains($datei, "'.taxmod-record-editor .taxmod-form-field > table.
     && str_contains($datei, 'button[value="remove_part"]')
     && str_contains($datei, 'button[value="insert_part"]'), 'the script looks for what the editor draws');
 
+$pruefe(str_contains($datei, "new CustomEvent( 'taxmod:saved', { detail: { form: form } } )") && str_contains($datei, 'var form   = e.adresse ? e.adresse.form : null;'), '«Abbrechen» on an unchanged form makes «Speichern» grey again (the form is read before the fields move)');
+
 echo "\n== 3. saving the form as drawn keeps the rows ==\n";
 
 $form   = $xp->query('//form')->item(0);
