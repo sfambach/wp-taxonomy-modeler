@@ -29,6 +29,9 @@ use Taxmod\Core\Repository\TypeNodes;
  */
 final class VariantMaker
 {
+    /** @var array<int, SimpleType|null> field id → its type as drawing reads it, for the fields of the running call */
+    private array $fieldTypes = [];
+
     public function __construct(
         private readonly DataEntry $data,
         private readonly RelationRepository $relations,
@@ -310,11 +313,17 @@ final class VariantMaker
         $node   = $this->nodes->find($nodeId);
         $fields = $node === null ? [] : $this->relations->fieldRelationsOf($this->framework->inheritanceOwnersOf($node));
         $addons = $this->rendering->addonNamesAt(array_values($fields));
+        // A field's type as drawing reads it — also through a node of its own below the type (a «Path» with settings), which
+        // the seeded type node alone does not know (GBS-8200, 15.12.: «Path holds parts» refused every real material).
+        $this->fieldTypes = $this->rendering->typesFor(array_values($fields));
         $out    = [];
 
         foreach ($fields as $field) {
+            $type = $this->fieldTypes[$field->id] ?? $this->typeNodes->typeOf($field->toNodeId);
+
+            // Drawn, never stored: a summary, a path (D-751), a jump — nothing the parent could take over.
             if ($field->isSetting() || $field->id === $variantOf || isset($own[$field->id])
-                || $this->typeNodes->typeOf($field->toNodeId) === SimpleType::Summary
+                || in_array($type, [SimpleType::Summary, SimpleType::Path, SimpleType::Jump], true)
                 || $this->rendering->zusammengesetztHier($field, $nodeId)
                 || array_intersect(['calculate', \Taxmod\Core\Addon\TextStep::NAME], $addons[$field->id] ?? []) !== []) {
                 continue;
@@ -335,7 +344,7 @@ final class VariantMaker
      */
     private function sharedRows(Relation $field, array $recordIds, array $values, ValueComparison $compare): array
     {
-        $parts = $field->kind === RelationKind::Composition && $this->typeNodes->typeOf($field->toNodeId) === null && ! $compare->byContent($field);
+        $parts = $field->kind === RelationKind::Composition && ($this->fieldTypes[$field->id] ?? $this->typeNodes->typeOf($field->toNodeId)) === null && ! $compare->byContent($field);
         $seen  = null;
         $from  = 0;
         $empty = 0;
