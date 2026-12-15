@@ -51,7 +51,7 @@ use Taxmod\WordPress\Persistence\WpdbRelationRepository;
  */
 final class Plugin
 {
-    public const VERSION     = '0.2.397';
+    public const VERSION     = '0.2.398';
 
     /**
      * `apply_filters(UNDO_VETO_FILTER, null, $act, $removed, $restored)`: a module refuses to take back change `$act` — `$removed` the
@@ -1457,6 +1457,7 @@ final class Plugin
                 'enum:minus'            => '−',
                 'enum:times'            => '×',
                 'enum:divided_by'       => '÷',
+                'enum:times_two_to_the' => '× 2^',
                 'enum:otherwise'        => __('otherwise', 'taxmod'),
                 'field:via'             => __('on the record chosen in', 'taxmod'),
                 'enum:filter'           => __('filter', 'taxmod'),
