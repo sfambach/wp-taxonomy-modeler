@@ -118,6 +118,28 @@ $gefunden = $keys->matching([1 => [2, 3], 4 => [5, 3]]);
 check('8 Bit = 1 Byte', ($gefunden[1] ?? []) === [2], json_encode($gefunden));
 check('8192 Bit = 1 KiB, never 1 m', ($gefunden[4] ?? []) === [5], json_encode($gefunden));
 
+echo "\n== 2b. The door of the Logistik page «Einheiten» (D-1771) ==\n";
+
+$door    = \Taxmod\WordPress\ModelDoor::shared();
+$katalog = $door->unitCatalogue();
+$menge   = $katalog['quantities'][$r['q']] ?? null;
+check('unitCatalogue names the quantity with its reference unit', ($menge['reference'] ?? 0) === $r['byte'], json_encode($menge));
+check('unitCatalogue gives Bit its factor and kibi among the prefixes', KeyValues::normal($menge['units'][$r['bit']]['factor'] ?? '') === '0.125'
+    && KeyValues::normal($katalog['prefixes'][$r['ki']]['factor'] ?? '') === '1024', json_encode([$menge['units'] ?? null, $katalog['prefixes'][$r['ki']] ?? null]));
+
+$act = $door->keepUnits([['op' => 'set_setting', 'node' => $r['bit'], 'attribute' => 'mit_praefix', 'value' => '1']]);
+check('keepUnits writes one act on a unit', $act > 0 && ($door->unitCatalogue()['quantities'][$r['q']]['units'][$r['bit']]['prefix'] ?? false) === true, (string) $act);
+$door->undoModel($act);
+
+try {
+    $door->keepUnits([['op' => 'rename_node', 'node' => $units, 'name' => '__uq nope']]);
+    $verweigert = false;
+} catch (\Taxmod\Core\Exception\ModelDoorRefused) {
+    $verweigert = true;
+}
+
+check('keepUnits refuses a node outside quantities, units and prefixes', $verweigert);
+
 echo "\n== 3. Audit of the units in the database ==\n";
 
 $repo      = new WpdbNodeRepository();
