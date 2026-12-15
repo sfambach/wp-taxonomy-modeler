@@ -4611,6 +4611,13 @@ final class RenderingTest extends TestCase
         self::assertSame(['units' => 75000, 'shape' => null], $rechner->rechnen([[$plus, 1], [$mal, 2]], [1 => TypedValue::ofDecimal('2.5'), 2 => TypedValue::ofInt(3)], []));
         self::assertNull($rechner->rechnen([[$plus, 1], [$durch, 2]], [1 => TypedValue::ofInt(1), 2 => TypedValue::ofInt(0)], []), 'durch null');
         self::assertNull($rechner->rechnen([[$plus, 1]], [], []), 'ohne einen Wert nichts');
+
+        // D-1767: «× 2^Adressleitungen» — 62256 = 15 lines × 8 bit = 262144 bit; a fraction or a negative power is not reckonable.
+        $hoch = \Taxmod\Core\Addon\CalculationOperation::TimesTwoToThe;
+        self::assertSame(['units' => 2621440000, 'shape' => null], $rechner->rechnen([[$plus, 1], [$hoch, 2]], [1 => TypedValue::ofInt(8), 2 => TypedValue::ofInt(15)], []));
+        self::assertNull($rechner->rechnen([[$plus, 1], [$hoch, 2]], [1 => TypedValue::ofInt(8), 2 => TypedValue::ofDecimal('1.5')], []), 'kein Bruch');
+        self::assertNull($rechner->rechnen([[$plus, 1], [$hoch, 2]], [1 => TypedValue::ofInt(8), 2 => TypedValue::ofInt(-1)], []), 'nicht negativ');
+        self::assertNull($rechner->rechnen([[$plus, 1], [$hoch, 2]], [1 => TypedValue::ofInt(8)], []), 'ohne Adressleitungen nichts');
         self::assertNull($rechner->rechnen([[$plus, 1]], [1 => TypedValue::ofText('drei')], []), 'ein Text ist keine Zahl');
 
         // D-1669: «÷ Anzahl» in Stück divides euros into euros — a factor's unit is not compared; two summand units still refuse.
