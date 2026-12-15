@@ -2919,6 +2919,7 @@ final class NodesScreen
             'choice'     => __('Choice', 'taxmod'),
             'constant'   => __('Constant', 'taxmod'),
             'unit'       => __('Unit', 'taxmod'),
+            'quantity'   => __('Quantity', 'taxmod'),
             'unit value' => __('Unit value', 'taxmod'),
             'composite type' => __('Composite data type', 'taxmod'),
             'integer', 'int'     => __('Integer', 'taxmod'),

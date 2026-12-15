@@ -809,6 +809,7 @@ return [
         'Unique'                                                                         => 'Eindeutig',
         'Unit'                                                                           => 'Einheit',
         'Unit field of a line'                                                           => 'Einheitenfeld einer Position',
+        'Quantity'                                                                       => 'Größe',
         'Unit value'                                                                     => 'Einheitswert',
         'Unknown action.'                                                                => 'Unbekannte Aktion.',
         'Unknown print service.'                                                         => 'Unbekannter Druckdienst.',

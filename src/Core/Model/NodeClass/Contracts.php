@@ -33,6 +33,7 @@ final class Contracts
         Constant::class,
         Unit::class,
         UnitValue::class,
+        Quantity::class,
     ];
 
     /** @var array<class-string<NodeClass>, Contract> */

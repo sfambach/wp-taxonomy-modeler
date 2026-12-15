@@ -108,7 +108,8 @@ foreach ($zeilen as $zeile) {
 
 check('jeder der ' . count($zeilen) . ' Knoten trägt eine Klasse aus dem Inventar', $fremd === [], implode(' · ', array_slice($fremd, 0, 5)));
 // D-1553: die sechste ist der zusammengesetzte Datentyp des Feldkatalogs (Konzeptänderung, PR-9).
-check('das Inventar hat ' . count(Contracts::all()) . ' Klassen: sechs und die ' . count(SpecialisedTypes::CLASSES) . ' Typen', count(Contracts::all()) === 6 + count(SpecialisedTypes::CLASSES));
+// D-1770: die siebte ist die Größe (Quantity), unter der Einheiten mit ihrer Bezugseinheit stehen (PR-9).
+check('das Inventar hat ' . count(Contracts::all()) . ' Klassen: sieben und die ' . count(SpecialisedTypes::CLASSES) . ' Typen', count(Contracts::all()) === 7 + count(SpecialisedTypes::CLASSES));
 
 echo "\n3 · Die ausgelieferten Knoten tragen die Klasse aus K3\n";
 
