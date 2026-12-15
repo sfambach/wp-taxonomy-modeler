@@ -528,6 +528,117 @@ final class ModelDoor
         return $this->applied([['op' => 'trash_unused_constant', 'node' => $node]]);
     }
 
+    /**
+     * D-1771: the units as the Logistik page «Einheiten» keeps them — every quantity (Größe) under the base units with its
+     * reference unit and its units, each with symbol, factor, offset and whether it takes a prefix; and the prefixes with their
+     * factors. The nodes stay where D-1770 put them; the page shows them as one table. Three reads, whatever the size (CD-7):
+     * the two trees, the settings of all their nodes, their symbols.
+     *
+     * @return array{root: int, prefixRoot: int, prefixes: array<int, array{name: string, symbol: string, factor: string}>,
+     *               quantities: array<int, array{name: string, reference: int, units: array<int, array{name: string, symbol: string, factor: string, offset: string, prefix: bool}>}>}
+     */
+    public function unitCatalogue(): array
+    {
+        $root       = (int) get_option(Persistence\UnitScaffold::NODE_OPTION_PREFIX . 'base_units', 0);
+        $prefixRoot = (int) get_option(Persistence\UnitScaffold::NODE_OPTION_PREFIX . 'prefixes', 0);
+        $out        = ['root' => $root, 'prefixRoot' => $prefixRoot, 'prefixes' => [], 'quantities' => []];
+
+        if ($root === 0 || ! current_user_can(Rights::VIEW)) {
+            return $out;
+        }
+
+        $baum    = $this->tree($root, 3);
+        $praefix = $prefixRoot === 0 ? [] : $this->tree($prefixRoot, 1);
+        $ids     = array_values(array_unique([...array_keys($baum), ...array_keys($praefix)]));
+        $nodes   = (new Persistence\WpdbNodeRepository())->byIds($ids);
+        $resolver = $this->resolver();
+        $resolver->preload(array_values($nodes));
+        $zeichen = $this->symbolsOf($ids);
+        $wert    = static function (array $settings, string $name): string {
+            return isset($settings[$name]) && $settings[$name]->fromOwnerId !== 0 ? (string) $settings[$name]->value->rawValue() : '';
+        };
+
+        foreach ($praefix as $id => $row) {
+            if ($id !== $prefixRoot && $row['parent'] === $prefixRoot && isset($nodes[$id])) {
+                $out['prefixes'][$id] = ['name' => $row['name'], 'symbol' => $zeichen[$id] ?? '', 'factor' => $wert($resolver->forNode($nodes[$id]), 'factor')];
+            }
+        }
+
+        foreach ($baum as $id => $row) {
+            $node = $nodes[$id] ?? null;
+
+            if ($node === null || $row['parent'] !== $root || $node->klasse !== \Taxmod\Core\Model\NodeClass\Quantity::class) {
+                continue;
+            }
+
+            $out['quantities'][$id] = ['name' => $row['name'], 'reference' => (int) ($resolver->referenceAt($node, \Taxmod\Core\Model\NodeClass\Quantity::BEZUGSEINHEIT) ?? 0), 'units' => []];
+        }
+
+        foreach ($baum as $id => $row) {
+            $node = $nodes[$id] ?? null;
+
+            if ($node === null || ! isset($out['quantities'][$row['parent']]) || $node->klasse !== \Taxmod\Core\Model\NodeClass\Unit::class) {
+                continue;
+            }
+
+            $settings = $resolver->forNode($node);
+            $out['quantities'][$row['parent']]['units'][$id] = [
+                'name'   => $row['name'],
+                'symbol' => $zeichen[$id] ?? '',
+                'factor' => $wert($settings, 'factor'),
+                'offset' => $wert($settings, 'offset'),
+                'prefix' => ($settings['mit_praefix'] ?? null)?->value->asBool() === true,
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * D-1771: one change of the page «Einheiten» as one act of the modeller; its number takes it back ({@see undoModel()}). Only
+     * these ops, and only on the quantities, units and prefixes of {@see unitCatalogue()} — the page cannot reach any other node:
+     * create_node (a quantity under the base units, a unit under a quantity, a prefix under the prefixes), rename_node, move_node (a
+     * unit to another quantity), set_label (symbol), set_setting (umrechnung, factor, offset, mit_praefix, bezugseinheit).
+     *
+     * @param list<array<string, mixed>> $changes
+     */
+    public function keepUnits(array $changes): int
+    {
+        $katalog = $this->unitCatalogue();
+        $root    = $katalog['root'];
+        $praefix = $katalog['prefixRoot'];
+        $mengen  = $katalog['quantities'];
+        $einheit = [];
+
+        foreach ($mengen as $menge) {
+            $einheit += array_fill_keys(array_keys($menge['units']), true);
+        }
+
+        $knoten = static fn (mixed $id): bool => is_string($id) && str_starts_with($id, '@')
+            || isset($mengen[(int) $id]) || isset($einheit[(int) $id]) || isset($katalog['prefixes'][(int) $id]);
+        $erlaubt = ['umrechnung', 'factor', 'offset', 'mit_praefix', 'bezugseinheit'];
+
+        foreach ($changes as $change) {
+            $op = (string) ($change['op'] ?? '');
+            $ok = match ($op) {
+                'create_node' => ((int) ($change['parent'] ?? 0) === $root && ($change['class'] ?? '') === 'Quantity')
+                    || (isset($mengen[(int) ($change['parent'] ?? 0)]) || str_starts_with((string) ($change['parent'] ?? ''), '@')) && ($change['class'] ?? '') === 'Unit'
+                    || ($praefix !== 0 && (int) ($change['parent'] ?? 0) === $praefix && ($change['class'] ?? '') === 'Constant'),
+                'rename_node' => $knoten($change['node'] ?? 0),
+                'move_node'   => isset($einheit[(int) ($change['node'] ?? 0)]) && isset($mengen[(int) ($change['parent'] ?? 0)]),
+                'set_label'   => $knoten($change['node'] ?? 0) && ($change['role'] ?? '') === 'symbol',
+                'set_setting' => $knoten($change['node'] ?? 0) && in_array((string) ($change['attribute'] ?? ''), $erlaubt, true),
+                default       => false,
+            };
+
+            if (! $ok) {
+                throw ModelDoorRefused::because('The page «Einheiten» may not do «' . $op . '» there.');
+            }
+        }
+
+        return $this->applied($changes);
+    }
+
     /** D-1474: take back one of the acts above (or {@see createChild()}) by its number; its answer is the undo's own number. */
     public function undoModel(int $act): int
     {
