@@ -2100,6 +2100,8 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         ));
         // D-1643: the colour rings of a unit value whose node chose them, with the tolerance of this record — only where it is shown.
         $ringeJeSatz = $purpose === Purpose::Display && $recordId !== 0 ? $this->colourBandsOf($relations, $values) : [];
+        // D-1771: a unit value sorts by its value in the reference unit of its quantity — only where it is shown.
+        $bezugJeSatz = $purpose === Purpose::Display && $recordId !== 0 ? $this->referenceValuesOf($this->unitValuePartsIn($relations, $values)) : [];
         // ⚠️ *Ein Medienfeld mit Beschriftungsfeld zeigt die Beschriftung als Linktext (D-856); angezeigt steht die Beschriftung dann nicht
         // noch einmal daneben.*
         $beschriftet     = $this->captionFieldsOf($relations, $types);
@@ -2455,6 +2457,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                     sharedBodies: $this->geteilteKoerper,
                     swatches: $farbwerte,
                     bands: $ringeJeSatz,
+                    sortKeys: $bezugJeSatz,
                     // ⚠️ **«Nichts» ist eine Möglichkeit nur dort, wo die Multiplizität es zulässt.**
                     //
                     // ⚠️ *Der Eigentümer: «`render` ist `1..1` in `DisplayOption`, sollte somit nicht die
@@ -3340,6 +3343,30 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
             }
         }
 
+        // D-1772/D-1771: a unit-value cell reads as its words with the prefix that fits and sorts by its reference value — all rows at once.
+        $teilJeZeile = [];
+        $auftrag     = [];
+
+        foreach ($relations as $relation) {
+            if ($relation->kind !== RelationKind::Composition || $relation->isSetting() || $relation->multiplicity->allowsMany()
+                || $this->gemerkterKnoten($relation->toNodeId)?->klasse !== \Taxmod\Core\Model\NodeClass\UnitValue::class) {
+                continue;
+            }
+
+            foreach ($rows as $row) {
+                $teil = (int) ($teile[$row['id']][$relation->id][0]['id'] ?? 0);
+
+                if ($teil !== 0) {
+                    $teilJeZeile[$row['id']][$relation->id] = $teil;
+                    $auftrag[$relation->id]['records'][]    = $teil;
+                    $auftrag[$relation->id]['relation']     = $relation;
+                }
+            }
+        }
+
+        $teilWorte = $auftrag === [] ? [] : $this->summaryTextsOf(array_map(static fn (array $eines): array => $eines + ['ownWords' => true], array_values($auftrag)));
+        $teilBezug = $auftrag === [] ? [] : $this->referenceValuesOf(array_merge(...array_map(static fn (array $eines): array => $eines['records'], array_values($auftrag))));
+
         // ⚠️ *In der Satztabelle steht von mehreren Medien nur ihre Anzahl (D-878) — der Merker gilt nur, solange die Zeilen gezeichnet werden.*
         $this->inSatztabelle = true;
 
@@ -3355,10 +3382,16 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
             // ⚠️ **In der Tabelle steht ein zusammengesetzter Teil als Worte** ([D-889](../../../docs/NewConcept/90-decision-log.md),
             // sein Befund an der Adresse: *«das sieht auch nicht so schön aus»*) — *vier Eingaben in einer Zelle waren es vorher.
             // In der Filterzeile (Satz 0) bleibt die Zelle leer: über zusammengesetzte Felder filtert die Zeile ohnehin nicht (D-768).*
+            $teilHier = $teilJeZeile[$row['id']] ?? [];
             $alsWorte = static fn (array $felder): array => array_map(
                 static fn (RenderedField $feld): RenderedField => $feld->rows === [] || $feld->relation->isSetting() || $feld->isHidden()
                     ? $feld
-                    : \Taxmod\Core\Renderer\ComplexRenderer::asWords($feld, $row['id'] === 0),
+                    : \Taxmod\Core\Renderer\ComplexRenderer::asWords(
+                        $feld,
+                        $row['id'] === 0,
+                        isset($teilHier[$feld->relation->id]) ? (($teilWorte[$feld->relation->id][$teilHier[$feld->relation->id]] ?? null) ?: null) : null,
+                        isset($teilHier[$feld->relation->id]) ? ($teilBezug[$teilHier[$feld->relation->id]] ?? '') : ''
+                    ),
                 $felder
             );
 
@@ -5888,6 +5921,9 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
             }
         }
 
+        // D-1772: per unit shown here, the prefixes it offers with their factor and sign — only for shown words, never a stored text.
+        $praefixWahl = $codes ? $this->prefixChoicesOf(array_values(array_intersect_key($bekannte, $istEinheit)), $praefixAnker) : [];
+
         $dezimal = $this->decimalSeparator;
 
 
@@ -6146,7 +6182,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         }
 
         $bezugsWaehrung = $this->referenceCurrency;
-        $eigenesWort = static function (int $satzId, array $feldIds, int $stufe = 0, bool $ohneWahl = false) use (&$wort, &$eigenesWort, $werte, $saetze, $erstesTextfeld, $feldwahlJeKnoten, $textfelderJeKnoten, $knotenNamen, $zeichen, $istPraefix, $istEinheit, $artNamen, $bezugsWaehrung, $ohneAbstand, $dezimal, $verbinder, $rasterJeKnoten, $massJeKnoten, $kantenWahl, $wandler, $wandlerJeTeil, $umrechnungen): string {
+        $eigenesWort = static function (int $satzId, array $feldIds, int $stufe = 0, bool $ohneWahl = false) use (&$wort, &$eigenesWort, $werte, $saetze, $erstesTextfeld, $feldwahlJeKnoten, $textfelderJeKnoten, $knotenNamen, $zeichen, $istPraefix, $istEinheit, $artNamen, $bezugsWaehrung, $ohneAbstand, $dezimal, $verbinder, $rasterJeKnoten, $massJeKnoten, $kantenWahl, $wandler, $wandlerJeTeil, $umrechnungen, $praefixWahl): string {
             $teile    = [];
             $knotenId = ($saetze[$satzId] ?? null)?->nodeId;
             $ausWahl  = false;
@@ -6187,6 +6223,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                 $praefix    = '';
                 $einheit    = '';
                 $einheitId  = null;
+                $praefixId  = null;
                 $sonst      = [];
                 $kurs       = null;
                 $bezug      = $bezugsWaehrung;
@@ -6209,7 +6246,8 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                         $knotenWort = (string) ($zeichen[$v->reference] ?? $knotenNamen[$v->reference] ?? '');
 
                         if (isset($istPraefix[$v->reference])) {
-                            $praefix = $knotenWort;
+                            $praefix   = $knotenWort;
+                            $praefixId = $v->reference;
                         } elseif (isset($istEinheit[$v->reference])) {
                             $einheit   = $knotenWort;
                             $einheitId = $v->reference;
@@ -6223,6 +6261,29 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                         $zahlen[]     = DecimalText::shown($v->decimal === null ? $zahl : DecimalText::padded($zahl, $stellen[$knotenId ?? 0] ?? 0), $dezimal);
                     } elseif (! $v->isAReference()) {
                         $sonst[] = $v->rawValue();
+                    }
+                }
+
+                // D-1772: a number out of range shows in the prefix that fits — in the reference unit of its quantity where the unit is a
+                // plain multiple of it («262144 bit» → «32 KiB»), else in its own unit. The part itself stays as it is stored.
+                $wahl      = $einheitId === null || $kurs !== null ? null : ($praefixWahl[$einheitId] ?? null);
+                $gespeichert = $wahl === null || $praefixId === null ? null : ($wahl['all'][$praefixId] ?? null);
+
+                if ($wahl !== null && ! \Taxmod\Core\Service\ShownPrefix::fits($roheZahlen, $gespeichert, $wahl['offered'], $wahl['named'])) {
+                    $gezeigt = null;
+
+                    if ($wahl['reference'] !== null) {
+                        $imBezug = array_map(static fn (string $zahl): string => \Taxmod\Core\Service\ShownPrefix::inReference($zahl, $gespeichert, $wahl['reference']['factor']), $roheZahlen);
+                        $gezeigt = \Taxmod\Core\Service\ShownPrefix::of($imBezug, null, $wahl['reference']['offered'], $wahl['reference']['named'])
+                            ?? ['numbers' => array_map(static fn (string $zahl): string => \Taxmod\Core\Service\ShownPrefix::rounded((float) $zahl), $imBezug), 'symbol' => ''];
+                        $einheit = $wahl['reference']['symbol'];
+                    } elseif ($wahl['offered'] !== []) {
+                        $gezeigt = \Taxmod\Core\Service\ShownPrefix::of($roheZahlen, $gespeichert, $wahl['offered'], $wahl['named']);
+                    }
+
+                    if ($gezeigt !== null) {
+                        $praefix = $gezeigt['symbol'];
+                        $zahlen  = array_map(static fn (string $zahl): string => DecimalText::shown($zahl, $dezimal), $gezeigt['numbers']);
                     }
                 }
 
@@ -6589,6 +6650,11 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
             $einstellungen = $this->resolver->forNode($einer);
             $faktor        = isset($einstellungen['factor']) && $einstellungen['factor']->fromOwnerId !== 0 ? (string) $einstellungen['factor']->value->rawValue() : '';
 
+            // ⚠️ *°C carries only its offset: a factor of 1 is the default and is not stored, so the offset alone makes a conversion.*
+            if ($faktor === '' && isset($einstellungen['offset']) && $einstellungen['offset']->fromOwnerId !== 0) {
+                $faktor = '1';
+            }
+
             if ($faktor !== '') {
                 $umrechnungen[$einer->id] = ['factor' => $faktor, 'offset' => isset($einstellungen['offset']) ? (string) $einstellungen['offset']->value->rawValue() : '0'];
             }
@@ -6754,6 +6820,159 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         }
 
         return $weiteste === null ? null : \Taxmod\Core\Service\KeyValues::normal($weiteste);
+    }
+
+    /**
+     * D-1772: per unit shown here, what its words may become — the prefixes it offers (the named list, or every prefix where it names
+     * none; nothing when it takes none) and, for a unit without offset, the reference unit of its quantity with that unit's prefixes.
+     * Read in one go for all units of a page (`CD-7`).
+     *
+     * @param  list<Node> $einheiten
+     * @return array<int, array{all: array<int, array{id: int, factor: string, symbol: string}>, offered: list<array{id: int, factor: string, symbol: string}>, named: bool, reference: ?array{factor: string, symbol: string, offered: list<array{id: int, factor: string, symbol: string}>, named: bool}}>
+     */
+    private function prefixChoicesOf(array $einheiten, ?Node $praefixAnker): array
+    {
+        if ($this->resolver === null || $praefixAnker === null || $einheiten === []) {
+            return [];
+        }
+
+        $praefixe = $this->nodes->childrenOf($praefixAnker);
+        $faktoren = $this->conversionsOfNodes($praefixe);
+        $zeichen  = $this->labels?->forNodes($praefixe, SeededRole::Symbol, '') ?? [];
+        $alle     = [];
+
+        foreach ($praefixe as $praefix) {
+            if (isset($faktoren[$praefix->id])) {
+                $alle[$praefix->id] = ['id' => $praefix->id, 'factor' => $faktoren[$praefix->id]['factor'], 'symbol' => (string) ($zeichen[$praefix->id] ?? $praefix->name)];
+            }
+        }
+
+        $groessen = [];
+
+        foreach ($einheiten as $einheit) {
+            $groessen[$einheit->parentNodeId] = true;
+        }
+
+        $bezugJeGroesse = [];
+
+        foreach ($this->gemerkteKnoten(array_keys($groessen)) as $groesse) {
+            if ($groesse->klasse === \Taxmod\Core\Model\NodeClass\Quantity::class) {
+                $bezug = $this->resolver->referenceAt($groesse, \Taxmod\Core\Model\NodeClass\Quantity::BEZUGSEINHEIT);
+                $bezugJeGroesse[$groesse->id] = $bezug === null ? 0 : (int) $bezug;
+            }
+        }
+
+        $bezugsKnoten = $this->gemerkteKnoten(array_values(array_filter($bezugJeGroesse)));
+        $jeId = [];
+
+        foreach ([...$einheiten, ...array_values($bezugsKnoten)] as $knoten) {
+            $jeId[$knoten->id] = $knoten;
+        }
+
+        $alleEinheiten = array_values($jeId);
+        $this->resolver->preload($alleEinheiten);
+        $umrechnungen = $this->conversionsOfNodes($alleEinheiten);
+        $einheitZeichen = $this->labels?->forNodes($alleEinheiten, SeededRole::Symbol, '') ?? [];
+
+        $angebot = function (Node $einheit) use ($alle): array {
+            if (($this->resolver?->forNode($einheit)['mit_praefix'] ?? null)?->value->asBool() !== true) {
+                return [[], false];
+            }
+
+            $genannt = [];
+
+            foreach ($this->resolver?->listOf($einheit, \Taxmod\Core\Model\NodeClass\Unit::ERLAUBTE_PRAEFIXE) ?? [] as $glied) {
+                if ($glied->aktiv && $glied->reference !== null && isset($alle[(int) $glied->reference])) {
+                    $genannt[] = $alle[(int) $glied->reference];
+                }
+            }
+
+            return [$genannt === [] ? array_values($alle) : $genannt, $genannt !== []];
+        };
+
+        $aus = [];
+
+        foreach ($einheiten as $einheit) {
+            [$eigene, $genannt] = $angebot($einheit);
+            $bezugId  = $bezugJeGroesse[$einheit->parentNodeId] ?? 0;
+            $bezug    = $bezugId === 0 || $bezugId === $einheit->id ? null : ($bezugsKnoten[$bezugId] ?? null);
+            $umrechnung = $umrechnungen[$einheit->id] ?? null;
+            $wechsel  = null;
+
+            // ⚠️ *Only a unit that is a plain multiple of its reference unit — «°C» has an offset and stays «°C».*
+            if ($bezug !== null && $umrechnung !== null && KeyValues::normal($umrechnung['offset']) === '0') {
+                [$bezugsPraefixe, $bezugGenannt] = $angebot($bezug);
+
+                if ($bezugsPraefixe !== []) {
+                    $wechsel = ['factor' => $umrechnung['factor'], 'symbol' => (string) ($einheitZeichen[$bezug->id] ?? $bezug->name), 'offered' => $bezugsPraefixe, 'named' => $bezugGenannt];
+                }
+            }
+
+            if ($eigene !== [] || $wechsel !== null) {
+                $aus[$einheit->id] = ['all' => $alle, 'offered' => $eigene, 'named' => $genannt, 'reference' => $wechsel];
+            }
+        }
+
+        return $aus;
+    }
+
+    /**
+     * The unit-value parts these values point at, through a composition to a unit-value element.
+     *
+     * @param  list<Relation>         $relations
+     * @param  array<int, TypedValue> $values
+     * @return array<int, int> relation id → part record id
+     */
+    private function unitValuePartsIn(array $relations, array $values): array
+    {
+        $aus = [];
+
+        foreach ($relations as $relation) {
+            $wert = $values[$relation->id] ?? null;
+
+            if ($relation->kind === RelationKind::Composition && $wert?->referenceSpace === ReferenceSpace::Record && $wert->reference !== null
+                && $this->gemerkterKnoten($relation->toNodeId)?->klasse === \Taxmod\Core\Model\NodeClass\UnitValue::class) {
+                $aus[$relation->id] = (int) $wert->reference;
+            }
+        }
+
+        return $aus;
+    }
+
+    /**
+     * D-1771: each part's one number in the reference unit of its quantity (prefix first, then factor and offset) — what a table
+     * sorts by. One read for all parts and one for their prefixes and units (`CD-7`); a part without one number is absent.
+     *
+     * @param  array<int, int>|list<int> $teile part record ids
+     * @return array<int, string> part record id → reference value
+     */
+    private function referenceValuesOf(array $teile): array
+    {
+        $teile = array_values(array_unique(array_filter(array_map('intval', $teile))));
+
+        if ($teile === []) {
+            return [];
+        }
+
+        [, $werte] = $this->gemerkteSaetze($teile);
+        $alle      = [];
+
+        foreach ($teile as $teil) {
+            $alle = [...$alle, ...($werte[$teil] ?? [])];
+        }
+
+        $umrechnungen = $this->conversionsOfNodes($this->nodesNamedIn($alle));
+        $aus          = [];
+
+        foreach ($teile as $teil) {
+            $bezug = \Taxmod\Core\Service\Amounts::baseOf($werte[$teil] ?? [], $umrechnungen);
+
+            if ($bezug !== null) {
+                $aus[$teil] = $bezug;
+            }
+        }
+
+        return $aus;
     }
 
     /**
