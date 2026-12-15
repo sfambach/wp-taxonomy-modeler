@@ -1009,11 +1009,11 @@ final class EdgeDrawer implements Drawer
         return match ($value->kind) {
             ValueKind::Unchosen => '<span class="taxmod-value taxmod-no-renderer">' . self::e($text) . '</span>',
             ValueKind::Dangling => '<span class="taxmod-value taxmod-dangling">' . self::e($text) . '</span>',
-            ValueKind::Record   => self::valueSpan(self::patch($value->colour) . ($value->target === '' ? self::e($text) : \Taxmod\WordPress\Admin\Link::to($value->target, $text, 'taxmod-record-link')) . self::bands($value->bands)),
+            ValueKind::Record   => self::valueSpan(self::patch($value->colour) . ($value->target === '' ? self::e($text) : \Taxmod\WordPress\Admin\Link::to($value->target, $text, 'taxmod-record-link')) . self::bands($value->bands), $value->sortKey),
             ValueKind::Link     => self::valueSpan($value->target === '' || esc_url($value->target, ['http', 'https']) === '' ? self::e($text) : \Taxmod\WordPress\Admin\Link::to($value->target, $text, 'taxmod-field-link')),
             ValueKind::LongText => '<span class="taxmod-value taxmod-pre-wrap">' . self::e($text) . '</span>',
             ValueKind::Code     => '<pre class="taxmod-value taxmod-code" data-taxmod-code="' . self::e($value->target) . '">' . self::e($text) . '</pre>',
-            ValueKind::Text     => self::valueSpan(self::e($text)),
+            ValueKind::Text     => self::valueSpan(self::e($text), $value->sortKey),
             ValueKind::Colour   => self::valueSpan($text === '' ? '' : self::patch($text) . self::e($text)),
             ValueKind::Email    => self::valueSpan($text === '' ? '' : '<a href="mailto:' . self::e($text) . '">' . self::e($text) . '</a>'),
             ValueKind::Jump     => self::valueSpan($value->target === '' ? '' : '<a class="taxmod-jump" href="' . self::e($value->target) . '">'
@@ -1233,9 +1233,10 @@ final class EdgeDrawer implements Drawer
         };
     }
 
-    private static function valueSpan(string $markup): string
+    /** D-1771: a unit value sorts by its reference value — comma, no grouping, as the list head reads a number. */
+    private static function valueSpan(string $markup, string $sortKey = ''): string
     {
-        return '<span class="taxmod-value">' . $markup . '</span>';
+        return '<span class="taxmod-value"' . ($sortKey === '' ? '' : ' data-taxmod-sort="' . self::e(str_replace('.', ',', $sortKey)) . '"') . '>' . $markup . '</span>';
     }
 
     /**

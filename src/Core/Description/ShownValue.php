@@ -18,12 +18,15 @@ final class ShownValue implements Describes
         public readonly string $colour = '',
         /** @var list<\Taxmod\Core\Converter\ColourBand> D-1643: the colour rings after the word — empty without. */
         public readonly array $bands = [],
+        /** D-1771: the value in the reference unit of its quantity, what a table sorts by — empty without. */
+        public readonly string $sortKey = '',
     ) {
     }
 
     public function toArray(): array
     {
         return ['shown' => $this->kind->value, 'text' => $this->text, 'target' => $this->target] + ($this->colour === '' ? [] : ['colour' => $this->colour])
-            + ($this->bands === [] ? [] : ['bands' => array_map(static fn (\Taxmod\Core\Converter\ColourBand $b): array => ['colour' => $b->colour, 'name' => $b->name], $this->bands)]);
+            + ($this->bands === [] ? [] : ['bands' => array_map(static fn (\Taxmod\Core\Converter\ColourBand $b): array => ['colour' => $b->colour, 'name' => $b->name], $this->bands)])
+            + ($this->sortKey === '' ? [] : ['sort' => $this->sortKey]);
     }
 }

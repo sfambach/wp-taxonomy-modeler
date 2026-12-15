@@ -288,6 +288,12 @@ final class Surroundings
          */
         public readonly array $bands = [],
         /**
+         * D-1771: the value of a unit-value part in the reference unit of its quantity, by part record id — what a table sorts by.
+         *
+         * @var array<int, string>
+         */
+        public readonly array $sortKeys = [],
+        /**
          * D-1571: a compact form's optional fields — relation id → true while empty (the form adds it by «+»), false once it holds
          * a value (shown, ✕ takes it away). A field not listed always shows.
          *

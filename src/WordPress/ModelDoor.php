@@ -1274,6 +1274,8 @@ final class ModelDoor
         foreach ($nodes as $node) {
             $settings = $resolver->forNode($node);
             $factor   = isset($settings['factor']) && $settings['factor']->fromOwnerId !== 0 ? $settings['factor']->value->rawValue() : null;
+            // ⚠️ *°C carries only its offset: a factor of 1 is the default and is not stored, so the offset alone makes a conversion.*
+            $factor   = ($factor === null || $factor === '') && isset($settings['offset']) && $settings['offset']->fromOwnerId !== 0 ? '1' : $factor;
 
             $groesse = $node->klasse === \Taxmod\Core\Model\NodeClass\Unit::class ? (int) ($node->parentNodeId ?? 0) : 0;
 
