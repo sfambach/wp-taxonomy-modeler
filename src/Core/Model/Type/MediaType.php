@@ -93,6 +93,12 @@ final class MediaType extends SpecialisedType
     {
         $adresse = trim($characters);
 
+        // ⚠️ *A bare number is no address: «Bilder» took ["12042","12041"] without `media:` (revision 136413) and the renderer drew
+        // dead links. A whole number above zero is the id of a library file (D-865) and is stored as `media:<id>`.*
+        if (ctype_digit($adresse) && (int) $adresse > 0) {
+            return TypedValue::ofText(self::libraryAddress((int) $adresse));
+        }
+
         return $adresse === '' ? TypedValue::nothing() : TypedValue::ofText($adresse);
     }
 }
