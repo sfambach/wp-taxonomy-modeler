@@ -141,5 +141,36 @@ echo "Schritte weg\n";
 $screen->setAddons($betrag->id, [], $einstand->id);
 check('ohne Schritte ist das Feld wieder frei', $editor->relationById($einstand->id)?->readOnly === false);
 
+echo "× 2^ über taxmod/apply (D-1767)\n";
+
+$chip   = $editor->createNode('__rf Chip', $model->id);
+$breite = $editor->addField($chip->id, $dezimal, '__rf Datenbreite');
+$adr    = $editor->addField($chip->id, $ganz, '__rf Adressleitungen');
+$groesse = $editor->addField($chip->id, $dezimal, '__rf Größe');
+$editor->setMultiplicity($chip->id, $groesse->id, Multiplicity::ZeroToOne);
+
+$antwort = wp_get_ability('taxmod/apply')->execute(['changes' => [
+    ['op' => 'set_addons', 'node' => (string) $dezimal, 'field' => (string) $groesse->id, 'addons' => [
+        ['name' => 'calculate', 'fields' => ['operation' => 'plus', 'field' => (string) $breite->id]],
+        ['name' => 'calculate', 'fields' => ['operation' => 'times_two_to_the', 'field' => (string) $adr->id]],
+    ]],
+]]);
+check('apply nimmt times_two_to_the an', ! is_wp_error($antwort), is_wp_error($antwort) ? $antwort->get_error_message() : '');
+
+$chipSatz = $daten->create($chip->id)->id;
+$daten->put($chipSatz, $breite->id, TypedValue::ofDecimal('1'));
+$daten->put($chipSatz, $adr->id, TypedValue::ofInt(10));
+check('1 × 2^10 gespeichert = 1024', $wertIn($chipSatz, $groesse->id)?->decimal === '1024', (string) $wertIn($chipSatz, $groesse->id)?->decimal);
+
+$daten->put($chipSatz, $adr->id, TypedValue::ofInt(0));
+check('1 × 2^0 gespeichert = 1', $wertIn($chipSatz, $groesse->id)?->decimal === '1', (string) $wertIn($chipSatz, $groesse->id)?->decimal);
+
+$daten->put($chipSatz, $breite->id, TypedValue::ofDecimal('8'));
+$daten->put($chipSatz, $adr->id, TypedValue::ofInt(15));
+check('8 × 2^15 gespeichert = 262144 (62256)', $wertIn($chipSatz, $groesse->id)?->decimal === '262144', (string) $wertIn($chipSatz, $groesse->id)?->decimal);
+
+$daten->put($chipSatz, $adr->id, TypedValue::ofInt(-1));
+check('negativer Exponent: nicht rechenbar, leer', $wertIn($chipSatz, $groesse->id) === null);
+
 echo "\n$ok ok, $bad failed\n";
 exit($bad === 0 ? 0 : 1);

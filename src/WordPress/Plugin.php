@@ -1457,6 +1457,7 @@ final class Plugin
                 'enum:minus'            => '−',
                 'enum:times'            => '×',
                 'enum:divided_by'       => '÷',
+                'enum:times_two_to_the' => '× 2^',
                 'enum:otherwise'        => __('otherwise', 'taxmod'),
                 'field:via'             => __('on the record chosen in', 'taxmod'),
                 'enum:filter'           => __('filter', 'taxmod'),
