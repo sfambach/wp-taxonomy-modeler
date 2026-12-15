@@ -105,6 +105,154 @@ final class VariantMaker
             }
         }
 
+        $this->bind($recordIds, $shared, $copied, $values, $variantOf, $parent);
+
+        return $parent;
+    }
+
+    /**
+     * Free records join the variant group of $target (its parent, or the parent of the variant named): the same rule as
+     * {@see make()} — every field outside «Je Variante» equal to the parent's, or refused naming field and records; the
+     * values are cleared at the joining records, which read them from the parent from then on. A free target makes a new
+     * group of all of them.
+     *
+     * @param list<int> $recordIds
+     * @return int the parent's id
+     */
+    public function join(int $target, array $recordIds): int
+    {
+        $recordIds = array_values(array_diff(array_unique(array_filter(array_map('intval', $recordIds), static fn (int $id): bool => $id > 0)), [$target]));
+        $found     = $this->data->recordsByIds([$target, ...$recordIds]);
+
+        if ($recordIds === [] || count($found) !== count($recordIds) + 1) {
+            throw NotYetStorable::thatCannotMakeVariants('every record named must exist.');
+        }
+
+        $nodeIds = array_unique(array_map(static fn ($record): int => $record->nodeId, $found));
+
+        if (count($nodeIds) !== 1) {
+            throw NotYetStorable::thatCannotMakeVariants('the records stand in different groups.');
+        }
+
+        $nodeId = (int) reset($nodeIds);
+        ['variantOf' => $variantOf, 'own' => $own] = $this->data->variantFieldsOf($nodeId);
+
+        if ($variantOf === 0) {
+            throw NotYetStorable::thatCannotMakeVariants('the group has no field «Variante von».');
+        }
+
+        $parent = $this->parentOf($target, $variantOf);
+
+        if ($parent === 0 && ! $this->hasVariants($target, $variantOf)) {
+            return $this->make([$target, ...$recordIds]);
+        }
+
+        $parent = $parent === 0 ? $target : $parent;
+        $values = $this->data->valuesOfMany([$parent, ...$recordIds]);
+        $this->refuseLinked($recordIds, $values, $variantOf);
+
+        $fields  = $this->sharedFields($nodeId, $variantOf, $own);
+        $compare = new ValueComparison($this->nodes, $fields);
+        $compare->load(fn (array $ids): array => $this->data->valuesOfMany($ids), $values);
+        $shared  = [];
+        $copied  = [];
+
+        foreach ($fields as $field) {
+            // The parent's rows lead: a joining record holds the same, or is refused.
+            $shared[$field->id] = $this->sharedRows($field, [$parent, ...$recordIds], $values, $compare);
+            $copied[$field->id] = $compare->byContent($field);
+        }
+
+        $this->bind($recordIds, $shared, $copied, $values, $variantOf, $parent);
+
+        return $parent;
+    }
+
+    /**
+     * The way back of {@see make()} and {@see join()}: each variant takes its parent's shared values as its own again and
+     * stands free; id, stock and labels stay. The parent stays, even when it has no variant left (never delete).
+     *
+     * @param list<int> $recordIds
+     * @return list<int> the parents the variants left
+     */
+    public function release(array $recordIds): array
+    {
+        $recordIds = array_values(array_unique(array_filter(array_map('intval', $recordIds), static fn (int $id): bool => $id > 0)));
+        $records   = $this->data->recordsByIds($recordIds);
+
+        if ($recordIds === [] || count($records) !== count($recordIds)) {
+            throw NotYetStorable::thatCannotMakeVariants('every record named must exist.');
+        }
+
+        $parents = [];
+
+        foreach ($records as $record) {
+            ['variantOf' => $variantOf, 'own' => $own] = $this->data->variantFieldsOf($record->nodeId);
+            $parent = $variantOf === 0 ? 0 : $this->parentOf($record->id, $variantOf);
+
+            if ($parent === 0) {
+                throw NotYetStorable::thatCannotMakeVariants(sprintf('#%d is no variant.', $record->id));
+            }
+
+            $rows = $this->data->valuesOf($parent);
+            $this->data->clear($record->id, $variantOf);
+
+            foreach ($this->sharedFields($record->nodeId, $variantOf, $own) as $field) {
+                $mine = array_values(array_filter($rows, static fn (RelationRecord $row): bool => $row->relationId === $field->id));
+                $copy = (new ValueComparison($this->nodes, [$field]))->byContent($field);
+
+                foreach ($mine as $index => $row) {
+                    if ($copy && $row->value->reference !== null) {
+                        $this->data->attachPart($record->id, $field->id, $this->data->copyPart($row->value->reference));
+
+                        continue;
+                    }
+
+                    $index === 0 || $this->isFirstOfLocale($mine, $index)
+                        ? $this->data->put($record->id, $field->id, $row->value, $row->locale)
+                        : $this->data->appendValue($record->id, $field->id, $row->value, $row->locale);
+                }
+            }
+
+            $parents[$parent] = true;
+        }
+
+        // Prüftor 13.12. (never delete): a parent left without variants stays as it is — undo of the act takes the release back.
+        return array_keys($parents);
+    }
+
+    private function parentOf(int $recordId, int $variantOf): int
+    {
+        foreach ($this->data->valuesOf($recordId) as $row) {
+            if ($row->relationId === $variantOf && $row->value->reference !== null) {
+                return $row->value->reference;
+            }
+        }
+
+        return 0;
+    }
+
+    private function hasVariants(int $recordId, int $variantOf): bool
+    {
+        foreach ($this->data->referrersOf($recordId) as $row) {
+            if ($row->relationId === $variantOf) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * The records become variants of $parent: the shared values cleared (copied parts removed), «Variante von» set.
+     *
+     * @param list<int>                        $recordIds
+     * @param array<int, list<RelationRecord>> $shared
+     * @param array<int, bool>                 $copied
+     * @param array<int, list<RelationRecord>> $values
+     */
+    private function bind(array $recordIds, array $shared, array $copied, array $values, int $variantOf, int $parent): void
+    {
         foreach ($recordIds as $variant) {
             foreach ($shared as $fieldId => $rows) {
                 if ($copied[$fieldId]) {
@@ -125,8 +273,6 @@ final class VariantMaker
 
             $this->data->put($variant, $variantOf, \Taxmod\Core\Model\TypedValue::ofRecordReference($parent));
         }
-
-        return $parent;
     }
 
     /**
