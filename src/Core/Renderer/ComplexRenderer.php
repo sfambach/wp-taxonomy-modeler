@@ -235,15 +235,16 @@ final class ComplexRenderer extends RendererNode
      * bei einer Adresse zwei Zeilen mit vier Eingaben in einer Zelle. In der Tabelle steht deshalb nur, was drinsteht; die
      * Filterzeile (Satz 0) bleibt leer, weil über zusammengesetzte Felder ohnehin nicht gefiltert wird ([D-768](../../../docs/NewConcept/90-decision-log.md)).*
      */
-    public static function asWords(RenderedField $field, bool $leer = false): RenderedField
+    public static function asWords(RenderedField $field, bool $leer = false, ?string $words = null, string $sortKey = ''): RenderedField
     {
-        $worte = $leer ? '' : self::summaryOf($field);
+        // D-1772: a unit value brings its own words (the prefix that fits), D-1771 the value its table sorts by.
+        $worte = $leer ? '' : ($words ?? self::summaryOf($field));
 
         return new RenderedField(
             $field->relation,
             $field->type,
             self::NAME,
-            RenderResult::described(new ShownValue($worte, ValueKind::Text), ...$field->result->usedRelations),
+            RenderResult::described(new ShownValue($worte, ValueKind::Text, sortKey: $leer ? '' : $sortKey), ...$field->result->usedRelations),
             true,
             $field->valueId,
             $field->hint,
