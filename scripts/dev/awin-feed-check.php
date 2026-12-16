@@ -20,6 +20,7 @@ function delete_option(string $name): bool { global $options; unset($options[$na
 function wp_mkdir_p(string $dir): bool { return is_dir($dir) || mkdir($dir, 0777, true); }
 function sanitize_key(string $key): string { return strtolower((string) preg_replace('/[^a-z0-9_\-]/i', '', $key)); }
 function wp_salt(string $scheme = 'auth'): string { return 'salt'; }
+if (! function_exists('__')) { function __(string $text, string $domain = 'default'): string { return $text; } }
 function add_filter(string $hook, callable $callback, int $priority = 10, int $args = 1): bool { return true; }
 
 $root = dirname(__DIR__, 2);
@@ -99,6 +100,12 @@ $check('the tab of Mail Readers keeps its reader and gets the feed', ($tabs['sho
     && ($tabs['shop']['guide'])() === '<p>FEED</p><p>MAIL</p>');
 $alone = $tab->tab([]);
 $check('alone the tab is the module\'s', isset($alone['shop']['render']) && ! isset($alone['shop']['reader']));
+
+// Earth e2e 16.12.: a typed address on the wrong host is refused with its reason, which the settings page shows instead of «Saved.»;
+// Awin's own address and an empty field (keep the stored one) are taken.
+$check('a wrong host gives the reason, Awin\'s address and an empty field none',
+    str_contains((string) AwinFeedTab::refusal('https://example.org/datafeed/x.csv'), 'not an Awin feed download')
+    && AwinFeedTab::refusal(TAXTEST_FEED_URL) === null && AwinFeedTab::refusal('') === null);
 
 array_map('unlink', array_filter(glob(WP_CONTENT_DIR . '/taxmod-awin/{,.}*', GLOB_BRACE) ?: [], 'is_file'));
 @rmdir(WP_CONTENT_DIR . '/taxmod-awin');

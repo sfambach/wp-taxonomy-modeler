@@ -21,6 +21,8 @@ foreach ([
     'a grid row is not white'                          => str_contains($look, ".taxmod-page table.taxmod-grid > tbody > tr {\n\tbackground: #fff;\n}"),
     'odd grid rows are not grey'                       => str_contains($look, ".taxmod-page table.taxmod-grid > tbody > tr:nth-child(odd) {\n\tbackground: #f6f7f7;\n}"),
     'odd grid rows are painted white again (D-1673 old)' => ! str_contains($look, 'table.taxmod-grid.striped > tbody > :nth-child(odd) {'),
+    // Stefan 16.12. (Einheiten › Präfixe): the sticky actions cell takes its row's grey instead of painting white over it.
+    'the sticky actions cell paints white over the row\'s grey' => str_contains($look, "> tbody > tr:not(.taxmod-list-details):not(.no-items) > td:last-child:not([colspan]):has(.button) {\n\tbackground: inherit;\n}"),
     'a list with detail rows lost its paired stripes'  => str_contains($page, '.taxmod-list.striped>tbody:has(>tr.taxmod-list-details)>tr{background:transparent}'),
 ] as $what => $green) {
     if (! $green) {

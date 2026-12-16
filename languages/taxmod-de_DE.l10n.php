@@ -627,6 +627,8 @@ return [
         'Saved by somebody else'                                                         => 'Von jemand anderem gespeichert',
         'Saved — %d setting written.'                                                    => 'Gespeichert — %d Einstellung geschrieben.' . "\0" . 'Gespeichert — %d Einstellungen geschrieben.',
         'Saved.'                                                                         => 'Gespeichert.',
+        'Not saved:' => 'Nicht gespeichert:',
+        'The address is not an Awin feed download (https://productdata.awin.com/datafeed/…); the stored one is kept.' => 'Die Adresse ist kein Awin-Feed-Download (https://productdata.awin.com/datafeed/…); die gespeicherte bleibt.',
         'Saving'                                                                         => 'Speichern',
         'Saving …'                                                                       => 'Speichert …',
         'Scan a label, or type its code, and press Enter. The scanner works as a keyboard; the field is ready for the next scan straight away.' => 'Ein Etikett scannen oder seinen Code tippen und Enter drücken. Der Scanner arbeitet wie eine Tastatur; das Feld ist sofort für den nächsten Scan bereit.',

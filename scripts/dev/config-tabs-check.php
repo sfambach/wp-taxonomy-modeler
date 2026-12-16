@@ -142,6 +142,34 @@ unset($_GET['tab']);
 $seite = (new SettingsScreen())->render();
 $pruefe(str_contains($seite, 'nav-tab') && ! str_contains($seite, '__ct-stock') && str_contains($seite, 'neutral_locale'), 'General still shows the installation settings');
 
+// Earth e2e 16.12.2026: Reichelt dropped a feed address on the wrong host under «Saved.». A module that refuses what was typed
+// answers save() with its reason (a string); the page comes back with taxmod_saved=0 and says «Not saved: …», not «Saved.».
+add_filter(SettingsScreen::TABS_FILTER, static fn (array $tabs): array => $tabs + [
+    '__ctno' => ['title' => 'Refuse', 'render' => static fn (): string => '<p id="__ct-no">refuse</p>', 'save' => static fn (array $post): string => '__ct wrong host'],
+]);
+$_POST    = ['tab' => '__ctno', '_taxmod_nonce' => wp_create_nonce(SettingsScreen::ACTION)];
+$_REQUEST = $_POST;
+$wohin    = '';
+$halt     = static function (string $url) use (&$wohin): string {
+    $wohin = $url;
+
+    throw new \RuntimeException('__ct redirect'); // handlePost() exits after its redirect; the check stops it here
+};
+add_filter('wp_redirect', $halt, 1);
+
+try {
+    (new SettingsScreen())->handlePost();
+} catch (\RuntimeException) {
+}
+
+remove_filter('wp_redirect', $halt, 1);
+$pruefe(str_contains($wohin, 'tab=__ctno') && str_contains($wohin, 'taxmod_saved=0'), 'a module that refuses comes back with taxmod_saved=0');
+$_GET  = ['tab' => '__ctno', 'taxmod_saved' => '0'];
+$seite = (new SettingsScreen())->render();
+$pruefe(str_contains($seite, 'notice-error') && str_contains($seite, '__ct wrong host') && ! str_contains($seite, 'notice-success'), 'the page says why it did not save, not «Saved.»');
+$pruefe(get_transient(SettingsScreen::REFUSED . get_current_user_id()) === false, 'the reason is shown once');
+$_POST = $_REQUEST = $_GET = [];
+
 // ⚠️ *D-1741 (Stefan 09.12.2026): «Sollen die API-Zugangsdaten … nach Logistik › Einstellungen umziehen? → ja». A module tab whose
 // address the logistics names leaves the tab bar; the form stays the same, posts here and comes back there; the modeller's own tabs stay.*
 $woanders = static fn (string $url, string $slug): string => $slug === 'stock' || $slug === 'printing' ? 'http://example.org/wp-admin/admin.php?page=taxmod-lager-modul&module=__ct-' . $slug : $url;
