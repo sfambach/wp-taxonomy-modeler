@@ -532,10 +532,11 @@ final class ModelDoor
      * D-1771: the units as the Logistik page «Einheiten» keeps them — every quantity (Größe) under the base units with its
      * reference unit and its units, each with symbol, factor, offset and whether it takes a prefix; and the prefixes with their
      * factors. The nodes stay where D-1770 put them; the page shows them as one table. Three reads, whatever the size (CD-7):
-     * the two trees, the settings of all their nodes, their symbols.
+     * the two trees, the settings of all their nodes, their symbols. `factorShown` is the factor as the converter chosen at the node
+     * (or inherited from the prefixes or base units) reads it — «10²⁴» with `scientific`; without one, the factor itself.
      *
-     * @return array{root: int, prefixRoot: int, prefixes: array<int, array{name: string, symbol: string, factor: string}>,
-     *               quantities: array<int, array{name: string, reference: int, units: array<int, array{name: string, symbol: string, factor: string, offset: string, prefix: bool}>}>}
+     * @return array{root: int, prefixRoot: int, prefixes: array<int, array{name: string, symbol: string, factor: string, factorShown: string}>,
+     *               quantities: array<int, array{name: string, reference: int, units: array<int, array{name: string, symbol: string, factor: string, factorShown: string, offset: string, prefix: bool}>}>}
      */
     public function unitCatalogue(): array
     {
@@ -557,10 +558,29 @@ final class ModelDoor
         $wert    = static function (array $settings, string $name): string {
             return isset($settings[$name]) && $settings[$name]->fromOwnerId !== 0 ? (string) $settings[$name]->value->rawValue() : '';
         };
+        // D-1784 (Stefan 16.12.): the factor reads as the converter chosen in the model says («10²⁴» with `scientific`) — never formatted by the page.
+        $wandler = \Taxmod\Core\Converter\ShippedConverters::registry();
+        // ⚠️ *A prefix is a Constant under the Choice «Prefixes», a unit a Unit under its Quantity: the class chain does not carry a
+        // setting from one to the other, so the node's own converter wins and else the one of its parent — chosen once for all.*
+        $gezeigt = static function (array $settings, string $faktor, array $vater = []) use ($wandler): string {
+            $name = ($settings['converter'] ?? null)?->value->text;
+            $name = $name === null || $name === '' ? ($vater['converter'] ?? null)?->value->text : $name;
+
+            if ($faktor === '' || $name === null || $name === '' || ! $wandler->knows($name)
+                || ! in_array(\Taxmod\Core\Model\SimpleType::Decimal, $wandler->byName($name)->handles(), true)) {
+                return $faktor;
+            }
+
+            return $wandler->byName($name)->shown(\Taxmod\Core\Model\TypedValue::ofDecimal($faktor));
+        };
+
+        $praefixWurzel = isset($nodes[$prefixRoot]) ? $resolver->forNode($nodes[$prefixRoot]) : [];
 
         foreach ($praefix as $id => $row) {
             if ($id !== $prefixRoot && $row['parent'] === $prefixRoot && isset($nodes[$id])) {
-                $out['prefixes'][$id] = ['name' => $row['name'], 'symbol' => $zeichen[$id] ?? '', 'factor' => $wert($resolver->forNode($nodes[$id]), 'factor')];
+                $einstellungen = $resolver->forNode($nodes[$id]);
+                $faktor        = $wert($einstellungen, 'factor');
+                $out['prefixes'][$id] = ['name' => $row['name'], 'symbol' => $zeichen[$id] ?? '', 'factor' => $faktor, 'factorShown' => $gezeigt($einstellungen, $faktor, $praefixWurzel)];
             }
         }
 
@@ -586,6 +606,7 @@ final class ModelDoor
                 'name'   => $row['name'],
                 'symbol' => $zeichen[$id] ?? '',
                 'factor' => $wert($settings, 'factor'),
+                'factorShown' => $gezeigt($settings, $wert($settings, 'factor'), isset($nodes[$row['parent']]) ? $resolver->forNode($nodes[$row['parent']]) : []),
                 'offset' => $wert($settings, 'offset'),
                 'prefix' => ($settings['mit_praefix'] ?? null)?->value->asBool() === true,
             ];
