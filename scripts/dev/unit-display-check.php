@@ -170,5 +170,19 @@ $bearbeitet = $rendering->recordsAsTable(
 $html = (string) json_encode($bearbeitet->piece()->toArray(), JSON_UNESCAPED_UNICODE);
 check('an editable record table shows the cell as words with the sort key too', str_contains($html, '32 KiB') && str_contains($html, '"sort":"32768"'), substr($html, 0, 400));
 
+echo "\n== 3. A factor reads as the converter chosen in the model says (Stefan 16.12.) ==\n";
+$katalog = $door->unitCatalogue();
+check('without a converter the factor reads as stored', ($katalog['prefixes'][$r['ki']]['factorShown'] ?? '') === '1024', json_encode($katalog['prefixes'][$r['ki']] ?? null));
+
+$gesetzt = wp_get_ability('taxmod/apply')->execute(['changes' => [
+    ['op' => 'set_setting', 'node' => (string) $prefixes, 'attribute' => 'converter', 'value' => 'scientific'],
+    ['op' => 'set_setting', 'node' => (string) $r['q'], 'attribute' => 'converter', 'value' => 'scientific'],
+]]);
+check('converter scientific is chosen at the prefixes and at a quantity', is_array($gesetzt), is_wp_error($gesetzt) ? $gesetzt->get_error_message() : '');
+(new ReflectionMethod($door, 'resolver'))->invoke($door)->forget();
+$katalog = $door->unitCatalogue();
+check('kibi reads 2¹⁰, its factor stays 1024', ($katalog['prefixes'][$r['ki']]['factorShown'] ?? '') === '2¹⁰' && ($katalog['prefixes'][$r['ki']]['factor'] ?? '') === '1024', json_encode($katalog['prefixes'][$r['ki']] ?? null));
+check('Bit takes it from its quantity and reads 0.125 (no power)', ($katalog['quantities'][$r['q']]['units'][$r['bit']]['factorShown'] ?? '') === '0.125', json_encode($katalog['quantities'][$r['q']]['units'][$r['bit']] ?? null));
+
 echo $bad === 0 ? "\nAll checks passed.\n" : "\n$bad check(s) FAILED.\n";
 exit($bad === 0 ? 0 : 1);

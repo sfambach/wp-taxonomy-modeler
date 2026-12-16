@@ -1242,6 +1242,15 @@ final class ListPage
     }
 
     /**
+     * A table cell that reads one way and sorts by its number: «10²⁴» from a converter, sorted as 10²⁴ (comma, no grouping, as the
+     * list head reads a number). Escaped here.
+     */
+    public static function sortedCell(string $shown, string $storedNumber): string
+    {
+        return '<span data-taxmod-sort="' . esc_attr(str_replace('.', ',', trim($storedNumber))) . '">' . esc_html($shown) . '</span>';
+    }
+
+    /**
      * D-1500: a date, or a date with its time, as the site writes it (the WordPress options «Datumsformat» and «Zeitformat», AR-2:
      * nothing written in by hand). Accepts what the modules hold — a timestamp, `Y-m-d`, `Y-m-d H:i[:s]` or ISO 8601; an empty or
      * unreadable value gives ''. A stored `Y-m-d` without a time is a calendar day and is not shifted by the time zone.
