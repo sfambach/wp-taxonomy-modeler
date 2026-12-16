@@ -363,7 +363,8 @@
 	font-weight: 600;
 }
 
-/* D-1672 (2), D-1673: the one table — no frame, no stripes, small grey capitals in the head, the row under the pointer pale blue. */
+/* D-1672 (2), D-1673: the one table — no frame, small grey capitals in the head, the row under the pointer pale blue.
+ * Rows alternate grey and white in every table (Stefan 16.12.2026, card: «Grau-weiß abwechselnd überall»; changes D-1673's «no stripes»). */
 .taxmod-page table.wp-list-table.taxmod-list {
 	border: 0;
 	box-shadow: none;
@@ -382,6 +383,9 @@
 }
 .taxmod-page table.wp-list-table.taxmod-list > tbody > tr {
 	background: #fff;
+}
+.taxmod-page table.wp-list-table.taxmod-list > tbody:not(:has(> tr.taxmod-list-details)) > tr:nth-child(odd) {
+	background: #f6f7f7;
 }
 .taxmod-page table.wp-list-table.taxmod-list > tbody > tr > :is(th, td) {
 	padding-top: 10px;
@@ -526,7 +530,8 @@
 	border-color: #c3c4c7;
 	border-radius: 6px;
 }
-/* D-1672 (2), D-1673 for the read-only table (Table::plain) as well: no frame, no stripes, small grey capitals in the head. */
+/* D-1672 (2), D-1673 for the read-only table (Table::plain) as well: no frame, small grey capitals in the head, rows grey and white
+ * alternating like the list (Stefan 16.12.2026). */
 .taxmod-page table.taxmod-grid {
 	border: 0;
 	box-shadow: none;
@@ -539,9 +544,11 @@
 	letter-spacing: .04em;
 	text-transform: uppercase;
 }
-.taxmod-page table.taxmod-grid > tbody > tr,
-.taxmod-page table.taxmod-grid.striped > tbody > :nth-child(odd) {
+.taxmod-page table.taxmod-grid > tbody > tr {
 	background: #fff;
+}
+.taxmod-page table.taxmod-grid > tbody > tr:nth-child(odd) {
+	background: #f6f7f7;
 }
 .taxmod-page table.taxmod-grid > tbody > tr > :is(th, td) {
 	border-bottom: 1px solid var(--taxmod-grey);
