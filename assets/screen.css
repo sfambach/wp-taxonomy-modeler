@@ -653,6 +653,11 @@
 	right: 0;
 	background: #fff;
 }
+/* Stefan 16.12. (Einheiten › Präfixe): the grey of an odd row reaches into the sticky actions cell — the cell takes its row's colour
+ * (grey, white, or the paired stripes of a list with details) instead of its own white; the head keeps white. */
+.taxmod-page .taxmod-table-scroll > table.taxmod-list > tbody > tr:not(.taxmod-list-details):not(.no-items) > td:last-child:not([colspan]):has(.button) {
+	background: inherit;
+}
 /* e2e 12.12. (Lager 0.64.390): as specific as the sticky cell's white, or the row's hover stops before the actions. */
 .taxmod-page .taxmod-table-scroll > table.taxmod-list > tbody > tr:not(.taxmod-list-details):not(.no-items):hover > td:last-child:not([colspan]):has(.button) {
 	background: var(--taxmod-blue-pale);
