@@ -7,6 +7,7 @@ use Taxmod\Core\Import\AwinFeed;
 use Taxmod\Core\Import\AwinFeedError;
 use Taxmod\WordPress\Admin\Link;
 use Taxmod\WordPress\Admin\ListPage;
+use Taxmod\WordPress\Admin\Table;
 use Taxmod\WordPress\Plugin;
 
 /**
@@ -14,7 +15,7 @@ use Taxmod\WordPress\Plugin;
  * for the purchasing page of Taxmod Stock (filter `taxmod_supplier_offers`, D-1027 E6) and the shop's settings tab with the
  * feed address (sealed, it carries the Awin key), the state of the kept list and a test search. A tab of the same key that
  * another module registered first — Taxmod Mail Readers' mail part — is joined, its reader and guide stay (D-1007).
- * The module keeps only its name, its guide and its version.
+ * The list is renewed every night (D-1780). The module keeps only its name, its guide and its version.
  */
 final class AwinFeedTab
 {
@@ -39,6 +40,23 @@ final class AwinFeedTab
         add_filter('taxmod_supplier_offers', [$this, 'offers'], 20, 2);
         // After the modules that register the same tab at 30 (Mail Readers), so the feed joins theirs.
         add_filter('taxmod_config_tabs', [$this, 'tab'], 31);
+        // D-1780: the list is renewed every night at 04:00 (WordPress cron; on Strato driven by its hourly cron job).
+        $hook = self::nightlyHook($this->slug);
+        add_action($hook, fn () => $this->client()->nightly());
+        add_action('init', static function () use ($hook): void {
+            if ((is_admin() || wp_doing_cron()) && ! wp_next_scheduled($hook)) {
+                wp_schedule_event(AwinFeedClient::nextNight(), 'daily', $hook);
+            }
+        });
+    }
+
+    /**
+     * The cron hook of a shop's nightly renewal. The module clears it on deactivation with the name written out
+     * (`taxmod_awin_nightly_<shop>`), as nothing of the modeller is loaded in its plugin file.
+     */
+    public static function nightlyHook(string $slug): string
+    {
+        return 'taxmod_awin_nightly_' . $slug;
     }
 
     /**
@@ -117,35 +135,44 @@ final class AwinFeedTab
         }
 
         $placeholder = $address->isStored() ? __('stored — leave empty to keep it', 'taxmod') : 'https://productdata.awin.com/datafeed/download/apikey/…';
-        $html       .= '<table class="form-table" role="presentation"><tbody>';
-        $html       .= $address->fromConstant()
-            ? '<tr><td colspan="2">' . esc_html(sprintf(
-                /* translators: %s: the constant's name */
-                __('The feed address comes from %s in wp-config.php.', 'taxmod'),
-                $this->constant
-            )) . '</td></tr>'
-            : '<tr><th scope="row"><label for="' . esc_attr($field . '_url') . '">' . esc_html__('Feed address', 'taxmod') . '</label></th><td>'
-                . ListPage::field(InputKind::Secret, $field . '_url', '', ['id' => $field . '_url', 'size' => 60, 'placeholder' => $placeholder])
-                . '<p class="description">' . esc_html(sprintf(
+        $rows        = $address->fromConstant() ? [] : [
+            ['label' => __('Feed address', 'taxmod'), 'control' => ListPage::field(InputKind::Secret, $field . '_url', '', ['id' => $field . '_url', 'size' => 60, 'placeholder' => $placeholder]), 'for' => $field . '_url',
+                'hint' => sprintf(
                     /* translators: %s: the shop's name */
                     __('From ui.awin.com › Toolbox › Create-a-Feed: the download link of a CSV feed of the %s programme. It holds your Awin key and is stored encrypted.', 'taxmod'),
                     $this->merchant
-                )) . '</p>'
-                . ($address->isStored() ? '<p><label>' . ListPage::field(InputKind::Flag, $field . '_forget') . ' ' . esc_html__('Delete the stored address and the kept list', 'taxmod') . '</label></p>' : '')
-                . '</td></tr>';
+                )],
+            ...($address->isStored() ? [['label' => __('Delete the stored address and the kept list', 'taxmod'), 'control' => ListPage::field(InputKind::Flag, $field . '_forget')]] : []),
+        ];
+        $html .= $address->fromConstant() ? '<p>' . esc_html(sprintf(
+            /* translators: %s: the constant's name */
+            __('The feed address comes from %s in wp-config.php.', 'taxmod'),
+            $this->constant
+        )) . '</p>' : '';
         $client = $this->client();
         $age    = $client->age();
         $state  = $age === null
-            ? esc_html__('No list kept yet; it is loaded on the first search.', 'taxmod')
-            : esc_html(sprintf(
+            ? __('No list kept yet; it is loaded on the first search.', 'taxmod')
+            : sprintf(
                 /* translators: 1: number of articles, 2: hours since loading */
-                __('%1$s articles, loaded %2$s hours ago. It is loaded again on the first search after a day.', 'taxmod'),
+                __('%1$s articles, loaded %2$s hours ago. It is renewed every night, or on the first search after a day.', 'taxmod'),
                 number_format_i18n($client->count()),
                 number_format_i18n($age / HOUR_IN_SECONDS, 1)
-            ));
-        $html .= '<tr><th scope="row">' . esc_html__('Kept list', 'taxmod') . '</th><td>' . $state
-            . '<p><label>' . ListPage::field(InputKind::Flag, $field . '_load') . ' ' . esc_html__('Load the feed again when saving', 'taxmod') . '</label></p></td></tr>';
-        $html .= '</tbody></table>';
+            );
+        $failed = $client->failed();
+
+        if ($failed !== null) {
+            $state .= ' ' . sprintf(
+                /* translators: 1: date and time, 2: the reason */
+                __('The nightly renewal of %1$s failed: %2$s', 'taxmod'),
+                wp_date(get_option('date_format') . ' ' . get_option('time_format'), $failed['at']),
+                $this->message(AwinFeedError::kept($failed['reason'], $failed['detail']))
+            );
+        }
+
+        // One settings block for every supplier module (D-1521): name, field, explanation beside it.
+        $rows[] = ['label' => __('Kept list', 'taxmod'), 'control' => '<label>' . ListPage::field(InputKind::Flag, $field . '_load') . ' ' . esc_html__('Load the feed again when saving', 'taxmod') . '</label>', 'hint' => $state];
+        $html  .= ListPage::settings($rows);
 
         $query = isset($_GET[$field . '_test']) ? sanitize_text_field(wp_unslash((string) $_GET[$field . '_test'])) : '';
         $html .= '<h3>' . esc_html__('Test search', 'taxmod') . '</h3><p>' . ListPage::field(InputKind::Line, '', $query === '' ? 'BC547C' : $query, ['id' => $field . '_test', 'placeholder' => 'BC547C']) . ' '
@@ -180,7 +207,7 @@ final class AwinFeedTab
                 esc_html(isset($offer['stock']) ? (string) $offer['stock'] : '—'), esc_html($offer['breaks'][0][1] . ' ' . $offer['currency'])];
         }
 
-        return $html . ListPage::grid([[__('Order no.', 'taxmod')], [__('Maker', 'taxmod')], [__('Description', 'taxmod')],
+        return $html . Table::plain([[__('Order no.', 'taxmod')], [__('Maker', 'taxmod')], [__('Description', 'taxmod')],
             [__('In stock', 'taxmod')], [__('Price', 'taxmod')]], $rows, __('Nothing found.', 'taxmod'));
     }
 

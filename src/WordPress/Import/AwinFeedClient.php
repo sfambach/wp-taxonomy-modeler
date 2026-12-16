@@ -10,8 +10,8 @@ use Taxmod\Core\Import\AwinFeedError;
 use Taxmod\WordPress\Http\WpHttpTransport;
 
 /**
- * A shop's Awin feed on this site: downloaded over the limited port (D-1713) only when asked — a search of the purchasing
- * page or the settings — and the kept list is older than a day; read into a slim list in a folder under wp-content that
+ * A shop's Awin feed on this site: downloaded over the limited port (D-1713) every night (D-1780) and when asked — a
+ * search of the purchasing page or the settings — while the kept list is older than a day; read into a slim list in a folder under wp-content that
  * the web cannot open, one file per shop. A search reads that list, never the web.
  */
 final class AwinFeedClient
@@ -124,6 +124,43 @@ final class AwinFeedClient
         return $count;
     }
 
+    /**
+     * The nightly renewal (D-1780): loads the feed when an address is stored and the kept list is older than a day, less an
+     * hour (a search earlier that day must not make it skip the night). A failure is kept for the settings, never thrown —
+     * cron has no one to tell.
+     */
+    public function nightly(): void
+    {
+        $age = $this->age();
+
+        if ($this->url->values() === null || ($age !== null && $age < self::FRESH - HOUR_IN_SECONDS)) {
+            return;
+        }
+
+        try {
+            $this->load();
+            delete_option($this->failedOption());
+        } catch (AwinFeedError $e) {
+            update_option($this->failedOption(), ['at' => time(), 'reason' => $e->reason, 'detail' => $e->detail], false);
+        }
+    }
+
+    /** @return array{at: int, reason: string, detail: string}|null the last nightly failure, null after a success */
+    public function failed(): ?array
+    {
+        $failed = get_option($this->failedOption(), null);
+
+        return is_array($failed) && isset($failed['at'], $failed['reason']) ? ['at' => (int) $failed['at'], 'reason' => (string) $failed['reason'], 'detail' => (string) ($failed['detail'] ?? '')] : null;
+    }
+
+    /** The next night at 04:00 site time, for the first schedule. */
+    public static function nextNight(): int
+    {
+        $night = new \DateTimeImmutable('today 04:00', wp_timezone());
+
+        return ($night->getTimestamp() > time() ? $night : $night->modify('+1 day'))->getTimestamp();
+    }
+
     /** Seconds since the list was read, null when there is none. */
     public function age(): ?int
     {
@@ -145,12 +182,19 @@ final class AwinFeedClient
     {
         @unlink($this->file());
         delete_option($this->state());
+        delete_option($this->failedOption());
     }
 
     /** When the list was last read and how many articles it has; not secret. */
     private function state(): string
     {
         return 'taxmod_awin_' . $this->slug;
+    }
+
+    /** The last nightly try that failed, until one succeeds; not secret. */
+    private function failedOption(): string
+    {
+        return 'taxmod_awin_' . $this->slug . '_failed';
     }
 
     private function file(): string

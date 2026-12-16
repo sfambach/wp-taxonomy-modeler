@@ -68,7 +68,23 @@ $awin->fail = true;
 [$offers, $why] = $client->search('1N4148', 'Shop');
 $check('a failed renewal keeps the old list answering and says why', ($offers[0]['number'] ?? '') === '1N 4148' && $why instanceof AwinFeedError && $why->reason === 'refused');
 
+// D-1780 nightly renewal: nothing while the list is fresh; a failure is kept, not thrown; a success clears it.
+$awin->fail = false;
+$options['taxmod_awin_shop']['at'] = time();
+$asked = count($awin->asked);
+$client->nightly();
+$check('nightly leaves a fresh list alone', count($awin->asked) === $asked);
+$options['taxmod_awin_shop']['at'] = time() - 2 * DAY_IN_SECONDS;
+$awin->fail = true;
+$client->nightly();
+$check('a failed night is kept for the settings', ($client->failed()['reason'] ?? '') === 'refused' && count($awin->asked) === $asked + 1);
+$awin->fail = false;
+$client->nightly();
+$check('a good night renews the list and clears the failure', $client->failed() === null && $client->age() !== null && $client->age() < 60);
+$check('the nightly hook is named for the module\'s deactivation', AwinFeedTab::nightlyHook('reichelt') === 'taxmod_awin_nightly_reichelt');
+
 $client->forget();
+$awin->fail = true;
 try {
     $client->search('BC547C', 'Shop');
     $check('without a list a failed load is an error', false);
