@@ -9576,7 +9576,18 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
             return $medium ? \Taxmod\Core\Renderer\MediaRenderer::describe((string) $wert->rawValue(), $bibliothek) : (string) $wert->rawValue();
         };
 
-        $glieder = array_map(static fn (TypedValue $wert): array => ['value' => (string) ($wert->reference ?? $wert->rawValue()), 'word' => $wortVon($wert)], $werte);
+        // *An image of the library shows its thumbnail before its word while editing, so the cover picture is seen (fix, Stefan 14.12.2026).*
+        $vorschauVon = static function (TypedValue $wert) use ($medium, $bibliothek): string {
+            if (! $medium || $wert->reference !== null) {
+                return '';
+            }
+
+            $datei = \Taxmod\Core\Renderer\MediaRenderer::fileOf((string) $wert->rawValue(), $bibliothek);
+
+            return $datei !== null && $datei->isImage() ? $datei->thumbnail : '';
+        };
+
+        $glieder = array_map(static fn (TypedValue $wert): array => ['value' => (string) ($wert->reference ?? $wert->rawValue()), 'word' => $wortVon($wert), 'thumbnail' => $vorschauVon($wert)], $werte);
         $genommen = array_map(static fn (TypedValue $wert): string => (string) ($wert->reference ?? $wert->rawValue()), $werte);
 
         // ⚠️ *Eine eindeutige Kante bietet nicht an, was schon ein anderer Satz hält (D-838) — sein Befund: «zusätzliche pcb [speichert] nicht».
