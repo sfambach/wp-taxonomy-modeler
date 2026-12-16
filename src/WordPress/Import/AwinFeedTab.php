@@ -106,7 +106,7 @@ final class AwinFeedTab
             'version' => $this->version,
             'guide'   => static fn (): string => (string) $own() . ($mail === null ? '' : (string) $mail()),
             'render'  => fn (): string => $this->render(),
-            'save'    => fn (array $post): bool => $this->save($post),
+            'save'    => fn (array $post): bool|string => $this->save($post),
         ];
 
         return $tabs;
@@ -216,7 +216,7 @@ final class AwinFeedTab
      *
      * @param array<string, mixed> $post already unslashed
      */
-    private function save(array $post): bool
+    private function save(array $post): bool|string
     {
         $address = $this->address();
         $field   = 'taxmod_awin_' . $this->slug;
@@ -231,8 +231,10 @@ final class AwinFeedTab
 
             $url = is_string($post[$field . '_url'] ?? null) ? trim(esc_url_raw($post[$field . '_url'])) : '';
 
-            if ($url !== '' && ! AwinFeed::isFeedUrl($url)) {
-                return false;
+            $refused = self::refusal($url);
+
+            if ($refused !== null) {
+                return $refused; // the settings page says why instead of «Saved.» (Earth e2e 16.12.)
             }
 
             $address->save([$url]);
@@ -241,12 +243,23 @@ final class AwinFeedTab
         if (! empty($post[$field . '_load']) && $address->values() !== null) {
             try {
                 $this->client()->load();
-            } catch (AwinFeedError) {
-                return false;
+            } catch (AwinFeedError $e) {
+                return $this->message($e);
             }
         }
 
         return $address->values() !== null;
+    }
+
+    /**
+     * Earth e2e 16.12.: a typed address on the wrong host was dropped under «Saved.» — why it is not taken, or null when it is (an
+     * empty field keeps the stored address).
+     */
+    public static function refusal(string $url): ?string
+    {
+        return $url === '' || AwinFeed::isFeedUrl($url)
+            ? null
+            : __('The address is not an Awin feed download (https://productdata.awin.com/datafeed/…); the stored one is kept.', 'taxmod');
     }
 
     private function message(AwinFeedError $e): string
