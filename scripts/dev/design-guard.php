@@ -311,9 +311,10 @@ $rules = [
     'G22 own button' => ['D-1661', static fn (string $f, string $c): int => preg_match(BUTTON_DRAWERS, $f) || preg_match(PUBLIC_PAGES, $f) ? 0 : ownButtons($c)],
     // D-1665: a page is one of the four page kinds (Screen), its bar is Bar, the bar at the top StatusBar, its table Table. A ceiling that only sinks.
     'G23 page from old parts' => ['D-1665', static fn (string $f, string $c): int => preg_match(PAGE_DRAWERS, $f) ? 0 : oldPageParts($c)],
-    // D-1665: no hand-written heading, tab or table on a page (print sheets aside, `// S5:`). A ceiling that only sinks.
+    // D-1665: no hand-written heading, tab or table on a page (print sheets aside, `// S5:`). A ceiling per repository that only sinks:
+    // one sum over all repositories let the test tables of new supplier modules (Farnell, Mouser) slip under it (Stefan 16.12.2026).
     'G24 raw page markup' => ['D-1665', static fn (string $f, string $c): int => preg_match(PAGE_DRAWERS, $f) || preg_match(PUBLIC_PAGES, $f) ? 0 : rawPageMarkup($c)],
-    // D-1680: which tab a link opens in is decided by Link::to alone (L2–L5), so no page writes its own `target=`. A ceiling that only sinks.
+    // D-1680: which tab a link opens in is decided by Link::to alone (L2–L5), so no page writes its own `target=`. A ceiling per repository that only sinks.
     'G26 own link target' => ['D-1680', static fn (string $f, string $c): int => str_ends_with($f, '/src/WordPress/Admin/Link.php') || preg_match(PUBLIC_PAGES, $f) ? 0 : preg_match_all('/\\btarget=\\\\?["\']/', $c)],
     // D-1683: the blue main function stands only on a position (ListPage::iconButton primary), never on a bar. A ceiling that only sinks.
     'G27 main function outside a position' => ['D-1683', static fn (string $f, string $c): int => ownPrimaries($f, $c)],
