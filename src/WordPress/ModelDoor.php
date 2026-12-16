@@ -558,7 +558,7 @@ final class ModelDoor
         $wert    = static function (array $settings, string $name): string {
             return isset($settings[$name]) && $settings[$name]->fromOwnerId !== 0 ? (string) $settings[$name]->value->rawValue() : '';
         };
-        // Stefan 16.12.: the factor reads as the converter chosen in the model says («10²⁴» with `scientific`) — never formatted by the page.
+        // D-1784 (Stefan 16.12.): the factor reads as the converter chosen in the model says («10²⁴» with `scientific`) — never formatted by the page.
         $wandler = \Taxmod\Core\Converter\ShippedConverters::registry();
         // ⚠️ *A prefix is a Constant under the Choice «Prefixes», a unit a Unit under its Quantity: the class chain does not carry a
         // setting from one to the other, so the node's own converter wins and else the one of its parent — chosen once for all.*

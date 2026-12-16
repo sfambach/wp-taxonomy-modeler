@@ -44,7 +44,7 @@ final class ShippedConverters
         // D-1643: the colour rings of a resistor — drawn from the master data «Farben», never a table in code.
         $registry->add(new ResistorColourCodeConverter());
 
-        // Stefan 16.12.: a factor such as yotta's as «10²⁴» — display only, chosen at the field like the others.
+        // D-1784 (Stefan 16.12.): a factor such as yotta's as «10²⁴» — display only, chosen at the field like the others.
         $registry->add(new ScientificNotationConverter());
 
         return $registry;

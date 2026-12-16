@@ -19,6 +19,7 @@ use Taxmod\Core\Model\TypedValue;
  *
  * ⚠️ *Display only (D-076): a person types the factor as a number, and a search runs against the number, never against «10²⁴».*
  *
+ * @see docs/NewConcept/90-decision-log.md D-1784
  * @see docs/NewConcept/30-renderer.md R33a
  */
 final class ScientificNotationConverter implements Converter
