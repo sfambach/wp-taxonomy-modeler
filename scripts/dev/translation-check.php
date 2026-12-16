@@ -17,11 +17,16 @@
  */
 
 /**
- * Counted 2026-11-20; only ever lowered. A repository not named here is not checked: Lager, Fertigung, Etiketten, Verkauf
- * and Versand write most of their source texts in German, which this count cannot tell from English.
+ * Counted 2026-11-20; only ever lowered. Since F20 (2026-12-16) Lager, Fertigung, Etiketten, Verkauf and Versand write their
+ * source texts in English too and are checked like the others.
  */
 const CEILINGS = [
-    'wp-taxonomy-modeler' => 0,
+    'wp-taxonomy-modeler'  => 0,
+    'wp_tax_stock'         => 0,
+    'wp_tax_manufacturing' => 0,
+    'wp_tax_log_sales'     => 0,
+    'wp_tax_shipping'      => 0,
+    'wp_tax_label'         => 0,
     'wp_tax_api_amazon'   => 0,
     'wp_tax_api_dhl'      => 0,
     'wp_tax_api_ebay'     => 0,
@@ -79,7 +84,8 @@ function literalArguments(array $tokens, int $open): array
         }
 
         if (is_array($token) && $token[0] === T_CONSTANT_ENCAPSED_STRING && $depth === 0 && $current === null) {
-            $current = stripcslashes(substr($token[1], 1, -1));
+            // A double-quoted literal may carry \u{…} (a soft hyphen in a narrow column head, F20); stripcslashes() knows no such escape.
+            $current = stripcslashes((string) preg_replace_callback('/\\\\u\\{([0-9A-Fa-f]+)\\}/', static fn (array $m): string => mb_chr((int) hexdec($m[1]), 'UTF-8'), substr($token[1], 1, -1)));
             $current = $token[1][0] === "'" ? str_replace(["\\'", '\\\\'], ["'", '\\'], substr($token[1], 1, -1)) : $current;
             continue;
         }
@@ -99,7 +105,8 @@ function sourceStrings(string $repository, string $domain): array
     foreach ($files as $file) {
         $path = (string) $file;
 
-        if (! str_ends_with($path, '.php') || str_ends_with($path, 'Abilities.php')) {
+        // An ability's description is read by agents, not by a person (*Abilities.php, *Ability.php).
+        if (! str_ends_with($path, '.php') || str_ends_with($path, 'Abilities.php') || str_ends_with($path, 'Ability.php')) {
             continue;
         }
 
@@ -183,7 +190,10 @@ foreach (CEILINGS as $name => $ceiling) {
     // The script words (wp.i18n, D-1500): each `__( '…'` in a script under assets/ has its German in the JSON WordPress loads
     // for that script, languages/<domain>-de_DE-<md5 of its path>.json.
     foreach (glob($repository . '/assets/*.js') ?: [] as $script) {
-        preg_match_all("/__\\(\\s*'((?:[^'\\\\]|\\\\.)*)'/", (string) file_get_contents($script), $calls);
+        // F20: a script may name wp.i18n's __ shorter, as `const T = (s) => __(s, '<domain>')`; its calls count the same.
+        $code  = (string) file_get_contents($script);
+        $alias = preg_match('/const\\s+(\\w+)\\s*=\\s*\\(\\w+\\)\\s*=>\\s*__\\(/', $code, $named) === 1 ? '|' . $named[1] : '';
+        preg_match_all("/\\b(?:__{$alias})\\(\\s*'((?:[^'\\\\]|\\\\.)*)'/", $code, $calls);
 
         if ($calls[1] === []) {
             continue;
