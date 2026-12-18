@@ -4210,6 +4210,9 @@ span.description.taxmod-error,
 .taxmod-settings-beside-guide { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
 .taxmod-settings-main { flex: 3 1 30em; min-width: 0; }
 .postbox.taxmod-guide.taxmod-settings-guide { flex: 2 1 20em; min-width: 0; padding: 0 16px 16px; margin-top: 1em; font-size: 1.15em; line-height: 1.6; }
+/* Stefan 18.12. (TME settings): beside the guide the third column of a form row is a sliver; a sentence of explanation broke after
+   every word and ran under the guide. Here it stands under its field instead. */
+.taxmod-settings-main .taxmod-form-row > .taxmod-form-explain { grid-column: 2; grid-row: 2; }
 
 
 /* The list's own parts (ListPage, Table), once inline (G7). Where WordPress's `.widefat th { text-align: left }` (0,1,1) or the striped
