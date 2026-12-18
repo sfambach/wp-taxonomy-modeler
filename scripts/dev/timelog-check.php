@@ -74,6 +74,14 @@ check('the first request after a release runs the upgrade, the time entry scaffo
     get_option(Plugin::UP_TO_DATE_OPTION) === Plugin::VERSION && (int) get_option(TimeEntryScaffold::OPTION) >= TimeEntryScaffold::VERSION && TimeEntries::exists(),
     json_encode([get_option(Plugin::UP_TO_DATE_OPTION), get_option(TimeEntryScaffold::OPTION)]));
 
+// Earth-e2e 18.12.: an activation that failed in a process with the old classes left its failure behind; the next clean load takes it
+// away — before, every ability answered «not ready» until the option was deleted by hand.
+update_option(Plugin::ACTIVATION_FAILURE, 'Call to undefined method Query::rememberingRun()', false);
+$upgrade === null ?: $upgrade();
+check('a stale activation failure is cleared by the next clean load', get_option(Plugin::ACTIVATION_FAILURE, '') === '' && get_option(Plugin::UP_TO_DATE_OPTION) === Plugin::VERSION,
+    json_encode([get_option(Plugin::ACTIVATION_FAILURE, ''), get_option(Plugin::UP_TO_DATE_OPTION)]));
+check('… and the abilities answer again', ! is_wp_error(wp_get_ability('taxmod/read-tree')?->execute(['depth' => 1]) ?? null));
+
 $built = wp_get_ability('taxmod/apply')->execute(['changes' => [
     ['op' => 'create_node', 'ref' => 'a', 'name' => '__tl Auftrag', 'parent' => $model->id],
     ['op' => 'create_record', 'ref' => 'r', 'node' => '@a'],
@@ -190,6 +198,7 @@ check('two entries of one step are added up in its row', ($log->totals('2026-12-
 check('the info is kept with its entry, an empty one stays empty', array_column($log->entriesOf('bau'), 'info') === ['IC-Sockel gelötet', ''], json_encode($log->entriesOf('bau')));
 $shown = TimeLogRest::block($z);
 check('the info of the current step is offered from the last entry that had one', str_contains($shown, 'class="taxmod-timelog-info" maxlength="200" value="IC-Sockel gelötet"'), $shown);
+check('a step without time stays in its place before the steps with time (Earth-e2e 18.12.)', strpos($shown, '>Planung<') < strpos($shown, '>Bau<'), $shown);
 check('▸ lists the entries of a step under its row, with 🗑 each', substr_count($shown, 'data-taxmod-timelog-of="bau"') === 2 && substr_count($shown, 'value="remove"') === 2 && str_contains($shown, 'IC-Sockel gelötet'), $shown);
 $times->start($z, $me, '2026-12-01 10:00:00', 'Nacharbeit R4');
 $step  = 'test';
