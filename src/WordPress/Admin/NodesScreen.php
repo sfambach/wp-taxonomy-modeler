@@ -2261,7 +2261,10 @@ final class NodesScreen
         // *Eine Vorbelegung urteilt über die Treffer, also braucht sie mehr als die gezeigten — sonst bliebe nach dem Filtern nichts.*
         // *Chips urteilen erst über die Namen, also kommen wie bei einer Vorbelegung mehr Kandidaten als gezeigt.*
         // *Live-Check 63b: die Treffer kamen in der Reihenfolge der Datenbank — es werden mehr gelesen und nach ihrem Wort gereiht (SearchRank).*
-        $ids     = $records->recordsMatching(array_keys($knoten), $bedingungen, self::ASTSAETZE);
+        // Scan-Engine (Stefan 2026-12-18): a label code, an EAN or a part number off a distributor's label names its records — those
+        // under this target stand alone; anything else is searched by its words.
+        $gescannt = $eingabe === '' ? [] : \Taxmod\WordPress\Printing\ScanLookup::recordsAt($eingabe, array_keys($knoten));
+        $ids      = $gescannt !== [] ? $gescannt : $records->recordsMatching(array_keys($knoten), $bedingungen, self::ASTSAETZE);
         [$ids, $passend] = $this->shapedByPreset($feld, $ids, self::ASTSAETZE);
 
         if ($ids === []) {

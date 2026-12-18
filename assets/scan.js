@@ -129,7 +129,8 @@
 
 	/** What the field takes of a read code, or null when the code is not one for it. */
 	function fitting( kind, raw ) {
-		var code = String( raw || '' ).replace( /[\x00-\x1F\x7F]/g, '' ).trim();
+		// *A distributor's DataMatrix (ISO 15434) parts its fields with GS/RS: kept as «|», so the server's ScanEngine can still read them.*
+		var code = String( raw || '' ).replace( /[\x1D\x1E]/g, '|' ).replace( /[\x00-\x1F\x7F]/g, '' ).replace( /\|+$/, '' ).trim();
 
 		if ( code === '' ) {
 			return null;
