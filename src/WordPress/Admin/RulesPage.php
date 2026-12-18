@@ -124,6 +124,8 @@ final class RulesPage
             [$bin, $binForm] = $this->removeDialog($type, $chosen, $word, true);
 
             return ListPage::page($types[$type], [], [['html' => $missing . ListPage::recordHead($one, $word, self::url($type), $types[$type], $hint)
+                // Stefan 2026-12-18: the head every record page has — number, path, the fields `head_fields` names.
+                . (string) apply_filters(Plugin::RECORD_HEAD_FILTER, '', $chosen, [])
                 . (string) apply_filters(Plugin::RECORD_EDITOR_FILTER, '', $chosen, self::url($type, ['satz' => $chosen, 'gespeichert' => 1]), [[$bin]], $this->types[$type]['roots'] ?? []) . $binForm]], $this->version, $this->plugin, tabs: $tabs);
         }
 
