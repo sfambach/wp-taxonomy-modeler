@@ -261,5 +261,16 @@ $tisch->close($probe, \Taxmod\Core\Import\InboxStatus::Discarded);
 delete_option(AutoTake::MODULES_OPTION);
 update_option(AutoTake::OPTION, 0, false);
 
+// F32, Stefan 17.12. «Rückfrage von Mouser … mit Ausrufezeichen bei der Bestellung»: an open mail of kind «other» with an order
+// number is a question the order shows; an «ordered» one is not, a discarded one no more.
+$frage = $tisch->add('__ib', new IncomingProposal(new OrderProposal('__Shop', 'Q-283436867', ProposalKind::Other, source: '__ib', externalId: 'q1'), []), $neu);
+$andere = $tisch->add('__ib', new IncomingProposal(new OrderProposal('__Shop', 'Q-283436867', ProposalKind::Ordered, source: '__ib', externalId: 'q2'), []), $neu);
+$offen = (array) apply_filters('taxmod_inbox_questions', [], []);
+$pruefe(array_column($offen['Q-283436867'] ?? [], 'id') === [$frage] && ($offen['Q-283436867'][0]['platform'] ?? '') === '__Shop', 'an open «other» mail of an order is its question, an «ordered» one is not');
+$pruefe(array_column(((array) apply_filters('taxmod_inbox_questions', [], ['Q-283436867', 'Q-none']))['Q-283436867'] ?? [], 'id') === [$frage] && ! isset($tisch->openQuestions(['Q-none'])['Q-283436867']), 'asked by number, only those numbers answer');
+$tisch->close($frage, \Taxmod\Core\Import\InboxStatus::Discarded);
+$tisch->close($andere, \Taxmod\Core\Import\InboxStatus::Discarded);
+$pruefe(! isset(((array) apply_filters('taxmod_inbox_questions', [], []))['Q-283436867']), 'discarded in the inbox, the question is gone');
+
 echo $fehler === 0 ? "all green\n" : "{$fehler} failed\n";
 exit($fehler === 0 ? 0 : 1);

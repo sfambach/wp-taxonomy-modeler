@@ -156,6 +156,32 @@ final class InboxTable
         ), ARRAY_A) ?: [];
     }
 
+    /**
+     * F32, Stefan 17.12. «Rückfrage von Mouser … mit Ausrufezeichen bei der Bestellung»: the open mails of these orders that
+     * write nothing — a shop's customer service asking (kind «other») — so a module can mark the order until he discards them.
+     *
+     * @param list<string> $numbers order numbers; none: every open question (they are few — a page asks once, not per order)
+     * @return array<string, list<array{id: int, platform: string, received: string}>> order number → the open questions
+     */
+    public function openQuestions(array $numbers = []): array
+    {
+        global $wpdb;
+        $numbers = array_values(array_unique(array_filter(array_map(static fn (mixed $n): string => trim((string) $n), $numbers), static fn (string $n): bool => $n !== '')));
+        $among   = $numbers === [] ? " AND order_number <> ''" : ' AND order_number IN (' . implode(',', array_fill(0, count($numbers), '%s')) . ')';
+        $out     = [];
+
+        foreach ($wpdb->get_results($wpdb->prepare(
+            'SELECT id, platform, order_number, received_at FROM ' . InboxSchema::table() . ' WHERE status = %s AND kind = %s' . $among . ' ORDER BY id ASC',
+            InboxStatus::Open->value,
+            \Taxmod\Core\Import\ProposalKind::Other->value,
+            ...$numbers
+        ), ARRAY_A) ?: [] as $row) {
+            $out[(string) $row['order_number']][] = ['id' => (int) $row['id'], 'platform' => (string) $row['platform'], 'received' => substr((string) ($row['received_at'] ?? ''), 0, 10)];
+        }
+
+        return $out;
+    }
+
     /** @param array<string, int> $written ref => record id, as write-data answered */
     public function close(int $id, InboxStatus $status, array $written = []): void
     {
