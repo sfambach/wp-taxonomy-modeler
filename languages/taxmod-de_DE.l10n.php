@@ -52,7 +52,7 @@ return [
         'Stop the time' => 'Zeit anhalten',
         // Stefan 2026-12-18: time per process step — entries under each step, an info, 🗑 per entry.
         'Show the entries' => 'Einträge zeigen',
-        'not reached yet' => 'noch nicht erreicht',
+        'no time' => 'keine Zeit',
         '%d entry' => '%d Eintrag' . "\0" . '%d Einträge',
         'Info (optional)' => 'Info (optional)',
         'Add time to «%s»' => 'Zeit zu «%s» hinzufügen',

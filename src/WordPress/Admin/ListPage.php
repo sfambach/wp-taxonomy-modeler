@@ -1505,7 +1505,9 @@ final class ListPage
         $info    = \Taxmod\WordPress\Persistence\TimeEntryScaffold::fieldIds()['info'] ?? null;
         $rows    = '';
 
-        foreach (array_keys($all + $kinds) as $kind) {
+        // Earth-e2e 18.12.: the module's steps first, in its order — a step skipped (planning) stood below the ones reached, as the
+        // kinds with entries came first; kinds only the log knows follow.
+        foreach (array_keys($kinds + $all) as $kind) {
             if ($kind === '' || ($kind !== $step && ! isset($kinds[$kind]) && ($all[$kind] ?? 0.0) <= 0.0)) {
                 continue;
             }
@@ -1526,7 +1528,7 @@ final class ListPage
             $toggle  = $entries === [] ? '<span class="taxmod-timelog-toggle-space"></span>'
                 : self::iconButton('arrow-right-alt2', __('Show the entries', 'taxmod'), attributes: ['class' => 'taxmod-timelog-toggle', 'aria-expanded' => 'false', 'data-taxmod-timelog-kind' => $kind]);
             /* translators: %d: how many time entries a step has */
-            $count   = $entries === [] ? ($here ? '' : esc_html__('not reached yet', 'taxmod')) : esc_html(sprintf(_n('%d entry', '%d entries', count($entries), 'taxmod'), count($entries)));
+            $count   = $entries === [] ? ($here ? '' : esc_html__('no time', 'taxmod')) : esc_html(sprintf(_n('%d entry', '%d entries', count($entries), 'taxmod'), count($entries)));
             $note    = $here && $info !== null
                 ? '<input type="text" class="taxmod-timelog-info" maxlength="200" value="' . esc_attr((string) ($running['info'] ?? '') !== '' ? (string) $running['info'] : $log->lastInfo($kind))
                     . '" placeholder="' . esc_attr__('Info (optional)', 'taxmod') . '" aria-label="' . esc_attr__('Info (optional)', 'taxmod') . '"> '

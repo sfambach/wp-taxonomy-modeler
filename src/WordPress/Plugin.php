@@ -687,8 +687,17 @@ final class Plugin
 
         try {
             $this->bringUpToDate();
+            $this->upgradeFailure = null;
         } catch (\Throwable $e) {
             $this->upgradeFailure = $e->getMessage();
+        }
+
+        // Earth-e2e 18.12. (update to 0.2.414): the activation ran in the PHP process that still held the previous release's classes
+        // («Call to undefined method Query::rememberingRun()») and left its failure in the option. The next load had the new code and
+        // brought everything up to date, but the option stayed — every ability answered «not ready», the modules fatalled, and only
+        // deleting it by hand helped. A clean load with the schema where the code expects it is the proof it is over.
+        if ($this->upgradeFailure === null && (int) get_option(Schema::VERSION_OPTION, 0) === Schema::VERSION) {
+            delete_option(self::ACTIVATION_FAILURE);
         }
 
         $this->upgradeFailure ??= ((string) get_option(self::ACTIVATION_FAILURE, '')) ?: null;
