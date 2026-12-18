@@ -22,6 +22,7 @@ foreach ([
     'the script is not on the pages with the stylesheet'      => str_contains($plugin, "'taxmod-save-state'") && str_contains($plugin, "plugins_url('assets/save-state.js'"),
     'a button is not idle when the page is drawn'             => str_contains($script, "button.classList.toggle( 'taxmod-save-idle', ! awake );"),
     'typing does not wake the button'                         => str_contains($script, "document.addEventListener( 'input', touched, true );") && str_contains($script, "document.addEventListener( 'change', touched, true );"),
+    'F25: a hit taken from the quick search does not wake the button' => str_contains($script, "document.addEventListener( 'taxmod-record-picked', touched, true );"),
     'a search wakes the button'                               => str_contains($script, "field.type === 'search'"),
     'an idle button can be pressed'                           => str_contains($script, "closest( '.taxmod-save.taxmod-save-idle' )") && str_contains($script, 'event.stopImmediatePropagation();'),
     'a saved form stays awake'                                => str_contains($script, "document.addEventListener( 'taxmod:saved'") && str_contains($script, 'changed.delete( form );'),
