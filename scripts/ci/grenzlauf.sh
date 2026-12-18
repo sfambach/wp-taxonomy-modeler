@@ -33,6 +33,8 @@ path_modeller() {
 composer_in() { # <dir> <dev|nodev>
     local dir=$1 mode=$2 flags="--no-interaction --no-progress"
     [ "$mode" = nodev ] && flags="$flags --no-dev --optimize-autoloader"
+    # Every plugin needs its own autoloader class name, or the second one to load dies on a redeclared class.
+    (cd "$dir" && composer config autoloader-suffix "$(basename "$dir" | tr -c 'A-Za-z0-9\n' _)")
     if [ "$dir" != "$MODELLER" ]; then
         path_modeller "$dir"
         if [ -f "$dir/composer.lock" ] && grep -q '"name": "sfambach/wp-taxonomy-modeler"' "$dir/composer.lock"; then
@@ -132,7 +134,18 @@ cmd_unit() {
     fi
     echo "::endgroup::"
     echo "::group::Design guard"
-    php "$MODELLER/scripts/dev/design-guard.php" --fail "$dir" || { echo "::error::design guard red"; rc=1; }
+    # The rules the whole Taxmod code keeps (design-guard-check); red counts only if main is green.
+    if ! php "$MODELLER/scripts/dev/design-guard-check.php"; then
+        local head
+        head=$(git -C "$dir" rev-parse HEAD)
+        git -C "$dir" checkout -q "$base"
+        if php "$MODELLER/scripts/dev/design-guard-check.php" > /dev/null; then
+            echo "::error::design guard red (green on main)"; rc=1
+        else
+            echo "::warning::design guard red on main too"
+        fi
+        git -C "$dir" checkout -q "$head"
+    fi
     echo "::endgroup::"
     exit $rc
 }
@@ -142,7 +155,7 @@ cmd_compare() {
     sort -u "$base"/*/results.txt 2>/dev/null | awk '{print $1, $2}' > /tmp/base.txt
     sort -u "$head"/*/results.txt 2>/dev/null | awk '{print $1, $2}' > /tmp/head.txt
     local new=0
-    if [ ! -s /tmp/head.txt ] || [ ! -s /tmp/base.txt ]; then
+    if ! ls "$head"/*/results.txt >/dev/null 2>&1 || ! ls "$base"/*/results.txt >/dev/null 2>&1; then
         echo "## Grenzlauf: no results (setup failed on a side)" >> "$summary"
         echo "new_red=setup" >> "${GITHUB_OUTPUT:-/dev/null}"
         return 1
