@@ -51,7 +51,12 @@ cmd_layout() {
     mv "$checkout" "$ROOT/$caller"
     grep -v '^#' "$HERE/taxmod-repos.txt" | while read -r repo; do
         [ -z "$repo" ] || [ -d "$ROOT/$repo" ] && continue
-        git clone -q --depth 1 "https://github.com/sfambach/$repo.git" "$ROOT/$repo" || echo "::warning::$repo not cloned"
+        for wait in 5 15 30 0; do
+            git clone -q --depth 1 "https://github.com/sfambach/$repo.git" "$ROOT/$repo" && break
+            rm -rf "${ROOT:?}/$repo"
+            [ $wait = 0 ] && { echo "::error::$repo not cloned"; exit 1; }
+            sleep $wait
+        done
     done
     for repo in "$ROOT"/*/; do echo "$(basename "$repo") $(git -C "$repo" rev-parse --short HEAD)"; done
 }
