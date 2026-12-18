@@ -1243,6 +1243,31 @@ final class ListPage
     }
 
     /**
+     * A supplier's price breaks as read — `[from quantity, unit price]`, the price with a decimal point — one per line, «ab 10:
+     * 0,094 EUR» in the site's notation (Stefan 18.12.: one long run-on line was hard to read). For every supplier module's test
+     * search; which break applies decides the purchasing page. Escaped here, joined by `<br>`; «—» when there are none.
+     *
+     * @param list<array{0: int|string, 1: float|int|string}> $breaks
+     */
+    public static function breaks(array $breaks, string $currency = ''): string
+    {
+        $lines = [];
+
+        foreach ($breaks as $break) {
+            $price   = is_string($break[1]) && is_numeric($break[1]) ? $break[1] : \Taxmod\Core\Renderer\DecimalText::stored((float) $break[1], 4);
+            $lines[] = esc_html(trim(sprintf(
+                /* translators: 1: the quantity from which the price holds, 2: the unit price, 3: the currency code */
+                __('from %1$s: %2$s %3$s', 'taxmod'),
+                number_format_i18n((int) $break[0]),
+                self::number($price),
+                $currency
+            )));
+        }
+
+        return $lines === [] ? '—' : implode('<br>', $lines);
+    }
+
+    /**
      * A table cell that reads one way and sorts by its number: «10²⁴» from a converter, sorted as 10²⁴ (comma, no grouping, as the
      * list head reads a number). Escaped here.
      */

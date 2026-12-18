@@ -622,6 +622,7 @@ return [
         'Sale'                                                                           => 'Verkauf',
         'Sales cannot be taken over — set the sale targets in the «Import» tab.'         => 'Verkäufe können nicht übernommen werden — die Verkaufsziele im Reiter «Import» setzen.',
         'Sales node'                                                                     => 'Knoten Verkäufe',
+        'from %1$s: %2$s %3$s'                                                           => 'ab %1$s: %2$s %3$s',
         'Save'                                                                           => 'Speichern',
         'Save every setting on this page'                                                => 'Alle Einstellungen dieser Seite speichern',
         'Save my input anyway'                                                           => 'Meine Eingabe trotzdem speichern',
