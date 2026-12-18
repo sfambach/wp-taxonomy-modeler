@@ -72,7 +72,9 @@ cmd_wordpress() {
     for plugin in wp-taxonomy-modeler "$@"; do
         local target=$WP/wp-content/plugins/$plugin
         [ -d "$target" ] && continue
-        mkdir -p "$target" && sudo mount --bind "$ROOT/$plugin" "$target" || exit 1
+        # The real directory lives in plugins/ and the sibling is the link: require_once resolves links, so a check that
+        # loads /home/user/<plugin>/… and WordPress loading plugins/<plugin>/… meet in one file; php -S serves no link.
+        mv "$ROOT/$plugin" "$target" && ln -s "$target" "$ROOT/$plugin" || exit 1
         wp plugin activate "$plugin" --path="$WP" || exit 1
     done
     if [ -d "$WP/wp-content/plugins/wp_tax_stock" ]; then
