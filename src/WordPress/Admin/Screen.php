@@ -57,11 +57,16 @@ final class Screen
      *
      * ```mermaid
      * flowchart TB
-     *   H[head: Modul › Kind – Name · log · version] --> P[status] --> S[summary] --> B["bar: ← Zurück · buttons"] --> T[tiles] --> V[tabs + details]
+     *   H[head: Modul › Kind – Name · log · version] --> P[status] --> K[record head: data · pictures] --> S[summary] --> B["bar: ← Zurück · buttons"] --> T[tiles] --> V[tabs + details]
      *   V --> C[section cards]
      * ```
      *
+     * `head` draws the record's head ({@see NodesScreen::recordHead()}): `record` its id, `pictures` the records whose pictures stand in
+     * when it has none, `facts` label (plain) and value (escaped HTML) the module computes, `line` (escaped HTML) in place of «No. · path»,
+     * `text` (escaped HTML) below the facts. `summary` stays for what is no head (a form, a hidden field).
+     *
      * @param array{kind: string, name: string, back: string, backLabel?: string, hint?: string, summary?: string, status?: string,
+     *              head?: array{record?: int, pictures?: list<int>, facts?: list<array{0: string, 1: string}>, line?: string, text?: string},
      *              bar?: string, tiles?: list<\Taxmod\Core\Tile\Tile>, views?: string, details: string,
      *              sections?: list<array{title: string, html: string, open?: bool}>} $record HTML parts escaped, `title` plain text
      */
@@ -75,7 +80,9 @@ final class Screen
         $views = $record['views'] ?? '';
 
         // Konzept 15.11. (D-1186): process steps on top, above the record's head data.
-        $top = ($record['status'] ?? '') . ($record['summary'] ?? '')
+        // Stefan 2026-12-18: every record page opens with its head — the record's main data left, its pictures right.
+        $head = isset($record['head']) ? (string) apply_filters(Plugin::RECORD_HEAD_FILTER, '', (int) ($record['head']['record'] ?? 0), $record['head']) : '';
+        $top  = ($record['status'] ?? '') . $head . ($record['summary'] ?? '')
             . ($bar === '' ? '' : '<div class="taxmod-record-bar">' . $bar . '</div>')
             . ($tiles === [] ? '' : Tiles::grid($tiles))
             . ($views === '' ? '<div class="taxmod-record-details">' . $record['details'] . '</div>'

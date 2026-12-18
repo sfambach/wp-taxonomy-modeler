@@ -6,6 +6,10 @@ return [
     'language'           => 'de_DE',
     'plural-forms'       => 'nplurals=2; plural=(n != 1);',
     'messages'           => [
+        'Which fields the head of a record page shows beside its number, path and pictures, in this order. Set here, it counts for everything below unless set there; none: number, path and pictures only.' => 'Welche Felder der Kopf einer Datensatzseite neben Nummer, Pfad und Bildern zeigt, in dieser Reihenfolge. Hier gesetzt, gilt es für alles darunter, solange dort nichts gesetzt ist; keine: nur Nummer, Pfad und Bilder.',
+        'View image large (opens in a new tab)' => 'Bild groß ansehen (öffnet in neuem Tab)',
+        'View image large' => 'Bild groß ansehen',
+        'No. %d' => 'Nr. %d',
         // D-1623: the clock of the scheduled jobs.
         // Stefan 15.12.: a list of links in a record's form, its fields in a dialog with a search of the posts.
         'Add link' => 'Link hinzufügen',
@@ -970,6 +974,9 @@ return [
         'Similar data elements exist: %s. Use one of them, or tick «Create anyway».' => 'Es gibt ähnliche Datenelemente: %s. Verwende eines davon oder hake «Trotzdem neu anlegen» an.',
         'Similar data elements exist. Use one of them?' => 'Es gibt ähnliche Datenelemente. Eines davon verwenden?',
         'Use' => 'Verwenden',
+        // F26b: creating a record from a chooser that searches.
+        'Create a new record: type its name and choose its group in the tree' => 'Neu anlegen: Namen tippen und links die Gruppe wählen',
+        'Choose its group on the left first' => 'Erst links die Gruppe wählen',
         'Create anyway' => 'Trotzdem neu anlegen',
         'Saved with a note: %s' => 'Gespeichert mit Hinweis: %s',
         // D-1574: the node page scoped to one branch.

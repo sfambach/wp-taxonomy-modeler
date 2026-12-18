@@ -1407,19 +1407,23 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
 
     private string $createWord = '';
 
+    /** F26b: the tooltip of the «+» beside a chooser that searches — a record is created in its tree dialog. */
+    private string $createTitle = '';
+
     /**
      * Dieselbe Zeichnung, aber mit einem Weg zum Anlegen im Satzdialog ([D-792](../../../docs/NewConcept/90-decision-log.md), Zeile 154) —
      * *sein Wort: «if the part does not exists he needs to enter a new one».*
      *
      * @param \Closure(int): string $url Knoten ⇒ Adresse seiner Seite
      */
-    public function withRecordCreation(\Closure $url, string $word, string $newName = '', string $create = ''): static
+    public function withRecordCreation(\Closure $url, string $word, string $newName = '', string $create = '', string $createTitle = ''): static
     {
         $kopie                = $this->kopie();
         $kopie->newRecordUrl  = $url;
         $kopie->newRecordWord = $word;
         $kopie->newNameWord   = $newName;
         $kopie->createWord    = $create;
+        $kopie->createTitle   = $createTitle;
 
         return $kopie;
     }
@@ -2452,7 +2456,9 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                     searchRoot: (int) ($saetze['fern'][$relation->id] ?? 0),
                     offersChips: isset($saetze['fern'][$relation->id]) && $this->formsOffer($relation),
                     demandsField: $purpose === Purpose::Edit && isset($saetze['fern'][$relation->id]) ? $this->vorgabenFeld($forNode, $relation) : 0,
-                    dialogWords: $this->dialogWords,
+                    // F26b: where the form may create records (D-1171), the chooser that searches creates one in its tree dialog too.
+                    dialogWords: $this->dialogWords + ($purpose === Purpose::Edit && $this->createWord !== '' && $this->newNameWord !== ''
+                        ? ['create' => $this->createWord, 'new' => $this->createTitle] : []),
                     mediaLibrary: $this->media,
                     sharedBodies: $this->geteilteKoerper,
                     swatches: $farbwerte,
@@ -10572,6 +10578,77 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         }
 
         return $out;
+    }
+
+    /**
+     * The names of a node's ancestors and its own, from the root down — read with the nodes {@see self::headFieldsOf()} reads, so a
+     * record head asks for its path once (CD-7).
+     *
+     * @return list<string>
+     */
+    public function pathNamesOf(int $nodeId): array
+    {
+        $node = $this->gemerkterKnoten($nodeId);
+
+        if ($node === null) {
+            return [];
+        }
+
+        $ids   = $this->framework->inheritanceOwnersOf($node);
+        $found = $this->gemerkteKnoten($ids);
+
+        return array_values(array_map(static fn (int $id): string => isset($found[$id]) ? $found[$id]->name : '#' . $id, $ids));
+    }
+
+    /**
+     * The fields the head of a record page shows for records of this node: `head_fields` of the node or of the nearest owner above
+     * that names some — found the way `summary_fields` is (Stefan 2026-12-18, one head for every record page).
+     *
+     * @return list<Relation> in the order chosen; hidden fields and settings left out
+     */
+    public function headFieldsOf(int $nodeId): array
+    {
+        $node = $this->gemerkterKnoten($nodeId);
+
+        if ($node === null || $this->relations === null) {
+            return [];
+        }
+
+        $besitzer = $this->framework->inheritanceOwnersOf($node);
+        $this->resolver->preload(array_values($this->gemerkteKnoten($besitzer)));
+
+        foreach (array_reverse($besitzer) as $besitzerId) {
+            $traeger = $besitzerId === $node->id ? $node : $this->gemerkterKnoten($besitzerId);
+
+            if ($traeger === null) {
+                continue;
+            }
+
+            $gewaehlt = [];
+
+            foreach ($this->resolver->listOf($traeger, \Taxmod\Core\Model\NodeClass\Category::HEAD_FIELDS) as $glied) {
+                if ($glied->aktiv && $glied->reference !== null) {
+                    $gewaehlt[] = (int) $glied->reference;
+                }
+            }
+
+            if ($gewaehlt === []) {
+                continue;
+            }
+
+            $kanten = [];
+
+            foreach ($this->relations->fieldRelationsOf($besitzer) as $kante) {
+                $kanten[$kante->id] = $kante;
+            }
+
+            return array_values(array_filter(
+                array_map(static fn (int $id): ?Relation => $kanten[$id] ?? null, $gewaehlt),
+                static fn (?Relation $kante): bool => $kante !== null && ! $kante->isSetting() && ! $kante->hide
+            ));
+        }
+
+        return [];
     }
 
     /**

@@ -305,6 +305,55 @@
 	margin: 16px 0 0;
 }
 
+/* Stefan 2026-12-18: the head of every record page — the text left (at most 70 %), the pictures directly right of it, one row 64 px
+   high, each shown whole (Materialkopf 12.12.); what does not fit drops out. */
+.taxmod-page .taxmod-record-head {
+	display: flex;
+	gap: 16px;
+	align-items: flex-start;
+	margin: 0 0 8px;
+}
+.taxmod-page .taxmod-record-head p {
+	margin: 0;
+}
+.taxmod-page .taxmod-record-head-text {
+	flex: 0 1 auto;
+	max-width: 70%;
+}
+.taxmod-page .taxmod-record-head-line {
+	color: #50575e;
+}
+/* Line, facts, description, chips one under the other with a little air. */
+.taxmod-page .taxmod-record-head-text > :not(:first-child) {
+	margin-top: 6px;
+}
+.taxmod-page .taxmod-record-head-fact {
+	white-space: nowrap;
+}
+.taxmod-page .taxmod-record-head-images {
+	flex: 1 1 0;
+	min-width: 128px;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	height: 64px;
+	overflow: hidden;
+}
+.taxmod-page .taxmod-record-head-images a {
+	flex: none;
+	display: block;
+	height: 64px;
+}
+.taxmod-page .taxmod-record-head-image {
+	display: block;
+	height: 64px;
+	width: auto;
+	max-width: 128px;
+	object-fit: contain;
+	border-radius: 4px;
+	background: #f0f0f1;
+}
+
 /* D-1671: the bar — buttons white with a grey frame, corners 6 px, icon + text; «← Zurück» first. */
 .taxmod-page .taxmod-record-bar {
 	display: flex;
