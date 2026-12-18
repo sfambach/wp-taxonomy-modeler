@@ -3,10 +3,9 @@
 namespace Taxmod\WordPress\Draw;
 
 use Taxmod\Core\Renderer\ScanCode;
-use Taxmod\WordPress\Admin\ListPage;
 
 /**
- * The camera button beside an input that may be scanned (Stefan 2026-12-18, list S1–S12): one round icon button, the same on a
+ * The camera button beside an input that may be scanned (Stefan 2026-12-18, list S1–S12): one icon button, the same on a
  * record form, a search box and a record picker. A click opens the camera dialog of `assets/scan.js`; the code it reads lands
  * in the input as if typed, so the page goes on as with the hand scanner (a scanner is a keyboard, D-1206).
  *
@@ -22,7 +21,7 @@ use Taxmod\WordPress\Admin\ListPage;
  */
 final class ScanButton
 {
-    /** The script action the button announces ({@see ListPage::iconButton()}, D-1661). */
+    /** The script action the button announces ({@see \Taxmod\WordPress\Admin\ListPage::iconButton()}, D-1661). */
     public const ACTION = 'taxmod-scan';
 
     /**
@@ -37,12 +36,14 @@ final class ScanButton
             return $input;
         }
 
+        $word = __('Scan with the camera', 'taxmod');
+
+        // Borderless like the tree button beside a record picker (icon-button-check): the action is announced through
+        // `data-taxmod-action` as {@see \Taxmod\WordPress\Admin\ListPage::iconButton()} does (D-1661).
         return '<span class="taxmod-scan-field">' . $input
-            . ListPage::iconButton('camera', __('Scan with the camera', 'taxmod'), action: self::ACTION, attributes: [
-                'class'               => 'taxmod-scan-button',
-                'data-taxmod-scan'    => $code->value,
-                'data-taxmod-scan-for' => $id,
-            ] + ($submit ? ['data-taxmod-scan-submit' => ''] : [])) . '</span>';
+            . IconMarkup::lifted('<button type="button" class="button ' . ControlMarkup::ICON_ONLY . ' taxmod-scan-button" title="' . esc_attr($word) . '"'
+                . ' data-taxmod-action="' . esc_attr(self::ACTION) . '" data-taxmod-scan="' . esc_attr($code->value) . '" data-taxmod-scan-for="' . esc_attr($id) . '"'
+                . ($submit ? ' data-taxmod-scan-submit' : '') . '>' . IconMarkup::dashicon('camera', $word) . '</button>') . '</span>';
     }
 
     /** An id for an input that has none, unique on the page — the button finds its input by it. */

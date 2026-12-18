@@ -1103,11 +1103,11 @@ span.taxmod-link-list-link {
 	min-width: 0;
 }
 
-.taxmod-scan-button {
+.taxmod-scan-field .button.taxmod-scan-button {
 	display: none;
 }
 
-.taxmod-can-scan .taxmod-scan-button {
+.taxmod-can-scan .taxmod-scan-field .button.taxmod-scan-button {
 	display: inline-flex;
 }
 
