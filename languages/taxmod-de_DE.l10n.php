@@ -50,6 +50,18 @@ return [
         '«%s» is not a time this field understands. Examples: 1:30:00, 90 min, 1,5 h.' => '«%s» ist keine Zeit, die das Feld versteht. Beispiele: 1:30:00, 90 min, 1,5 h.',
         'Start the time' => 'Zeit starten',
         'Stop the time' => 'Zeit anhalten',
+        // Stefan 2026-12-18: time per process step — entries under each step, an info, 🗑 per entry.
+        'Show the entries' => 'Einträge zeigen',
+        'not reached yet' => 'noch nicht erreicht',
+        '%d entry' => '%d Eintrag' . "\0" . '%d Einträge',
+        'Info (optional)' => 'Info (optional)',
+        'Add time to «%s»' => 'Zeit zu «%s» hinzufügen',
+        'same step: the time is added' => 'gleicher Schritt: die Zeit wird addiert',
+        'running' => 'läuft',
+        '(by hand)' => '(von Hand)',
+        'settled' => 'abgerechnet',
+        'Remove this time' => 'Diese Zeit entfernen',
+        'This time is settled; it can only go with the storno of its settlement.' => 'Diese Zeit ist abgerechnet; sie geht nur mit dem Storno ihrer Abrechnung.',
         'Running, counted when stopped' => 'Läuft, gezählt beim Anhalten',
         // D-1610: the tree in two sizes, the tree acts a host allows, and the data view of a node.
         'This page does not allow this.' => 'Diese Seite erlaubt das nicht.',

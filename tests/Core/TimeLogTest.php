@@ -37,4 +37,16 @@ final class TimeLogTest extends TestCase
         self::assertSame([2], $log->unsettled());
         self::assertSame([], $log->unsettled('test'));
     }
+
+    public function testEntriesOfAKindOldestFirstAndTheLastInfo(): void
+    {
+        $info = static fn (array $e, string $i): array => $e + ['info' => $i];
+        $log  = new TimeLog([$info(self::entry(5, 'bau', 60), ''), $info(self::entry(2, 'bau', 600), 'Sockel'), self::entry(3, 'test', 30), $info(self::entry(4, 'bau', 10), 'R4')]);
+
+        self::assertSame([2, 4, 5], array_column($log->entriesOf('bau'), 'id'));
+        self::assertSame('R4', $log->lastInfo('bau'));
+        self::assertSame('', $log->lastInfo('test'));
+        self::assertSame(3, $log->entry(3)['id']);
+        self::assertNull($log->entry(9));
+    }
 }

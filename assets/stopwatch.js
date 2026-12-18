@@ -93,7 +93,55 @@
         });
     });
 
-    /* D-1629: the block «Zeiten» — ▶, ⏸ and «add» are events too; the answer is the block drawn again, so there is one drawing. */
+    /* D-1629: the block «Zeiten» — ▶, ⏸, «add» and 🗑 are events too; the answer is the block drawn again, so there is one drawing.
+       Stefan 2026-12-18: the info of the current step goes with each of them; the steps a person opened stay open after the answer. */
+    var opened = {};
+
+    function reopen(block) {
+        var record = block.getAttribute('data-taxmod-timelog-record');
+
+        Object.keys(opened[record] || {}).forEach(function (kind) {
+            fold(block, kind, true);
+        });
+    }
+
+    function fold(block, kind, show) {
+        var toggle = block.querySelector('.taxmod-timelog-toggle[data-taxmod-timelog-kind="' + CSS.escape(kind) + '"]');
+
+        if (!toggle) {
+            return;
+        }
+
+        toggle.setAttribute('aria-expanded', String(show));
+        block.querySelectorAll('tr[data-taxmod-timelog-of="' + CSS.escape(kind) + '"]').forEach(function (row) {
+            row.hidden = !show;
+        });
+    }
+
+    document.addEventListener('click', function (event) {
+        var toggle = event.target.closest('.taxmod-timelog .taxmod-timelog-toggle');
+
+        if (!toggle) {
+            return;
+        }
+
+        var block = toggle.closest('.taxmod-timelog');
+        var record = block.getAttribute('data-taxmod-timelog-record');
+        var kind = toggle.getAttribute('data-taxmod-timelog-kind');
+        var show = toggle.getAttribute('aria-expanded') !== 'true';
+
+        event.preventDefault();
+        opened[record] = opened[record] || {};
+
+        if (show) {
+            opened[record][kind] = true;
+        } else {
+            delete opened[record][kind];
+        }
+
+        fold(block, kind, show);
+    });
+
     document.addEventListener('click', function (event) {
         var button = event.target.closest('.taxmod-timelog[data-taxmod-timelog-url] button[name="timelog"]');
 
@@ -103,7 +151,8 @@
 
         var block = button.closest('.taxmod-timelog');
         var error = block.querySelector('.taxmod-duration-error');
-        var typed = block.querySelector('input[type="text"]');
+        var typed = block.querySelector('input.taxmod-timelog-typed');
+        var info = block.querySelector('input.taxmod-timelog-info');
 
         event.preventDefault();
         button.disabled = true;
@@ -116,7 +165,9 @@
             body: JSON.stringify({
                 record: Number(block.getAttribute('data-taxmod-timelog-record')),
                 action: button.value,
-                typed: typed ? typed.value : ''
+                typed: typed ? typed.value : '',
+                info: info ? info.value : '',
+                entry: Number(button.getAttribute('data-taxmod-timelog-entry') || 0)
             })
         }).then(function (response) {
             return response.json().then(function (answer) {
@@ -124,7 +175,11 @@
                     throw new Error(answer.message || response.statusText);
                 }
 
-                block.outerHTML = answer.html;
+                var holder = document.createElement('div');
+                holder.innerHTML = answer.html;
+                var fresh = holder.firstElementChild;
+                block.replaceWith(fresh);
+                reopen(fresh);
             });
         }).catch(function (failure) {
             error.textContent = ' ' + failure.message;
@@ -134,7 +189,14 @@
 
     // Stefan 01.12. 17:45: Enter in «Add time» adds the time — it must not send the form the block stands in (the record's head).
     document.addEventListener('keydown', function (event) {
-        if (event.key !== 'Enter' || !event.target.closest('.taxmod-timelog[data-taxmod-timelog-url] input[type="text"]')) {
+        // Enter in the info only keeps the form where it is; the info goes with the next ▶, ⏸ or «add».
+        if (event.key === 'Enter' && event.target.closest('.taxmod-timelog input.taxmod-timelog-info')) {
+            event.preventDefault();
+
+            return;
+        }
+
+        if (event.key !== 'Enter' || !event.target.closest('.taxmod-timelog[data-taxmod-timelog-url] input.taxmod-timelog-typed')) {
             return;
         }
 
