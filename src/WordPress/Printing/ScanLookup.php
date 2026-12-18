@@ -45,25 +45,34 @@ final class ScanLookup
     {
         add_action('admin_init', static function (): void {
             $page = isset($_GET['page']) ? sanitize_key(wp_unslash((string) $_GET['page'])) : '';
-            $term = isset($_GET['s']) ? trim(sanitize_text_field(wp_unslash((string) $_GET['s']))) : '';
+            $term = isset($_GET['s']) ? sanitize_text_field(wp_unslash((string) $_GET['s'])) : '';
+            $to   = ($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET' || wp_doing_ajax() ? null : self::searchTarget($page, $term);
 
-            if ($term === '' || ! str_starts_with($page, 'taxmod') || ($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET' || wp_doing_ajax()) {
-                return;
-            }
-
-            $reading = self::read($term);
-
-            if ($reading->format === 'text') {
-                return;
-            }
-
-            $found = self::records($reading);
-
-            if (count($found) === 1) {
-                wp_safe_redirect(self::home($found[0]));
+            if ($to !== null) {
+                wp_safe_redirect($to);
                 exit;
             }
         });
+    }
+
+    /** Where a search on a Taxmod page goes instead of filtering: the one record a scanned code names; null for typed words. */
+    public static function searchTarget(string $page, string $term): ?string
+    {
+        $term = trim($term);
+
+        if ($term === '' || ! str_starts_with($page, 'taxmod')) {
+            return null;
+        }
+
+        $reading = self::read($term);
+
+        if ($reading->format === 'text') {
+            return null;
+        }
+
+        $found = self::records($reading);
+
+        return count($found) === 1 ? self::home($found[0]) : null;
     }
 
     public static function engine(): ScanEngine
