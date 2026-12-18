@@ -1009,6 +1009,128 @@ final class NodesScreen
         return $this->recordForReaders($recordId, 0, $this->localeFromRequest(), links: $this->hostLinks($hostUrl));
     }
 
+    /** How many pictures a record head draws at most; the page shows of them as many as fit in one row. */
+    private const HEAD_PICTURES = 12;
+
+    /**
+     * The head of a record page (Stefan 2026-12-18: «der soll ja die wichtigsten Daten eines Objekts zeigen. Und das Bild.»), one for
+     * every module: the text left — number and path, the fields `head_fields` names, the module's own facts —, the pictures right of
+     * it, the title picture first, each shown whole (Materialkopf, his word 2026-12-12). A record without pictures of its own shows
+     * those of the records it refers to that the module names (his choice 2026-12-18: «Bilder des Bezugsobjekts»).
+     *
+     * ```mermaid
+     * flowchart LR
+     *   S["Satz"] --> T["Nr · Pfad · head_fields · Fakten des Moduls"]
+     *   S --> B{"eigene Bilder?"}
+     *   B -->|"ja"| P["Bilder"]
+     *   B -->|"nein"| R["Bilder der Bezugssätze"]
+     * ```
+     *
+     * @param list<int>                         $pictureRecords records whose pictures stand in when the record has none, in order
+     * @param list<array{0: string, 1: string}> $facts          label (plain), value (escaped HTML) — computed by the module
+     * @param string                            $line           escaped HTML in place of «Nr. · path»; '' draws that
+     * @param string                            $text           escaped HTML below the facts (a description, chips …)
+     */
+    public function recordHead(int $recordId, array $pictureRecords = [], array $facts = [], string $line = '', string $text = ''): string
+    {
+        $satz   = $recordId > 0 ? $this->data->find($recordId) : null;
+        $fields = $satz === null ? [] : $this->rendering->headFieldsOf($satz->nodeId);
+        $words  = $fields === [] ? [] : $this->fieldTexts([$recordId], $fields);
+
+        foreach ($fields as $field) {
+            $word = (string) ($words[$field->id][$recordId] ?? '');
+
+            if ($word !== '') {
+                $facts[] = [$field->name, esc_html($word)];
+            }
+        }
+
+        if ($line === '' && $satz !== null) {
+            $line = esc_html(sprintf(/* translators: %d: record id */ __('No. %d', 'taxmod'), $recordId)) . ' · ' . esc_html($this->headPath($satz->nodeId));
+        }
+
+        $pictures = $this->headPictures($satz === null ? [] : [$recordId]);
+        $pictures = $pictures === '' ? $this->headPictures(array_values(array_filter(array_map('intval', $pictureRecords)))) : $pictures;
+
+        if ($line === '' && $facts === [] && $text === '' && $pictures === '') {
+            return '';
+        }
+
+        $html = '<div class="taxmod-record-head"><div class="taxmod-record-head-text">'
+            . ($line === '' ? '' : '<p class="taxmod-record-head-line">' . $line . '</p>')
+            . ($facts === [] ? '' : '<p class="taxmod-record-head-facts">' . implode(' · ', array_map(
+                static fn (array $fact): string => '<span class="taxmod-record-head-fact">' . esc_html($fact[0]) . ': <strong>' . $fact[1] . '</strong></span>',
+                $facts
+            )) . '</p>')
+            . $text . '</div>';
+
+        return $html . $pictures . '</div>';
+    }
+
+    /** The node's names below its data branch, joined by «›» — where the record lies. */
+    private function headPath(int $nodeId): string
+    {
+        $names = $this->rendering->pathNamesOf($nodeId);
+
+        // The root and the data branch say nothing about the record; from there on the path reads like the tree.
+        return implode(' › ', array_slice($names, min(2, max(0, count($names) - 1))));
+    }
+
+    /**
+     * The pictures of the first of these records that has any: «Titelbild», then «Bilder» (roles `title_image`, `images`), each once.
+     * WordPress cuts its size «thumbnail» square, so the head takes «medium» and shows it whole. A click opens the picture.
+     *
+     * @param list<int> $records
+     */
+    private function headPictures(array $records): string
+    {
+        $roles  = \Taxmod\WordPress\Roles::current();
+        $fields = array_values(array_filter([$roles->find('fields', 'title_image'), $roles->find('fields', 'images')]));
+
+        if ($records === [] || $fields === []) {
+            return '';
+        }
+
+        $values = $this->data->valuesOfMany($records);
+
+        foreach ($records as $record) {
+            $media = [];
+
+            foreach ($fields as $field) {
+                foreach ($values[$record] ?? [] as $wert) {
+                    $raw = (string) ($wert->value->text ?? '');
+
+                    if ($wert->relationId === $field && str_starts_with($raw, 'media:') && ! in_array($id = (int) substr($raw, 6), $media, true) && $id > 0) {
+                        $media[] = $id;
+                    }
+                }
+            }
+
+            $out = '';
+
+            foreach (array_slice($media, 0, self::HEAD_PICTURES) as $id) {
+                $image = (string) wp_get_attachment_image($id, 'medium', false, ['class' => 'taxmod-record-head-image', 'loading' => 'lazy', 'decoding' => 'async']);
+                $url   = (string) wp_get_attachment_url($id);
+
+                if ($image === '' || $url === '') {
+                    continue;
+                }
+
+                // Which tab the picture opens in is the one link rule's answer (D-1680): a file is no page of Taxmod, so a new one.
+                $tab   = Link::target($url, Link::currentArea());
+                $attrs = ['href' => esc_url($url), 'title' => $tab === '' ? __('View image large', 'taxmod') : __('View image large (opens in a new tab)', 'taxmod')]
+                    + ($tab === '' ? [] : ['target' => $tab, 'rel' => 'noopener']);
+                $out  .= '<a' . implode('', array_map(static fn (string $name, string $value): string => ' ' . $name . '="' . esc_attr($value) . '"', array_keys($attrs), $attrs)) . '>' . $image . '</a>';
+            }
+
+            if ($out !== '') {
+                return '<div class="taxmod-record-head-images">' . $out . '</div>';
+            }
+        }
+
+        return '';
+    }
+
     /** «Referred to by» of a record on a module's page (D-1666, D-902), linked like {@see recordView}; drawn when its section is opened. */
     public function recordViewReferrers(int $recordId, string $hostUrl): string
     {
@@ -5306,6 +5428,7 @@ final class NodesScreen
             new Control('word:hint:dialog', '', __('Open the choice in a dialog instead of showing the tree in place.', 'taxmod')),
             new Control('word:hint:label_role', '', __('Which label of the chosen entry is shown — its name, its symbol, the selection text …', 'taxmod')),
             new Control('word:hint:summary_fields', '', __('Which fields make up the one-line summary of a record, e.g. in a parts list. Tick the fields and put them in order with the arrows; unticked, the first text field is used.', 'taxmod')),
+            new Control('word:hint:head_fields', '', __('Which fields the head of a record page shows beside its number, path and pictures, in this order. Set here, it counts for everything below unless set there; none: number, path and pictures only.', 'taxmod')),
             new Control('word:hint:erlaubte_einheiten', '', __('Which units a value of this field may have. Exactly one: it is preselected and cannot be changed. None: every unit.', 'taxmod')),
             new Control('word:hint:erlaubte_praefixe', '', __('Which prefixes this unit offers, e.g. p n µ m for Farad. None: every prefix.', 'taxmod')),
             new Control('word:hint:mit_praefix', '', __('Whether this unit takes a prefix at all — Ohm does, Percent does not.', 'taxmod')),

@@ -6,6 +6,10 @@ return [
     'language'           => 'de_DE',
     'plural-forms'       => 'nplurals=2; plural=(n != 1);',
     'messages'           => [
+        'Which fields the head of a record page shows beside its number, path and pictures, in this order. Set here, it counts for everything below unless set there; none: number, path and pictures only.' => 'Welche Felder der Kopf einer Datensatzseite neben Nummer, Pfad und Bildern zeigt, in dieser Reihenfolge. Hier gesetzt, gilt es für alles darunter, solange dort nichts gesetzt ist; keine: nur Nummer, Pfad und Bilder.',
+        'View image large (opens in a new tab)' => 'Bild groß ansehen (öffnet in neuem Tab)',
+        'View image large' => 'Bild groß ansehen',
+        'No. %d' => 'Nr. %d',
         // D-1623: the clock of the scheduled jobs.
         // Stefan 15.12.: a list of links in a record's form, its fields in a dialog with a search of the posts.
         'Add link' => 'Link hinzufügen',
