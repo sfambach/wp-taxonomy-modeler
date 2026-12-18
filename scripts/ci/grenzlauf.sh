@@ -49,7 +49,7 @@ cmd_layout() {
     local caller=$1 checkout=$2
     sudo mkdir -p "$ROOT" && sudo chown "$(id -u):$(id -g)" "$ROOT"
     mv "$checkout" "$ROOT/$caller"
-    grep -v '^#' "$HERE/taxmod-repos.txt" | while read -r repo; do
+    while read -r repo; do
         [ -z "$repo" ] || [ -d "$ROOT/$repo" ] && continue
         for wait in 5 15 30 0; do
             git clone -q --depth 1 "https://github.com/sfambach/$repo.git" "$ROOT/$repo" && break
@@ -57,7 +57,7 @@ cmd_layout() {
             [ $wait = 0 ] && { echo "::error::$repo not cloned"; exit 1; }
             sleep $wait
         done
-    done
+    done < <(grep -v '^#' "$HERE/taxmod-repos.txt")
     for repo in "$ROOT"/*/; do echo "$(basename "$repo") $(git -C "$repo" rev-parse --short HEAD)"; done
 }
 
