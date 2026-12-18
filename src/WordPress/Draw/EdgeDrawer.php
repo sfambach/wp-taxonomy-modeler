@@ -452,6 +452,10 @@ final class EdgeDrawer implements Drawer
             . '<input type="search" class="taxmod-record-quick" autocomplete="off" placeholder="' . self::e($p->searchWord) . '" aria-label="' . self::e($p->searchWord) . '"' . ($nichts ? '' : ' hidden') . '>'
             . ($p->treeWord === '' ? '' : IconMarkup::lifted('<button type="button" class="button ' . ControlMarkup::ICON_ONLY . ' taxmod-record-browse"' . ($nichts ? '' : ' hidden') . ' title="' . self::e($p->treeWord) . '">'
                 . IconMarkup::dashicon('networking', $p->treeWord) . '</button>'))
+            // F26b (Stefan 18.12. «wir müssen Materialien anlegen können»): the guide's «Anlegen (+)» beside the tree — it opens the same
+            // tree dialog with the typed name; the group is chosen there and the record is created under it.
+            . (($p->browse['create'] ?? '') === '' || $p->treeWord === '' ? '' : IconMarkup::lifted('<button type="button" class="button ' . ControlMarkup::ICON_ONLY . ' taxmod-record-browse taxmod-record-browse-create"' . ($nichts ? '' : ' hidden') . ' title="' . self::e((string) ($p->browse['new'] ?? '')) . '">'
+                . IconMarkup::dashicon('plus-alt2', (string) ($p->browse['new'] ?? '')) . '</button>'))
             . $zeigt
             . $offen . $ende;
     }
