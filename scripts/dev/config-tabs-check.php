@@ -188,7 +188,9 @@ $pruefe(str_contains(SettingsScreen::tabUrl('stock'), 'page=taxmod-settings&tab=
 
 // Stefan 18.12. (TME settings): beside the guide a row's explanation stands under its field, not in a sliver beside it.
 $form = \Taxmod\WordPress\Admin\ListPage::settings([['label' => 'Key', 'control' => '<input type="password" id="__ct-key">', 'for' => '__ct-key', 'hint' => 'Stored encrypted.']]);
-$pruefe(str_contains($form, '<span class="taxmod-form-explain">Stored encrypted.</span>') && str_contains($seite, 'class="taxmod-settings-main"'), 'a settings row carries its explanation, the form beside a guide its own class');
+$pruefe(str_contains($form, '<span class="taxmod-form-explain">Stored encrypted.</span>'), 'a settings row carries its explanation');
+// The stock test tab has a guide; drawn on its own page above ($umgezogen), its form stands in the class the rule below names.
+$pruefe(str_contains($umgezogen, 'class="taxmod-settings-main"') && str_contains($umgezogen, '__ct-guide'), 'the form beside a guide has its own class');
 $pruefe(preg_match('/\.taxmod-settings-main \.taxmod-form-row > \.taxmod-form-explain\s*\{[^}]*grid-column:\s*2;[^}]*grid-row:\s*2;/', (string) file_get_contents(__DIR__ . '/../../assets/admin.css')) === 1, 'beside a guide the explanation stands under its field (admin.css)');
 
 // Stefan 18.12.: a supplier's price breaks one per line in the site's notation, «—» when none (ListPage::breaks).
