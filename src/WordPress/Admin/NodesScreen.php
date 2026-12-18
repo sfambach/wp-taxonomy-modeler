@@ -3276,6 +3276,15 @@ final class NodesScreen
             : ['label' => __('Add child', 'taxmod'), 'title' => __('Add a child under this node', 'taxmod')];
     }
 
+    /** The rename dialog's field (F38): not `name`, which the «+» dialog in the same row form sends too. */
+    private const RENAME_FIELD = 'rename_to';
+
+    /** The new name of a `rename`: the dialog's own field; `name` where an older tab or a caller sends only that. */
+    private function renameTo(string $name): string
+    {
+        return isset($_POST[self::RENAME_FIELD]) ? sanitize_text_field(wp_unslash((string) $_POST[self::RENAME_FIELD])) : $name;
+    }
+
     /** Umbenennen aus der Zeile (D-1574): der Name im Dialog, der Akt `rename` beim Bestätigen. */
     private function renameDialog(Node $node): Dialog
     {
@@ -3284,7 +3293,9 @@ final class NodesScreen
             /* translators: %s: the name of the node. */
             sprintf(__('Rename %s', 'taxmod'), $node->name),
             '<label class="taxmod-dialog-field"><span>' . esc_html__('Name', 'taxmod') . '</span>'
-            . ListPage::field(\Taxmod\Core\Description\InputKind::Line, 'name', $node->name, ['class' => 'taxmod-toolbar-name']) . '</label>',
+            // F38 (Abnahme 18.12.): the row's «+» and «Rename» dialogs sit in one form; under the same field name the prefilled
+            // rename field came last and named every new child after its parent. Its own field name keeps the two apart.
+            . ListPage::field(\Taxmod\Core\Description\InputKind::Line, self::RENAME_FIELD, $node->name, ['class' => 'taxmod-toolbar-name']) . '</label>',
             __('Rename', 'taxmod'),
             __('Cancel', 'taxmod')
         );
@@ -3513,7 +3524,7 @@ final class NodesScreen
      * already went through that door; this was the last place still writing `<button>` by hand, and it
      * is why the toolbar's icons came back with boxes round them.*
      *
-     * @param list<array{0: string, 1: string, 2: string, 3?: string, 4?: bool}> $buttons
+     * @param list<array{0: string, 1: string, 2: string, 3?: string, 4?: bool, 5?: bool, 6?: bool}> $buttons value, label, title, icon, destroys, icon with label, available
      *        value · label · title · optional Dashicon key · optional *destroys*
      */
     /**
@@ -3559,7 +3570,7 @@ final class NodesScreen
                 $button[0],
                 $button[1] === '' ? $button[2] : $button[1],
                 $button[2],
-                true,
+                $button[6] ?? true,
                 $button[4] ?? false,
                 $button[3] ?? '',
                 iconWithLabel: $button[5] ?? false,
@@ -4645,7 +4656,11 @@ final class NodesScreen
                 // Knoten, der verwendet wird, darf nicht einfach so gelöscht werden».*
                 array_values(array_filter([
                     ! $this->allowsAct('duplicate') ? null : ['duplicate', '', __('Copy this node beside itself, with its own settings and fields — not its children and not its records', 'taxmod'), 'admin-page'],
-                    ! $this->allowsAct('trash_node') ? null : ['trash_node', '', __('Its children move up to its parent, and lose what they inherited from it', 'taxmod'), 'editor-outdent', true],
+                    // F41 (Abnahme 18.12.): in a branch page only an empty group may be parked — greyed with the reason, like the row,
+                    // instead of a button the server then refuses.
+                    ! $this->allowsAct('trash_node') ? null : ($this->parkableHere($selected->id)
+                        ? ['trash_node', '', __('Its children move up to its parent, and lose what they inherited from it', 'taxmod'), 'editor-outdent', true]
+                        : ['trash_node', '', __('Only an empty group can be parked: move its materials and subgroups away first', 'taxmod'), 'editor-outdent', true, false, false]),
                     $this->allowsAct('trash') && $this->editor->usedBy($selected->id) === []
                         ? ['trash', '', __('Trash this node and everything under it', 'taxmod'), 'trash', true]
                         : null,
@@ -9460,6 +9475,13 @@ final class NodesScreen
         }
     }
 
+    /** Whether the head may park this node: always in the whole tree, in a branch page only without children and records (D-1574, F41). */
+    private function parkableHere(int $nodeId): bool
+    {
+        return $this->scopeFromRequest() === null
+            || ($this->editor->childrenOf($nodeId) === [] && $this->nodesWithRecords([$nodeId]) === []);
+    }
+
     /** @var array<int, true> Knoten der gezeichneten Zeilen, die eigene Sätze tragen (D-1574) */
     private array $filledNodes = [];
 
@@ -9920,7 +9942,7 @@ final class NodesScreen
             // that is the one arrangement in which the act can be undone by the same button.*
             $acts->listen(ControlPressed::class, fn (ControlPressed $e): mixed => $e->answer($e->stayAt($this->toggleHidden($id))), 'toggle_hide');
             $acts->listen(ControlPressed::class, fn (ControlPressed $e): mixed => $e->answer($e->stayAt($this->editor->duplicate($id)->id)), 'duplicate');
-            $acts->listen(ControlPressed::class, fn (ControlPressed $e): mixed => $e->answer($this->editor->rename($id, $name)), 'rename');
+            $acts->listen(ControlPressed::class, fn (ControlPressed $e): mixed => $e->answer($this->editor->rename($id, $this->renameTo($name))), 'rename');
             $acts->listen(ControlPressed::class, fn (ControlPressed $e): mixed => $e->answer($this->movedTo($id, $target)), 'move');
             // ⚠️ **Dieselbe Spalte, andere Geschwisterliste** ([D-435](../../../docs/NewConcept/90-decision-log.md)):
             // ein Knoten ordnet seine Vererbungskante, ein Attribut seine eigene.

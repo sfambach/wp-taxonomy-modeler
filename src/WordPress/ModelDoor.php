@@ -173,7 +173,7 @@ final class ModelDoor
     /**
      * The fields of a node as the modeller lists them, inherited ones included — from the same read as its records.
      *
-     * @return array<int, array{name: string, target: int, type: string|null, kind: string, multiplicity: string, addons: list<string>, records: bool, declared: int}> relation id → field
+     * @return array<int, array{name: string, target: int, type: string|null, kind: string, multiplicity: string, addons: list<string>, records: bool, declared: int, composed: bool}> relation id → field
      */
     public function fields(int $node): array
     {
@@ -191,6 +191,9 @@ final class ModelDoor
                 'records'      => ! empty($field['records']),
                 // Stefan 09.12. (Bestellungskopf): the node the field is declared at — a module tells its own fields from inherited ones.
                 'declared'     => (int) ($field['declared_at'] ?? 0),
+                // F37 (Stefan 18.12.: «Namensregel gewinnt»): whether the field is composed at this node (D-888) — a module then asks for
+                // no value of it, which the modeller would overwrite in the same act.
+                'composed'     => ! empty($field['composed_of']),
             ];
         }
 
