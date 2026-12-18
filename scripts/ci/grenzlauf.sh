@@ -52,7 +52,7 @@ cmd_layout() {
     while read -r repo; do
         [ -z "$repo" ] || [ -d "$ROOT/$repo" ] && continue
         for wait in 5 15 30 0; do
-            git clone -q --depth 1 "https://github.com/sfambach/$repo.git" "$ROOT/$repo" && break
+            timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 clone -q --depth 1 "https://github.com/sfambach/$repo.git" "$ROOT/$repo" && break
             rm -rf "${ROOT:?}/$repo"
             [ $wait = 0 ] && { echo "::error::$repo not cloned"; exit 1; }
             sleep $wait
@@ -70,7 +70,12 @@ cmd_composer() {
 }
 
 cmd_wordpress() {
-    wp core download --locale=de_DE --path="$WP" --quiet || exit 1
+    local wait
+    for wait in 10 30 60 0; do
+        wp core download --locale=de_DE --path="$WP" --quiet --force && break
+        [ $wait = 0 ] && exit 1
+        sleep $wait
+    done
     wp config create --path="$WP" --dbname=wordpress --dbuser=root --dbpass=wp --dbhost=127.0.0.1 --quiet || exit 1
     wp core install --path="$WP" --url=http://127.0.0.1:8080 --title=Taxmod --admin_user=admin --admin_password=admin \
         --admin_email=admin@example.com --skip-email --quiet || exit 1
