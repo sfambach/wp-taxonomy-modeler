@@ -1013,7 +1013,8 @@ final class ModelDoor
             return [];
         }
 
-        $values = $this->valuesOf($records);
+        // As stored: a picture is a `media:` reference, nothing to show through a field's add-ons — and none of them asked (CD-7).
+        $values = $this->rawValuesOf($records);
         $out    = [];
 
         foreach ($records as $id) {
