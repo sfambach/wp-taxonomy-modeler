@@ -1,0 +1,157 @@
+name: Grenzlauf (reusable)
+
+# The boundary run of a pull request, called by every Taxmod repository (its pr-checks.yml): the scripts/dev checks run on
+# main and on the PR (merged with main) in the same layout, side by side and in shards; only reds the PR brings in fail.
+# PHPUnit, php -l on the changed files and the design guard run once on the PR. The gate only reads the result.
+on:
+  workflow_call:
+    inputs:
+      check_repos:
+        description: 'Repositories whose scripts/dev/*-check.php run (space separated); default: the calling one'
+        type: string
+        default: ''
+      plugins:
+        description: 'Plugins active besides the modeller, in activation order; the calling one is added at the end'
+        type: string
+        default: 'wp_tax_stock wp_tax_label wp_tax_log_sales'
+      shards:
+        description: 'Runners per side'
+        type: number
+        default: 2
+      ci_ref:
+        description: 'Modeller ref that carries scripts/ci'
+        type: string
+        default: 'main'
+
+permissions:
+  contents: read
+
+env:
+  REPO: ${{ github.event.repository.name }}
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+      checks: ${{ steps.plan.outputs.checks }}
+      plugins: ${{ steps.plan.outputs.plugins }}
+    steps:
+      - id: plan
+        run: |
+          echo "shards=$(seq 0 $(( ${{ inputs.shards }} - 1 )) | jq -cs .)" >> "$GITHUB_OUTPUT"
+          checks="${{ inputs.check_repos }}"
+          echo "checks=${checks:-$REPO}" >> "$GITHUB_OUTPUT"
+          plugins="${{ inputs.plugins }}"
+          case " $plugins " in *" $REPO "*) ;; *) [ "$REPO" = wp-taxonomy-modeler ] || plugins="$plugins $REPO" ;; esac
+          echo "plugins=$plugins" >> "$GITHUB_OUTPUT"
+
+  run:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        side: [base, head]
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: wp
+          MARIADB_DATABASE: wordpress
+        ports: ['3306:3306']
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: src
+          ref: ${{ matrix.side == 'base' && github.event.pull_request.base.sha || github.sha }}
+      - uses: actions/checkout@v4
+        with:
+          repository: sfambach/wp-taxonomy-modeler
+          ref: ${{ inputs.ci_ref }}
+          path: ci
+          sparse-checkout: scripts/ci
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mysqli, gd, intl, zip, mbstring, sodium
+          tools: composer, wp-cli
+          coverage: none
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/composer
+            ~/.cache/ms-playwright
+          key: grenzlauf-${{ runner.os }}-${{ hashFiles('src/composer.json') }}
+          restore-keys: grenzlauf-${{ runner.os }}-
+      - name: Playwright (browser checks)
+        run: npm install -g playwright@1 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - name: Layout
+        run: bash ci/scripts/ci/grenzlauf.sh layout "$REPO" "$GITHUB_WORKSPACE/src"
+      - name: Composer
+        run: bash ci/scripts/ci/grenzlauf.sh composer ${{ needs.plan.outputs.plugins }}
+      - name: WordPress
+        run: bash ci/scripts/ci/grenzlauf.sh wordpress ${{ needs.plan.outputs.plugins }}
+      - name: Checks
+        run: bash ci/scripts/ci/grenzlauf.sh run ${{ matrix.shard }} ${{ inputs.shards }} "$RUNNER_TEMP/out" ${{ needs.plan.outputs.checks }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: grenzlauf-${{ matrix.side }}-${{ matrix.shard }}
+          path: ${{ runner.temp }}/out
+          retention-days: 14
+
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: src
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          repository: sfambach/wp-taxonomy-modeler
+          ref: ${{ inputs.ci_ref }}
+          path: ci
+          sparse-checkout: scripts/ci
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mysqli, gd, intl, zip, mbstring, sodium
+          tools: composer
+          coverage: none
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/composer
+          key: grenzlauf-unit-${{ runner.os }}-${{ hashFiles('src/composer.json') }}
+          restore-keys: grenzlauf-unit-${{ runner.os }}-
+      - name: Layout
+        run: bash ci/scripts/ci/grenzlauf.sh layout "$REPO" "$GITHUB_WORKSPACE/src"
+      - name: php -l, PHPUnit, design guard
+        run: bash ci/scripts/ci/grenzlauf.sh unit "$REPO" "${{ github.event.pull_request.base.sha || 'HEAD~1' }}"
+
+  compare:
+    needs: run
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: sfambach/wp-taxonomy-modeler
+          ref: ${{ inputs.ci_ref }}
+          path: ci
+          sparse-checkout: scripts/ci
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: grenzlauf-base-*
+          path: base
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: grenzlauf-head-*
+          path: head
+      - name: New reds against main
+        run: bash ci/scripts/ci/grenzlauf.sh compare base head

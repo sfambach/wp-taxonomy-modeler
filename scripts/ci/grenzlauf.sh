@@ -1,0 +1,183 @@
+#!/bin/bash
+# Boundary run (Grenzlauf) on a GitHub runner: the same layout the gate uses in its container — every Taxmod repository a
+# sibling under /home/user, WordPress in /home/user/wordpress (the checks' default paths), MariaDB, php -S on :8080.
+#
+#   grenzlauf.sh layout   <caller-repo> <caller-checkout>   lay out the siblings; the caller comes from its checkout
+#   grenzlauf.sh composer <repo> …                          runtime autoloaders (no dev); the modeller from the sibling
+#   grenzlauf.sh wordpress <plugin> …                       install WordPress, activate the plugins in order, seed
+#   grenzlauf.sh run <shard> <shards> <out> <repo> …        run the scripts/dev/*-check.php of the repos, one shard of them
+#   grenzlauf.sh unit <repo> <base-sha>                     php -l on changed files, PHPUnit, design guard (--fail)
+#   grenzlauf.sh compare <base-dir> <head-dir>              new reds of head against base; exit 1 on any
+set -uo pipefail
+
+ROOT=/home/user
+WP=$ROOT/wordpress
+MODELLER=$ROOT/wp-taxonomy-modeler
+HERE=$(cd "$(dirname "$0")" && pwd)
+export WP_ROOT=$WP TAXMOD_ROOT=$MODELLER
+
+# Points the modeller requirement of a module at the sibling checkout, so composer never asks the GitHub API.
+path_modeller() {
+    php -r '
+        $f = $argv[1] . "/composer.json";
+        $j = json_decode(file_get_contents($f), true);
+        $repos = array_values(array_filter($j["repositories"] ?? [], static fn ($r) => ! str_contains((string) ($r["url"] ?? ""), "wp-taxonomy-modeler")));
+        if (isset($j["require"]["sfambach/wp-taxonomy-modeler"]) || isset($j["require-dev"]["sfambach/wp-taxonomy-modeler"])) {
+            array_unshift($repos, ["type" => "path", "url" => $argv[2], "options" => ["symlink" => true, "versions" => ["sfambach/wp-taxonomy-modeler" => "dev-main"]]]);
+        }
+        $j["repositories"] = $repos;
+        file_put_contents($f, json_encode($j, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
+    ' "$1" "$MODELLER"
+}
+
+composer_in() { # <dir> <dev|nodev>
+    local dir=$1 mode=$2 flags="--no-interaction --no-progress"
+    [ "$mode" = nodev ] && flags="$flags --no-dev --optimize-autoloader"
+    if [ "$dir" != "$MODELLER" ]; then
+        path_modeller "$dir"
+        if [ -f "$dir/composer.lock" ] && grep -q '"name": "sfambach/wp-taxonomy-modeler"' "$dir/composer.lock"; then
+            (cd "$dir" && composer update sfambach/wp-taxonomy-modeler $flags) || return 1
+            return 0
+        fi
+    fi
+    (cd "$dir" && composer install $flags)
+}
+
+cmd_layout() {
+    local caller=$1 checkout=$2
+    sudo mkdir -p "$ROOT" && sudo chown "$(id -u):$(id -g)" "$ROOT"
+    mv "$checkout" "$ROOT/$caller"
+    grep -v '^#' "$HERE/taxmod-repos.txt" | while read -r repo; do
+        [ -z "$repo" ] || [ -d "$ROOT/$repo" ] && continue
+        git clone -q --depth 1 "https://github.com/sfambach/$repo.git" "$ROOT/$repo" || echo "::warning::$repo not cloned"
+    done
+    for repo in "$ROOT"/*/; do echo "$(basename "$repo") $(git -C "$repo" rev-parse --short HEAD)"; done
+}
+
+cmd_composer() {
+    composer_in "$MODELLER" nodev || exit 1
+    for repo in "$@"; do
+        [ "$ROOT/$repo" = "$MODELLER" ] && continue
+        composer_in "$ROOT/$repo" nodev || exit 1
+    done
+}
+
+cmd_wordpress() {
+    wp core download --locale=de_DE --path="$WP" --quiet || exit 1
+    wp config create --path="$WP" --dbname=wordpress --dbuser=root --dbpass=wp --dbhost=127.0.0.1 --quiet || exit 1
+    wp core install --path="$WP" --url=http://127.0.0.1:8080 --title=Taxmod --admin_user=admin --admin_password=admin \
+        --admin_email=admin@example.com --skip-email --quiet || exit 1
+    for plugin in wp-taxonomy-modeler "$@"; do
+        local target=$WP/wp-content/plugins/$plugin
+        [ -d "$target" ] && continue
+        mkdir -p "$target" && sudo mount --bind "$ROOT/$plugin" "$target" || exit 1
+        wp plugin activate "$plugin" --path="$WP" || exit 1
+    done
+    if [ -d "$WP/wp-content/plugins/wp_tax_stock" ]; then
+        php "$ROOT/wp_tax_stock/scripts/dev/seed-stock.php" "$WP" || exit 1
+    fi
+    if [ -d "$WP/wp-content/plugins/wp_tax_manufacturing" ]; then
+        php "$ROOT/wp_tax_manufacturing/scripts/dev/seed-manufacturing.php" "$WP" || exit 1
+    fi
+    (php -S 127.0.0.1:8080 -t "$WP" > /tmp/php-server.log 2>&1 &)
+    sleep 1
+    curl -fsS -o /dev/null http://127.0.0.1:8080/ || { echo "php -S does not answer"; exit 1; }
+}
+
+# One check, once more if it fails: a flaky red stays red only if it is red twice.
+run_check() { # <check> <log>
+    local check=$1 log=$2 rc
+    (cd "$(dirname "$(dirname "$(dirname "$check")")")" && timeout 300 php "$check" "$WP") > "$log" 2>&1
+    rc=$?
+    if [ $rc -ne 0 ]; then
+        (cd "$(dirname "$(dirname "$(dirname "$check")")")" && timeout 300 php "$check" "$WP") > "$log.retry" 2>&1
+        local again=$?
+        [ $again -eq 0 ] && { echo "flaky"; return; }
+    fi
+    if grep -q -e "establishing a database" -e "Datenbankfehler" "$log" 2>/dev/null; then echo "db"; return; fi
+    echo "$rc"
+}
+
+cmd_run() {
+    local shard=$1 shards=$2 out=$3; shift 3
+    mkdir -p "$out/logs"
+    : > "$out/results.txt"
+    local i=0 check name
+    for repo in "$@"; do
+        for check in "$ROOT/$repo"/scripts/dev/*-check.php; do
+            [ -f "$check" ] || continue
+            if [ $((i % shards)) -eq "$shard" ]; then
+                name="$repo/$(basename "$check")"
+                local start=$SECONDS
+                local rc
+                rc=$(run_check "$check" "$out/logs/${name//\//__}.log")
+                echo "$name $rc $((SECONDS - start))s" | tee -a "$out/results.txt"
+            fi
+            i=$((i + 1))
+        done
+    done
+}
+
+cmd_unit() {
+    local repo=$1 base=$2 dir=$ROOT/$1 rc=0
+    echo "::group::php -l (changed files)"
+    while read -r file; do
+        [ -f "$dir/$file" ] || continue
+        php -l "$dir/$file" > /dev/null || { echo "::error file=$file::php -l fails"; rc=1; }
+    done < <(git -C "$dir" diff --name-only "$base" HEAD -- '*.php')
+    echo "::endgroup::"
+    echo "::group::PHPUnit"
+    if [ -f "$dir/phpunit.xml.dist" ] || [ -f "$dir/phpunit.xml" ]; then
+        composer_in "$dir" dev && (cd "$dir" && php vendor/phpunit/phpunit/phpunit) || { echo "::error::PHPUnit red"; rc=1; }
+    fi
+    echo "::endgroup::"
+    echo "::group::Design guard"
+    php "$MODELLER/scripts/dev/design-guard.php" --fail "$dir" || { echo "::error::design guard red"; rc=1; }
+    echo "::endgroup::"
+    exit $rc
+}
+
+cmd_compare() {
+    local base=$1 head=$2 summary=${GITHUB_STEP_SUMMARY:-/dev/stdout}
+    sort -u "$base"/*/results.txt 2>/dev/null | awk '{print $1, $2}' > /tmp/base.txt
+    sort -u "$head"/*/results.txt 2>/dev/null | awk '{print $1, $2}' > /tmp/head.txt
+    local new=0
+    if [ ! -s /tmp/head.txt ] || [ ! -s /tmp/base.txt ]; then
+        echo "## Grenzlauf: no results (setup failed on a side)" >> "$summary"
+        echo "new_red=setup" >> "${GITHUB_OUTPUT:-/dev/null}"
+        return 1
+    fi
+    {
+        echo "## Grenzlauf: PR against main"
+        echo
+        echo "| Check | main | PR |"
+        echo "|---|---|---|"
+        while read -r name rc; do
+            local was
+            was=$(awk -v n="$name" '$1 == n {print $2}' /tmp/base.txt)
+            was=${was:-none}
+            if [ "$rc" != 0 ] && [ "$rc" != flaky ]; then
+                if [ "$was" = 0 ] || [ "$was" = flaky ] || [ "$was" = none ]; then
+                    echo "| **$name** | $was | **$rc (NEW RED)** |"
+                    new=$((new + 1))
+                else
+                    echo "| $name | $was | $rc (red on main too) |"
+                fi
+            elif [ "$was" != 0 ] && [ "$was" != flaky ] && [ "$was" != none ]; then
+                echo "| $name | $was | $rc (now green) |"
+            elif [ "$rc" = flaky ]; then
+                echo "| $name | $was | flaky (green on retry) |"
+            fi
+        done < /tmp/head.txt
+        echo
+        echo "Checks: $(wc -l < /tmp/head.txt) · green: $(grep -c ' 0$' /tmp/head.txt) · new red: $new"
+    } >> "$summary"
+    echo "new_red=$new" >> "${GITHUB_OUTPUT:-/dev/null}"
+    [ $new -eq 0 ]
+}
+
+sub=${1:-}; shift || true
+case "$sub" in
+    layout|composer|wordpress|run|unit|compare) "cmd_$sub" "$@" ;;
+    *) sed -n '2,12p' "$0"; exit 2 ;;
+esac
