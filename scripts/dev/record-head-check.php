@@ -85,6 +85,8 @@ $refs = taxmodBeispiel([
     ['op' => 'add_field', 'ref' => 'images', 'node' => '@group', 'target' => $media->id, 'name' => '__rh Bilder', 'kind' => 'aggregation', 'multiplicity' => '0..*'],
     // Set at the group, read at the node below it: the nearest owner naming fields wins.
     ['op' => 'set_list', 'node' => '@group', 'attribute' => 'head_fields', 'members' => ['@colour']],
+    // AR-2: the path reads the node's name in the shown language, not its internal name (Prüftor 18.12.: «Stock › Platzarten»).
+    ['op' => 'set_label', 'node' => '@thing', 'role' => 'name', 'text' => '__rh Sache', 'locale' => 'fr_FR'],
     ['op' => 'create_record', 'ref' => 'one', 'node' => '@thing'],
     ['op' => 'set_values', 'record' => '@one', 'values' => ['@name' => '__rh Eins', '@colour' => '__rh blau', '@note' => '__rh geheim',
         '@images' => ['values' => array_map(static fn (int $id): string => 'media:' . $id, array_reverse($pictures))]]],
@@ -101,11 +103,13 @@ update_option(\Taxmod\WordPress\Roles::OPTION, $rolesRun, true);
 $resetRoles = static fn () => (new ReflectionProperty(\Taxmod\WordPress\Roles::class, 'current'))->setValue(null, null);
 $resetRoles();
 
+$_GET['taxmod_locale'] = 'fr_FR'; // a language other than the neutral one, where the node's own name would show
 $head = (string) apply_filters(Plugin::RECORD_HEAD_FILTER, '', $refs['one'], []);
 
 check('the head stands in its box, text left, pictures right', str_contains($head, 'class="taxmod-record-head"')
     && strpos($head, 'class="taxmod-record-head-text"') < strpos($head, 'class="taxmod-record-head-images"'));
-check('it names the record\'s number and path', str_contains($head, '#' . $refs['one']) === false && preg_match('~' . (string) $refs['one'] . ' · [^<]*__rh Gruppe › __rh Ding~u', $head) === 1, strip_tags($head));
+echo strip_tags($head),"\n";
+check('it names the record\'s number and path, each node by its label in the shown language', str_contains($head, '#' . $refs['one']) === false && preg_match('~' . (string) $refs['one'] . ' · [^<]*__rh Gruppe › __rh Sache~u', $head) === 1, strip_tags($head));
 check('it shows the field `head_fields` names at the group above', str_contains($head, '__rh Farbe: <strong>__rh blau</strong>'));
 check('it leaves out the fields not named', ! str_contains($head, '__rh geheim'));
 check('it shows every picture in the stored order, size «medium», each a link to the picture', substr_count($head, 'class="taxmod-record-head-image"') === 2
