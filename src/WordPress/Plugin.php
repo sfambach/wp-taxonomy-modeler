@@ -66,6 +66,9 @@ final class Plugin
     /** `apply_filters(RECORD_VIEW_FILTER, '', $recordId, $hostUrl, $part)`: the record as a reader sees it (`$part` 'record'), or which records point at it ('referrers'), for a module's page; a referenced record links to the module that keeps it, else to `$hostUrl` with `taxmod_open_record` (D-1666). */
     public const RECORD_VIEW_FILTER = 'taxmod_record_view';
 
+    /** `apply_filters(RECORD_HEAD_FILTER, '', $recordId, $head)`: the head of a record page (Stefan 2026-12-18), {@see Admin\NodesScreen::recordHead()}; `$head` the `head` of {@see Admin\Screen::record()}. */
+    public const RECORD_HEAD_FILTER = 'taxmod_record_head';
+
     /** `apply_filters(NODE_SCREEN_FILTER, '', $scopeRoot, $hostSlug)`: the node page scoped to one branch, for a module's page `$hostSlug` (a `taxmod-…` admin page) whose links and acts come back to it (D-1574). */
     public const NODE_SCREEN_FILTER = 'taxmod_node_screen';
 
@@ -346,11 +349,36 @@ final class Plugin
             $plugin->enqueueStyle();
 
             try {
-                return $part === 'referrers' ? $plugin->screen()->recordViewReferrers($recordId, $hostUrl) : $plugin->screen()->recordView($recordId, $hostUrl);
+                // The same screen as the record's head below it ({@see self::RECORD_HEAD_FILTER}): what the view read, the head need not read again.
+                $screen = $plugin->chooserScreen();
+
+                return $part === 'referrers' ? $screen->recordViewReferrers($recordId, $hostUrl) : $screen->recordView($recordId, $hostUrl);
             } catch (\InvalidArgumentException) {
                 return is_string($html) ? $html : '';
             }
         }, 10, 4);
+
+        // Stefan 2026-12-18: one head for every record page — number, path, the fields `head_fields` names, the pictures.
+        add_filter(self::RECORD_HEAD_FILTER, static function (mixed $html, int $recordId = 0, array $head = []) use ($plugin): string {
+            if (! current_user_can(Rights::VIEW)) {
+                return is_string($html) ? $html : '';
+            }
+
+            $facts = array_values(array_filter(
+                is_array($head['facts'] ?? null) ? $head['facts'] : [],
+                static fn (mixed $fact): bool => is_array($fact) && is_string($fact[0] ?? null) && is_string($fact[1] ?? null)
+            ));
+
+            // One screen for the heads, record views and choosers of a request, until something is written (measured 18.12.: a screen
+            // of its own cost the record page eleven more statements).
+            return $plugin->chooserScreen()->recordHead(
+                $recordId,
+                is_array($head['pictures'] ?? null) ? array_values(array_map('intval', $head['pictures'])) : [],
+                $facts,
+                is_string($head['line'] ?? null) ? $head['line'] : '',
+                is_string($head['text'] ?? null) ? $head['text'] : ''
+            );
+        }, 10, 3);
 
         // D-1574, Live-Check 15: the Materialgruppen live in the module's template — the node page, scoped, drawn on its page.
         add_filter(self::NODE_SCREEN_FILTER, static function (mixed $html, int $scopeRoot = 0, string $host = '') use ($plugin): string {

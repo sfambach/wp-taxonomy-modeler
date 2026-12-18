@@ -10581,6 +10581,77 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
     }
 
     /**
+     * The names of a node's ancestors and its own, from the root down — read with the nodes {@see self::headFieldsOf()} reads, so a
+     * record head asks for its path once (CD-7).
+     *
+     * @return list<string>
+     */
+    public function pathNamesOf(int $nodeId): array
+    {
+        $node = $this->gemerkterKnoten($nodeId);
+
+        if ($node === null) {
+            return [];
+        }
+
+        $ids   = $this->framework->inheritanceOwnersOf($node);
+        $found = $this->gemerkteKnoten($ids);
+
+        return array_values(array_map(static fn (int $id): string => isset($found[$id]) ? $found[$id]->name : '#' . $id, $ids));
+    }
+
+    /**
+     * The fields the head of a record page shows for records of this node: `head_fields` of the node or of the nearest owner above
+     * that names some — found the way `summary_fields` is (Stefan 2026-12-18, one head for every record page).
+     *
+     * @return list<Relation> in the order chosen; hidden fields and settings left out
+     */
+    public function headFieldsOf(int $nodeId): array
+    {
+        $node = $this->gemerkterKnoten($nodeId);
+
+        if ($node === null || $this->relations === null) {
+            return [];
+        }
+
+        $besitzer = $this->framework->inheritanceOwnersOf($node);
+        $this->resolver->preload(array_values($this->gemerkteKnoten($besitzer)));
+
+        foreach (array_reverse($besitzer) as $besitzerId) {
+            $traeger = $besitzerId === $node->id ? $node : $this->gemerkterKnoten($besitzerId);
+
+            if ($traeger === null) {
+                continue;
+            }
+
+            $gewaehlt = [];
+
+            foreach ($this->resolver->listOf($traeger, \Taxmod\Core\Model\NodeClass\Category::HEAD_FIELDS) as $glied) {
+                if ($glied->aktiv && $glied->reference !== null) {
+                    $gewaehlt[] = (int) $glied->reference;
+                }
+            }
+
+            if ($gewaehlt === []) {
+                continue;
+            }
+
+            $kanten = [];
+
+            foreach ($this->relations->fieldRelationsOf($besitzer) as $kante) {
+                $kanten[$kante->id] = $kante;
+            }
+
+            return array_values(array_filter(
+                array_map(static fn (int $id): ?Relation => $kanten[$id] ?? null, $gewaehlt),
+                static fn (?Relation $kante): bool => $kante !== null && ! $kante->isSetting() && ! $kante->hide
+            ));
+        }
+
+        return [];
+    }
+
+    /**
      * The fields of a node, inherited ones included, by name — what a field choice offers (D-1541); asked again from the page when
      * the node is chosen anew (D-1550).
      *
