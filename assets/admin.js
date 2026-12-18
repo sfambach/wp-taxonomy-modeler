@@ -2156,6 +2156,7 @@
 
 		liste.appendChild( zeile );
 		wertPfeileSetzen( liste );
+		listeGeaendert( liste );
 	}
 
 	// ⚠️ **Das erste Bild ist das Titelbild** (D-1205) — sein Wort: «verschieben der bilder muss dann mögich sein». *Jede Zeile einer
@@ -2198,6 +2199,19 @@
 		document.addEventListener( 'DOMContentLoaded', alleTitelSterne );
 	} else {
 		alleTitelSterne();
+	}
+
+	// F30 (Stefan 17.12.2026: «Bilder ändern löst kein Speichern aus»): Pfeile, Stern, «+» und Mülleimer einer Werteliste ändern nur
+	// verborgene Felder oder Zeilen — kein Ereignis, also blieb «Speichern» grau und die Änderung ging beim Verlassen verloren. Ein
+	// «change» an einem Feld der Liste meldet sie wie eine Eingabe (save-state.js).
+	function listeGeaendert( liste ) {
+		var waehler = liste ? liste.closest( '.taxmod-switch-picker' ) : null;
+		var melder  = ( liste && liste.querySelector( 'li:not([hidden]) input' ) )
+			|| ( waehler && waehler.querySelector( '.taxmod-value-candidates, .taxmod-value-new, .taxmod-switch-candidates, input' ) );
+
+		if ( melder ) {
+			melder.dispatchEvent( new Event( 'change', { bubbles: true } ) );
+		}
 	}
 
 	function wertPfeileSetzen( liste ) {
@@ -2280,6 +2294,7 @@
 
 		zeile.remove();
 		wertPfeileSetzen( liste );
+		listeGeaendert( liste );
 	}, true );
 
 	// ⚠️ **Mehrfache Verweise als Zeilen** (D-859) — sein Wort: «ja bitte folge deinen vorschlag für mehrfach verweise». *«+» setzt unter die
@@ -4277,6 +4292,7 @@
 			eintrag.remove();
 			auswahl.value = '';
 			auswahlZustand( auswahl );
+			mitglied.dispatchEvent( new Event( 'change', { bubbles: true } ) );
 
 			return;
 		}
@@ -4298,6 +4314,7 @@
 		zurueck.textContent = ( weggenommen.querySelector( '.taxmod-switch-name' ) || weggenommen ).textContent;
 		auswahl.appendChild( zurueck );
 		auswahlZustand( auswahl );
+		feld.dispatchEvent( new Event( 'change', { bubbles: true } ) );
 	} );
 
 	// ⚠️ **Die Pfeile einer geordneten Schalterliste** (D-794) — sein Wort: «more ordered by arrows». *Eine gewählte Zeile tauscht mit
@@ -4361,6 +4378,7 @@
 		} );
 
 		titelSterne( liste );
+		listeGeaendert( liste );
 
 		if ( ! knopf.disabled ) {
 			knopf.focus();
