@@ -21,7 +21,7 @@ use Taxmod\WordPress\Persistence\WpdbSettingsRepository;
  * flowchart LR
  *   T[scanned text] --> E[ScanEngine] --> R{reading}
  *   R -- label --> S[record]
- *   R -- identifiers --> F["fields with scan ≠ off"] --> Q["one read: value_text IN …"] --> H["owner of a part record"] --> S
+ *   R -- identifiers --> F["fields with scan ≠ off"] --> Q["one read for all fields and numbers"] --> H["owner of a part record"] --> S
  * ```
  *
  * Used by the scanner page, the record picker, the search boxes and the modules' pickers — one building block.
