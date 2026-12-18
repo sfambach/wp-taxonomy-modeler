@@ -73,7 +73,6 @@ jobs:
           repository: sfambach/wp-taxonomy-modeler
           ref: ${{ inputs.ci_ref }}
           path: ci
-          sparse-checkout: scripts/ci
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.2'
@@ -120,7 +119,6 @@ jobs:
           repository: sfambach/wp-taxonomy-modeler
           ref: ${{ inputs.ci_ref }}
           path: ci
-          sparse-checkout: scripts/ci
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.2'
@@ -147,7 +145,6 @@ jobs:
           repository: sfambach/wp-taxonomy-modeler
           ref: ${{ inputs.ci_ref }}
           path: ci
-          sparse-checkout: scripts/ci
       - uses: actions/download-artifact@v4
         with:
           pattern: grenzlauf-base-*
