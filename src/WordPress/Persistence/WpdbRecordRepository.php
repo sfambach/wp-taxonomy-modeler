@@ -910,6 +910,28 @@ final class WpdbRecordRepository implements RecordRepository
         return array_values(array_unique([...array_map(intval(...), $ids ?: []), ...$sealed]));
     }
 
+    public function recordsHoldingText(array $relationIds, array $texts): array
+    {
+        global $wpdb;
+
+        $relations = array_values(array_unique(array_filter(array_map(intval(...), $relationIds))));
+        $texts     = array_values(array_unique(array_filter(array_map(trim(...), $texts), static fn (string $text): bool => $text !== '')));
+
+        if ($relations === [] || $texts === []) {
+            return [];
+        }
+
+        $ids = Query::column('Saetze mit gescanntem Text lesen', $wpdb->prepare(
+            'SELECT DISTINCT node_record_id FROM ' . Schema::table('relation_records') . '
+             WHERE relation_id IN (' . implode(',', array_fill(0, count($relations), '%d')) . ')
+             AND value_text IN (' . implode(',', array_fill(0, count($texts), '%s')) . ')',
+            ...$relations,
+            ...$texts
+        ));
+
+        return array_map(intval(...), $ids ?: []);
+    }
+
     public function recordsWithValuesOn(int $relationId): array
     {
         global $wpdb;

@@ -1175,7 +1175,7 @@ final class ListPage
      *
      * @param array<string, string> $hidden query arguments to keep (page, tab, orderby …)
      */
-    public static function searchBox(string $formId, string $value, string $placeholder, array $hidden, string $label = ''): string
+    public static function searchBox(string $formId, string $value, string $placeholder, array $hidden, string $label = '', string $scan = ''): string
     {
         $label = $label === '' ? __('Search', 'taxmod') : $label;
         $html = '<form method="get" id="' . esc_attr($formId) . '" action="' . esc_url(admin_url('admin.php')) . '">';
@@ -1185,7 +1185,8 @@ final class ListPage
         }
 
         return $html . '<p class="search-box"><label class="screen-reader-text" for="' . esc_attr($formId) . '-s">' . esc_html($label) . '</label>'
-            . '<input type="search" id="' . esc_attr($formId) . '-s" name="s" value="' . esc_attr($value) . '" placeholder="' . esc_attr($placeholder) . '">'
+            // «Scannbar» (Stefan 2026-12-18, S5/S6): `$scan` a ScanCode value puts the camera button beside the search.
+            . \Taxmod\WordPress\Draw\ScanButton::around('<input type="search" id="' . esc_attr($formId) . '-s" name="s" value="' . esc_attr($value) . '" placeholder="' . esc_attr($placeholder) . '">', $formId . '-s', $scan, true)
             // D-1462: one meaning, no button of its own — typing asks after a pause, Enter at once; the button stays for Enter and the
             // screen reader, unseen.
             . '<button type="submit" class="screen-reader-text" id="' . esc_attr($formId) . '-submit">' . esc_html($label) . '</button></p></form>';
@@ -1395,6 +1396,7 @@ final class ListPage
             null, (string) ($options['id'] ?? ''), (string) ($options['placeholder'] ?? ''),
             (bool) ($options['checked'] ?? false), (array) ($options['choices'] ?? []), array_values((array) ($options['locked'] ?? [])),
             (string) ($options['list'] ?? ''), (bool) ($options['lines'] ?? false), (string) ($options['label'] ?? ''),
+            (string) ($options['scan'] ?? ''),
         ));
 
         // Prüftor 20.11.: a field of a page that was `required` stays one — the browser's stop is behaviour, not decoration. The

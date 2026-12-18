@@ -172,6 +172,9 @@ final class Plugin
     public const TREE_SHOW_SCRIPT = 'taxmod-tree-show';
 
     /** The live building block (D-1340): a form marked `data-taxmod-live` swaps one area instead of loading the page. */
+    /** The camera scan beside a scannable input (assets/scan.js, Stefan 2026-12-18). */
+    public const SCAN_SCRIPT = 'taxmod-scan';
+
     public const LIVE_SCRIPT = 'taxmod-live';
 
     /** Was die Aktivierung abbrach — eine Option, weil der Hinweis erst im nächsten Aufruf erscheint. */
@@ -278,6 +281,7 @@ final class Plugin
         \Taxmod\WordPress\Admin\RulesPage::boot();
         // D-1206: the scanner's test page, a tab of the Configuration.
         \Taxmod\WordPress\Printing\ScannerTab::boot($plugin->screen(...));
+        \Taxmod\WordPress\Printing\ScanLookup::boot();
         // D-1705: the list of number ranges under Logistik › Stammdaten.
         \Taxmod\WordPress\Printing\NumberRangesPage::boot();
         // D-1160: the label reads the fields its layout names from the record itself.
@@ -1037,6 +1041,23 @@ final class Plugin
             true
         );
         // D-1560: the words of the bar that says the page is working.
+        // «Scannbar» (Stefan 2026-12-18): the camera button beside a scannable input. Small; ZXing for browsers without a native
+        // BarcodeDetector is loaded by the script only on the first scan, from this plugin.
+        $base = WP_PLUGIN_DIR . '/' . basename(dirname($this->file)) . '/' . basename($this->file);
+        wp_enqueue_script(self::SCAN_SCRIPT, plugins_url('assets/scan.js', $base), [self::LIVE_SCRIPT, 'taxmod-messages'],
+            (string) (@filemtime($this->path('assets/scan.js')) ?: self::VERSION), true);
+        wp_add_inline_script(self::SCAN_SCRIPT, 'window.taxmodScan=' . wp_json_encode([
+            'fallback' => plugins_url('assets/vendor/barcode-detector/ponyfill.js', $base),
+            'wasm'     => plugins_url('assets/vendor/barcode-detector/zxing_reader.wasm', $base),
+            'letters'  => array_keys(\Taxmod\WordPress\Printing\LabelKinds::all()),
+            'words'    => [
+                'title'    => __('Scan with the camera', 'taxmod'),
+                'cancel'   => __('Cancel', 'taxmod'),
+                'noCamera' => __('The camera could not be started.', 'taxmod'),
+                /* translators: %s is the code the camera read. */
+                'wrong'    => __('Not a code for this field: %s', 'taxmod'),
+            ],
+        ]) . ';', 'before');
         wp_add_inline_script(self::LIVE_SCRIPT, 'window.taxmodLiveWords=' . wp_json_encode([
             'loading' => __('Loading …', 'taxmod'),
             'saving'  => __('Saving …', 'taxmod'),

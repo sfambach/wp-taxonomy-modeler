@@ -2385,7 +2385,10 @@ final class NodesScreen
         // *Eine Vorbelegung urteilt über die Treffer, also braucht sie mehr als die gezeigten — sonst bliebe nach dem Filtern nichts.*
         // *Chips urteilen erst über die Namen, also kommen wie bei einer Vorbelegung mehr Kandidaten als gezeigt.*
         // *Live-Check 63b: die Treffer kamen in der Reihenfolge der Datenbank — es werden mehr gelesen und nach ihrem Wort gereiht (SearchRank).*
-        $ids     = $records->recordsMatching(array_keys($knoten), $bedingungen, self::ASTSAETZE);
+        // Scan-Engine (Stefan 2026-12-18): a label code, an EAN or a part number off a distributor's label names its records — those
+        // under this target stand alone; anything else is searched by its words.
+        $gescannt = $eingabe === '' ? [] : \Taxmod\WordPress\Printing\ScanLookup::recordsAt($eingabe, array_keys($knoten));
+        $ids      = $gescannt !== [] ? $gescannt : $records->recordsMatching(array_keys($knoten), $bedingungen, self::ASTSAETZE);
         [$ids, $passend] = $this->shapedByPreset($feld, $ids, self::ASTSAETZE);
 
         if ($ids === []) {
@@ -5427,6 +5430,7 @@ final class NodesScreen
             new Control('word:hint:with_label', '', __('Whether each part is shown with its field name in front of it.', 'taxmod')),
             new Control('word:hint:orientation', '', __('Horizontal: the parts side by side in one line. Vertical: one part per line.', 'taxmod')),
             new Control('word:hint:display_size', '', __('The width of the input, in characters.', 'taxmod')),
+            new Control('word:hint:' . \Taxmod\Core\Renderer\ScanCode::KEY, '', __('What a camera may scan into this field: off, a label code (M-, O-, K- …), an EAN/GTIN, or any code (tracking, part or serial number). Set at the data element, it holds for every field using it.', 'taxmod')),
             new Control('word:hint:dialog', '', __('Open the choice in a dialog instead of showing the tree in place.', 'taxmod')),
             new Control('word:hint:label_role', '', __('Which label of the chosen entry is shown — its name, its symbol, the selection text …', 'taxmod')),
             new Control('word:hint:summary_fields', '', __('Which fields make up the one-line summary of a record, e.g. in a parts list. Tick the fields and put them in order with the arrows; unticked, the first text field is used.', 'taxmod')),

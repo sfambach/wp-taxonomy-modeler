@@ -53,6 +53,8 @@ final class ValueInput implements Describes
         public readonly bool $lines = false,
         /** D-1504: the name a screen reader says for a box without a visible label of its own (a table cell). */
         public readonly string $ariaLabel = '',
+        /** What a camera may scan into the field ({@see \Taxmod\Core\Renderer\ScanCode}), '' for no camera button. */
+        public readonly string $scan = '',
     ) {
     }
 
@@ -82,6 +84,7 @@ final class ValueInput implements Describes
             'suggestions' => $this->suggestions,
             'lines'      => $this->lines,
             'aria_label' => $this->ariaLabel,
+            'scan'       => $this->scan,
         ];
     }
 }

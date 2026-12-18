@@ -82,6 +82,8 @@ final class FieldRenderer extends TypedFieldRenderer
             size: $this->numberSetting($context, 'display_size'),
             pattern: $context->type?->pattern(),
             inputMode: $context->type?->inputMode(),
+            // «Scannbar» at the data element (Stefan 2026-12-18): the camera button beside the input.
+            scan: ($scan = ScanCode::fromContext($context))->isOn() ? $scan->value : '',
         );
     }
 }
