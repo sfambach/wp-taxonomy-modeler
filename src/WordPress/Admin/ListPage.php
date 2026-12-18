@@ -1479,6 +1479,19 @@ final class ListPage
      * block «Zeiten» of a record — one row per kind with all that was recorded (what a settlement has not taken yet beside it), ▶/⏸ only in the row of the step the record stands in, a
      * typed time adds to that step, the total last. ▶/⏸ and «add» are events (taxmod/v1/timelog); the answer is this block again.
      *
+     * Stefan 2026-12-18 «Schritte werden untereinander angezeigt» / «Prozessschritte … über aktuellen Schritt bestimmt» / «optionale
+     * Info dazu, vorbelegt aus vorangegangenen»: every step of the module stands as its row, in the module's order, one not reached yet
+     * greyed; ▸ opens the entries of a step (date, person, duration, info) with 🗑 at each open one; the row of the current step has
+     * the info, filled with the running entry's or else the last one of that step, which goes with ▶, ⏸ and «add».
+     *
+     * ```mermaid
+     * flowchart TB
+     *   K["module's steps (taxmod_time_kinds)"] --> R["one row per step: ▸ · word · h:mm:ss"]
+     *   C["current step (taxmod_record_status)"] --> B["▶/⏸ · info · add time"]
+     *   R --> E["▸ entries: date · person · duration · info · 🗑"]
+     *   R --> T["total"]
+     * ```
+     *
      * @param array<string, string> $kinds step key => its word, in the module's order; kinds found in the log are added by their key
      */
     public static function timeLog(int $record, array $kinds, \Taxmod\Core\Service\TimeLog $log, string $step, int $person, string $now): string
@@ -1489,6 +1502,7 @@ final class ListPage
         $open    = $log->totals($now, true);
         $all     = $log->totals($now);
         $running = $log->runningOf($person);
+        $info    = \Taxmod\WordPress\Persistence\TimeEntryScaffold::fieldIds()['info'] ?? null;
         $rows    = '';
 
         foreach (array_keys($all + $kinds) as $kind) {
@@ -1498,26 +1512,72 @@ final class ListPage
 
             // Stefan 01.12. 17:45 «löscht alle Zeiten»: the row shows all that was recorded, a settlement (Abschluss) takes nothing away
             // from it; what a next settlement would still take stands beside it only where the two differ.
-            $shown = $clock->shown($all[$kind] ?? 0.0);
-            $here  = $kind === $step;
-            $runs  = $here && $running !== null;
-            $cell  = $runs ? '<span data-taxmod-stopwatch="' . esc_attr((string) round($all[$kind] ?? 0.0)) . '">' . esc_html($shown) . '</span>' : esc_html($shown);
-            $cell .= abs(($all[$kind] ?? 0.0) - ($open[$kind] ?? 0.0)) >= 1.0
+            $shown   = $clock->shown($all[$kind] ?? 0.0);
+            $here    = $kind === $step;
+            $runs    = $here && $running !== null;
+            $entries = $log->entriesOf($kind);
+            $cell    = $runs ? '<span data-taxmod-stopwatch="' . esc_attr((string) round($all[$kind] ?? 0.0)) . '">' . esc_html($shown) . '</span>' : esc_html($shown);
+            $cell   .= abs(($all[$kind] ?? 0.0) - ($open[$kind] ?? 0.0)) >= 1.0
                 /* translators: %s: the time not yet settled, h:mm:ss */
                 ? ' <span class="description">' . esc_html(sprintf(__('(open: %s)', 'taxmod'), $clock->shown($open[$kind] ?? 0.0))) . '</span>' : '';
-            $button = $here ? ' ' . \Taxmod\WordPress\Draw\ControlMarkup::button($runs
+            $button  = $here ? \Taxmod\WordPress\Draw\ControlMarkup::button($runs
                 ? new \Taxmod\Core\Renderer\Control('timelog', 'stop', __('Stop the time', 'taxmod'), __('Stop the time', 'taxmod'), true, false, 'controls-pause')
                 : new \Taxmod\Core\Renderer\Control('timelog', 'start', __('Start the time', 'taxmod'), __('Start the time', 'taxmod'), true, false, 'controls-play')) : '';
-            $rows .= '<tr' . ($here ? ' class="taxmod-timelog-current"' : '') . '><th scope="row">' . esc_html($kinds[$kind] ?? $kind) . '</th><td>' . $cell . $button . '</td></tr>';
+            $toggle  = $entries === [] ? '<span class="taxmod-timelog-toggle-space"></span>'
+                : self::iconButton('arrow-right-alt2', __('Show the entries', 'taxmod'), attributes: ['class' => 'taxmod-timelog-toggle', 'aria-expanded' => 'false', 'data-taxmod-timelog-kind' => $kind]);
+            /* translators: %d: how many time entries a step has */
+            $count   = $entries === [] ? ($here ? '' : esc_html__('not reached yet', 'taxmod')) : esc_html(sprintf(_n('%d entry', '%d entries', count($entries), 'taxmod'), count($entries)));
+            $note    = $here && $info !== null
+                ? '<input type="text" class="taxmod-timelog-info" maxlength="200" value="' . esc_attr((string) ($running['info'] ?? '') !== '' ? (string) $running['info'] : $log->lastInfo($kind))
+                    . '" placeholder="' . esc_attr__('Info (optional)', 'taxmod') . '" aria-label="' . esc_attr__('Info (optional)', 'taxmod') . '"> '
+                : '';
+            $rows   .= '<tr class="taxmod-timelog-step' . ($here ? ' taxmod-timelog-current' : '') . ($entries === [] && ! $here ? ' taxmod-timelog-idle' : '') . '">'
+                . '<th scope="row">' . $toggle . esc_html($kinds[$kind] ?? $kind) . '</th><td class="taxmod-timelog-time">' . $cell . '</td><td class="taxmod-timelog-acts">' . $button . '</td>'
+                . '<td class="taxmod-timelog-note">' . $note . '<span class="description">' . $count . '</span></td></tr>'
+                . self::timeLogEntries($kind, $entries, $clock, $now);
+
+            if ($here) {
+                $rows .= '<tr class="taxmod-timelog-current taxmod-timelog-add"><th scope="row"><label for="taxmod-timelog-' . $record . '">'
+                    /* translators: %s: the step the time is added to */
+                    . esc_html(sprintf(__('Add time to «%s»', 'taxmod'), $kinds[$kind] ?? $kind)) . '</label></th><td class="taxmod-timelog-time">'
+                    . '<input type="text" class="taxmod-timelog-typed" id="taxmod-timelog-' . $record . '" size="8" placeholder="' . esc_attr__('1:30:00 or 90 min', 'taxmod') . '"></td><td class="taxmod-timelog-acts">'
+                    . \Taxmod\WordPress\Draw\ControlMarkup::button(new \Taxmod\Core\Renderer\Control('timelog', 'add', __('Add time', 'taxmod'), __('Add time', 'taxmod'), true, false, 'plus-alt2'))
+                    . '</td><td class="taxmod-timelog-note"><span class="description">' . esc_html__('same step: the time is added', 'taxmod') . '</span></td></tr>';
+            }
         }
 
-        $add = $step === '' ? '' : '<tr><th scope="row"><label for="taxmod-timelog-' . $record . '">' . esc_html__('Add time', 'taxmod') . '</label></th><td>'
-            . '<input type="text" id="taxmod-timelog-' . $record . '" size="8" placeholder="' . esc_attr__('1:30:00 or 90 min', 'taxmod') . '"> '
-            . \Taxmod\WordPress\Draw\ControlMarkup::button(new \Taxmod\Core\Renderer\Control('timelog', 'add', __('Add time', 'taxmod'), __('Add time', 'taxmod'), true, false, 'plus-alt2')) . '</td></tr>';
-
         return '<div class="taxmod-timelog" data-taxmod-timelog-url="' . esc_url(\Taxmod\WordPress\TimeLogRest::url()) . '" data-taxmod-timelog-nonce="' . esc_attr(wp_create_nonce('wp_rest'))
-            . '" data-taxmod-timelog-record="' . esc_attr((string) $record) . '"><table class="taxmod-timelog-table"><tbody>' . $rows . $add
-            . '<tr class="taxmod-timelog-total"><th scope="row">' . esc_html__('Total time', 'taxmod') . '</th><td>' . esc_html($clock->shown($all[''])) . '</td></tr></tbody></table><span class="taxmod-duration-error" role="alert"></span></div>';
+            . '" data-taxmod-timelog-record="' . esc_attr((string) $record) . '"><table class="taxmod-timelog-table"><tbody>' . $rows
+            . '<tr class="taxmod-timelog-total"><th scope="row">' . esc_html__('Total time', 'taxmod') . '</th><td class="taxmod-timelog-time">' . esc_html($clock->shown($all[''])) . '</td><td></td><td></td></tr></tbody></table><span class="taxmod-duration-error" role="alert"></span></div>';
+    }
+
+    /**
+     * The entries of one step under its row, closed until ▸ opens them: when, who, how long, its info; 🗑 at each one no settlement
+     * has taken (Rückweg an der Zeile, D-1611), «settled» at the others.
+     *
+     * @param list<array<string, mixed>> $entries oldest first
+     */
+    private static function timeLogEntries(string $kind, array $entries, \Taxmod\Core\Service\Duration $clock, string $now): string
+    {
+        $rows = '';
+
+        foreach ($entries as $entry) {
+            $runs    = $entry['start'] !== null && $entry['end'] === null;
+            $seconds = (float) $entry['seconds'] + ($runs ? \Taxmod\Core\Service\TimeLog::between((string) $entry['start'], $now) : 0.0);
+            $when    = $entry['start'] !== null ? wp_date('d.m.Y H:i', (int) strtotime($entry['start'] . ' UTC')) : '';
+            $who     = $entry['person'] > 0 ? (get_userdata((int) $entry['person'])->display_name ?? '') : '';
+            $parts   = array_filter([
+                $when,
+                (string) $who,
+                $clock->shown($seconds) . ($runs ? ' ' . __('running', 'taxmod') : '') . ($entry['start'] === null ? ' ' . __('(by hand)', 'taxmod') : ''),
+                (string) ($entry['info'] ?? ''),
+            ], static fn (string $part): bool => $part !== '');
+            $act     = $entry['settled'] !== 0 ? '<span class="description">' . esc_html__('settled', 'taxmod') . '</span>'
+                : self::iconButton('trash', __('Remove this time', 'taxmod'), name: 'timelog', value: 'remove', attributes: ['data-taxmod-timelog-entry' => (string) $entry['id']]);
+            $rows   .= '<tr class="taxmod-timelog-entry" data-taxmod-timelog-of="' . esc_attr($kind) . '" hidden><td colspan="4">' . esc_html(implode(' · ', $parts)) . ' ' . $act . '</td></tr>';
+        }
+
+        return $rows;
     }
 
     /**

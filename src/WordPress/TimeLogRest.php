@@ -17,7 +17,10 @@ use Taxmod\WordPress\Admin\ListPage;
  *   R --> S{"step known?"}
  *   S -->|yes| W["TimeEntries: one act"] --> H["ListPage::timeLog again"]
  *   S -->|no| N["409"]
+ *   D["🗑 entry"] --> X["TimeEntries::remove: one act"] --> H
  * ```
+ *
+ * Stefan 2026-12-18: every event may carry the entry's info («optionale Info dazu»); 🗑 at an entry's line takes it away.
  *
  * @see docs/NewConcept/90-decision-log.md D-1629
  */
@@ -52,8 +55,10 @@ final class TimeLogRest
             'permission_callback' => static fn (): bool => current_user_can(Rights::WRITE_DATA),
             'args'                => [
                 'record' => ['type' => 'integer', 'required' => true, 'sanitize_callback' => 'absint'],
-                'action' => ['type' => 'string', 'required' => true, 'enum' => ['start', 'stop', 'add']],
+                'action' => ['type' => 'string', 'required' => true, 'enum' => ['start', 'stop', 'add', 'remove']],
                 'typed'  => ['type' => 'string', 'default' => '', 'sanitize_callback' => 'sanitize_text_field'],
+                'info'   => ['type' => 'string', 'default' => '', 'sanitize_callback' => 'sanitize_text_field'],
+                'entry'  => ['type' => 'integer', 'default' => 0, 'sanitize_callback' => 'absint'],
             ],
             'callback'            => $this->answer(...),
         ]);
@@ -64,6 +69,7 @@ final class TimeLogRest
         $record = absint($request->get_param('record'));
         $action = (string) $request->get_param('action');
         $typed  = (string) $request->get_param('typed');
+        $info   = (string) $request->get_param('info');
         $person = get_current_user_id();
         $now    = gmdate('Y-m-d H:i:s');
 
@@ -71,7 +77,7 @@ final class TimeLogRest
             return new \WP_Error('taxmod_no_timelog', __('This site has no time entries yet.', 'taxmod'), ['status' => 404]);
         }
 
-        if ($action !== 'stop' && TimeEntries::stepOf($record) === '') {
+        if (in_array($action, ['start', 'add'], true) && TimeEntries::stepOf($record) === '') {
             return new \WP_Error('taxmod_timelog_refused', __('The time may not run here now.', 'taxmod'), ['status' => 409]);
         }
 
@@ -79,9 +85,10 @@ final class TimeLogRest
 
         try {
             $act = match ($action) {
-                'start' => $times->start($record, $person, $now),
-                'stop'  => $times->stop($record, $person, $now),
-                default => $times->add($record, $person, (float) (new Duration(self::NOTATION))->parse($typed)),
+                'start'  => $times->start($record, $person, $now, $info),
+                'stop'   => $times->stop($record, $person, $now, $info),
+                'remove' => $times->remove($record, absint($request->get_param('entry'))),
+                default  => $times->add($record, $person, (float) (new Duration(self::NOTATION))->parse($typed), null, $info),
             };
         } catch (NotADuration) {
             /* translators: %s: what was typed */

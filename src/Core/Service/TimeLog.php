@@ -18,7 +18,7 @@ namespace Taxmod\Core\Service;
  */
 final class TimeLog
 {
-    /** @param list<array{id: int, kind: string, start: ?string, end: ?string, seconds: float, person: int, settled: int}> $entries */
+    /** @param list<array{id: int, kind: string, start: ?string, end: ?string, seconds: float, person: int, settled: int, info?: string}> $entries */
     public function __construct(private readonly array $entries)
     {
     }
@@ -33,6 +33,12 @@ final class TimeLog
         }
 
         return null;
+    }
+
+    /** @return list<array<string, mixed>> every entry that runs (a start, no end), whoever runs it */
+    public function running(): array
+    {
+        return array_values(array_filter($this->entries, static fn (array $e): bool => $e['start'] !== null && $e['end'] === null));
     }
 
     /**
@@ -60,6 +66,44 @@ final class TimeLog
     public function unsettled(?string $kind = null): array
     {
         return array_values(array_map(static fn (array $e): int => $e['id'], array_filter($this->entries, static fn (array $e): bool => $e['settled'] === 0 && ($kind === null || $e['kind'] === $kind))));
+    }
+
+    /**
+     * Stefan 2026-12-18 «Schritte werden untereinander angezeigt»: the entries of one kind, the oldest first — the lines under a
+     * step's row. An entry without a start (a typed time) stands by its id, which grows with time.
+     *
+     * @return list<array{id: int, kind: string, start: ?string, end: ?string, seconds: float, person: int, settled: int, info?: string}>
+     */
+    public function entriesOf(string $kind): array
+    {
+        $of = array_values(array_filter($this->entries, static fn (array $e): bool => $e['kind'] === $kind));
+        usort($of, static fn (array $a, array $b): int => $a['id'] <=> $b['id']);
+
+        return $of;
+    }
+
+    /** Stefan 2026-12-18 «vorbelegt aus vorangegangenen»: the info of the newest entry of a kind that has one, '' when none has. */
+    public function lastInfo(string $kind): string
+    {
+        $info = '';
+
+        foreach ($this->entriesOf($kind) as $entry) {
+            $info = ($entry['info'] ?? '') !== '' ? (string) $entry['info'] : $info;
+        }
+
+        return $info;
+    }
+
+    /** The entry by its id, or null when it is not one of this object's. */
+    public function entry(int $id): ?array
+    {
+        foreach ($this->entries as $entry) {
+            if ($entry['id'] === $id) {
+                return $entry;
+            }
+        }
+
+        return null;
     }
 
     public static function between(string $from, string $to): float

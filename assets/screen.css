@@ -1175,3 +1175,22 @@ span.taxmod-link-list-link {
 	gap: 6px;
 	margin: 6px 0;
 }
+
+/* D-1629, Stefan 2026-12-18 «Schritte werden untereinander angezeigt»: the block «Zeiten» — one row per step, its entries below it,
+   the current step tinted, a step not reached yet grey, the total under a rule. */
+.taxmod-timelog-table { border-collapse: collapse; width: 100%; }
+.taxmod-timelog-table th, .taxmod-timelog-table td { padding: 4px 8px; text-align: left; vertical-align: middle; }
+.taxmod-timelog-table > tbody > tr.taxmod-timelog-step:nth-of-type(even) > * { background: #f6f7f7; }
+.taxmod-timelog-table th { font-weight: 600; white-space: nowrap; }
+.taxmod-timelog-time { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.taxmod-timelog-acts { white-space: nowrap; }
+.taxmod-timelog-table tr.taxmod-timelog-current > * { background: #edf5fb !important; }
+.taxmod-timelog-table tr.taxmod-timelog-idle > * { color: #a7aaad; }
+.taxmod-timelog-table tr.taxmod-timelog-add > th { font-weight: 400; padding-left: 36px; }
+.taxmod-timelog-table tr.taxmod-timelog-entry > td { padding: 2px 8px 2px 36px; font-size: 12px; color: #50575e; }
+.taxmod-timelog-table tr.taxmod-timelog-total > * { border-top: 2px solid #1d2327; font-weight: 700; }
+.taxmod-timelog-toggle-space { display: inline-block; width: 30px; }
+.taxmod-timelog .taxmod-timelog-toggle { margin-right: 6px; }
+.taxmod-timelog .taxmod-timelog-toggle[aria-expanded="true"] .dashicons { transform: rotate(90deg); }
+.taxmod-timelog-info { width: 16em; max-width: 100%; }
+.taxmod-timelog-note .description { margin-left: 6px; }
