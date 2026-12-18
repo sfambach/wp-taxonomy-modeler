@@ -18,12 +18,18 @@ final class RecordHead
     public const PICTURES = 12;
 
     /**
-     * @param array{line?: string, text?: string, facts?: list<array{0: string, 1: string}>, chips?: string, pictures?: list<int>} $head
+     * @param array{line?: string, text?: string, facts?: list<array{0: string, 1: string}>, chips?: string, pictures?: list<int>, picturesOf?: list<int>} $head
      *        `line` (number · path) and `chips` escaped HTML, `text` plain, facts: label plain and value escaped HTML,
-     *        pictures attachment ids, the title picture first ({@see \Taxmod\Core\Model\TitlePicture::all()})
+     *        pictures attachment ids, the title picture first ({@see \Taxmod\Core\Model\TitlePicture::all()}); or `picturesOf`,
+     *        the records whose pictures to show in that order — an object without pictures of its own names what it refers to
+     *        (Stefan 2026-12-18), read through {@see \Taxmod\WordPress\ModelDoor::picturesOf()}
      */
     public static function render(array $head): string
     {
+        if (($head['pictures'] ?? []) === [] && ($head['picturesOf'] ?? []) !== []) {
+            $head['pictures'] = \Taxmod\WordPress\ModelDoor::shared()->picturesOf($head['picturesOf']);
+        }
+
         $facts = array_map(static fn (array $fact): string => '<span class="taxmod-record-head-fact">' . esc_html($fact[0]) . ': <strong>' . $fact[1] . '</strong></span>', $head['facts'] ?? []);
         $text  = (($head['line'] ?? '') === '' ? '' : '<p class="taxmod-record-head-line">' . $head['line'] . '</p>')
             . (($head['text'] ?? '') === '' ? '' : '<p class="taxmod-record-head-about">' . esc_html($head['text']) . '</p>')

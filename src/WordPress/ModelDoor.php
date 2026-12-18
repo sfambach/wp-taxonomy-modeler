@@ -995,6 +995,37 @@ final class ModelDoor
     }
 
     /**
+     * The pictures of these records for a record head (Stefan 2026-12-18): of each record its title picture, then «Bilder», in the
+     * order asked, each attachment once ({@see \Taxmod\Core\Model\TitlePicture::all()}). One read for all records; empty where
+     * the site has no picture roles.
+     *
+     * @param list<int> $records
+     * @return list<int> attachment ids
+     */
+    public function picturesOf(array $records): array
+    {
+        $roles   = self::roles();
+        $title   = $roles->find('fields', 'title_image');
+        $images  = $roles->find('fields', 'images');
+        $records = array_values(array_unique(array_filter($records, static fn (int $id): bool => $id > 0)));
+
+        if ($records === [] || ($title === null && $images === null)) {
+            return [];
+        }
+
+        $values = $this->valuesOf($records);
+        $out    = [];
+
+        foreach ($records as $id) {
+            foreach (\Taxmod\Core\Model\TitlePicture::all($title === null ? null : ($values[$id][$title][0] ?? null), $images === null ? [] : array_values($values[$id][$images] ?? [])) as $media) {
+                $out[$media] = $media;
+            }
+        }
+
+        return array_values($out);
+    }
+
+    /**
      * Only these records with their values, in one query — for a few records of a node too large to read whole. A variant
      * comes with the values it shows (D-1208).
      *
