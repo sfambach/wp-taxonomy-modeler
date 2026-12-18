@@ -15,6 +15,7 @@ $script = (string) file_get_contents($root . '/assets/save-state.js');
 $look   = (string) file_get_contents($root . '/assets/screen.css');
 $plugin = (string) file_get_contents($root . '/src/WordPress/Plugin.php');
 $markup = (string) file_get_contents($root . '/src/WordPress/Draw/ControlMarkup.php');
+$admin  = (string) file_get_contents($root . '/assets/admin.js');
 $red    = 0;
 
 foreach ([
@@ -28,6 +29,12 @@ foreach ([
     'a page updated in place forgets typed, unsaved words'    => str_contains($script, 'var changed = new WeakSet();') && str_contains($script, "document.addEventListener( 'taxmod:replaced'"),
     'the idle button is not grey'                             => str_contains($look, ".button.taxmod-save.taxmod-save-idle,\n"),
     'the changed button is not blue'                          => str_contains($look, ".wp-core-ui .button.taxmod-save.taxmod-save-changed,\n"),
+    // F30 (Stefan 17.12.: «Bilder ändern ohne Speichern-Kopf, Änderung verloren»): arrows, star, «+» and bin of a value list change
+    // hidden fields only — the list reports a «change» so the button wakes.
+    'a value list does not report its change'                 => substr_count($admin, 'listeGeaendert( liste );') >= 3
+        && str_contains($admin, "melder.dispatchEvent( new Event( 'change', { bubbles: true } ) );"),
+    'a switch list does not report add and remove'            => str_contains($admin, "mitglied.dispatchEvent( new Event( 'change', { bubbles: true } ) );")
+        && str_contains($admin, "feld.dispatchEvent( new Event( 'change', { bubbles: true } ) );"),
 ] as $what => $green) {
     if (! $green) {
         echo "FAIL {$what}\n";

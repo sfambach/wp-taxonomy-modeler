@@ -2252,6 +2252,74 @@ final class ModelEditor
             $this->report($relation->id, 'relation', 'setting ' . $zeile->attribut . ' carried', (string) $zeile->nodeId, (string) $dorthin->nodeId, $dorthin->version);
             $this->settings->saveValue($dorthin, $zeile->version);
         }
+
+        $this->carryRendererSettings($relation, array_keys($herkunft));
+    }
+
+    /**
+     * F29 (Stefan 17.12.2026, «Abmessung»: «Wert» statt Länge/Breite/Höhe): what the field says to the renderer of its target —
+     * `with_label` = 0 at «laenge» for the unit value's compact line — stands in the **renderer object** of the old target, keyed by
+     * the field. After the Feldkatalog move (D-1621) the data element «Länge» has a renderer object of its own, so the row no longer
+     * reached it: the parts showed «Wert/Präfix/Einheit» again. The row goes with the field into the new target's renderer object
+     * when that object is of the same renderer; a row the new object already holds for this field stays as it is there.
+     *
+     * @param list<int> $herkunft the old target and the ancestors of the new one
+     */
+    private function carryRendererSettings(Relation $relation, array $herkunft): void
+    {
+        $herkunft = array_values(array_diff($herkunft, [$relation->toNodeId]));
+
+        if ($this->settings === null || $herkunft === []) {
+            return;
+        }
+
+        $objektVon = static function (array $zeilen): ?int {
+            foreach ($zeilen as $zeile) {
+                if ($zeile->relationId === null && $zeile->attribut === 'renderer' && $zeile->aktiv && $zeile->valueObjectId !== null) {
+                    return $zeile->valueObjectId;
+                }
+            }
+
+            return null;
+        };
+
+        $anKnoten = $this->settings->valuesOfNodes([$relation->toNodeId, ...$herkunft]);
+        $neu      = $objektVon($anKnoten[$relation->toNodeId] ?? []);
+        $alte     = [];
+
+        foreach ($herkunft as $knoten) {
+            $objekt = $objektVon($anKnoten[$knoten] ?? []);
+
+            if ($objekt !== null && $objekt !== $neu) {
+                $alte[$objekt] = true;
+            }
+        }
+
+        if ($neu === null || $alte === []) {
+            return;
+        }
+
+        $objekte = $this->settings->objectsByIds([$neu, ...array_keys($alte)]);
+        $klasse  = $objekte[$neu]->klasse ?? null;
+        $dort    = [];
+
+        foreach ($this->settings->valuesOfObjects([$neu])[$neu] ?? [] as $zeile) {
+            if ($zeile->relationId === $relation->id) {
+                $dort[$zeile->address()] = true;
+            }
+        }
+
+        foreach ($this->settings->valuesAtRelations([$relation->id]) as $zeile) {
+            if ($zeile->relationId !== $relation->id || $zeile->id === null || $zeile->objectId === null || ! isset($alte[$zeile->objectId])
+                || ($objekte[$zeile->objectId]->klasse ?? null) !== $klasse || isset($dort[$zeile->address()])) {
+                continue;
+            }
+
+            $dorthin = $zeile->inOtherObject($neu);
+            $this->report($relation->id, 'relation', 'setting ' . $zeile->attribut . ' carried', 'object ' . $zeile->objectId, 'object ' . $neu, $dorthin->version);
+            $this->settings->saveValue($dorthin, $zeile->version);
+            $dort[$zeile->address()] = true;
+        }
     }
 
     /**

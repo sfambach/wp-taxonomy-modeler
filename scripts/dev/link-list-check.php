@@ -143,6 +143,11 @@ $pruefe(str_contains($datei, "'.taxmod-record-editor .taxmod-form-field > table.
     && str_contains($datei, 'button[value="remove_part"]')
     && str_contains($datei, 'button[value="insert_part"]'), 'the script looks for what the editor draws');
 
+// F28 (Stefan 17.12.: «nach Speichern wieder 3 Felder»): a part brought up to date in place becomes a list again; a post title from
+// the search arrives as HTML and is taken as plain text.
+$pruefe(str_contains($datei, "document.addEventListener( 'taxmod:replaced', alle );"), 'a part brought up to date in place becomes a list again');
+$pruefe(str_contains($datei, 'e.titel.value = klartext( t.title );'), 'a post title from the search is taken as plain text, not as «&#8211;»');
+
 $pruefe(str_contains($datei, "new CustomEvent( 'taxmod:saved', { detail: { form: form } } )") && str_contains($datei, 'var form   = e.adresse ? e.adresse.form : null;'), '«Abbrechen» on an unchanged form makes «Speichern» grey again (the form is read before the fields move)');
 
 echo "\n== 3. saving the form as drawn keeps the rows ==\n";
