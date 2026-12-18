@@ -19,6 +19,11 @@
 		return worte[ schluessel ] || ersatz;
 	}
 
+	// *The post search of WordPress answers titles as HTML («Retro Projekt &#8211; …»); a field takes the plain text (F28).*
+	function klartext( html ) {
+		return new DOMParser().parseFromString( '<!doctype html><body>' + ( html || '' ), 'text/html' ).body.textContent;
+	}
+
 	function feld( name ) {
 		return name ? document.querySelector( '[name="' + name.replace( /"/g, '\\"' ) + '"]' ) : null;
 	}
@@ -172,13 +177,13 @@
 
 							b.type      = 'button';
 							b.className = 'taxmod-link-dialog-hit';
-							b.textContent = t.title || t.permalink;
+							b.textContent = klartext( t.title ) || t.permalink;
 
 							if ( t.info ) {
 								var info = document.createElement( 'span' );
 
 								info.className   = 'taxmod-link-dialog-info';
-								info.textContent = t.info;
+								info.textContent = klartext( t.info );
 								b.appendChild( info );
 							}
 
@@ -189,7 +194,7 @@
 								}
 
 								if ( e.titel && e.titel.value.trim() === '' && t.title ) {
-									e.titel.value = t.title;
+									e.titel.value = klartext( t.title );
 									e.titel.dispatchEvent( new Event( 'change', { bubbles: true } ) );
 								}
 
@@ -492,4 +497,8 @@
 	} else {
 		alle();
 	}
+
+	// F28 (Stefan 17.12.2026: «nach Speichern wieder 3 Felder»): a part brought up to date in place (assets/live.js) comes as a fresh
+	// table; it becomes a list again like the page on load.
+	document.addEventListener( 'taxmod:replaced', alle );
 }() );

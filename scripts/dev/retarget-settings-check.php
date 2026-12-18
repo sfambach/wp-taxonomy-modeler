@@ -212,5 +212,57 @@ foreach ($settings->valuesAtRelations([$einstand->id]) as $zeile) {
 $editor->retargetField($kauf->id, $einstand->id, $element->id, true);
 check('was das Ziel schon trägt, wird nicht überschrieben', array_values(array_diff($knotenDer($einstand->id), [$betrag->id])) === $vorher, implode(',', $knotenDer($einstand->id)));
 
+echo "Was das Feld dem Renderer seines Ziels sagt (F29)\n";
+
+// *Stefan 17.12.: «Abmessung» zeigte «Wert/Präfix/Einheit» statt Länge/Breite/Höhe — `with_label` = 0 an «laenge» stand im
+// Renderer-Objekt des alten Ziels «Einheitenwert», das Datenelement «Länge» hat ein eigenes.*
+$masse  = $editor->createNode('__rs Masse', $model->id);
+$laenge = $editor->addField($masse->id, $betrag->id, '__rs laenge', RelationKind::Composition);
+$aufbau = $apply->execute(['changes' => [
+    ['op' => 'set_setting', 'node' => $betrag->id, 'attribute' => 'renderer', 'value' => 'compact'],
+    ['op' => 'set_setting', 'node' => $betrag->id, 'field' => $laenge->id, 'attribute' => 'with_label', 'value' => '0'],
+    ['op' => 'create_node', 'ref' => 'lang', 'name' => '__rs Länge', 'parent' => $betrag->id],
+    ['op' => 'set_setting', 'node' => '@lang', 'attribute' => 'renderer', 'value' => 'compact'],
+]]);
+check('Wiese: Renderer compact, with_label am Feld, Datenelement mit eigenem Renderer', is_array($aufbau), is_wp_error($aufbau) ? $aufbau->get_error_message() : '');
+
+$objektVon = static function (int $knoten) use ($settings): ?int {
+    foreach ($settings->valuesOfNodes([$knoten])[$knoten] ?? [] as $zeile) {
+        if ($zeile->relationId === null && $zeile->attribut === 'renderer' && $zeile->valueObjectId !== null) {
+            return $zeile->valueObjectId;
+        }
+    }
+
+    return null;
+};
+$objekteDer = static function (int $feld) use ($settings): array {
+    $aus = [];
+
+    foreach ($settings->valuesAtRelations([$feld]) as $zeile) {
+        if ($zeile->relationId === $feld && $zeile->objectId !== null && $zeile->attribut === 'with_label') {
+            $aus[] = $zeile->objectId;
+        }
+    }
+
+    return $aus;
+};
+
+$lang  = is_array($aufbau) ? (int) ($aufbau['refs']['lang'] ?? 0) : 0;
+$alt   = $objektVon($betrag->id);
+$neuO  = $lang > 0 ? $objektVon($lang) : null;
+check('das Datenelement hat ein eigenes Renderer-Objekt', $alt !== null && $neuO !== null && $alt !== $neuO, $alt . ' / ' . $neuO);
+check('with_label steht im Objekt des alten Ziels', $objekteDer($laenge->id) === [$alt], implode(',', $objekteDer($laenge->id)));
+
+$um  = $apply->execute(['changes' => [['op' => 'retarget_field', 'node' => $masse->id, 'field' => $laenge->id, 'target' => $lang]]]);
+$akt = is_array($um) ? (int) ($um['act'] ?? 0) : 0;
+check('retarget_field ans Datenelement', $akt > 0, (string) wp_json_encode($um));
+check('with_label wandert ins Renderer-Objekt des Datenelements', $objekteDer($laenge->id) === [$neuO], implode(',', $objekteDer($laenge->id)));
+
+$apply->execute(['changes' => [['op' => 'undo_act', 'act' => $akt]]]);
+check('Undo: with_label steht wieder im alten Objekt', $objekteDer($laenge->id) === [$alt], implode(',', $objekteDer($laenge->id)));
+
+$apply->execute(['changes' => [['op' => 'retarget_field', 'node' => $masse->id, 'field' => $laenge->id, 'target' => $lang]]]);
+check('retarget auf dasselbe Ziel holt das Liegengebliebene nach', $objekteDer($laenge->id) === [$neuO], implode(',', $objekteDer($laenge->id)));
+
 echo "\n$ok ok, $bad failed\n";
 exit($bad === 0 ? 0 : 1);
