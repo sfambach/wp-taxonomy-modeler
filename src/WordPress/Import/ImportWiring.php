@@ -55,6 +55,10 @@ final class ImportWiring
             }
         });
 
+        // F32: a module asks which of its orders have a shop's question waiting in the inbox; without this modeller the answer stays [].
+        add_filter('taxmod_inbox_questions', static fn (mixed $answer, mixed $numbers): array => current_user_can(InboxRights::PURCHASE)
+            ? (new InboxTable())->openQuestions(array_values((array) $numbers)) : [], 10, 2);
+
         // Priority 1: the shared «Import» tab stands before the tabs of the modules that feed it.
         add_filter(Plugin::CONFIG_TABS_FILTER, ImportTab::register(...), 1);
         MailReading::boot();
