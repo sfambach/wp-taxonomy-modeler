@@ -90,7 +90,8 @@ final class ScannerTab
             . self::address()
             . '<input type="hidden" name="' . esc_attr(self::NONCE) . '" value="' . esc_attr(wp_create_nonce(self::ACTION)) . '">'
             . '<label class="screen-reader-text" for="taxmod-scan-code">' . esc_html__('Scanned code', 'taxmod') . '</label>'
-            . '<input type="text" id="taxmod-scan-code" name="' . esc_attr(self::FIELD) . '" value="" class="regular-text taxmod-scan-code" autocomplete="off" autofocus placeholder="' . esc_attr__('e.g. M-123', 'taxmod') . '">'
+            // Stefan 18.12. (S1): the camera reads any code here, the page then looks it up as after a hand scan.
+            . \Taxmod\WordPress\Draw\ScanButton::around('<input type="text" id="taxmod-scan-code" name="' . esc_attr(self::FIELD) . '" value="" class="regular-text taxmod-scan-code" autocomplete="off" autofocus placeholder="' . esc_attr__('e.g. M-123', 'taxmod') . '">', 'taxmod-scan-code', \Taxmod\Core\Renderer\ScanCode::Text->value, true)
             . ListPage::button(__('Look up', 'taxmod'), primary: true)
             . '</form>'
             . ($typed === '' ? '' : ($asked ? $this->result($typed) : '<div class="notice notice-error inline"><p>' . esc_html__('The link has expired. Scan again.', 'taxmod') . '</p></div>'));

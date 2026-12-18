@@ -1089,3 +1089,40 @@ span.taxmod-link-list-link {
 	gap: 8px;
 	margin-top: 12px;
 }
+
+/* Stefan 18.12.: the camera button beside a scannable input (ScanButton, assets/scan.js) — only where the page can ask for a camera. */
+.taxmod-scan-field {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	max-width: 100%;
+}
+
+.taxmod-scan-field > input {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.taxmod-scan-button {
+	display: none;
+}
+
+.taxmod-can-scan .taxmod-scan-button {
+	display: inline-flex;
+}
+
+.taxmod-scan-video {
+	display: block;
+	width: 100%;
+	max-width: 480px;
+	max-height: 60vh;
+	background: #000;
+}
+
+.taxmod-scan-inline {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 6px;
+	margin: 6px 0;
+}

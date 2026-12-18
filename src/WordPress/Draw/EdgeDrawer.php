@@ -1037,13 +1037,15 @@ final class EdgeDrawer implements Drawer
     public static function control(ValueInput $in): string
     {
         $required = $in->required ? 'true' : null;
+        // «Scannbar» (Stefan 2026-12-18): the camera button finds its input by id, so a scannable input without one gets one.
+        $scanId = $in->scan !== '' && $in->id === '' ? ScanButton::idFor($in->name) : $in->id;
 
         return match ($in->kind) {
             InputKind::Unchosen => self::tag('input', ['type' => 'text', 'class' => 'taxmod-no-renderer', 'name' => $in->name, 'form' => $in->form, 'aria-required' => $required, 'value' => $in->value]),
-            InputKind::Line     => self::tag('input', [
-                'type' => 'text', 'id' => $in->id, 'aria-label' => $in->ariaLabel, 'placeholder' => $in->placeholder, 'name' => $in->name, 'form' => $in->form, 'aria-required' => $required, 'value' => $in->value,
+            InputKind::Line     => ScanButton::around(self::tag('input', [
+                'type' => 'text', 'id' => $scanId, 'aria-label' => $in->ariaLabel, 'placeholder' => $in->placeholder, 'name' => $in->name, 'form' => $in->form, 'aria-required' => $required, 'value' => $in->value,
                 'size' => $in->size, 'pattern' => $in->pattern, 'inputmode' => $in->inputMode, 'list' => $in->suggestions,
-            ]),
+            ]), $scanId, $in->scan),
             InputKind::Number   => self::tag('input', [
                 'type' => 'number', 'id' => $in->id, 'aria-label' => $in->ariaLabel, 'placeholder' => $in->placeholder, 'name' => $in->name, 'form' => $in->form, 'aria-required' => $required, 'value' => $in->value,
                 'min' => $in->min, 'max' => $in->max, 'step' => $in->step,

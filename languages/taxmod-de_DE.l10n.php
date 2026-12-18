@@ -1025,5 +1025,10 @@ return [
         'The %s feed downloads of today are used up; the kept list still answers.' => 'Die %s Feed-Abrufe von heute sind verbraucht; die gespeicherte Liste antwortet weiter.',
         'Awin gave no usable feed: %s' => 'Awin lieferte keinen brauchbaren Feed: %s',
         'Awin not reachable: %s' => 'Awin nicht erreichbar: %s',
+        // Stefan 18.12.: camera scan beside a scannable field.
+        'Scan with the camera' => 'Mit der Kamera scannen',
+        'The camera could not be started.' => 'Die Kamera ließ sich nicht starten.',
+        'Not a code for this field: %s' => 'Kein Code für dieses Feld: %s',
+        'What a camera may scan into this field: off, a label code (M-, O-, K- …), an EAN/GTIN, or any code (tracking, part or serial number). Set at the data element, it holds for every field using it.' => 'Was die Kamera in dieses Feld scannen darf: aus, ein Etikett-Code (M-, O-, K- …), eine EAN/GTIN oder jeder Code (Sendungs-, Teile- oder Seriennummer). Am Datenelement gesetzt, gilt es für jedes Feld, das es nutzt.',
     ],
 ];
