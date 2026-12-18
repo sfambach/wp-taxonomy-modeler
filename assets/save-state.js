@@ -3,7 +3,7 @@
  * Speichern-Knopf nur … aktiviert wird, wenn was geändert wurde»).
  *
  *   L[page drawn] --> I[save button idle: grey, a press does nothing]
- *   C[input / change in its form] --> W[button awake: blue]
+ *   C[input / change / taxmod-record-picked in its form] --> W[button awake: blue]
  *   S[taxmod:saved] --> I
  *
  * The button is the one the renderer marks `taxmod-save` (ControlMarkup::SAVE); it may stand outside its form (`form="…"`).
@@ -60,6 +60,9 @@
 
 	document.addEventListener( 'input', touched, true );
 	document.addEventListener( 'change', touched, true );
+	// F25 (Stefan 17.12.2026 22:22): a hit taken from a chooser's quick search (e.g. «Neues Material in «Gruppe»» in the goods in)
+	// sends no «change», only this event — the choice was made, so «Speichern» wakes up.
+	document.addEventListener( 'taxmod-record-picked', touched, true );
 
 	// An idle button does nothing; it stays reachable by keyboard and keeps its tooltip.
 	document.addEventListener( 'click', function ( event ) {
