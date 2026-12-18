@@ -970,6 +970,9 @@ return [
         'Similar data elements exist: %s. Use one of them, or tick «Create anyway».' => 'Es gibt ähnliche Datenelemente: %s. Verwende eines davon oder hake «Trotzdem neu anlegen» an.',
         'Similar data elements exist. Use one of them?' => 'Es gibt ähnliche Datenelemente. Eines davon verwenden?',
         'Use' => 'Verwenden',
+        // F26b: creating a record from a chooser that searches.
+        'Create a new record: type its name and choose its group in the tree' => 'Neu anlegen: Namen tippen und links die Gruppe wählen',
+        'Choose its group on the left first' => 'Erst links die Gruppe wählen',
         'Create anyway' => 'Trotzdem neu anlegen',
         'Saved with a note: %s' => 'Gespeichert mit Hinweis: %s',
         // D-1574: the node page scoped to one branch.

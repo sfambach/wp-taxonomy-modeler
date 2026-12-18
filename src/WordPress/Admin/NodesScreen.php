@@ -2058,6 +2058,8 @@ final class NodesScreen
                 'action'      => self::RECORD_CREATE_ACTION,
                 '_ajax_nonce' => wp_create_nonce(self::RECORD_CREATE_ACTION),
             ], admin_url('admin-post.php'))) . '"'
+            // F26b: *a record created in the tree dialog goes to the group chosen on its left.*
+            . ' data-create-where="' . esc_attr__('Choose its group on the left first', 'taxmod') . '"'
             . ' data-browse-title="' . esc_attr__('Choose from the tree', 'taxmod') . '"'
             . ' data-browse-filter="' . esc_attr__('Search the tree …', 'taxmod') . '"'
             . ' data-node-filter="' . esc_attr__('Search the tree …', 'taxmod') . '"'
@@ -7847,6 +7849,8 @@ final class NodesScreen
             // *Dazu das Feld im Dialog selbst (D-1171): Name tippen, «Anlegen», und der neue Satz ist gewählt.*
             __('New here …', 'taxmod'),
             __('Create «%s»', 'taxmod'),
+            // F26b: the «+» beside a chooser that searches (500 records or more, D-1587).
+            __('Create a new record: type its name and choose its group in the tree', 'taxmod'),
         ];
     }
 

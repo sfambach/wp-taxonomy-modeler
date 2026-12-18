@@ -1407,19 +1407,23 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
 
     private string $createWord = '';
 
+    /** F26b: the tooltip of the «+» beside a chooser that searches — a record is created in its tree dialog. */
+    private string $createTitle = '';
+
     /**
      * Dieselbe Zeichnung, aber mit einem Weg zum Anlegen im Satzdialog ([D-792](../../../docs/NewConcept/90-decision-log.md), Zeile 154) —
      * *sein Wort: «if the part does not exists he needs to enter a new one».*
      *
      * @param \Closure(int): string $url Knoten ⇒ Adresse seiner Seite
      */
-    public function withRecordCreation(\Closure $url, string $word, string $newName = '', string $create = ''): static
+    public function withRecordCreation(\Closure $url, string $word, string $newName = '', string $create = '', string $createTitle = ''): static
     {
         $kopie                = $this->kopie();
         $kopie->newRecordUrl  = $url;
         $kopie->newRecordWord = $word;
         $kopie->newNameWord   = $newName;
         $kopie->createWord    = $create;
+        $kopie->createTitle   = $createTitle;
 
         return $kopie;
     }
@@ -2452,7 +2456,9 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                     searchRoot: (int) ($saetze['fern'][$relation->id] ?? 0),
                     offersChips: isset($saetze['fern'][$relation->id]) && $this->formsOffer($relation),
                     demandsField: $purpose === Purpose::Edit && isset($saetze['fern'][$relation->id]) ? $this->vorgabenFeld($forNode, $relation) : 0,
-                    dialogWords: $this->dialogWords,
+                    // F26b: where the form may create records (D-1171), the chooser that searches creates one in its tree dialog too.
+                    dialogWords: $this->dialogWords + ($purpose === Purpose::Edit && $this->createWord !== '' && $this->newNameWord !== ''
+                        ? ['create' => $this->createWord, 'new' => $this->createTitle] : []),
                     mediaLibrary: $this->media,
                     sharedBodies: $this->geteilteKoerper,
                     swatches: $farbwerte,

@@ -2953,6 +2953,7 @@
 			// D-1619 F1: *bei der Knotenwahl gibt es keine Sätze — das Suchfeld filtert nur den Baum.*
 			if ( dialog.getAttribute( 'data-mode' ) !== 'node' ) {
 				saetzeSuchen( dialog, this );
+				fernAnlegen( dialog );
 			}
 		} );
 		document.body.appendChild( dialog );
@@ -3407,6 +3408,7 @@
 			// *Stefan 01.12. 08:32: a request the server refused read «Nichts gefunden» — a failure now says it failed.*
 			leer.textContent = worte ? ( ( saetze === null && worte.getAttribute( 'data-failed' ) ) || worte.getAttribute( 'data-no-hits' ) || '' ) : '';
 			liste.appendChild( leer );
+			fernAnlegen( dialog );
 
 			return;
 		}
@@ -3473,6 +3475,8 @@
 				liste.appendChild( orte );
 			}
 		} );
+
+		fernAnlegen( dialog );
 	}
 
 	// D-1619: *die Chips des Einsatzes stehen über dem Suchfeld des Baums, jeder mit × weg; dann sucht der Baum neu.*
@@ -3620,6 +3624,27 @@
 				}
 			}
 		} );
+	} );
+
+	// F26b: *das «+» neben dem Baum öffnet denselben Dialog (der Zuhörer oben, es ist auch ein Baumknopf) mit dem getippten Namen.*
+	document.addEventListener( 'click', function ( ereignis ) {
+		var knopf  = ereignis.target instanceof Element ? ereignis.target.closest( '.taxmod-record-browse-create' ) : null;
+		var dialog = knopf ? document.querySelector( '.taxmod-browse' ) : null;
+
+		if ( ! dialog || dialog.hidden || baumFuer !== knopf.closest( '.taxmod-record-pick' ) ) {
+			return;
+		}
+
+		var feld   = baumFuer.querySelector( '.taxmod-record-quick' );
+		var filter = dialog.querySelector( '.taxmod-browse-filter' );
+
+		if ( feld && feld.value.trim() !== '' ) {
+			filter.value = feld.value.trim();
+			filter.dispatchEvent( new Event( 'input', { bubbles: true } ) );
+		}
+
+		fernAnlegen( dialog );
+		filter.focus();
 	} );
 
 	document.addEventListener( 'click', function ( ereignis ) {
@@ -3873,6 +3898,109 @@
 			} );
 		} );
 		dialog.querySelector( '.taxmod-browse-list' ).appendChild( knopf );
+	}
+
+	// F26b (Stefan 18.12. «wir müssen Materialien anlegen können, was wir aktuell nicht können»): *ein Wähler, der sucht (ab 500 Sätzen,
+	// D-1587), legt im einen Baumdialog an wie der in der Seite (D-1488): getippt wird oben, die Gruppe ist der links gewählte Knoten; hat
+	// kein Treffer genau das Wort, steht «+ «Wort» anlegen · Gruppe» unter den Treffern. Angelegt wird über denselben Rand (D-1171), danach
+	// ist der neue Satz gewählt wie ein Treffer.*
+	function fernAnlegen( dialog ) {
+		var liste = dialog.querySelector( '.taxmod-browse-list' );
+		var alt   = liste.querySelector( ':scope > .taxmod-browse-create' );
+
+		if ( alt ) {
+			alt.remove();
+		}
+
+		var wahl   = baumFuer;
+		var muster = wahl ? wahl.getAttribute( 'data-browse-create' ) || '' : '';
+		var wort   = dialog.querySelector( '.taxmod-browse-filter' ).value.trim();
+		var klein  = wort.toLowerCase();
+		var modus  = dialog.getAttribute( 'data-mode' );
+
+		if ( muster === '' || wort === '' || modus === 'static' || modus === 'node' || wahl.getAttribute( 'data-browse-choose' ) === 'stock'
+			|| Array.prototype.some.call( liste.querySelectorAll( '.taxmod-browse-record' ), function ( satz ) {
+				return ( satz.getAttribute( 'data-taxmod-word' ) || '' ).trim().toLowerCase() === klein;
+			} ) ) {
+			return;
+		}
+
+		var knoten = dialog.querySelector( '.taxmod-browse-node.is-active' );
+		var alle   = dialog.querySelectorAll( '.taxmod-browse-node' );
+
+		// *Ein Baum mit nur einem Knoten braucht keine Wahl der Gruppe.*
+		if ( ! knoten && alle.length === 1 ) {
+			knoten = alle[ 0 ];
+		}
+
+		var worte = document.querySelector( '[data-record-create]' ) || worteTraeger( wahl );
+		var knopf = document.createElement( 'button' );
+		var ort   = knoten ? knoten.textContent.replace( /^[▸\s]+/, '' ).trim() : '';
+
+		knopf.type = 'button';
+		knopf.className = 'button taxmod-record-create taxmod-browse-create';
+		knopf.textContent = '+ ' + ( muster.indexOf( '%s' ) >= 0 ? muster.replace( '%s', wort ) : muster + ' «' + wort + '»' ) + ( ort ? ' · ' + ort : '' );
+
+		if ( ! knoten ) {
+			knopf.disabled = true;
+			knopf.title = worte ? worte.getAttribute( 'data-create-where' ) || '' : '';
+		}
+
+		knopf.addEventListener( 'click', function () {
+			var adresse = worte ? worte.getAttribute( 'data-record-create' ) || '' : '';
+			var daten   = new FormData();
+			var id      = knoten.getAttribute( 'data-node' ) || '';
+
+			if ( adresse === '' ) {
+				return;
+			}
+
+			daten.append( 'node', id );
+			daten.append( 'name', wort );
+			knopf.disabled = true;
+			dialog.setAttribute( 'aria-busy', 'true' );
+
+			fetch( adresse, { method: 'POST', body: daten, credentials: 'same-origin' } ).then( function ( antwort ) {
+				return antwort.json();
+			} ).then( function ( antwort ) {
+				dialog.removeAttribute( 'aria-busy' );
+
+				if ( ! antwort || ! antwort.success ) {
+					throw new Error( antwort && antwort.data && antwort.data.message ? antwort.data.message : '' );
+				}
+
+				// *Die gemerkten Sätze dieses Knotens kennen den neuen nicht.*
+				Object.keys( baumSaetze ).forEach( function ( stelle ) {
+					if ( stelle === id || stelle.indexOf( id + '&' ) === 0 || stelle.indexOf( id + '|' ) === 0 ) {
+						delete baumSaetze[ stelle ];
+					}
+				} );
+
+				var satz = document.createElement( 'button' );
+
+				satz.type = 'button';
+				satz.className = 'taxmod-record-hit taxmod-browse-record';
+				satz.textContent = String( antwort.data.word );
+				satz.setAttribute( 'data-taxmod-value', String( antwort.data.id ) );
+				satz.setAttribute( 'data-taxmod-word', String( antwort.data.word ) );
+				knopf.replaceWith( satz );
+				baumGewaehlt( dialog, satz );
+				baumUebernehmen( dialog );
+			} ).catch( function ( fehler ) {
+				var hinweis = document.createElement( 'span' );
+
+				dialog.removeAttribute( 'aria-busy' );
+				knopf.disabled = false;
+				hinweis.className = 'taxmod-record-nohit taxmod-browse-create-failed';
+				hinweis.textContent = ( fehler && fehler.message ) || ( worte && worte.getAttribute( 'data-save-failed' ) ) || '';
+				liste.querySelectorAll( '.taxmod-browse-create-failed' ).forEach( function ( vorher ) {
+					vorher.remove();
+				} );
+				knopf.after( hinweis );
+			} );
+		} );
+		// *Oben, vor den Sätzen der Gruppe — unter einer langen Liste sah man ihn nicht.*
+		liste.insertBefore( knopf, liste.firstChild );
 	}
 
 	// *Die bisherige Wahl steht sichtbar da: jeder Ast über ihr ist offen und zeigt ALLE seine Kinder, nicht nur den Weg — live 12.12.
