@@ -7,7 +7,7 @@
 #   grenzlauf.sh wordpress <plugin> …                       install WordPress, activate the plugins in order, seed
 #   grenzlauf.sh run <shard> <shards> <out> <repo> …        run the scripts/dev/*-check.php of the repos, one shard of them
 #   grenzlauf.sh unit <repo> <base-sha>                     php -l on changed files, PHPUnit, design guard (--fail)
-#   grenzlauf.sh compare <base-dir> <head-dir>              new reds of head against base; exit 1 on any
+#   grenzlauf.sh compare <base-dir> <head-dir> <shards>     new reds of head against base; exit 1 on any, or on a lost shard
 set -uo pipefail
 
 ROOT=/home/user
@@ -158,15 +158,22 @@ cmd_unit() {
 }
 
 cmd_compare() {
-    local base=$1 head=$2 summary=${GITHUB_STEP_SUMMARY:-/dev/stdout}
-    sort -u "$base"/*/results.txt 2>/dev/null | awk '{print $1, $2}' > /tmp/base.txt
-    sort -u "$head"/*/results.txt 2>/dev/null | awk '{print $1, $2}' > /tmp/head.txt
-    local new=0
-    if ! ls "$head"/*/results.txt >/dev/null 2>&1 || ! ls "$base"/*/results.txt >/dev/null 2>&1; then
-        echo "## Grenzlauf: no results (setup failed on a side)" >> "$summary"
+    local base=$1 head=$2 shards=${3:-1} summary=${GITHUB_STEP_SUMMARY:-/dev/stdout}
+    # Every shard of both sides must have reported; a shard lost in setup would drop its checks silently.
+    local missing="" side shard
+    for side in base head; do
+        for shard in $(seq 0 $((shards - 1))); do
+            [ -f "${!side}/grenzlauf-$side-$shard/results.txt" ] || missing="$missing $side/$shard"
+        done
+    done
+    if [ -n "$missing" ]; then
+        echo "## Grenzlauf: setup failed, no results from shard(s):$missing (re-run failed jobs)" >> "$summary"
         echo "new_red=setup" >> "${GITHUB_OUTPUT:-/dev/null}"
         return 1
     fi
+    sort -u "$base"/*/results.txt 2>/dev/null | awk '{print $1, $2}' > /tmp/base.txt
+    sort -u "$head"/*/results.txt 2>/dev/null | awk '{print $1, $2}' > /tmp/head.txt
+    local new=0
     {
         echo "## Grenzlauf: PR against main"
         echo

@@ -154,4 +154,4 @@ jobs:
           pattern: grenzlauf-head-*
           path: head
       - name: New reds against main
-        run: bash ci/scripts/ci/grenzlauf.sh compare base head
+        run: bash ci/scripts/ci/grenzlauf.sh compare base head ${{ inputs.shards }}
