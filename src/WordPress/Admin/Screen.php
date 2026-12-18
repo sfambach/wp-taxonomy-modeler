@@ -57,11 +57,13 @@ final class Screen
      *
      * ```mermaid
      * flowchart TB
-     *   H[head: Modul › Kind – Name · log · version] --> P[status] --> S[summary] --> B["bar: ← Zurück · buttons"] --> T[tiles] --> V[tabs + details]
+     *   H[head: Modul › Kind – Name · log · version] --> P[status] --> K["record head: text left, pictures right"] --> S[summary] --> B["bar: ← Zurück · buttons"] --> T[tiles] --> V[tabs + details]
      *   V --> C[section cards]
      * ```
      *
-     * @param array{kind: string, name: string, back: string, backLabel?: string, hint?: string, summary?: string, status?: string,
+     * Every record page carries the same head ({@see RecordHead}, Stefan 2026-12-18): a module gives `head` its parts, never a look of its own.
+     *
+     * @param array{kind: string, name: string, back: string, backLabel?: string, hint?: string, head?: array<string, mixed>, summary?: string, status?: string,
      *              bar?: string, tiles?: list<\Taxmod\Core\Tile\Tile>, views?: string, details: string,
      *              sections?: list<array{title: string, html: string, open?: bool}>} $record HTML parts escaped, `title` plain text
      */
@@ -75,7 +77,7 @@ final class Screen
         $views = $record['views'] ?? '';
 
         // Konzept 15.11. (D-1186): process steps on top, above the record's head data.
-        $top = ($record['status'] ?? '') . ($record['summary'] ?? '')
+        $top = ($record['status'] ?? '') . RecordHead::render($record['head'] ?? []) . ($record['summary'] ?? '')
             . ($bar === '' ? '' : '<div class="taxmod-record-bar">' . $bar . '</div>')
             . ($tiles === [] ? '' : Tiles::grid($tiles))
             . ($views === '' ? '<div class="taxmod-record-details">' . $record['details'] . '</div>'

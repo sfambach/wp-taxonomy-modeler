@@ -6,6 +6,9 @@ return [
     'language'           => 'de_DE',
     'plural-forms'       => 'nplurals=2; plural=(n != 1);',
     'messages'           => [
+        // Stefan 18.12.: the head of every record page, its pictures.
+        'View image large' => 'Bild groß ansehen',
+        'View image large (opens in a new tab)' => 'Bild groß ansehen (öffnet in neuem Tab)',
         // D-1623: the clock of the scheduled jobs.
         // Stefan 15.12.: a list of links in a record's form, its fields in a dialog with a search of the posts.
         'Add link' => 'Link hinzufügen',

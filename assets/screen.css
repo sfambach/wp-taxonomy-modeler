@@ -1089,3 +1089,50 @@ span.taxmod-link-list-link {
 	gap: 8px;
 	margin-top: 12px;
 }
+
+/* Stefan 2026-12-18: the head of every record page (RecordHead) — number and path, description, facts and chips left; the
+   pictures directly right of the text (his word 2026-12-12: «rechts neben den Text direkt, nicht an den rechten Rand»). */
+.taxmod-page .taxmod-record-head {
+	display: flex;
+	gap: 16px;
+	align-items: flex-start;
+	margin: 12px 0 0;
+}
+.taxmod-page .taxmod-record-head p {
+	margin: 0;
+}
+.taxmod-page .taxmod-record-head-text {
+	flex: 0 1 auto;
+	max-width: 70%;
+}
+.taxmod-page .taxmod-record-head-line {
+	color: #50575e;
+}
+.taxmod-page .taxmod-record-head-chips {
+	margin-top: 6px;
+}
+/* One row of the fixed height; a picture that does not fit any more wraps below it and is cut away whole. */
+.taxmod-page .taxmod-record-head-images {
+	flex: 1 1 0;
+	min-width: 128px;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	height: 64px;
+	overflow: hidden;
+}
+.taxmod-page .taxmod-record-head-images a {
+	flex: none;
+	display: block;
+	height: 64px;
+}
+/* A picture keeps its shape: 64 px high, as wide as it is, at most two squares; nothing of it is cut. */
+.taxmod-page .taxmod-record-head-image {
+	display: block;
+	height: 64px;
+	width: auto;
+	max-width: 128px;
+	object-fit: contain;
+	border-radius: 4px;
+	background: #f0f0f1;
+}
