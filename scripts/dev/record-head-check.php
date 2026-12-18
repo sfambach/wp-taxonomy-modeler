@@ -92,9 +92,14 @@ $refs = taxmodBeispiel([
     ['op' => 'set_values', 'record' => '@bare', 'values' => ['@name' => '__rh Ohne Bild']],
 ]);
 
-// The head finds the pictures by the role «images», as every module names it.
-\Taxmod\WordPress\Roles::adopt(['fields' => ['images' => $refs['images']]]);
-(new ReflectionProperty(\Taxmod\WordPress\Roles::class, 'current'))->setValue(null, null);
+// The head finds the pictures by the role «images», as every module names it. Point the role at this run's field for the run,
+// whatever the database holds already (adopt() never overwrites a role set to another field), and put it back at the end.
+$rolesBefore = get_option(\Taxmod\WordPress\Roles::OPTION, null);
+$rolesRun    = is_array($rolesBefore) ? $rolesBefore : [];
+$rolesRun['fields']['images'] = $refs['images'];
+update_option(\Taxmod\WordPress\Roles::OPTION, $rolesRun, true);
+$resetRoles = static fn () => (new ReflectionProperty(\Taxmod\WordPress\Roles::class, 'current'))->setValue(null, null);
+$resetRoles();
 
 $head = (string) apply_filters(Plugin::RECORD_HEAD_FILTER, '', $refs['one'], []);
 
@@ -122,6 +127,8 @@ check('the record page draws the head above its summary and bar', strpos($page, 
     && strpos($page, 'class="taxmod-record-head"') < strpos($page, 'id="__rh-summary"'));
 
 array_map(static fn (int $id) => wp_delete_attachment($id, true), $pictures);
+$rolesBefore === null ? delete_option(\Taxmod\WordPress\Roles::OPTION) : update_option(\Taxmod\WordPress\Roles::OPTION, $rolesBefore, true);
+$resetRoles();
 
 echo $failed === 0 ? "\nalles in Ordnung.\n" : "\n{$failed} Befund(e).\n";
 
