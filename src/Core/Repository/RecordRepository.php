@@ -284,6 +284,16 @@ interface RecordRepository
     public function findByRelationValue(int $relationId, TypedValue $value): array;
 
     /**
+     * Records holding one of these texts exactly at one of these relations — the scan engine's lookup of an EAN or a part number
+     * in the fields marked `scan` (Stefan 2026-12-18), one read for all fields and all texts.
+     *
+     * @param  list<int>    $relationIds
+     * @param  list<string> $texts
+     * @return list<int> record ids, the part records as they stand (their owner is not looked up here)
+     */
+    public function recordsHoldingText(array $relationIds, array $texts): array;
+
+    /**
      * Welche Sätze über diese Kante schon von einem Satz gehalten werden — Satzverweis => der haltende Satz. Für eine eindeutige
      * Kante das, was nicht mehr angeboten wird ([D-838](../../../docs/NewConcept/90-decision-log.md)); in einer Abfrage (`CD-7`).
      *

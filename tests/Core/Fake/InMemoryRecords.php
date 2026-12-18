@@ -533,6 +533,19 @@ final class InMemoryRecords implements RecordRepository
         return $aus;
     }
 
+    public function recordsHoldingText(array $relationIds, array $texts): array
+    {
+        $found = [];
+
+        foreach ($this->values as $stored) {
+            if (in_array($stored->relationId, $relationIds, true) && $stored->value->text !== null && in_array(trim($stored->value->text), $texts, true)) {
+                $found[] = $stored->recordId;
+            }
+        }
+
+        return array_values(array_unique($found));
+    }
+
     public function findByRelationValue(int $relationId, TypedValue $value): array
     {
         $found = [];
