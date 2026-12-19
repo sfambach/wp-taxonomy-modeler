@@ -58,6 +58,10 @@ if (($argv[2] ?? '') === 'case') {
 
     // Cut off after the second new part: the time limit strikes inside the act, as live on Strato.
     if (str_starts_with($case, 'timeout')) {
+        // As a web request (Earth 19.12.): nothing printed before the fatal, so WordPress's handler shows its page and ends in
+        // wp_die() — the error goes to the log (stderr here), not to the output.
+        ini_set('display_errors', '0');
+        ini_set('log_errors', '1');
         add_filter('query', static function (mixed $sql) use (&$seen): mixed {
             if (is_string($sql) && str_contains($sql, 'INSERT INTO `' . $GLOBALS['wpdb']->prefix . 'taxmod_node_records`') && ++$seen === 2) {
                 set_time_limit(1);
