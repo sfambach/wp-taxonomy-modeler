@@ -10701,7 +10701,19 @@ final class NodesScreen
             if ($verloren !== []) {
                 $this->moveLosesAfterAct = $id . ':' . $target;
 
-                throw NotYetStorable::moveLosesFields($knoten->name, $ziel->name, count($verloren));
+                // *Ein Satz an den Benutzer, kein Fehler aus dem Kern — übersetzt wie jedes Wort dieser Seite (Earth-e2e 0.2.423).*
+                return sprintf(
+                    /* translators: 1: node, 2: target, 3: number of fields. */
+                    _n(
+                        'Under «%2$s», «%1$s» no longer inherits %3$d field. Nothing was moved yet — read below what comes along and confirm.',
+                        'Under «%2$s», «%1$s» no longer inherits %3$d fields. Nothing was moved yet — read below what comes along and confirm.',
+                        count($verloren),
+                        'taxmod'
+                    ),
+                    $knoten->name,
+                    $ziel->name,
+                    count($verloren)
+                );
             }
         }
 
