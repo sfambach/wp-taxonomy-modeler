@@ -2038,7 +2038,9 @@ final class NodesScreen
         // ⚠️ **Fragt das Skript nur den Baum, wird nur der Baum gezeichnet** (Ladezeit S2, D-1417). *Ein Dreieck und die Suche tauschen nur
         // die linke Hälfte; Detail, Auswahlbaum und Satzdialoge würden gezeichnet und weggeworfen.*
         $nurBaum = self::asksTreeOnly();
-        $picker  = $selected === null || $nurBaum ? '' : $this->sharedPickerStub();
+        // Stefan 19.12. (Materialgruppen): «Verschieben … da öffnet sich der Dialog nicht» — the big tree shows its rows with no node chosen,
+        // and every row's «Verschieben» opens this one shared tree; without it the click found nothing. Only its address, so it costs nothing.
+        $picker  = $nurBaum ? '' : $this->sharedPickerStub();
 
         $attributes = ' data-taxmod-tree-click="' . (SettingsScreen::treeClickJumps() ? 'jump' : 'stay') . '"'
             // ⚠️ *Ladezeit S2/S3 (D-1417): ein Link dieser Seite lädt sie nicht neu — `assets/live.js` holt sie im Hintergrund und setzt das
@@ -5387,6 +5389,9 @@ final class NodesScreen
                         'id'            => $selected->id,
                         '_taxmod_nonce' => wp_create_nonce(self::ACTION . '_' . $selected->id),
                         ...array_filter($this->circumstances()),
+                        // Stefan 19.12. (Materialgruppen): «geerbtes Feld ausblenden … minimiert dann wieder die Feldliste» — the rows fetched
+                        // here are shown, so their acts say so; the script tells the page's own forms the same (D-871).
+                        self::SHOW_INHERITED => '1',
                     ], admin_url('admin-post.php')))]
                 )
                 . '</td></tr>' . $body;

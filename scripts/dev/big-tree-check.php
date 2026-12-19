@@ -86,6 +86,13 @@ $plain = $draw([]);
 $say(! str_contains($plain, 'taxmod-tree-big'), 'kein grosser Baum ohne Wunsch');
 $say(in_array('move', $icons($plain, $kind->id), true) && in_array('arrow-up-alt2', $icons($plain, $kind->id), true), 'alle Akte stehen in der Zeile');
 
+// Stefan 19.12.: «Verschieben» in a row of the big tree (no node chosen) opens the shared tree — it has to be on the page.
+add_filter(Plugin::NODE_SCREEN_OPTIONS_FILTER, $bigMove = static fn (array $o, string $h): array => $h === $host ? ['big_tree' => true] : $o, 10, 2);
+$bigWithMove = $draw([]);
+$say(str_contains($bigWithMove, 'taxmod-tree-big') && in_array('move', $icons($bigWithMove, $kind->id), true)
+    && substr_count($bigWithMove, 'class="taxmod-shared-pick"') === 1, 'grosser Baum mit Verschieben: der gemeinsame Auswahlbaum steht da');
+remove_filter(Plugin::NODE_SCREEN_OPTIONS_FILTER, $bigMove, 10);
+
 $options = static fn (array $o, string $h): array => $h === $host ? ['acts' => ['add', 'rename', 'duplicate', 'trash', 'hide'], 'big_tree' => true, 'data_tab' => true] : $o;
 add_filter(Plugin::NODE_SCREEN_OPTIONS_FILTER, $options, 10, 2);
 
