@@ -4234,6 +4234,11 @@
 	document.addEventListener( 'change', function ( ereignis ) {
 		var schalter = ereignis.target instanceof HTMLInputElement && ereignis.target.classList.contains( 'taxmod-dialog-switch' ) ? ereignis.target : null;
 
+		// *F23 (Stefan 19.12.): ein Wähler in einem Mehrfeld-Dialog öffnet keinen zweiten Dialog — sein Baum steht dort (D-1747, D-1467).*
+		if ( schalter && schalter.parentNode && schalter.parentNode.closest && schalter.parentNode.closest( '.taxmod-dialog-panel' ) ) {
+			return;
+		}
+
 		if ( schalter && einzigerWaehlerOeffnen( schalter ) ) {
 			ereignis.stopImmediatePropagation();
 

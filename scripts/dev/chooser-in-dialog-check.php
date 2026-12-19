@@ -88,6 +88,12 @@ $say(str_contains((string) file_get_contents(dirname(__DIR__, 2) . '/src/WordPre
 $say(str_contains($js('admin.js'), '.taxmod-chooser-tree\' ).forEach') && str_contains($js('admin.js'), 'liste.scrollTop'), 'D-1470: ein Baum im Dialog zeigt beim Öffnen die gewählte Zeile');
 $say(str_contains($js('live.js'), "[data-taxmod-morph][id]") && str_contains($js('side-tree.js'), "addEventListener( 'taxmod:replaced', start )"), 'D-1470: ein Akt zeichnet auch die Seitenspalte (data-taxmod-morph) und ihren Baum neu');
 
+// F23 (Stefan 19.12.): a chooser in a multi-field dialog no longer opens the one tree dialog over it — its tree stands in place
+// (D-1747, D-1467); the place type was lost in «Neuer Unterort» when the project was picked through the second dialog.
+$admin = $js('admin.js');
+$vor   = strpos($admin, "schalter.parentNode.closest( '.taxmod-dialog-panel' )");
+$say($vor !== false && $vor < (int) strpos($admin, 'einzigerWaehlerOeffnen( schalter ) )'), 'F23: ein Wähler im Mehrfeld-Dialog öffnet keinen zweiten Dialog (D-1747)');
+
 // His screenshots 2026-11-19 05:47/05:49: in a dialog the tree's search sits at the top of its list and the tree takes the field's
 // width; a click on the group already chosen in a module's side tree opens it again, and the page starts at its top; a table
 // without rows repeats no head below.
