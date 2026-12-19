@@ -305,9 +305,10 @@
 	margin: 16px 0 0;
 }
 
-/* Stefan 2026-12-18: the head of every record page — the text left, the pictures directly right of it, one row 64 px
-   high, each shown whole (Materialkopf 12.12.); what does not fit drops out. Stefan 2026-12-19 («bei 1/3 der Breite umbrechen,
-   sodass das Bild nicht so weit rüberkommt»): the text takes at most a third, so a long description no longer hides the picture. */
+/* Stefan 2026-12-18: the head of every record page — the text left, the pictures directly right of it in one
+   row, each shown whole (Materialkopf 12.12.); what does not fit drops out. Stefan 2026-12-19 («bei 1/3 der Breite umbrechen,
+   sodass das Bild nicht so weit rüberkommt»; then «nur ein Viertel für den Text», «Bilder mindestens doppelt so groß»): the text takes
+   at most a quarter, the pictures one row 128 px high. */
 .taxmod-page .taxmod-record-head {
 	display: flex;
 	gap: 16px;
@@ -319,7 +320,7 @@
 }
 .taxmod-page .taxmod-record-head-text {
 	flex: 0 1 auto;
-	max-width: 33.333%;
+	max-width: 25%;
 }
 /* Stefan 2026-12-19: the description in the head «größere Schrift». */
 .taxmod-page .taxmod-record-head-about {
@@ -338,23 +339,23 @@
 }
 .taxmod-page .taxmod-record-head-images {
 	flex: 1 1 0;
-	min-width: 128px;
+	min-width: 256px;
 	display: flex;
 	flex-wrap: wrap;
 	gap: 8px;
-	height: 64px;
+	height: 128px;
 	overflow: hidden;
 }
 .taxmod-page .taxmod-record-head-images a {
 	flex: none;
 	display: block;
-	height: 64px;
+	height: 128px;
 }
 .taxmod-page .taxmod-record-head-image {
 	display: block;
-	height: 64px;
+	height: 128px;
 	width: auto;
-	max-width: 128px;
+	max-width: 256px;
 	object-fit: contain;
 	border-radius: 4px;
 	background: #f0f0f1;
