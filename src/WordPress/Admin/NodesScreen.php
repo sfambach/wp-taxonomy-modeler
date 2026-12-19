@@ -511,6 +511,7 @@ final class NodesScreen
                 [Control::saving('do', 'save_record', __('Save', 'taxmod'), __('Write these values', 'taxmod'))->at(Address::ofRecord($knoten->id, $recordId)), $this->moveRecordControl($satz, $knoten)]
             ), ...$toolbar]) . '</div>'
             . $this->claimedRows($recordId, $felder, $claimed)
+            . $this->presetsLine($knoten, $recordId, [self::RETURN_TO => $returnTo])
             . \Taxmod\WordPress\Draw\Markup::of($this->rendering->withRootsAt(self::rootLists($roots))->withSharedRecordBodies($koerper)->withoutSharedPicker()->withPartActs(__('Add row', 'taxmod'), __('Remove this row', 'taxmod'), __('Add several', 'taxmod'), __('Insert a row below this one', 'taxmod'), __('Remove from this list — the record itself stays', 'taxmod'))
                 ->withRecordLinks(fn (int $andererSatz, int $knoten = 0, int $eigener = 0): string => $this->recordAddress($andererSatz, $knoten, $eigener))
                 // ⚠️ *Ohne die Adresse blieb ein Sprung (D-769) im Formular eines Moduls eine leere Zeile — gemessen an Satz 46700, «Kompatibilität».*
@@ -4020,7 +4021,7 @@ final class NodesScreen
                 . '<h4>' . esc_html($title) . '</h4>'
                 . ($formId === '' ? '' : self::reviewNote($satz))
                 // D-1308: the buttons above the form, as the toolbar.
-                . ($formId === '' ? '' : $this->previewActs($selected, $satz, $formId) . $this->variantsLine($selected, $satz) . $this->claimedRows($satz, $relations, $claimed))
+                . ($formId === '' ? '' : $this->previewActs($selected, $satz, $formId) . $this->variantsLine($selected, $satz) . $this->presetsLine($selected, $satz, array_filter($this->circumstances())) . $this->claimedRows($satz, $relations, $claimed))
                 . \Taxmod\WordPress\Draw\Markup::of($this->rendering->withPartActs(__('Add row', 'taxmod'), __('Remove this row', 'taxmod'), __('Add several', 'taxmod'), __('Insert a row below this one', 'taxmod'), __('Remove from this list — the record itself stays', 'taxmod'))->withRecordLinks(
                     // ⚠️ *Die Seite des Knotens, dem der Satz gehört, mit ihm in der Vorschau (D-852).*
                     fn (int $satz, int $knoten = 0): string => $this->recordAddress($satz, $knoten)
@@ -4298,6 +4299,74 @@ final class NodesScreen
             $satz === null || $this->data->variantFieldsOf($selected->id)['variantOf'] === 0 ? '' : ControlMarkup::button(new Control('do', 'add_variant', __('New variant', 'taxmod'), __('Add a variant of this material: it reads every field from the parent except the ones marked «Je Variante»', 'taxmod'), true, false, 'networking', $formId, address: Address::ofRecord($selected->id, $recordId))),
             $this->moduleActions($selected->id, $recordId),
         ]) . '</div>';
+    }
+
+    /**
+     * D-1794: which fields of the record follow a group's live preset — named with the group they come from — and, where the
+     * record holds a value of its own beside a live preset, the button «Gruppenwert übernehmen» that drops it. One read (CD-7).
+     *
+     * @param array<string, string> $hidden what the page's own forms carry besides (return address, circumstances)
+     */
+    private function presetsLine(Node $node, int $recordId, array $hidden): string
+    {
+        $presets = $recordId > 0 ? $this->data->livePresetsOf($recordId) : [];
+
+        if ($presets === []) {
+            return '';
+        }
+
+        $names = [];
+
+        foreach ($this->editor->fieldsOf($node->id) as $field) {
+            $names[$field->id] = ['name' => $field->name, 'readOnly' => $field->readOnly];
+        }
+
+        $own = [];
+
+        foreach ($this->data->valuesOf($recordId) as $row) {
+            if (! $row->isPreset()) {
+                $own[$row->relationId] = true;
+            }
+        }
+
+        $following = [];
+        $buttons   = [];
+
+        foreach ($presets as $field => $rows) {
+            if (! isset($names[$field])) {
+                continue;
+            }
+
+            if ($names[$field]['readOnly'] || ! isset($own[$field])) {
+                $following[$rows[0]->presetFrom][] = $names[$field]['name'];
+
+                continue;
+            }
+
+            $formId    = 'taxmod-take-preset-' . $recordId . '-' . $field;
+            $buttons[] = '<span class="taxmod-preset-own">' . esc_html($names[$field]['name']) . ' '
+                . ControlMarkup::actsForm($formId, new Submission(admin_url('admin-post.php'), [
+                    'action'         => self::ACTION,
+                    'id'             => (string) $node->id,
+                    'node_record_id' => (string) $recordId,
+                    'relation'       => (string) $field,
+                    '_taxmod_nonce'  => wp_create_nonce(self::ACTION . '_' . $node->id),
+                    ...$hidden,
+                ]), [new Control('do', 'take_preset', __('Take the group value', 'taxmod'), __('Drop the own value: the record follows the group\'s preset again', 'taxmod'), true, false, 'undo', $formId, address: Address::ofEdge($node->id, $field))])
+                . '</span>';
+        }
+
+        $groups = $following === [] ? [] : $this->editor->findMany(array_keys($following));
+        $parts  = [];
+
+        foreach ($following as $from => $fields) {
+            $parts[] = esc_html(isset($groups[$from]) ? $groups[$from]->name : '#' . $from) . ': ' . esc_html(implode(', ', $fields));
+        }
+
+        return '<div class="description taxmod-presets">'
+            . ($parts === [] ? '' : '<p><strong>' . esc_html__('From the group', 'taxmod') . '</strong> ' . implode(' · ', $parts) . '</p>')
+            . ($buttons === [] ? '' : '<p><strong>' . esc_html__('Own value beside the group\'s', 'taxmod') . '</strong> ' . implode(' ', $buttons) . '</p>')
+            . '</div>';
     }
 
     /**
@@ -9857,7 +9926,7 @@ final class NodesScreen
      * administrator can reach: capability, nonce, validate, sanitize, act.
      */
     /** The acts on records and the looks at them; every other act of the node page shapes the model (D-1585). */
-    private const DATA_ACTS = ['save_record', 'save_record_anyway', 'add_record', 'duplicate_record', 'add_variant', 'delete_record', 'move_record', 'add_part', 'add_parts', 'insert_part', 'remove_part', 'unlink_part'];
+    private const DATA_ACTS = ['save_record', 'save_record_anyway', 'add_record', 'duplicate_record', 'add_variant', 'delete_record', 'move_record', 'add_part', 'add_parts', 'insert_part', 'remove_part', 'unlink_part', 'take_preset'];
     private const VIEW_ACTS = ['filter_records', 'clear_filter'];
 
     /** The right an act of the node page needs: the one the button is drawn with and the one the handler checks (D-1586). */
@@ -10104,6 +10173,11 @@ final class NodesScreen
             $acts->listen(ControlPressed::class, fn (ControlPressed $e): mixed => $e->answer($this->data->duplicate(
                     isset($_POST['node_record_id']) ? absint($_POST['node_record_id']) : 0
                 )), 'duplicate_record');
+            // D-1794: «Gruppenwert übernehmen» — the record's own value goes, it follows the node's live preset again.
+            $acts->listen(ControlPressed::class, fn (ControlPressed $e): mixed => $e->answer($this->claimed()->data->clear(
+                    isset($_POST['node_record_id']) ? absint($_POST['node_record_id']) : 0,
+                    $relation
+                )), 'take_preset');
             $acts->listen(ControlPressed::class, fn (ControlPressed $e): mixed => $e->answer($this->data->find($this->addVariant(
                     isset($_POST['node_record_id']) ? absint($_POST['node_record_id']) : 0
                 ))), 'add_variant');

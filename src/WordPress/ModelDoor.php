@@ -882,6 +882,54 @@ final class ModelDoor
     }
 
     /**
+     * D-1794: each node's path — its ancestors and itself, root first — so a module finds the node several records share. One read
+     * of the nodes the modeller keeps for the request.
+     *
+     * @param list<int> $nodes
+     * @return array<int, list<int>> node id → path
+     */
+    public function pathsOf(array $nodes): array
+    {
+        $out = [];
+
+        foreach ($nodes === [] ? [] : (new Persistence\WpdbNodeRepository())->byIds(array_values(array_unique(array_map('intval', $nodes)))) as $node) {
+            $out[$node->id] = [...$node->ancestorIds(), $node->id];
+        }
+
+        return $out;
+    }
+
+    /**
+     * D-1794: the user records standing directly in a node — a variant group's members, without its preset record.
+     *
+     * @return list<int>
+     */
+    public function userRecordsOf(int $node): array
+    {
+        return array_values(array_map(static fn ($record): int => $record->id, array_filter((new WpdbRecordRepository())->ofNode($node), static fn ($record): bool => $record->recordType === \Taxmod\Core\Model\RecordType::User)));
+    }
+
+    /**
+     * D-1794: the presets of the nodes in their paths that live at these records, as stored (ids, not words) — record → field →
+     * values, and the node each comes from — so a module can write them back into the records before it dissolves a group.
+     *
+     * @param list<int> $records
+     * @return array<int, array<int, array{node: int, values: list<string>}>>
+     */
+    public function livePresetsOf(array $records): array
+    {
+        $out = [];
+
+        foreach ($records === [] ? [] : (new WpdbRecordRepository())->livePresetsOf(array_map('intval', $records)) as $record => $fields) {
+            foreach ($fields as $field => $rows) {
+                $out[(int) $record][(int) $field] = ['node' => $rows[0]->presetFrom, 'values' => array_map(static fn ($row): string => $row->value->rawValue(), $rows)];
+            }
+        }
+
+        return $out;
+    }
+
+    /**
      * The records under `$root` that look like the one about to be made (Idealbild W1-06, item 4) — through `taxmod/similar-records`,
      * the one rule the MCP asks too. The module names which of its fields identify a record and which make up its name; the
      * modeller knows none of them by meaning.

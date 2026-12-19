@@ -303,7 +303,9 @@ final class Plugin
         // D-1341: the rank that orders bills of materials is a group property like a module's, declared here once.
         add_filter(self::NODE_PROPERTIES_FILTER, static fn (mixed $declared): array => (is_array($declared) ? $declared : []) + [self::BOM_RANK => ['label' => __('Rank in bills of materials', 'taxmod'), 'type' => \Taxmod\Core\Model\Setting\NodeProperties::NUMBER],
             // D-1571: the rule form row by row — set as data at a node, never by a node's name in code.
-            self::FORM_COMPACT => ['label' => __('Compact form: optional fields only once filled, «+» adds one', 'taxmod'), 'type' => \Taxmod\Core\Model\Setting\NodeProperties::YES_NO]]);
+            self::FORM_COMPACT => ['label' => __('Compact form: optional fields only once filled, «+» adds one', 'taxmod'), 'type' => \Taxmod\Core\Model\Setting\NodeProperties::YES_NO],
+            // D-1794: the presets of this node and the ones above live at its records instead of being copied; set here, it counts below.
+            \Taxmod\WordPress\Persistence\LivePresetReads::SWITCH => ['label' => __('Live presets: records follow the preset of this group while they hold no value of their own', 'taxmod'), 'type' => \Taxmod\Core\Model\Setting\NodeProperties::YES_NO]]);
         add_filter(self::FIELD_WORDS_FILTER, static fn (array $answer, array $records, array $relations): array => $plugin->screen()->fieldTexts(
             array_values(array_map('intval', $records)),
             array_values((new WpdbRelationRepository())->byIds(array_map('intval', $relations)))

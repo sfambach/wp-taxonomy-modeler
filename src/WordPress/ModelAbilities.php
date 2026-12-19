@@ -84,6 +84,8 @@ final class ModelAbilities
         'make_variants' => '{records} — records of one node become the variants of a new parent: the parent takes the values they share, each keeps its «Je Variante» values, id, stock and labels; refused naming field and records where they differ elsewhere, or where one already is or has a variant; the node needs a field with «Variante von»; one change number (D-1482)',
         'add_variant' => '{record, values?} — a new variant beside record (of its parent, of itself when it has variants, else record first becomes the only variant of a new parent); values only on «Je Variante» fields (D-1482)',
         'join_variants' => '{into, records} — free records of into\'s node join the variant group of into (its parent, or the parent of the variant named); same rule as make_variants: every field outside «Je Variante» equal to the parent\'s, else refused naming field and records; the values are cleared at the joining records; a free into makes a new group of all; one change number (D-1765)',
+        'make_group' => '{parent, name, ref?, presets?: {relation_id: text or list}} — D-1794: a variant group, a new node below parent with «Vorbelegung lebend» on and these presets in its default record; the records follow with move_record (and set_values clearing what the group now presets) in the same act; allowed through write-data',
+        'dissolve_group' => '{node} — D-1794: the way back, the emptied variant group goes to the trash (restorable); refused while it holds records or nodes, or is no variant group (its own «Vorbelegung lebend» off); move its records out first (move_record, set_values writing the presets back) in the same act',
         'release_variants' => '{records} — the way back: each variant takes its parent\'s shared values as its own again and stands free (id, stock, labels stay); the parent stays, also without variants (never delete); one change number, undo_act takes it back (D-1765)',
         'merge_record' => '{from, into} — a doubled record: every reference to from points at into, a reference that would then stand twice falls, from and the modules\' own records of it (Lager-Stammsatz) go to the trash; one change number. Refused unless both stand in the same node, where from holds a value into lacks or holds differently (fields named), where a module vetoes, or where a taxmod/record block in a post names from (post ids named). The answer names moved per field, dropped, trashed (D-1480)',
         'merge_constant' => '{from, into} — a doubled constant: every value (records and settings) that chose from chooses into, a value that would then stand twice in the same field falls, from goes to the trash; one change number, so undo_act takes it back. Refused if from has children, is a field target, or a field holding it cannot choose into (retarget_field first) (D-1458)',
@@ -129,7 +131,7 @@ final class ModelAbilities
     // D-1098: a part changing its head is data too — the stock moves a purchase between a requirement and a supplier draft.
     // D-1135: copying a record is data too — the stock copies a material and a storage place.
     // D-1482: making variants changes records only — the stock asks it of its own material list.
-    private const DATA_OPS = ['create_record', 'set_values', 'remove_record', 'make_variants', 'add_variant', 'join_variants', 'release_variants', 'merge_record', 'move_record', 'move_part', 'reorder_values', 'duplicate_record', 'undo_act'];
+    private const DATA_OPS = ['create_record', 'set_values', 'remove_record', 'make_variants', 'add_variant', 'join_variants', 'release_variants', 'make_group', 'dissolve_group', 'merge_record', 'move_record', 'move_part', 'reorder_values', 'duplicate_record', 'undo_act'];
 
     /** Whether the running change list came through `write-data` — an undo there may only take back record rows (D-1410). */
     private bool $onlyRecords = false;
@@ -258,11 +260,12 @@ final class ModelAbilities
                         'items'    => [
                             'type'       => 'object',
                             'properties' => [
-                                'op'          => ['type' => 'string', 'enum' => ['create_node', 'rename_node', 'set_class', 'trash_node', 'trash_unused_constant', 'move_node', 'add_field', 'rename_field', 'remove_field', 'move_field', 'merge_field', 'merge_constant', 'retarget_field', 'convert_to_unit_value', 'drop_unfit_values', 'create_record', 'set_values', 'remove_record', 'make_variants', 'add_variant', 'join_variants', 'release_variants', 'merge_record', 'move_record', 'move_part', 'reorder_values', 'duplicate_record', 'set_kind', 'set_multiplicity', 'set_list', 'set_setting', 'hide_field', 'set_confidential', 'set_label', 'set_addons', 'undo_act']],
+                                'op'          => ['type' => 'string', 'enum' => ['create_node', 'rename_node', 'set_class', 'trash_node', 'trash_unused_constant', 'move_node', 'add_field', 'rename_field', 'remove_field', 'move_field', 'merge_field', 'merge_constant', 'retarget_field', 'convert_to_unit_value', 'drop_unfit_values', 'create_record', 'set_values', 'remove_record', 'make_variants', 'add_variant', 'join_variants', 'release_variants', 'make_group', 'dissolve_group', 'merge_record', 'move_record', 'move_part', 'reorder_values', 'duplicate_record', 'set_kind', 'set_multiplicity', 'set_list', 'set_setting', 'hide_field', 'set_confidential', 'set_label', 'set_addons', 'undo_act']],
                                 'act'         => ['type' => 'integer', 'minimum' => 1],
                                 'ref'         => ['type' => 'string', 'pattern' => '^[A-Za-z0-9_-]+$'],
                                 'name'        => ['type' => 'string'],
                                 'parent'      => $ziel,
+                                'presets'     => ['type' => 'object'],
                                 'node'        => $ziel,
                                 'target'      => $ziel,
                                 'record'      => $ziel,
@@ -392,6 +395,10 @@ final class ModelAbilities
                                 'records'   => ['type' => 'array', 'items' => $ziel],
                                 'from'      => $ziel,
                                 'into'      => $ziel,
+                                // D-1794 make_group.
+                                'parent'    => $ziel,
+                                'name'      => ['type' => 'string'],
+                                'presets'   => ['type' => 'object'],
                             ],
                             'required'   => ['op'],
                             'additionalProperties' => false,
@@ -1738,6 +1745,36 @@ final class ModelAbilities
 
                 return null;
 
+            case 'make_group':
+                // D-1794 «Zu Variantengruppe zusammenfassen»: a node of its own whose presets live — data the logistics may write.
+                if ($name === '') {
+                    throw new \InvalidArgumentException('make_group needs a name.');
+                }
+
+                $group = $screen->createChild($name, $this->node($at('parent'))->id, null)->id;
+                $screen->setSetting($group, Persistence\LivePresetReads::SWITCH, '1', null);
+
+                if (is_array($change['presets'] ?? null) && $change['presets'] !== []) {
+                    $this->applyOne(['op' => 'create_record', 'node' => $group, 'record_type' => RecordType::Default->value, 'values' => $change['presets']], $refs);
+                }
+
+                return $group;
+
+            case 'dissolve_group':
+                // D-1794 «Gruppe auflösen»: only an emptied variant group goes, to the trash — never a node with records or below it.
+                $group = $this->node($at('node'));
+                $own   = ModelDoor::shared()->ownPropertiesOf([$group->id], Persistence\LivePresetReads::SWITCH);
+
+                if (($own[$group->id] ?? false) !== true) {
+                    throw new \InvalidArgumentException("Node {$group->id} is no variant group: its own «Vorbelegung lebend» is off.");
+                }
+
+                if ((new Persistence\WpdbNodeRepository())->childrenOf($group) !== [] || (new ModelDoor())->userRecordsOf($group->id) !== []) {
+                    throw new \InvalidArgumentException("Variant group {$group->id} still holds records or nodes; move them out first.");
+                }
+
+                return $editor->moveToTrash($group->id)->id;
+
             case 'add_variant':
                 // D-1482: «Variante anlegen» at a record; its own values in the same act.
                 $variant = $screen->addVariant($at('record'));
@@ -1929,7 +1966,7 @@ final class ModelAbilities
         $op = (string) ($change['op'] ?? '');
 
         if (! in_array($op, self::DATA_OPS, true)) {
-            throw new \InvalidArgumentException("{$op} changes the model; only create_record, set_values, remove_record, make_variants, add_variant, join_variants, release_variants, merge_record, move_record, move_part, reorder_values, duplicate_record and undo_act are allowed here.");
+            throw new \InvalidArgumentException("{$op} changes the model; only " . implode(', ', self::DATA_OPS) . ' are allowed here.');
         }
 
         if (isset($change['record_type']) && (string) $change['record_type'] !== RecordType::User->value) {
@@ -1939,7 +1976,7 @@ final class ModelAbilities
         // *move_part touches two records, the part and its new head; both must be user records. undo_act checks its rows itself.*
         // *make_variants and merge_record name their records under their own keys; every one must be a user record (D-1482, D-1480).*
         $named = match (true) {
-            in_array($op, ['create_record', 'undo_act'], true) => [],
+            in_array($op, ['create_record', 'undo_act', 'make_group', 'dissolve_group'], true) => [],
             $op === 'move_part'                               => [['part', $change['part'] ?? null], ['to', $change['to'] ?? null]],
             $op === 'merge_record'                            => [['from', $change['from'] ?? null], ['into', $change['into'] ?? null]],
             $op === 'join_variants'                           => [['into', $change['into'] ?? null], ...array_map(static fn (mixed $one): array => ['records', $one], is_array($change['records'] ?? null) ? $change['records'] : [])],

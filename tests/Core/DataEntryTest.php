@@ -99,6 +99,41 @@ final class DataEntryTest extends TestCase
         $this->description = $this->editor->addField($this->part->id, $this->text->id, 'description');
     }
 
+    /** D-1794: a value the node presets live is no difference — nothing is stored, and an own value equal to it goes. */
+    #[Test]
+    public function a_value_equal_to_the_live_preset_is_not_stored_and_an_own_one_goes(): void
+    {
+        $satz   = $this->data->create($this->part->id);
+        $preset = [new RelationRecord($satz->id, $this->description->id, '', TypedValue::ofText('grün'), null, 0, $this->part->id)];
+        $this->records->livePresets[$satz->id] = [$this->description->id => $preset];
+
+        $this->data->put($satz->id, $this->description->id, TypedValue::ofText('grün'));
+        self::assertSame([], array_values(array_filter($this->records->valuesOf($satz->id), static fn (RelationRecord $r): bool => ! $r->isPreset())), 'nothing stored');
+        self::assertSame('grün', $this->records->valuesOf($satz->id)[0]->value->text, 'the preset shows');
+
+        $this->data->put($satz->id, $this->description->id, TypedValue::ofText('blau'));
+        self::assertSame('blau', $this->records->valuesOf($satz->id)[0]->value->text, 'a difference is stored and shows');
+
+        $this->data->put($satz->id, $this->description->id, TypedValue::ofText('grün'));
+        self::assertSame([], array_values(array_filter($this->records->valuesOf($satz->id), static fn (RelationRecord $r): bool => ! $r->isPreset())), 'back to the group value: the own row went');
+    }
+
+    /** D-1794: «Gruppenwert übernehmen» clears the own value; clearing a field that only shows the preset writes nothing. */
+    #[Test]
+    public function clearing_takes_the_group_value_and_a_preset_alone_is_nothing_to_clear(): void
+    {
+        $satz = $this->data->create($this->part->id);
+        $this->records->livePresets[$satz->id] = [$this->description->id => [new RelationRecord($satz->id, $this->description->id, '', TypedValue::ofText('grün'), null, 0, $this->part->id)]];
+        $vorher = count($this->buch->entries);
+
+        $this->data->clear($satz->id, $this->description->id);
+        self::assertSame($vorher, count($this->buch->entries), 'no act for a preset alone');
+
+        $this->data->put($satz->id, $this->description->id, TypedValue::ofText('blau'));
+        $this->data->clear($satz->id, $this->description->id);
+        self::assertSame('grün', $this->records->valuesOf($satz->id)[0]->value->text);
+    }
+
     /** D-1371: a field that now holds parts refuses to keep the plain values of its old target, or drops them when asked. */
     #[Test]
     public function retargeting_a_field_with_values_of_the_old_shape_is_refused_unless_they_are_dropped(): void
