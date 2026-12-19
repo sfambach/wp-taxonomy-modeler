@@ -5377,6 +5377,9 @@ final class NodesScreen
                         'id'            => $selected->id,
                         '_taxmod_nonce' => wp_create_nonce(self::ACTION . '_' . $selected->id),
                         ...array_filter($this->circumstances()),
+                        // Stefan 19.12. (Materialgruppen): «geerbtes Feld ausblenden … minimiert dann wieder die Feldliste» — the rows fetched
+                        // here are shown, so their acts say so; the script tells the page's own forms the same (D-871).
+                        self::SHOW_INHERITED => '1',
                     ], admin_url('admin-post.php')))]
                 )
                 . '</td></tr>' . $body;

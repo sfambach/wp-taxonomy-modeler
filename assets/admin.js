@@ -5005,6 +5005,39 @@
 ( function () {
 	'use strict';
 
+	// *Stefan 19.12.: «geerbtes Feld ausblenden … minimiert dann wieder die Feldliste». The rows came by script, so the address and the page's
+	// own forms still said «inherited shut» — every act from them shut the list again. Now both say «shown», as the link would have (D-871).*
+	function gezeigtMerken( knoten ) {
+		var adresse;
+
+		// Only the forms of this node: the merker means nothing on another one (backTo drops it there too).
+		document.querySelectorAll( 'form input[name="action"][value="taxmod_node"]' ).forEach( function ( aktion ) {
+			var id   = aktion.form ? aktion.form.querySelector( 'input[name="id"]' ) : null;
+			var feld = aktion.form ? aktion.form.querySelector( 'input[name="taxmod_inherited"]' ) : null;
+
+			if ( ! id || id.value !== knoten ) {
+				return;
+			}
+
+			if ( ! feld ) {
+				feld = document.createElement( 'input' );
+				feld.type = 'hidden';
+				feld.name = 'taxmod_inherited';
+				aktion.form.appendChild( feld );
+			}
+
+			feld.value = '1';
+		} );
+
+		try {
+			adresse = new URL( window.location.href );
+			adresse.searchParams.set( 'taxmod_inherited', '1' );
+			window.history.replaceState( window.history.state, '', adresse.toString() );
+		} catch ( e ) {
+			// Without the address the forms still carry it.
+		}
+	}
+
 	document.addEventListener( 'click', function ( ereignis ) {
 		var knopf = ereignis.target instanceof Element ? ereignis.target.closest( 'a[data-taxmod-inherited]' ) : null;
 		var zeile = knopf ? knopf.closest( 'tr' ) : null;
@@ -5034,6 +5067,7 @@
 				}
 
 				zeile.remove();
+				gezeigtMerken( new URL( knopf.getAttribute( 'data-taxmod-inherited' ), window.location.href ).searchParams.get( 'id' ) || '' );
 			} )
 			.catch( function () {
 				window.location.href = knopf.href;
