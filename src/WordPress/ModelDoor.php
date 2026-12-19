@@ -900,13 +900,36 @@ final class ModelDoor
     }
 
     /**
+     * D-1794 (Stefan 19.12. «bau die Einstellung auch im Lager»): the node's preset record (D-654, the first `default` record), so
+     * a module can open it in the record editor ({@see Plugin::RECORD_EDITOR_FILTER}). 0 when it has none; with `$create` an
+     * empty one is made first — one act, undoable.
+     */
+    public function presetRecordOf(int $node, bool $create = false): int
+    {
+        foreach ((new WpdbRecordRepository())->ofNode($node) as $record) {
+            if ($record->recordType === RecordType::Default) {
+                return $record->id;
+            }
+        }
+
+        if (! $create) {
+            return 0;
+        }
+
+        $this->read   = [];
+        $this->narrow = [];
+
+        return (int) ($this->execute('taxmod/apply', ['changes' => [['op' => 'create_record', 'ref' => 'preset', 'node' => $node, 'record_type' => RecordType::Default->value]]])['refs']['preset'] ?? 0);
+    }
+
+    /**
      * D-1794: the user records standing directly in a node — a variant group's members, without its preset record.
      *
      * @return list<int>
      */
     public function userRecordsOf(int $node): array
     {
-        return array_values(array_map(static fn ($record): int => $record->id, array_filter((new WpdbRecordRepository())->ofNode($node), static fn ($record): bool => $record->recordType === \Taxmod\Core\Model\RecordType::User)));
+        return array_values(array_map(static fn ($record): int => $record->id, array_filter((new WpdbRecordRepository())->ofNode($node), static fn ($record): bool => $record->recordType === RecordType::User)));
     }
 
     /**
