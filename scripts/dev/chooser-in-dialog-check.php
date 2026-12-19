@@ -75,6 +75,12 @@ if ($node > 0) {
     $say(str_contains($inline, 'taxmod-chooser-tree'), 'inline: der Baum steht da');
     $say(! str_contains($inline, 'taxmod-dialog-open') && ! str_contains($inline, 'taxmod-pick-tree') && ! str_contains($inline, 'taxmod-dialog-switch'), 'inline: kein Öffner, kein Baumknopf, kein zweiter Dialog');
     $say(str_contains($dialog, 'taxmod-pick-tree') && str_contains($dialog, 'taxmod-dialog-switch'), 'nicht inline: Feld mit Baumknopf und eigenem Dialog');
+
+    // F50 (Stefan 19.12. «Unterort anlegen … als Button hinter jedem Knoten»): the module's acts behind every row, once as a template.
+    $akte = (string) apply_filters('taxmod_record_chooser', '', ['name' => 'cd-acts', 'node' => $node, 'inline' => true,
+        'row_actions' => [['icon' => 'plus-alt2', 'label' => 'Neu', 'url' => admin_url('admin.php?page=x&ort={id}')], ['icon' => 'trash', 'label' => '', 'url' => 'x']]]);
+    $say(str_contains($akte, '<template class="taxmod-row-actions">') && str_contains($akte, 'ort=__ID__') && str_contains($akte, 'dashicons-plus-alt2') && substr_count($akte, 'taxmod-square') === 1, 'F50: Akte je Zeile als Vorlage, ohne Wort keiner');
+    $say(! str_contains($inline, 'taxmod-row-actions'), 'F50: ohne row_actions keine Vorlage');
 }
 
 // D-1470, his screenshot 18.11. 19:52: after choosing in a tree standing in a dialog the dialog fell apart — the focused row
@@ -88,6 +94,8 @@ $say(str_contains((string) file_get_contents(dirname(__DIR__, 2) . '/src/WordPre
 $say(str_contains($js('admin.js'), '.taxmod-chooser-tree\' ).forEach') && str_contains($js('admin.js'), 'liste.scrollTop'), 'D-1470: ein Baum im Dialog zeigt beim Öffnen die gewählte Zeile');
 $say(str_contains($js('live.js'), "[data-taxmod-morph][id]") && str_contains($js('side-tree.js'), "addEventListener( 'taxmod:replaced', start )"), 'D-1470: ein Akt zeichnet auch die Seitenspalte (data-taxmod-morph) und ihren Baum neu');
 
+// F50: the script puts the acts behind each row and opens a dialog named by `taxmod_dialog` once.
+$say(str_contains($js('admin.js'), "template.taxmod-row-actions") && str_contains($js('admin.js'), "searchParams.get( 'taxmod_dialog' )"), 'F50: Skript setzt die Akte je Zeile und öffnet den Dialog aus der Adresse');
 // F23 (Stefan 19.12.): a chooser in a multi-field dialog no longer opens the one tree dialog over it — its tree stands in place
 // (D-1747, D-1467); the place type was lost in «Neuer Unterort» when the project was picked through the second dialog.
 $admin = $js('admin.js');
