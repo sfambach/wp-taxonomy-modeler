@@ -143,7 +143,8 @@
 	// A notice WordPress drew after a reload carries no buttons of its own: its words move into the field.
 	function gather( field ) {
 		document.querySelectorAll( '.wrap .notice, .taxmod-toast:not([data-taxmod-echo])' ).forEach( function ( notice ) {
-			if ( notice.closest( '.taxmod-dialog' ) || notice.classList.contains( 'inline' ) || notice.querySelector( 'a, button, form, input, select' ) ) {
+			// *Earth-e2e 0.2.423: after «Verschieben» a toast was already gone when this ran — «Cannot read properties of null».*
+			if ( ! notice.isConnected || notice.closest( '.taxmod-dialog' ) || notice.classList.contains( 'inline' ) || notice.querySelector( 'a, button, form, input, select' ) ) {
 				return;
 			}
 
@@ -151,7 +152,7 @@
 				: ( notice.classList.contains( 'notice-success' ) || notice.classList.contains( 'taxmod-toast-ok' ) ? 'ok' : 'info' );
 
 			say( notice.textContent, tone );
-			notice.parentNode.removeChild( notice );
+			notice.remove();
 		} );
 
 		fill( field, history() );

@@ -383,6 +383,7 @@ return [
         'How to connect'                                                                 => 'So wird verbunden',
         '%1$s (%2$d record with a value)' => '%1$s (%2$d Satz mit Wert)' . "\0" . '%1$s (%2$d Sätze mit Wert)',
         'Move «%1$s» under «%2$s»: there it no longer inherits every field.' => '«%1$s» unter «%2$s» verschieben: dort erbt der Knoten nicht mehr jedes Feld.',
+        'Under «%2$s», «%1$s» no longer inherits %3$d field. Nothing was moved yet — read below what comes along and confirm.' => 'Unter «%2$s» erbt «%1$s» %3$d Feld nicht mehr. Noch nichts verschoben — unten steht, was mitkommt; bitte bestätigen.' . "\0" . 'Unter «%2$s» erbt «%1$s» %3$d Felder nicht mehr. Noch nichts verschoben — unten steht, was mitkommt; bitte bestätigen.',
         'Fields with values come along as fields of their own, with their values: %s.' => 'Felder mit Werten kommen als eigene Felder mit, samt Werten: %s.',
         'Fields without a value stay behind with their owner: %s.' => 'Felder ohne Wert bleiben beim bisherigen Besitzer: %s.',
         'The node moves; fields with values become its own.' => 'Der Knoten zieht um; Felder mit Werten werden seine eigenen.',
