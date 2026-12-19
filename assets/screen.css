@@ -158,6 +158,13 @@
 	padding-left: 14px;
 	clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 50%, calc(100% - 18px) 100%, 0 100%);
 }
+/* Stefan 19.12.2026 «Archiv gerades Ende»: the last single stage — notch left, straight right, like the last stack (D-1670). */
+.taxmod-page .taxmod-steps li:not(.taxmod-steps-ends):not(.taxmod-steps-total):not(:has(+ li:not(.taxmod-steps-total))) > .taxmod-step {
+	clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 18px 50%);
+}
+.taxmod-page .taxmod-steps li:first-child:not(.taxmod-steps-ends):not(.taxmod-steps-total):not(:has(+ li:not(.taxmod-steps-total))) > .taxmod-step {
+	clip-path: none;
+}
 .taxmod-page .taxmod-step:hover,
 .taxmod-page .taxmod-step:focus {
 	background: #e5eef7;

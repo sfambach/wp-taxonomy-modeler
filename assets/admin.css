@@ -3368,6 +3368,14 @@ pre.taxmod-code {
 .taxmod-steps-ends:not(:has(+ li:not(.taxmod-steps-total))) {
 	clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 16px 50%);
 }
+/* Stefan 19.12.2026 «Archiv gerades Ende … links ist die Einkerbung in Ordnung, aber rechts eine gerade Linie»: the last single stage
+ * closes the row like the last stack — notch left, straight right; only a stage with another after it is an arrow. */
+.taxmod-steps li:not(.taxmod-steps-ends):not(.taxmod-steps-total):not(:has(+ li:not(.taxmod-steps-total))) > .taxmod-step {
+	clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 16px 50%);
+}
+.taxmod-steps li:first-child:not(.taxmod-steps-ends):not(.taxmod-steps-total):not(:has(+ li:not(.taxmod-steps-total))) > .taxmod-step {
+	clip-path: none;
+}
 .taxmod-steps-ends .taxmod-step {
 	flex: 1 1 0;
 	height: auto;
