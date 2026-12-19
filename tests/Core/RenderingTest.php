@@ -3964,6 +3964,53 @@ final class RenderingTest extends TestCase
         self::assertFalse($selected($markup(), $meter->id));
     }
 
+    /** F55, his word 2026-12-19: «bei Stück gibt's eigentlich kein Präfix» — the preset unit decides the prefix choice of an empty part. */
+    #[Test]
+    public function an_empty_unit_value_whose_preset_unit_takes_no_prefix_draws_no_prefix_choice(): void
+    {
+        $einheiten = $this->editor->createNode('Base units', $this->branchRoot['constants']->id);
+        $meter     = $this->editor->createNode('m', $einheiten->id, \Taxmod\Core\Model\NodeClass\Unit::class);
+        $stueck    = $this->editor->createNode('Stk', $einheiten->id, \Taxmod\Core\Model\NodeClass\Unit::class);
+        $praefixe  = $this->editor->createNode('Prefixes', $this->branchRoot['constants']->id);
+        $this->editor->createNode('kilo', $praefixe->id, \Taxmod\Core\Model\NodeClass\Constant::class);
+        $menge     = $this->editor->createNode('Menge', $this->branchRoot['compositions']->id, \Taxmod\Core\Model\NodeClass\UnitValue::class);
+        $this->editor->addField($menge->id, $this->type('Decimal')->id, 'zahl');
+        $praefix   = $this->editor->addField($menge->id, $praefixe->id, 'praefix', RelationKind::Aggregation);
+        $this->editor->addField($menge->id, $einheiten->id, 'einheit', RelationKind::Aggregation);
+        $feld      = $this->editor->addField($this->thing('Display')->id, $menge->id, 'anzahl');
+        $settings  = new SettingsEditor($this->settings, $this->nodes, $this->resolver, ShippedRenderers::registry(), ShippedConverters::registry());
+        $settings->put($meter, 'mit_praefix', '1');
+
+        $markup = function () use ($einheiten, $praefixe, $feld): string {
+            $this->resolver->forget();
+            $rendering = new Rendering(
+                $this->nodes,
+                new FixedFramework($this->wurzel, $this->nodes->byId($this->wurzel->id + 1), $this->branchRoot, self::INSTALLATION, self::ROLE_IDS, ['units' => $einheiten, 'prefixes' => $praefixe]),
+                ShippedRenderers::registry(),
+                $this->typeNodes,
+                new Labels($this->labelStore, 'en_US'),
+                ShippedConverters::registry(),
+                resolver: $this->resolver,
+                relations: $this->relations,
+                records: $this->records,
+            );
+
+            return \Taxmod\WordPress\Draw\Markup::of($rendering->fieldsFor([$feld], [], Purpose::Edit, 'v')[0]->result);
+        };
+
+        $praefixFeld = '[' . $praefix->id . ']';
+
+        self::assertStringContainsString($praefixFeld, $markup(), 'no unit chosen or preset: the prefix choice stays');
+
+        $settings->put($menge, \Taxmod\Core\Model\NodeClass\UnitValue::VORGABE_EINHEIT, (string) $stueck->id);
+
+        self::assertStringNotContainsString($praefixFeld, $markup(), 'preset «Stk» takes no prefix: no prefix choice');
+
+        $settings->put($menge, \Taxmod\Core\Model\NodeClass\UnitValue::VORGABE_EINHEIT, (string) $meter->id);
+
+        self::assertStringContainsString($praefixFeld, $markup(), 'preset «m» takes prefixes: the choice stays');
+    }
+
     /** D-1379: a group narrows a choice to its branches and presets one; a group without a word offers everything. */
     #[Test]
     public function a_group_offers_only_its_branches_of_a_choice_and_presets_one(): void

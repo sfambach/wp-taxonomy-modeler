@@ -8485,6 +8485,13 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
             }
 
             $einheit = ($werte[$feld->id] ?? null)?->reference ?? (count($erlaubt) === 1 ? $erlaubt[0] : null);
+
+            // F55, his word 2026-12-19: «bei Stück gibt's eigentlich kein Präfix» — an empty part shows the unit its element presets
+            // (D-1667), so the prefix choice follows that unit, not the full list.
+            if ($einheit === null) {
+                $vorgabe = $this->resolver->defaultUnitOf($ziel, $traeger);
+                $einheit = $vorgabe !== null && ($erlaubt === [] || in_array((int) $vorgabe, $erlaubt, true)) ? (int) $vorgabe : null;
+            }
         }
 
         $einheitKnoten = $einheit === null ? null : $this->gemerkterKnoten($einheit);
