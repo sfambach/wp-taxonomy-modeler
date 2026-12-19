@@ -305,8 +305,9 @@
 	margin: 16px 0 0;
 }
 
-/* Stefan 2026-12-18: the head of every record page — the text left (at most 70 %), the pictures directly right of it, one row 64 px
-   high, each shown whole (Materialkopf 12.12.); what does not fit drops out. */
+/* Stefan 2026-12-18: the head of every record page — the text left, the pictures directly right of it, one row 64 px
+   high, each shown whole (Materialkopf 12.12.); what does not fit drops out. Stefan 2026-12-19 («bei 1/3 der Breite umbrechen,
+   sodass das Bild nicht so weit rüberkommt»): the text takes at most a third, so a long description no longer hides the picture. */
 .taxmod-page .taxmod-record-head {
 	display: flex;
 	gap: 16px;
@@ -318,7 +319,12 @@
 }
 .taxmod-page .taxmod-record-head-text {
 	flex: 0 1 auto;
-	max-width: 70%;
+	max-width: 33.333%;
+}
+/* Stefan 2026-12-19: the description in the head «größere Schrift». */
+.taxmod-page .taxmod-record-head-about {
+	font-size: 15px;
+	line-height: 1.4;
 }
 .taxmod-page .taxmod-record-head-line {
 	color: #50575e;
