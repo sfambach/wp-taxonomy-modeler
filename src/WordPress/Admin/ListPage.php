@@ -1090,9 +1090,14 @@ final class ListPage
      *
      * @param array<string, string|array{0: string, 1: string, 2?: string}> $actions
      */
-    public static function mayAct(array $actions, string $value): bool
+    public static function mayAct(array $actions, string $value, bool $evenBlocked = false): bool
     {
         if (! array_key_exists($value, $actions)) {
+            return false;
+        }
+
+        // Stefan 19.12.: an action shown greyed with its way back ({@see Bar::blocked()}) is drawn, never run.
+        if (! $evenBlocked && Bar::blocked($actions[$value]) !== '') {
             return false;
         }
 
