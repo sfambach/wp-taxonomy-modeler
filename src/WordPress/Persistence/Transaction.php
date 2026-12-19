@@ -136,12 +136,12 @@ final class Transaction
         }
     }
 
-    /** As the filter `wp_should_handle_php_error`: an act still open when PHP dies is rolled back before WordPress answers. */
-    public static function abandonOnFatal(mixed $handle): mixed
+    /** As the filter `wp_php_error_message`: an act still open when PHP dies is rolled back before WordPress answers. */
+    public static function abandonOnFatal(mixed $message): mixed
     {
         self::abandon();
 
-        return $handle;
+        return $message;
     }
 
     private static function hook(): void
@@ -153,10 +153,12 @@ final class Transaction
         self::$hooked = true;
         add_filter('query', [self::class, 'refuseClosing'], PHP_INT_MIN);
         add_action('shutdown', [self::class, 'abandon'], PHP_INT_MIN);
-        // ⚠️ *Earth 19.12. (dry_run #45733): on a fatal error WordPress's own handler runs first and ends with wp_die() — an exit
-        // inside a shutdown function, so neither the `shutdown` action nor the function below ever came, and the cut-off act was
-        // left to the closing connection. The handler asks this filter first: roll back there.*
-        add_filter('wp_should_handle_php_error', [self::class, 'abandonOnFatal'], PHP_INT_MIN);
+        // ⚠️ *Earth 19.12. (dry_run #45733): on a fatal error WordPress's own handler runs first and, with no output sent yet (a web
+        // request), ends in wp_die() — an exit inside a shutdown function, so neither the `shutdown` action nor the function below
+        // ever came, and the cut-off act was left to the closing connection. The default error page asks this filter before
+        // wp_die() (a drop-in php-error.php does not; there the closing connection still takes it back). Review #868: not
+        // `wp_should_handle_php_error`, which WordPress skips for E_ERROR.*
+        add_filter('wp_php_error_message', [self::class, 'abandonOnFatal'], PHP_INT_MIN);
         register_shutdown_function([self::class, 'abandon']);
     }
 }
