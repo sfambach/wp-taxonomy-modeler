@@ -1481,7 +1481,7 @@ final class ListPage
      *
      * Stefan 2026-12-18 «Schritte werden untereinander angezeigt» / «Prozessschritte … über aktuellen Schritt bestimmt» / «optionale
      * Info dazu, vorbelegt aus vorangegangenen»: every step of the module stands as its row, in the module's order, one not reached yet
-     * greyed; ▸ opens the entries of a step (date, person, duration, info) with 🗑 at each open one; the row of the current step has
+     * greyed; ▸ opens the entries of a step (date, person, duration, info) with 🗑 at each open one; the row «add time» of the current step has
      * the info, filled with the running entry's or else the last one of that step, which goes with ▶, ⏸ and «add».
      *
      * ```mermaid
@@ -1535,16 +1535,18 @@ final class ListPage
                 : '';
             $rows   .= '<tr class="taxmod-timelog-step' . ($here ? ' taxmod-timelog-current' : '') . ($entries === [] && ! $here ? ' taxmod-timelog-idle' : '') . '">'
                 . '<th scope="row">' . $toggle . esc_html($kinds[$kind] ?? $kind) . '</th><td class="taxmod-timelog-time">' . $cell . '</td><td class="taxmod-timelog-acts">' . $button . '</td>'
-                . '<td class="taxmod-timelog-note">' . $note . '<span class="description">' . $count . '</span></td></tr>'
+                . '<td class="taxmod-timelog-note"><span class="description">' . $count . '</span></td></tr>'
                 . self::timeLogEntries($kind, $entries, $clock, $now);
 
             if ($here) {
                 $rows .= '<tr class="taxmod-timelog-current taxmod-timelog-add"><th scope="row"><label for="taxmod-timelog-' . $record . '">'
                     /* translators: %s: the step the time is added to */
                     . esc_html(sprintf(__('Add time to «%s»', 'taxmod'), $kinds[$kind] ?? $kind)) . '</label></th><td class="taxmod-timelog-time">'
-                    . '<input type="text" class="taxmod-timelog-typed" id="taxmod-timelog-' . $record . '" size="8" placeholder="' . esc_attr__('1:30:00 or 90 min', 'taxmod') . '"></td><td class="taxmod-timelog-acts">'
+                    . '<input type="text" class="taxmod-timelog-typed" id="taxmod-timelog-' . $record . '" size="8" placeholder="' . esc_attr__('1:30:00 or 90 min', 'taxmod') . '"></td>'
+                    // Stefan 19.12. «text feld sollte bei + zeile sein – zeit, text, +»: the info stands in this row, between the time and +.
+                    . '<td class="taxmod-timelog-note" colspan="2">' . $note
                     . \Taxmod\WordPress\Draw\ControlMarkup::button(new \Taxmod\Core\Renderer\Control('timelog', 'add', __('Add time', 'taxmod'), __('Add time', 'taxmod'), true, false, 'plus-alt2'))
-                    . '</td><td class="taxmod-timelog-note"><span class="description">' . esc_html__('same step: the time is added', 'taxmod') . '</span></td></tr>';
+                    . '<span class="description">' . esc_html__('same step: the time is added', 'taxmod') . '</span></td></tr>';
             }
         }
 
