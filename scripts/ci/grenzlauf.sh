@@ -72,8 +72,7 @@ cmd_composer() {
 cmd_wordpress() {
     local wait
     for wait in 10 30 60 0; do
-        # Pinned to the live version: «latest» de_DE failed 19.12. (WP 7.2 out, the API's release hash did not match the zip).
-        wp core download --locale=de_DE --version="${WP_VERSION:-7.1.2}" --path="$WP" --quiet --force && break
+        wp core download --locale=de_DE --path="$WP" --quiet --force && break
         [ $wait = 0 ] && exit 1
         sleep $wait
     done
