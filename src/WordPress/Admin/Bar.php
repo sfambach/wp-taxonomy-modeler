@@ -49,9 +49,10 @@ final class Bar
      * Bulk actions on the left, «Expand all» beside them, the count on the right. The form stands alone, because each
      * row's details may hold a form of their own and forms do not nest; each row's checkbox joins it through `form=`.
      *
-     * @param array<string, string|array{0: string, 1: string}> $actions action value => label, or => [label, right]: an action
+     * @param array<string, string|array{0: string, 1: string, 2?: string, disabled?: string}> $actions action value => label, or => [label, right]: an action
      *                                                     whose right the person lacks is not drawn (D-1586); the handler asks
-     *                                                     {@see ListPage::mayAct()} with the same list, so both read one right
+     *                                                     {@see ListPage::mayAct()} with the same list, so both read one right;
+     *                                                     with `disabled` => why, it is drawn greyed with that reason and refused
      * @param string $filters from {@see ListPage::filters()}, beside the bulk actions
      * @param bool $expandable false for a list whose rows open their own view instead (D-1183): no «Expand all»
      * @param array<string, array{0: string, 1: string, 2?: bool, 3?: string}> $asking dialog switch → choice label, the dialog ({@see ListPage::dialogAction()} joining
@@ -71,7 +72,17 @@ final class Bar
         $seeing  = [];
 
         foreach ($actions as $value => $label) {
-            if (! ListPage::mayAct($actions, (string) $value)) {
+            if (! ListPage::mayAct($actions, (string) $value, true)) {
+                continue;
+            }
+
+            // Stefan 19.12. «was gerade nicht umkehrbar ist, erscheint grau, mit dem Hinweis»: a blocked action stays in the
+            // choice, greyed, its reason beside the label and as its tooltip; it cannot be chosen, and the handler refuses it.
+            $blocked = self::blocked($label);
+
+            if ($blocked !== '') {
+                $options .= '<option value="" disabled title="' . esc_attr($blocked) . '">' . esc_html((is_array($label) ? $label[0] : $label) . ' – ' . $blocked) . '</option>';
+
                 continue;
             }
 
@@ -122,6 +133,16 @@ final class Bar
      *
      * @param string|array{0: string, 1: string, 2?: string} $action
      */
+    /**
+     * Stefan 19.12.: why an action of the bar cannot go now — its `disabled` key, the step back it needs; '' when it can.
+     *
+     * @param string|array<int|string, string> $action
+     */
+    public static function blocked(string|array $action): string
+    {
+        return is_array($action) ? trim((string) ($action['disabled'] ?? '')) : '';
+    }
+
     public static function onlySees(string|array $action): bool
     {
         return is_array($action) && ($action[1] ?? '') === Rights::VIEW;
