@@ -66,6 +66,7 @@ $ausnahmen = [
     // Kindprozessen — unter der Klammer stünde sie nicht für sich, und ein Kind sähe das Modell des Elternlaufs nicht. Er legt sein
     // Modell als einen Akt an und nimmt ihn samt Beschriftungen am Ende zurück.*
     'act-rollback-check.php' => 'prüft die eigene Transaktion eines Akts in Kindprozessen; räumt sein Modell per undo_act ab',
+    'dry-run-new-node-check.php' => 'prüft den Probelauf mit neuem Knoten in Kindprozessen; räumt sein Modell per undo_act ab',
 ];
 
 /**

@@ -160,6 +160,8 @@ foreach ($cases as $case => $what) {
 
     if ($case === 'timeout-dry') {
         check('… and the process really was cut off', str_contains($out, 'Maximum execution time'), substr(trim($out), 0, 300));
+        // Earth 19.12.: WordPress's fatal handler ends with wp_die() in a shutdown function, before the shutdown action.
+        check('… and the act itself rolled back (not only the closing connection)', str_contains($out, 'rolled back whole'), substr(trim($out), 0, 300));
     }
 }
 

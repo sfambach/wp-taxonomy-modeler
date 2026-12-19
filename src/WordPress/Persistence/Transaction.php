@@ -136,6 +136,14 @@ final class Transaction
         }
     }
 
+    /** As the filter `wp_should_handle_php_error`: an act still open when PHP dies is rolled back before WordPress answers. */
+    public static function abandonOnFatal(mixed $handle): mixed
+    {
+        self::abandon();
+
+        return $handle;
+    }
+
     private static function hook(): void
     {
         if (self::$hooked) {
@@ -145,6 +153,10 @@ final class Transaction
         self::$hooked = true;
         add_filter('query', [self::class, 'refuseClosing'], PHP_INT_MIN);
         add_action('shutdown', [self::class, 'abandon'], PHP_INT_MIN);
+        // ⚠️ *Earth 19.12. (dry_run #45733): on a fatal error WordPress's own handler runs first and ends with wp_die() — an exit
+        // inside a shutdown function, so neither the `shutdown` action nor the function below ever came, and the cut-off act was
+        // left to the closing connection. The handler asks this filter first: roll back there.*
+        add_filter('wp_should_handle_php_error', [self::class, 'abandonOnFatal'], PHP_INT_MIN);
         register_shutdown_function([self::class, 'abandon']);
     }
 }
