@@ -921,6 +921,28 @@ a.taxmod-tree-fold-box {
     min-width: 0;
 }
 
+/* F50 (Stefan 19.12.): the module's acts behind a row of an inline tree — shown on the row under the pointer, the focused and the
+ * chosen one; on a touch screen always. */
+.taxmod-tree-actions {
+    display: inline-flex;
+    flex: none;
+    gap: 2px;
+    margin-left: 4px;
+    visibility: hidden;
+}
+
+.taxmod-tree-row:hover > .taxmod-tree-actions,
+.taxmod-tree-row:focus-within > .taxmod-tree-actions,
+.taxmod-tree-row:has(input[type="radio"]:checked) > .taxmod-tree-actions {
+    visibility: visible;
+}
+
+@media (hover: none) {
+    .taxmod-tree-actions {
+        visibility: visible;
+    }
+}
+
 .taxmod-tree-node {
     display: flex;
     /* D-1449: the row's buttons go under the name when the third of the page is too narrow — never cut off at the edge. */
@@ -4210,6 +4232,9 @@ span.description.taxmod-error,
 .taxmod-settings-beside-guide { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
 .taxmod-settings-main { flex: 3 1 30em; min-width: 0; }
 .postbox.taxmod-guide.taxmod-settings-guide { flex: 2 1 20em; min-width: 0; padding: 0 16px 16px; margin-top: 1em; font-size: 1.15em; line-height: 1.6; }
+/* Stefan 18.12. (TME settings): beside the guide the third column of a form row is a sliver; a sentence of explanation broke after
+   every word and ran under the guide. Here it stands under its field instead. */
+.taxmod-settings-main .taxmod-form-row > .taxmod-form-explain { grid-column: 2; grid-row: 2; }
 
 
 /* The list's own parts (ListPage, Table), once inline (G7). Where WordPress's `.widefat th { text-align: left }` (0,1,1) or the striped
@@ -4430,4 +4455,32 @@ textarea.taxmod-cart-list { width: 100%; max-width: 480px; font-family: monospac
 .taxmod-file-dialog-as-table:checked ~ .taxmod-file-dialog-raw,
 .taxmod-file-dialog-as-raw:checked ~ .taxmod-file-dialog-table {
     display: none;
+}
+
+/* D-1755: «+» beside a choice list and the name field it opens in place. */
+.taxmod-choice-grows,
+.taxmod-choice-new {
+	display: inline-flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 4px;
+}
+
+/* e2e 12.12.: in a narrow table cell the «+» fell below the select — select and «+» stay on one line, the name field may wrap. */
+.taxmod-choice-grows > .taxmod-choice,
+.taxmod-choice-grows > .taxmod-choice-add {
+	flex: 0 0 auto;
+}
+
+.taxmod-choice-grows > .taxmod-choice {
+	max-width: calc(100% - 3em);
+}
+
+.taxmod-choice-new[hidden] {
+	display: none;
+}
+
+.taxmod-choice-grows.is-busy {
+	opacity: 0.6;
+	pointer-events: none;
 }

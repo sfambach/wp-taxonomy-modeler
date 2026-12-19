@@ -183,6 +183,60 @@ $undo   = $apply->execute(['changes' => [['op' => 'undo_act', 'act' => (int) ($a
 $shown  = (new ModelDoor())->records($ref['m']);
 check('undo takes make_variants back as one act', ! is_wp_error($undo) && ($shown[$r['a']][$ref['name']] ?? []) === ['TFT 1,8'] && ! isset($shown[$vater]), $why($undo));
 
+echo "Joining and releasing variants (D-1765)\n";
+
+$made   = $apply->execute(['changes' => [
+    ['op' => 'create_record', 'ref' => 'g1', 'node' => $ref['m'], 'values' => [(string) $ref['name'] => 'GBS-8200', (string) $ref['farbe'] => 'rot']],
+    ['op' => 'create_record', 'ref' => 'g2', 'node' => $ref['m'], 'values' => [(string) $ref['name'] => 'GBS-8200', (string) $ref['farbe'] => 'grün']],
+    ['op' => 'create_record', 'ref' => 'g3', 'node' => $ref['m'], 'values' => [(string) $ref['name'] => 'GBS-8200', (string) $ref['farbe'] => 'blau']],
+    ['op' => 'create_record', 'ref' => 'g4', 'node' => $ref['m'], 'values' => [(string) $ref['name'] => 'GBS-8220']],
+]]);
+$r      = is_array($made) ? $made['refs'] : [];
+$joined = $apply->execute(['changes' => [['op' => 'join_variants', 'into' => $r['g1'] ?? 0, 'records' => [$r['g2'] ?? 0]]]]);
+$shown  = (new ModelDoor())->records($ref['m']);
+$gp     = (int) (($shown[$r['g1'] ?? 0][$ref['von']] ?? ['0'])[0]);
+check('join_variants at a free record makes a new group of both', ! is_wp_error($joined) && $gp > 0 && ($shown[$r['g2'] ?? 0][$ref['von']] ?? []) === [(string) $gp], $why($joined));
+$answer = $apply->execute(['changes' => [['op' => 'join_variants', 'into' => $r['g2'] ?? 0, 'records' => [$r['g4'] ?? 0]]]]);
+check('join_variants refuses a difference outside «Je Variante», naming the field', is_wp_error($answer) && str_contains($why($answer), '__va Name'), $why($answer));
+$answer = $apply->execute(['changes' => [['op' => 'join_variants', 'into' => $r['g2'] ?? 0, 'records' => [$r['g3'] ?? 0]]]]);
+$shown  = (new ModelDoor())->records($ref['m']);
+check('join_variants at a variant joins its parent\'s group, keeping the own colour', ! is_wp_error($answer) && ($shown[$r['g3'] ?? 0][$ref['von']] ?? []) === [(string) $gp] && ($shown[$r['g3'] ?? 0][$ref['farbe']] ?? []) === ['blau'] && ($shown[$r['g3'] ?? 0][$ref['name']] ?? []) === ['GBS-8200'], $why($answer));
+$answer = $apply->execute(['changes' => [['op' => 'join_variants', 'into' => $gp, 'records' => [$r['g1'] ?? 0]]]]);
+check('join_variants refuses a record that already is a variant', is_wp_error($answer), $why($answer));
+$freed  = $apply->execute(['changes' => [['op' => 'release_variants', 'records' => [$r['g3'] ?? 0]]]]);
+$shown  = (new ModelDoor())->records($ref['m']);
+check('release_variants: the record stands free with the parent\'s values as its own', ! is_wp_error($freed) && ($shown[$r['g3'] ?? 0][$ref['von']] ?? []) === [] && ($shown[$r['g3'] ?? 0][$ref['name']] ?? []) === ['GBS-8200'] && isset($shown[$gp]), $why($freed));
+$answer = $apply->execute(['changes' => [['op' => 'release_variants', 'records' => [$r['g3'] ?? 0]]]]);
+check('release_variants refuses a record that is no variant', is_wp_error($answer), $why($answer));
+$all    = $apply->execute(['changes' => [['op' => 'release_variants', 'records' => [$r['g1'] ?? 0, $r['g2'] ?? 0]]]]);
+$shown  = (new ModelDoor())->records($ref['m']);
+check('release_variants of the last variants: the parent stays, never deleted (Prüftor 13.12.)', ! is_wp_error($all) && isset($shown[$gp]) && ($shown[$gp][$ref['name']] ?? []) === ['GBS-8200'] && ($shown[$r['g1'] ?? 0][$ref['von']] ?? []) === [] && ($shown[$r['g1'] ?? 0][$ref['name']] ?? []) === ['GBS-8200'], $why($all));
+$undo   = $apply->execute(['changes' => [['op' => 'undo_act', 'act' => (int) ($all['act'] ?? 0)]]]);
+$shown  = (new ModelDoor())->records($ref['m']);
+check('undo takes release_variants back as one act', ! is_wp_error($undo) && ($shown[$r['g1'] ?? 0][$ref['von']] ?? []) === [(string) $gp], $why($undo));
+
+echo "A path from a data element does not block (GBS-8200, 15.12.)\n";
+
+$pathType = (new WpdbNodeRepository())->byImplementations([\Taxmod\Core\Model\Type\PathType::class])[\Taxmod\Core\Model\Type\PathType::class] ?? null;
+$made     = $apply->execute(['changes' => [
+    // As live: the field points at a data element «Path» below the type, not at the seeded type node itself.
+    ['op' => 'create_node', 'ref' => 'weg', 'name' => '__va Path', 'parent' => $pathType?->id ?? 0],
+    ['op' => 'add_field', 'ref' => 'wegfeld', 'node' => $ref['m'], 'target' => '@weg', 'name' => '__va Weg', 'kind' => 'composition'],
+    ['op' => 'create_record', 'ref' => 't1', 'node' => '@weg'],
+    ['op' => 'create_record', 'ref' => 't2', 'node' => '@weg'],
+    ['op' => 'create_record', 'ref' => 'w1', 'node' => $ref['m'], 'values' => [(string) $ref['name'] => 'GBS-8200', (string) $ref['farbe'] => 'V4.0']],
+    ['op' => 'create_record', 'ref' => 'w2', 'node' => $ref['m'], 'values' => [(string) $ref['name'] => 'GBS-8200', (string) $ref['farbe'] => 'V5.2']],
+]]);
+$r      = is_array($made) ? $made['refs'] : [];
+
+// As live (562 rows at «Hardware»): each material holds a part of the path element from before.
+foreach (['w1' => 't1', 'w2' => 't2'] as $satz => $teil) {
+    $wpdb->insert($wpdb->prefix . 'taxmod_relation_records', ['node_record_id' => $r[$satz] ?? 0, 'relation_id' => $r['wegfeld'] ?? 0, 'locale' => '', 'position' => 0, 'version' => 1, 'value_ref' => $r[$teil] ?? 0, 'value_ref_kind' => 'record']);
+}
+check('the path field stands, with stored leftovers that differ', is_array($made) && isset($r['w1'], $r['w2']), $why($made));
+$answer = $apply->execute(['changes' => [['op' => 'make_variants', 'records' => [$r['w1'] ?? 0, $r['w2'] ?? 0]]]]);
+check('make_variants passes over a path field (drawn, never stored)', ! is_wp_error($answer), $why($answer));
+
 echo "Merging a doubled record (D-1480)\n";
 
 $made   = $apply->execute(['changes' => [

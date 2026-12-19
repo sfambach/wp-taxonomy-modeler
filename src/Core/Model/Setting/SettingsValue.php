@@ -147,6 +147,14 @@ final class SettingsValue
             : new self($nodeId, $this->objectId, $this->relationId, $this->klasse, $this->attribut, $this->value, $this->valueObjectId, $this->position, $this->aktiv, $this->id, $this->version + 1);
     }
 
+    /** F29: dieselbe Zeile in einem anderen Objekt — eine Version weiter; der Speicher hebt die alte auf (wie {@see atOtherNode()}). */
+    public function inOtherObject(int $objectId): self
+    {
+        return $objectId === $this->objectId || $this->objectId === null
+            ? $this
+            : new self(null, $objectId, $this->relationId, $this->klasse, $this->attribut, $this->value, $this->valueObjectId, $this->position, $this->aktiv, $this->id, $this->version + 1);
+    }
+
     public function movedTo(int $position): self
     {
         return $position === $this->position

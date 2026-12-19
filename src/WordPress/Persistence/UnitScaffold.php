@@ -186,14 +186,14 @@ final class UnitScaffold
      * Units that take no prefix.
      *
      * ⚠️ **`Celsius` is the one that needs D-274's second half.** It is `Kelvin` shifted, not
-     * scaled: `°C = K − 273.15`. *Without an offset the commonest conversion of all would fall
+     * scaled: `K = °C × 1 + 273.15` — the direction of D-1770 (reference value = value × factor + offset). *Without an offset the commonest conversion of all would fall
      * outside the rule, which is why D-274 named both.*
      *
      * @var array<string, array{factor?: string, offset?: string}>
      */
     private const WITHOUT_PREFIX = [
         'Kelvin'  => [],
-        'Celsius' => ['factor' => '1', 'offset' => '-273.15'],
+        'Celsius' => ['factor' => '1', 'offset' => '273.15'],
         'Stück'   => [],
     ];
 
@@ -285,7 +285,7 @@ final class UnitScaffold
         // ⚠️ *And the value has a home without a trick:* [D-026](../../../docs/NewConcept/90-decision-log.md)
         // — *at model level there are no values, only defaults* — so each prefix's `default` **is**
         // its model-level value, which is what a default has always been.
-        $exponent = $this->field($prefixes, 'exponent', 'int', self::fieldOption('exponent'));
+        // D-1770: the exponent is no longer stored nor read — a prefix's one source is its `factor` (kibi = 1024 is no power of ten).
 
         // ⚠️ **Hier stand bis 2026-09-01 `persistent = false`, und es ist mit [D-538](../../../docs/NewConcept/90-decision-log.md)
         // ersatzlos gefallen.** *Der Eigentümer hat es selbst hergeleitet: «diese nicht persistenten
@@ -309,21 +309,23 @@ final class UnitScaffold
 
         $base = $this->ensure($constants, 'Base units', $created);
 
-        $withPrefix = $this->ensure($base, 'With prefix', $created);
+        // D-1770: the units live under their quantities now; the old folders «With/Without prefix» are made only for a unit that is
+        // missing — a unit already known by its noted id stays where it is, and an emptied folder is not built again.
+        $withPrefix = null;
 
         foreach (self::WITH_PREFIX as $name) {
             // ⚠️ *«mit/ohne präfix ist eine eigenschaft je blatt» (K2) — hier als Attribut des Einheitswerts.*
-            $this->stelle($this->ensure($withPrefix, $name, $created), 'mit_praefix', '1');
+            $this->stelle($this->ensure($this->known($name) ?? ($withPrefix ??= $this->ensure($base, 'With prefix', $created)), $name, $created), 'mit_praefix', '1');
         }
 
-        $withoutPrefix = $this->ensure($base, 'Without prefix', $created);
+        $withoutPrefix = null;
 
         foreach (self::WITHOUT_PREFIX as $name => $conversion) {
             // ⚠️ *`factor` und `offset` standen hier als Zeilen der `settings`-Tabelle. Sie ist mit
             // [D-579](../../../docs/NewConcept/90-decision-log.md) gestrichen; gemessen trug sie
             // zuletzt weder das eine noch das andere — [D-529](../../../docs/NewConcept/90-decision-log.md)
             // hat beide als **Felder am Knoten** fortgeschrieben.*
-            $einheit = $this->ensure($withoutPrefix, $name, $created);
+            $einheit = $this->ensure($this->known($name) ?? ($withoutPrefix ??= $this->ensure($base, 'Without prefix', $created)), $name, $created);
 
             if ($conversion !== []) {
                 $this->umrechnung($einheit, $conversion['factor'], $conversion['offset']);
@@ -333,6 +335,23 @@ final class UnitScaffold
         $this->unitValue($prefixes, $base, $created);
 
         return $created;
+    }
+
+    /**
+     * D-1770: the parent of a unit already noted by its id and outside the trash — {@see ensure()} finds the unit there first and
+     * never needs the folder; null when the unit is not known yet.
+     */
+    private function known(string $name): ?Node
+    {
+        $id   = self::nodeId($name);
+        $node = $id === null ? null : $this->editor->find($id);
+        $muell = $this->framework->trash();
+
+        if ($node === null || $node->id === $muell->id || $node->isDescendantOf($muell) || $node->parentNodeId === null) {
+            return null;
+        }
+
+        return $this->editor->find((int) $node->parentNodeId);
     }
 
     /**

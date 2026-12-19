@@ -2,7 +2,9 @@
 /**
  * Time entries at any record (D-1629): ▶ opens an entry in the step the record's module names, a second ▶ writes nothing, ⏸ closes
  * it with its duration, a typed time is its own entry, totals per kind come from one read for many records, a settlement marks
- * instead of setting to 0, and each of these is one act its undo takes back.
+ * instead of setting to 0, and each of these is one act its undo takes back. Stefan 2026-12-18 («Zeit je Prozessschritt»): every
+ * step of the module is a row, an info goes with each entry and is offered again, a change of step takes the running clock along,
+ * 🗑 takes an open entry away.
  *
  *     php scripts/dev/timelog-check.php [path/to/wordpress]
  *
@@ -49,7 +51,7 @@ $plugin->timeEntryScaffold()->importOnce();
 $model = (new ReflectionMethod($plugin, 'frameworkNodes'))->invoke($plugin)->rootOf(Branch::Model);
 
 echo "== 1. The shipped node ==\n";
-check('«Zeiteintrag» is laid with its seven fields', TimeEntries::exists(), json_encode(TimeEntryScaffold::fieldIds()));
+check('«Zeiteintrag» is laid with its seven fields and the info', TimeEntries::exists() && isset(TimeEntryScaffold::fieldIds()['info']), json_encode(TimeEntryScaffold::fieldIds()));
 check('a second run lays nothing', $plugin->timeEntryScaffold()->import() === []);
 
 // Prüftor 01.12.: after a release the node must stand without anybody opening wp-admin — every request brings the site up to date on
@@ -71,6 +73,14 @@ $upgrade === null ?: $upgrade();
 check('the first request after a release runs the upgrade, the time entry scaffold included',
     get_option(Plugin::UP_TO_DATE_OPTION) === Plugin::VERSION && (int) get_option(TimeEntryScaffold::OPTION) >= TimeEntryScaffold::VERSION && TimeEntries::exists(),
     json_encode([get_option(Plugin::UP_TO_DATE_OPTION), get_option(TimeEntryScaffold::OPTION)]));
+
+// Earth-e2e 18.12.: an activation that failed in a process with the old classes left its failure behind; the next clean load takes it
+// away — before, every ability answered «not ready» until the option was deleted by hand.
+update_option(Plugin::ACTIVATION_FAILURE, 'Call to undefined method Query::rememberingRun()', false);
+$upgrade === null ?: $upgrade();
+check('a stale activation failure is cleared by the next clean load', get_option(Plugin::ACTIVATION_FAILURE, '') === '' && get_option(Plugin::UP_TO_DATE_OPTION) === Plugin::VERSION,
+    json_encode([get_option(Plugin::ACTIVATION_FAILURE, ''), get_option(Plugin::UP_TO_DATE_OPTION)]));
+check('… and the abilities answer again', ! is_wp_error(wp_get_ability('taxmod/read-tree')?->execute(['depth' => 1]) ?? null));
 
 $built = wp_get_ability('taxmod/apply')->execute(['changes' => [
     ['op' => 'create_node', 'ref' => 'a', 'name' => '__tl Auftrag', 'parent' => $model->id],
@@ -136,7 +146,7 @@ $kinds = static fn (mixed $given, mixed $record): mixed => in_array((int) $recor
 add_filter(TimeLogRest::KINDS_FILTER, $kinds, 10, 2);
 $block = TimeLogRest::block($q);
 check('a row per kind, the total last', str_contains($block, '>Bauzeit<') && str_contains($block, '>Testzeit<') && str_contains($block, 'taxmod-timelog-total'), $block);
-check('▶ only in the row of the current step', substr_count($block, 'name="timelog" value="start"') === 1 && (bool) preg_match('/taxmod-timelog-current"><th scope="row">Testzeit/', $block), $block);
+check('▶ only in the row of the current step', substr_count($block, 'name="timelog" value="start"') === 1 && (bool) preg_match('/taxmod-timelog-current"><th scope="row">(?:<[^>]*>)*Testzeit/', $block), $block);
 check('the time as a clock', str_contains($block, '0:01:00'), $block);
 $event = static function (int $at, string $action, string $typed = ''): WP_REST_Response|WP_Error {
     $request = new WP_REST_Request('POST', '/' . StopwatchRest::ROUTES . TimeLogRest::ROUTE);
@@ -160,7 +170,7 @@ $settled = ModelDoor::inAct(static function () use ($door, $times, $node, $q): a
 $all   = $times->logsOf([$q])[$q]->totals(gmdate('Y-m-d H:i:s'))['test'] ?? 0.0;
 $after = TimeLogRest::block($q);
 $clock = (new \Taxmod\Core\Service\Duration([\Taxmod\Core\Service\Duration::SECONDS => 1.0]))->shown($all);
-check('after a settlement the row still shows all that was recorded', $all > 0 && str_contains($after, '>' . $clock . '<') && str_contains($after, 'taxmod-timelog-total"><th scope="row">' . esc_html__('Total time', 'taxmod') . '</th><td>' . $clock), $after);
+check('after a settlement the row still shows all that was recorded', $all > 0 && str_contains($after, '>' . $clock . '<') && str_contains($after, 'taxmod-timelog-total"><th scope="row">' . esc_html__('Total time', 'taxmod') . '</th><td class="taxmod-timelog-time">' . $clock), $after);
 check('… with the part not yet settled beside it', str_contains($after, esc_html(sprintf(__('(open: %s)', 'taxmod'), '0:00:00'))), $after);
 $more = $event($q, 'add', '0:10:00');
 check('a typed time adds to what is shown', $more instanceof WP_REST_Response && str_contains($more->get_data()['html'], '>' . (new \Taxmod\Core\Service\Duration([\Taxmod\Core\Service\Duration::SECONDS => 1.0]))->shown($all + 600) . '<'), json_encode($more instanceof WP_REST_Response ? $more->get_data() : $more));
@@ -170,6 +180,59 @@ check('what it does not understand is refused with 400', $wrong instanceof WP_Er
 $step = '';
 $none = $event($q, 'start');
 check('without a step nothing may start (409)', $none instanceof WP_Error && ($none->get_error_data()['status'] ?? 0) === 409);
+
+echo "\n== 7. Steps, info, follow, remove (Stefan 18.12.) ==\n";
+$step  = 'bau';
+$fresh = wp_get_ability('taxmod/apply')->execute(['changes' => [['op' => 'create_record', 'ref' => 'z', 'node' => $node]]]);
+$z     = (int) ($fresh['refs']['z'] ?? 0);
+add_filter(TimeEntries::STATUS_FILTER, static function (mixed $given, mixed $record) use (&$step, $z): mixed {
+    return (int) $record === $z ? $step : $given;
+}, 11, 2);
+add_filter(TimeLogRest::KINDS_FILTER, static fn (mixed $given, mixed $record): mixed => (int) $record === $z ? ['plan' => 'Planung', 'bau' => 'Bau', 'test' => 'Test'] : $given, 11, 2);
+$idle = TimeLogRest::block($z);
+check('every step of the module is a row, in its order, one not reached greyed', strpos($idle, '>Planung<') < strpos($idle, '>Bau<') && strpos($idle, '>Bau<') < strpos($idle, '>Test<') && substr_count($idle, 'taxmod-timelog-idle') === 2, $idle);
+$times->add($z, $me, 600.0, null, 'IC-Sockel gelötet');
+$times->add($z, $me, 300.0, null, '');
+$log = $times->logsOf([$z])[$z];
+check('two entries of one step are added up in its row', ($log->totals('2026-12-01 12:00:00')['bau'] ?? 0) === 900.0 && count($log->entriesOf('bau')) === 2);
+check('the info is kept with its entry, an empty one stays empty', array_column($log->entriesOf('bau'), 'info') === ['IC-Sockel gelötet', ''], json_encode($log->entriesOf('bau')));
+$shown = TimeLogRest::block($z);
+check('the info of the current step is offered from the last entry that had one', str_contains($shown, 'class="taxmod-timelog-info" maxlength="200" value="IC-Sockel gelötet"'), $shown);
+check('a step without time stays in its place before the steps with time (Earth-e2e 18.12.)', strpos($shown, '>Planung<') < strpos($shown, '>Bau<'), $shown);
+check('▸ lists the entries of a step under its row, with 🗑 each', substr_count($shown, 'data-taxmod-timelog-of="bau"') === 2 && substr_count($shown, 'value="remove"') === 2 && str_contains($shown, 'IC-Sockel gelötet'), $shown);
+$times->start($z, $me, '2026-12-01 10:00:00', 'Nacharbeit R4');
+$step  = 'test';
+$moved = $times->follow($z, '2026-12-01 10:30:00');
+$log   = $times->logsOf([$z])[$z];
+check('a change of step ends the running entry in the old step …', count($moved) === 1 && ($log->totals('2026-12-01 10:30:00')['bau'] ?? 0) === 2700.0, json_encode($log->totals('2026-12-01 10:30:00')));
+check('… and it runs on in the new one, with its info', ($log->runningOf($me)['kind'] ?? '') === 'test' && ($log->runningOf($me)['info'] ?? '') === 'Nacharbeit R4' && ($log->totals('2026-12-01 10:40:00')['test'] ?? 0) === 600.0);
+check('following again in the same step writes nothing', $times->follow($z, '2026-12-01 10:45:00') === []);
+$times->stop($z, $me, '2026-12-01 11:00:00', 'Test bestanden');
+check('an info typed while it ran is the entry\'s at ⏸', ($times->logsOf([$z])[$z]->entriesOf('test')[0]['info'] ?? '') === 'Test bestanden');
+$gone  = (int) $times->logsOf([$z])[$z]->entriesOf('bau')[1]['id'];
+$event2 = static function (array $body): WP_REST_Response|WP_Error {
+    $request = new WP_REST_Request('POST', '/' . StopwatchRest::ROUTES . TimeLogRest::ROUTE);
+    $request->set_body_params($body);
+    $answer = rest_do_request($request);
+
+    return $answer->is_error() ? $answer->as_error() : $answer;
+};
+$removed = $event2(['record' => $z, 'action' => 'remove', 'entry' => $gone]);
+check('🗑 as an event takes the entry away', $removed instanceof WP_REST_Response && $times->logsOf([$z])[$z]->entry($gone) === null, json_encode($removed instanceof WP_REST_Response ? $removed->get_data()['act'] : $removed));
+$door->undo((int) $removed->get_data()['act']);
+check('… and its undo brings it back', $times->logsOf([$z])[$z]->entry($gone) !== null);
+$foreign = $event2(['record' => $z, 'action' => 'remove', 'entry' => $gone + 999999]);
+check('an entry of another record is refused', $foreign instanceof WP_Error);
+$withInfo = $event2(['record' => $z, 'action' => 'add', 'typed' => '0:05:00', 'info' => 'Sichtprüfung']);
+check('«add» as an event carries the info', $withInfo instanceof WP_REST_Response && in_array('Sichtprüfung', array_column($times->logsOf([$z])[$z]->entriesOf('test'), 'info'), true));
+$closed = ModelDoor::inAct(static function () use ($door, $times, $node, $z): array {
+    $door->write([['op' => 'create_record', 'node' => $node]]);
+
+    return $times->settle($z);
+});
+$taken  = $event2(['record' => $z, 'action' => 'remove', 'entry' => $closed['result'][0] ?? 0]);
+check('a settled entry is not removed (409)', $taken instanceof WP_Error && ($taken->get_error_data()['status'] ?? 0) === 409);
+$door->undo((int) $closed['act']);
 
 echo $bad === 0 ? "\nAll checks passed.\n" : "\n$bad check(s) FAILED.\n";
 exit($bad === 0 ? 0 : 1);

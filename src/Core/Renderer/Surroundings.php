@@ -288,6 +288,12 @@ final class Surroundings
          */
         public readonly array $bands = [],
         /**
+         * D-1771: the value of a unit-value part in the reference unit of its quantity, by part record id — what a table sorts by.
+         *
+         * @var array<int, string>
+         */
+        public readonly array $sortKeys = [],
+        /**
          * D-1571: a compact form's optional fields — relation id → true while empty (the form adds it by «+»), false once it holds
          * a value (shown, ✕ takes it away). A field not listed always shows.
          *
@@ -310,6 +316,22 @@ final class Surroundings
          * drawing and hashing it again. Empty: no shortcut.
          */
         public readonly string $sharedSignature = '',
+        /**
+         * Stefan 12.12. (Karte «'+' an erweiterbaren Listen»): the choice list a new value may be added to beside the select — its node
+         * id; 0 where the list is fixed (not under «Konstanten», not flat, or switched off by `extendable`, D-1755).
+         */
+        public readonly int $growsUnder = 0,
+        /** D-1755: the field (relation id) whose setting decides with the list, sent with a new value. */
+        public readonly int $growsField = 0,
+        /**
+         * F55 (Stefan 19.12. «bei Stück gibt's eigentlich kein Präfix»): at the unit choice of a unit value, the prefix field (relation id)
+         * and per unit the prefixes it allows ([] for none) — the page shows, narrows or hides the prefix choice as the unit changes.
+         *
+         * @var array{field?: int, map?: array<int, list<int>>}
+         */
+        public readonly array $unitPrefixes = [],
+        /** F55: this choice is the prefix of a unit value that follows its unit — 'on' shown, 'off' hidden (the unit takes none). */
+        public readonly string $prefixFollows = '',
     ) {
     }
 

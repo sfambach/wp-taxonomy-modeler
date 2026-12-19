@@ -47,6 +47,7 @@ Each step ends with something the owner can operate, and both test runs stay gre
 
 - Name: the summary writer names a variant «parent's name · its own words» — only «Je Variante» fields that say a word (a choice, a text, a number); pictures and parts such as the pin assignment stay out (D-1473). A parent's change renames its variants. A derived value (name, calculation) is written past the variant's lock (`DataEntry::putDerived`).
 - Op `make_variants {records}`: a new parent takes the values the records share; each keeps its id and its «Je Variante» values; refused naming field and records where they differ elsewhere, where a non-flag field holds parts, or where one already is or has a variant. One act, undo.
+- D-1765: Op `join_variants {into, records}` (zu bestehender Gruppe, freies into = neue Gruppe) und `release_variants {records}` (Rückweg, Eltern bleibt stehen). Knöpfe dazu nur im Lager.
 - Op `add_variant {record, values}`: beside a variant, under a parent, or — at a plain record — the record first becomes the only variant of a new parent.
 - Modeller screen: toolbar icon «New variant» at a record of a node with «Variante von»; a line «Variants» / «Variant of» with links.
 - ⚠️ Not built here: the modeller's record list has no ticks, so «Als Varianten zusammenfassen …» as a bulk action comes with the stock's material list (step 7); the form does not yet draw the parent's fields locked (the write refuses them with the parent named).
@@ -64,3 +65,23 @@ Each step ends with something the owner can operate, and both test runs stay gre
 - ~~Own picture?~~ Answered 2026-11-06: *«eigenes bild wäre möglich»* — the pictures carry the flag, and a variant without its own shows the parent's. Every flag field falls back to the parent when the variant leaves it empty. The pins field already exists and gets the flag.
 - Purchase and bill of materials: does a BOM position name a variant, or may it say «any variant» (InvenTree)? Assumed: it names a variant.
 - ~~Re-soldering pins?~~ Answered 2026-11-06: *«anlöten von pins ist ein umbuchen wobei ich eher auslöte»* — soldering pins on or off is a rebooking between variants. Flag fields named: pictures, with/without pins, pin assignment.
+
+## Groups replace variants (D-1794, Stefan 19.12., built before 1.0)
+
+A variant group is a node of its own whose presets live: the node switch «Vorbelegung lebend» (`live_presets`, a group property,
+inherited, off by default) makes the materials below read the node's preset while they hold no value of their own.
+
+- Read-only preset: always lives; nothing is stored at the material (Stefan 19.12. card: no read-only per group, the field's
+  read-only stays global).
+- Editable preset, switch on: lives; only a deviation is stored, a value equal to the preset stores nothing; «Gruppenwert
+  übernehmen» (or clearing the field) takes the group value again; the record editor names the group the value comes from.
+- Switch off: the preset is a copy on create, as before (D-654).
+- Required = multiplicity 1..1 (a living preset fills it).
+- One place reads it: `WpdbRecordRepository` (valuesOf, valuesOfMany, valuesOfNode, rawValuesOfNode) through
+  `Persistence\LivePresetReads`; index searches (findByRelationValue, recordsWhere, recordsMatching) see stored values only.
+- Data ops `make_group` {parent, name, presets} and `dissolve_group` {node} (write-data; dissolve only an emptied group). Undo of a
+  grouping needs the model right (it made a node).
+- Stock: bulk action «Zu Variantengruppe zusammenfassen …» (new sub-node in the shared node, switch on, equal values become the
+  preset, materials move, one act); way back «Gruppe auflösen» at the row, as bulk action and in the material head (D-1611).
+- «Je Variante» / «Variante von» are retired, not removed; existing variant groups move to groups by a data act with Stefan's card.
+- Guard: `scripts/dev/live-preset-check.php`.

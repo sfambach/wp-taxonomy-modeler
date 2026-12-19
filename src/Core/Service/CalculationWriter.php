@@ -594,7 +594,7 @@ final class CalculationWriter
                 // D-1669: only summands must share a unit — a factor of × or ÷ scales («÷ Anzahl» in Stück divides
                 // euros into euros per piece); its unit is the result's only where no summand brings one.
                 if ($teilId !== null && $zahl !== null) {
-                    if ($art === CalculationOperation::Times || $art === CalculationOperation::DividedBy) {
+                    if ($art->isFactor()) {
                         $faktorMuster ??= $teilId;
                     } else {
                         if ($einheit !== null && $einheit !== $form) {
@@ -610,7 +610,7 @@ final class CalculationWriter
                 $gesehen = $gesehen || ($zahl !== null && ($art === CalculationOperation::Plus || $art === CalculationOperation::Minus));
             }
 
-            if ($zahl === null && ($art === CalculationOperation::Times || $art === CalculationOperation::DividedBy)) {
+            if ($zahl === null && $art->isFactor()) {
                 return null;
             }
 
@@ -621,6 +621,7 @@ final class CalculationWriter
                 CalculationOperation::Minus     => $summe - $zahl,
                 CalculationOperation::Times     => self::mal($summe, $zahl),
                 CalculationOperation::DividedBy => $zahl === 0 ? null : (int) round($summe * self::SCALE / $zahl),
+                CalculationOperation::TimesTwoToThe => self::malZweiHoch($summe, $zahl),
             };
 
             if (! is_int($summe)) {
@@ -672,6 +673,21 @@ final class CalculationWriter
         $roh = $a * $b;
 
         return is_int($roh) ? (int) round($roh / self::SCALE) : null;
+    }
+
+    /**
+     * D-1767: `$a × 2^n` — n in ten-thousandths must be a whole number from 0 to 62; a product that does not fit an integer is not
+     * reckonable, like {@see self::mal()}.
+     */
+    private static function malZweiHoch(int $a, int $n): ?int
+    {
+        if ($n < 0 || $n % self::SCALE !== 0 || intdiv($n, self::SCALE) > 62) {
+            return null;
+        }
+
+        $roh = $a * (1 << intdiv($n, self::SCALE));
+
+        return is_int($roh) ? $roh : null;
     }
 
     /**

@@ -42,7 +42,7 @@ const FORMER_ARMS = [
 ];
 
 // Names a later decision added; what each does is guarded where it was added (add_variant: varianten-check, D-1478).
-const ADDED_ARMS = ['add_variant'];
+const ADDED_ARMS = ['add_variant', 'take_preset'];
 
 $failed = 0;
 

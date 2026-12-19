@@ -90,7 +90,8 @@ final class ScannerTab
             . self::address()
             . '<input type="hidden" name="' . esc_attr(self::NONCE) . '" value="' . esc_attr(wp_create_nonce(self::ACTION)) . '">'
             . '<label class="screen-reader-text" for="taxmod-scan-code">' . esc_html__('Scanned code', 'taxmod') . '</label>'
-            . '<input type="text" id="taxmod-scan-code" name="' . esc_attr(self::FIELD) . '" value="" class="regular-text taxmod-scan-code" autocomplete="off" autofocus placeholder="' . esc_attr__('e.g. M-123', 'taxmod') . '">'
+            // Stefan 18.12. (S1): the camera reads any code here, the page then looks it up as after a hand scan.
+            . \Taxmod\WordPress\Draw\ScanButton::around('<input type="text" id="taxmod-scan-code" name="' . esc_attr(self::FIELD) . '" value="" class="regular-text taxmod-scan-code" autocomplete="off" autofocus placeholder="' . esc_attr__('e.g. M-123', 'taxmod') . '">', 'taxmod-scan-code', \Taxmod\Core\Renderer\ScanCode::Text->value, true)
             . ListPage::button(__('Look up', 'taxmod'), primary: true)
             . '</form>'
             . ($typed === '' ? '' : ($asked ? $this->result($typed) : '<div class="notice notice-error inline"><p>' . esc_html__('The link has expired. Scan again.', 'taxmod') . '</p></div>'));
@@ -129,6 +130,20 @@ final class ScannerTab
         $kinds = LabelKinds::all();
         $code  = ScannedCode::read($typed, array_keys($kinds));
 
+        // Scan-Engine (Stefan 2026-12-18): an EAN, a distributor's label or a part number is looked up in the scannable fields.
+        if ($code === null || $code->gtin !== '') {
+            $reading = ScanLookup::read($typed);
+            $found   = $reading->namesARecord() ? [] : ScanLookup::records($reading);
+
+            if (count($found) === 1) {
+                return $html . $this->shown($found[0], null, implode(' · ', $reading->identifiers), $kinds, __('Scanned number', 'taxmod'));
+            }
+
+            if ($found !== []) {
+                return $html . self::many($found);
+            }
+        }
+
         if ($code === null) {
             return $html . '<div class="notice notice-error inline"><p>' . esc_html(self::notACode($kinds)) . '</p></div>';
         }
@@ -142,9 +157,7 @@ final class ScannerTab
             )) . '</p></div>';
         }
 
-        $record = (new WpdbRecordRepository())->find($code->record);
-
-        if ($record === null) {
+        if ((new WpdbRecordRepository())->find($code->record) === null) {
             return $html . '<div class="notice notice-error inline"><p>' . esc_html(sprintf(
                 /* translators: 1: code, 2: record id */
                 __('%1$s: there is no record %2$d.', 'taxmod'),
@@ -153,8 +166,41 @@ final class ScannerTab
             )) . '</p></div>';
         }
 
-        $links = [__('Open in the modeller', 'taxmod') => add_query_arg(['page' => 'taxmod', 'taxmod_open_record' => (string) $code->record], admin_url('admin.php'))];
-        $given = apply_filters(self::LINKS_FILTER, [], $code->kind ?? '', $code->record);
+        return $html . $this->shown($code->record, $code->kind, $code->code(), $kinds);
+    }
+
+    /**
+     * Several records hold the scanned number (the same EAN at two materials): each is offered, none chosen.
+     *
+     * @param list<int> $found
+     */
+    private static function many(array $found): string
+    {
+        $records = (new WpdbRecordRepository())->byIds($found);
+        $items   = '';
+
+        foreach ($found as $id) {
+            $items .= '<li><a href="' . esc_url(ScanLookup::home($id)) . '">' . esc_html(isset($records[$id]) ? self::pathOf($records[$id]->nodeId) . ' · ' . sprintf(/* translators: %d: record id */ __('record %d', 'taxmod'), $id) : '#' . $id) . '</a></li>';
+        }
+
+        return '<div class="notice notice-warning inline"><p>' . esc_html__('Several records hold this code:', 'taxmod') . '</p><ul>' . $items . '</ul></div>';
+    }
+
+    /**
+     * The record a scan names, with the links the modules give.
+     *
+     * @param array<string, string> $kinds
+     */
+    private function shown(int $id, ?string $kind, string $codeText, array $kinds, string $what = ''): string
+    {
+        $record = (new WpdbRecordRepository())->find($id);
+
+        if ($record === null) {
+            return '';
+        }
+
+        $links = [__('Open in the modeller', 'taxmod') => add_query_arg(['page' => 'taxmod', 'taxmod_open_record' => (string) $id], admin_url('admin.php'))];
+        $given = apply_filters(self::LINKS_FILTER, [], $kind ?? '', $id);
 
         foreach (is_array($given) ? $given : [] as $label => $url) {
             if (is_string($label) && is_string($url) && $url !== '') {
@@ -163,7 +209,7 @@ final class ScannerTab
         }
 
         // D-1666, Design-Crawl 09.12.: a module that keeps the record opens it; the modeller only where none does.
-        $home = apply_filters(\Taxmod\WordPress\Admin\NodesScreen::RECORD_HOME_FILTER, null, $code->record, $record->nodeId, $record->nodeId);
+        $home = apply_filters(\Taxmod\WordPress\Admin\NodesScreen::RECORD_HOME_FILTER, null, $id, $record->nodeId, $record->nodeId);
 
         if (count($links) > 1 || is_string($home) && $home !== '') {
             unset($links[__('Open in the modeller', 'taxmod')]);
@@ -180,15 +226,14 @@ final class ScannerTab
         }
 
         try {
-            $body = ($this->screen)()->recordForReaders($code->record, 0, SettingsScreen::neutralLocale());
+            $body = ($this->screen)()->recordForReaders($id, 0, SettingsScreen::neutralLocale());
         } catch (\InvalidArgumentException $e) {
             $body = '<p class="description">' . esc_html($e->getMessage()) . '</p>';
         }
 
-        return $html
-            . '<table class="taxmod-config taxmod-scan-result"><tbody>'
-            . '<tr><th scope="row">' . esc_html__('Code', 'taxmod') . '</th><td>' . esc_html($code->code()) . '</td><td>' . esc_html($code->kind === null ? __('Record id', 'taxmod') : ($kinds[$code->kind] ?? $code->kind)) . '</td></tr>'
-            . '<tr><th scope="row">' . esc_html__('Node', 'taxmod') . '</th><td>' . esc_html(self::pathOf($record->nodeId)) . '</td><td>' . esc_html(sprintf(/* translators: %d: record id */ __('record %d', 'taxmod'), $code->record)) . '</td></tr>'
+        return '<table class="taxmod-config taxmod-scan-result"><tbody>'
+            . '<tr><th scope="row">' . esc_html__('Code', 'taxmod') . '</th><td>' . esc_html($codeText) . '</td><td>' . esc_html($what !== '' ? $what : ($kind === null ? __('Record id', 'taxmod') : ($kinds[$kind] ?? $kind))) . '</td></tr>'
+            . '<tr><th scope="row">' . esc_html__('Node', 'taxmod') . '</th><td>' . esc_html(self::pathOf($record->nodeId)) . '</td><td>' . esc_html(sprintf(/* translators: %d: record id */ __('record %d', 'taxmod'), $id)) . '</td></tr>'
             . '</tbody></table>'
             . '<p class="taxmod-scan-actions">' . trim($buttons) . '</p>'
             . $body;

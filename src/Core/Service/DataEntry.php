@@ -689,6 +689,18 @@ final class DataEntry
             throw NotYetStorable::thatFieldHasSeveralValues($relation->name, count($vorhanden));
         }
 
+        // D-1794: the value the node presets live is no difference — nothing is stored, and a difference stored before goes, so the
+        // record follows the node again (rule 3 of the build brief, «gleicher Wert wie Knoten = nichts speichern»).
+        $preset = $this->derived || $value->isNothing() ? [] : ($this->records->livePresetsOf([$recordId])[$recordId][$relation->id] ?? []);
+
+        if ($preset !== [] && \Taxmod\Core\Model\LivePresets::says($preset, $value, $locale)) {
+            if ($vorhanden !== [] && $this->wertLeeren($recordId, $relation->id, $locale)) {
+                $this->angefasst($recordId);
+            }
+
+            return;
+        }
+
         // ⚠️ *Ein Eingabefeld für einen ganzen Zeitpunkt schickt ein Jahr als ersten Januar zurück — derselbe Zeitpunkt lässt die gemerkte
         // Genauigkeit stehen, sonst machte jedes Speichern aus «1994» den 1. Januar 1994 (D-932).*
         $alt = $vorhanden[0]->value ?? null;
@@ -898,7 +910,8 @@ final class DataEntry
         $meine = [];
 
         foreach ($this->records->valuesOf($recordId) as $wert) {
-            if ($wert->relationId === $relationId && $wert->locale === $locale) {
+            // D-1794: a node's live preset is no row of the record — a write sees only what the record holds.
+            if ($wert->relationId === $relationId && $wert->locale === $locale && ! $wert->isPreset()) {
                 $meine[] = $wert;
             }
         }
@@ -1044,7 +1057,7 @@ final class DataEntry
             return false;
         }
 
-        $auswahl = in_array($target->klasse, [Choice::class, Constant::class, Unit::class], true);
+        $auswahl = in_array($target->klasse, [Choice::class, Constant::class, Unit::class, \Taxmod\Core\Model\NodeClass\Quantity::class], true);
 
         return Storage::forField($relation->kind, $this->framework->branchOf($target), $auswahl) === Storage::OwnRecords;
     }
@@ -1847,7 +1860,7 @@ final class DataEntry
         $vorher = null;
 
         foreach ($this->records->valuesOf($recordId) as $stand) {
-            if ($stand->relationId === $relationId && $stand->locale === $locale) {
+            if ($stand->relationId === $relationId && $stand->locale === $locale && ! $stand->isPreset()) {
                 $vorher = $this->wertZustand($recordId, $relationId, $locale, $stand->value);
                 break;
             }
@@ -2307,6 +2320,11 @@ final class DataEntry
         }
 
         foreach ($this->records->valuesOf($satz->id) as $wert) {
+            // D-1794: the copy stands in the same node and follows its presets as the original does — they are not copied in.
+            if ($wert->isPreset()) {
+                continue;
+            }
+
             $value = $wert->value;
 
             // *Ein Teil gehört genau einem Besitzer (D-498) — die Kopie bekommt ihren eigenen, kein zweiter Verweis auf den alten.*
@@ -2478,7 +2496,8 @@ final class DataEntry
             $verloren = [];
 
             foreach ($werte as $zeile) {
-                if (isset($dort[$zeile->relationId]) || isset($verloren[$zeile->relationId])) {
+                // D-1794: a preset of the old node is no value the record loses — it simply stops showing there.
+                if ($zeile->isPreset() || isset($dort[$zeile->relationId]) || isset($verloren[$zeile->relationId])) {
                     continue;
                 }
 
@@ -2544,6 +2563,16 @@ final class DataEntry
         }
 
         $this->melden($recordId, 'record', 'record removed', $this->satzZustand($satz), null, $version);
+    }
+
+    /**
+     * D-1794: the presets of the nodes in its path that live at this record — field → rows, each marked with its node.
+     *
+     * @return array<int, list<RelationRecord>>
+     */
+    public function livePresetsOf(int $recordId): array
+    {
+        return $this->records->livePresetsOf([$recordId])[$recordId] ?? [];
     }
 
     /** @return list<RelationRecord> */

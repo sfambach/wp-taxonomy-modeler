@@ -1,0 +1,18 @@
+name: PR checks
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: pr-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  grenzlauf:
+    uses: ./.github/workflows/grenzlauf.yml
+    with:
+      check_repos: 'wp-taxonomy-modeler wp_tax_stock'
+      shards: 8
+      ci_ref: ${{ github.sha }}

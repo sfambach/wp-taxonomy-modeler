@@ -51,7 +51,7 @@ use Taxmod\WordPress\Persistence\WpdbRelationRepository;
  */
 final class Plugin
 {
-    public const VERSION     = '0.2.381';
+    public const VERSION     = '0.2.420';
 
     /**
      * `apply_filters(UNDO_VETO_FILTER, null, $act, $removed, $restored)`: a module refuses to take back change `$act` — `$removed` the
@@ -65,6 +65,9 @@ final class Plugin
 
     /** `apply_filters(RECORD_VIEW_FILTER, '', $recordId, $hostUrl, $part)`: the record as a reader sees it (`$part` 'record'), or which records point at it ('referrers'), for a module's page; a referenced record links to the module that keeps it, else to `$hostUrl` with `taxmod_open_record` (D-1666). */
     public const RECORD_VIEW_FILTER = 'taxmod_record_view';
+
+    /** `apply_filters(RECORD_HEAD_FILTER, '', $recordId, $head)`: the head of a record page (Stefan 2026-12-18), {@see Admin\NodesScreen::recordHead()}; `$head` the `head` of {@see Admin\Screen::record()}. */
+    public const RECORD_HEAD_FILTER = 'taxmod_record_head';
 
     /** `apply_filters(NODE_SCREEN_FILTER, '', $scopeRoot, $hostSlug)`: the node page scoped to one branch, for a module's page `$hostSlug` (a `taxmod-…` admin page) whose links and acts come back to it (D-1574). */
     public const NODE_SCREEN_FILTER = 'taxmod_node_screen';
@@ -115,6 +118,7 @@ final class Plugin
      * `apply_filters(RECORD_CHOOSER_FILTER, '', ['name', 'node', 'parent_field', 'label_field', 'root', 'exclude' => [], 'unpickable' => [], 'preselected', 'form'])`:
      * the records of one node as a tree, in the node chooser's dialog (D-1084). With `inline` the tree stands on the page instead,
      * `pick_url` (with `{id}`) opens a record on click, `drag` lets records be dropped on records, `suffix` (id → text) follows a word (D-1090), `preferred` (record ids) stand on top in a group «Preferred» (D-1360), `title` names what is chosen in the dialog's title (D-1436).
+     * `row_actions` (list of `icon`, `label`, `url` with `{id}`) stand as squares behind every row of an inline tree (F50).
      */
     public const RECORD_CHOOSER_FILTER = 'taxmod_record_chooser';
 
@@ -169,6 +173,9 @@ final class Plugin
     public const TREE_SHOW_SCRIPT = 'taxmod-tree-show';
 
     /** The live building block (D-1340): a form marked `data-taxmod-live` swaps one area instead of loading the page. */
+    /** The camera scan beside a scannable input (assets/scan.js, Stefan 2026-12-18). */
+    public const SCAN_SCRIPT = 'taxmod-scan';
+
     public const LIVE_SCRIPT = 'taxmod-live';
 
     /** Was die Aktivierung abbrach — eine Option, weil der Hinweis erst im nächsten Aufruf erscheint. */
@@ -275,6 +282,7 @@ final class Plugin
         \Taxmod\WordPress\Admin\RulesPage::boot();
         // D-1206: the scanner's test page, a tab of the Configuration.
         \Taxmod\WordPress\Printing\ScannerTab::boot($plugin->screen(...));
+        \Taxmod\WordPress\Printing\ScanLookup::boot();
         // D-1705: the list of number ranges under Logistik › Stammdaten.
         \Taxmod\WordPress\Printing\NumberRangesPage::boot();
         // D-1160: the label reads the fields its layout names from the record itself.
@@ -295,7 +303,9 @@ final class Plugin
         // D-1341: the rank that orders bills of materials is a group property like a module's, declared here once.
         add_filter(self::NODE_PROPERTIES_FILTER, static fn (mixed $declared): array => (is_array($declared) ? $declared : []) + [self::BOM_RANK => ['label' => __('Rank in bills of materials', 'taxmod'), 'type' => \Taxmod\Core\Model\Setting\NodeProperties::NUMBER],
             // D-1571: the rule form row by row — set as data at a node, never by a node's name in code.
-            self::FORM_COMPACT => ['label' => __('Compact form: optional fields only once filled, «+» adds one', 'taxmod'), 'type' => \Taxmod\Core\Model\Setting\NodeProperties::YES_NO]]);
+            self::FORM_COMPACT => ['label' => __('Compact form: optional fields only once filled, «+» adds one', 'taxmod'), 'type' => \Taxmod\Core\Model\Setting\NodeProperties::YES_NO],
+            // D-1794: the presets of this node and the ones above live at its records instead of being copied; set here, it counts below.
+            \Taxmod\WordPress\Persistence\LivePresetReads::SWITCH => ['label' => __('Live presets: records follow the preset of this group while they hold no value of their own', 'taxmod'), 'type' => \Taxmod\Core\Model\Setting\NodeProperties::YES_NO]]);
         add_filter(self::FIELD_WORDS_FILTER, static fn (array $answer, array $records, array $relations): array => $plugin->screen()->fieldTexts(
             array_values(array_map('intval', $records)),
             array_values((new WpdbRelationRepository())->byIds(array_map('intval', $relations)))
@@ -333,7 +343,8 @@ final class Plugin
 
             $plugin->enqueueStyle();
 
-            return $plugin->screen()->recordEditor($recordId, $returnTo, array_values(array_filter($toolbar, static fn (mixed $group): bool => is_string($group) || is_array($group))), $roots);
+            // Revisionen-Seite 13.12.: the form asked the labels and help texts of the same nodes 45 times — one read per owner (D-814).
+            return Persistence\WpdbLabelRepository::whileDrawing(fn (): string => $plugin->screen()->recordEditor($recordId, $returnTo, array_values(array_filter($toolbar, static fn (mixed $group): bool => is_string($group) || is_array($group))), $roots));
         }, 10, 5);
 
         // D-1666: a record to look at on a module's page — read-only; changing it stays with the record editor and its right.
@@ -345,11 +356,36 @@ final class Plugin
             $plugin->enqueueStyle();
 
             try {
-                return $part === 'referrers' ? $plugin->screen()->recordViewReferrers($recordId, $hostUrl) : $plugin->screen()->recordView($recordId, $hostUrl);
+                // The same screen as the record's head below it ({@see self::RECORD_HEAD_FILTER}): what the view read, the head need not read again.
+                $screen = $plugin->chooserScreen();
+
+                return $part === 'referrers' ? $screen->recordViewReferrers($recordId, $hostUrl) : $screen->recordView($recordId, $hostUrl);
             } catch (\InvalidArgumentException) {
                 return is_string($html) ? $html : '';
             }
         }, 10, 4);
+
+        // Stefan 2026-12-18: one head for every record page — number, path, the fields `head_fields` names, the pictures.
+        add_filter(self::RECORD_HEAD_FILTER, static function (mixed $html, int $recordId = 0, array $head = []) use ($plugin): string {
+            if (! current_user_can(Rights::VIEW)) {
+                return is_string($html) ? $html : '';
+            }
+
+            $facts = array_values(array_filter(
+                is_array($head['facts'] ?? null) ? $head['facts'] : [],
+                static fn (mixed $fact): bool => is_array($fact) && is_string($fact[0] ?? null) && is_string($fact[1] ?? null)
+            ));
+
+            // One screen for the heads, record views and choosers of a request, until something is written (measured 18.12.: a screen
+            // of its own cost the record page eleven more statements).
+            return $plugin->chooserScreen()->recordHead(
+                $recordId,
+                is_array($head['pictures'] ?? null) ? array_values(array_map('intval', $head['pictures'])) : [],
+                $facts,
+                is_string($head['line'] ?? null) ? $head['line'] : '',
+                is_string($head['text'] ?? null) ? $head['text'] : ''
+            );
+        }, 10, 3);
 
         // D-1574, Live-Check 15: the Materialgruppen live in the module's template — the node page, scoped, drawn on its page.
         add_filter(self::NODE_SCREEN_FILTER, static function (mixed $html, int $scopeRoot = 0, string $host = '') use ($plugin): string {
@@ -440,7 +476,13 @@ final class Plugin
                 ! empty($args['rank_drop']),
                 ! empty($args['shared']),
                 // Stefan 03.12. «Wählen: Bauteile»: what the module's chooser chooses, for the dialog's title (D-1436).
-                sanitize_text_field((string) ($args['title'] ?? ''))
+                sanitize_text_field((string) ($args['title'] ?? '')),
+                // F50 (Stefan 19.12. «Unterort anlegen und so weiter als Button hinter jedem Knoten»): the module's acts per row.
+                array_values(array_filter(array_map(static fn (mixed $act): ?array => is_array($act) && ! empty($act['url']) && trim((string) ($act['label'] ?? '')) !== '' ? [
+                    'icon'  => sanitize_key((string) ($act['icon'] ?? '')),
+                    'label' => sanitize_text_field((string) $act['label']),
+                    'url'   => esc_url_raw(str_replace('{id}', '__ID__', (string) $act['url'])),
+                ] : null, is_array($args['row_actions'] ?? null) ? $args['row_actions'] : [])))
             );
         }, 10, 2);
 
@@ -590,6 +632,12 @@ final class Plugin
             static fn () => $plugin->screen()->handleRecordCreate()
         );
 
+        // D-1755: «+» beside a choice list — a new value in the list.
+        add_action(
+            'admin_post_' . \Taxmod\WordPress\Draw\EdgeDrawer::CHOICE_ADD_ACTION,
+            static fn () => $plugin->screen()->handleChoiceAdd()
+        );
+
         // ⚠️ *Die Zeilen der geerbten Felder, auf Wunsch nachgeladen (D-871) — derselbe Rückweg.*
         add_action(
             'admin_post_' . NodesScreen::INHERITED_ACTION,
@@ -648,8 +696,17 @@ final class Plugin
 
         try {
             $this->bringUpToDate();
+            $this->upgradeFailure = null;
         } catch (\Throwable $e) {
             $this->upgradeFailure = $e->getMessage();
+        }
+
+        // Earth-e2e 18.12. (update to 0.2.414): the activation ran in the PHP process that still held the previous release's classes
+        // («Call to undefined method Query::rememberingRun()») and left its failure in the option. The next load had the new code and
+        // brought everything up to date, but the option stayed — every ability answered «not ready», the modules fatalled, and only
+        // deleting it by hand helped. A clean load with the schema where the code expects it is the proof it is over.
+        if ($this->upgradeFailure === null && (int) get_option(Schema::VERSION_OPTION, 0) === Schema::VERSION) {
+            delete_option(self::ACTIVATION_FAILURE);
         }
 
         $this->upgradeFailure ??= ((string) get_option(self::ACTIVATION_FAILURE, '')) ?: null;
@@ -985,6 +1042,14 @@ final class Plugin
             (string) (@filemtime($this->path('assets/messages.js')) ?: self::VERSION),
             true
         );
+        // D-1668 (5), D-1671: «Speichern» is grey until its form changed. Small, and wherever the stylesheet is, as the two above.
+        wp_enqueue_script(
+            'taxmod-save-state',
+            plugins_url('assets/save-state.js', WP_PLUGIN_DIR . '/' . basename(dirname($this->file)) . '/' . basename($this->file)),
+            [],
+            (string) (@filemtime($this->path('assets/save-state.js')) ?: self::VERSION),
+            true
+        );
         // The live building block (D-1340): a search answers without loading the page, and what is typed stays.
         wp_enqueue_script(
             self::LIVE_SCRIPT,
@@ -994,6 +1059,23 @@ final class Plugin
             true
         );
         // D-1560: the words of the bar that says the page is working.
+        // «Scannbar» (Stefan 2026-12-18): the camera button beside a scannable input. Small; ZXing for browsers without a native
+        // BarcodeDetector is loaded by the script only on the first scan, from this plugin.
+        $base = WP_PLUGIN_DIR . '/' . basename(dirname($this->file)) . '/' . basename($this->file);
+        wp_enqueue_script(self::SCAN_SCRIPT, plugins_url('assets/scan.js', $base), [self::LIVE_SCRIPT, 'taxmod-messages'],
+            (string) (@filemtime($this->path('assets/scan.js')) ?: self::VERSION), true);
+        wp_add_inline_script(self::SCAN_SCRIPT, 'window.taxmodScan=' . wp_json_encode([
+            'fallback' => plugins_url('assets/vendor/barcode-detector/ponyfill.js', $base),
+            'wasm'     => plugins_url('assets/vendor/barcode-detector/zxing_reader.wasm', $base),
+            'letters'  => array_keys(\Taxmod\WordPress\Printing\LabelKinds::all()),
+            'words'    => [
+                'title'    => __('Scan with the camera', 'taxmod'),
+                'cancel'   => __('Cancel', 'taxmod'),
+                'noCamera' => __('The camera could not be started.', 'taxmod'),
+                /* translators: %s is the code the camera read. */
+                'wrong'    => __('Not a code for this field: %s', 'taxmod'),
+            ],
+        ]) . ';', 'before');
         wp_add_inline_script(self::LIVE_SCRIPT, 'window.taxmodLiveWords=' . wp_json_encode([
             'loading' => __('Loading …', 'taxmod'),
             'saving'  => __('Saving …', 'taxmod'),
@@ -1051,6 +1133,26 @@ final class Plugin
         wp_add_inline_script('taxmod-admin', 'window.taxmodPictureWords=' . wp_json_encode([
             'title' => __('Make title picture', 'taxmod'),
             'is'    => __('Title picture', 'taxmod'),
+        ]) . ';', 'before');
+
+        // Stefan 15.12.2026: an address with its caption in a record's form is a list of links, its fields in a dialog with a search of
+        // the posts (assets/link-list.js); the table stays in the form and sends as before.
+        wp_enqueue_script(
+            'taxmod-link-list',
+            plugins_url('assets/link-list.js', WP_PLUGIN_DIR . '/' . basename(dirname($this->file)) . '/' . basename($this->file)),
+            ['taxmod-admin'],
+            (string) (@filemtime($this->path('assets/link-list.js')) ?: self::VERSION),
+            true
+        );
+        wp_add_inline_script('taxmod-link-list', 'window.taxmodLinkListWords=' . wp_json_encode([
+            'add'        => __('Add link', 'taxmod'),
+            'edit'       => __('Edit link', 'taxmod'),
+            'empty'      => __('New link', 'taxmod'),
+            'search'     => __('Find post', 'taxmod'),
+            'searchHint' => __('Title of a post or page …', 'taxmod'),
+            'none'       => __('Nothing found', 'taxmod'),
+            'cancel'     => __('Cancel', 'taxmod'),
+            'apply'      => __('Take over', 'taxmod'),
         ]) . ';', 'before');
 
         // ⚠️ *Der Code-Editor (D-1180) ist der von WordPress — CodeMirror mit Hervorhebung und JSON-Prüfung beim Tippen. Wer die
@@ -1422,6 +1524,7 @@ final class Plugin
                 'enum:minus'            => '−',
                 'enum:times'            => '×',
                 'enum:divided_by'       => '÷',
+                'enum:times_two_to_the' => '× 2^',
                 'enum:otherwise'        => __('otherwise', 'taxmod'),
                 'field:via'             => __('on the record chosen in', 'taxmod'),
                 'enum:filter'           => __('filter', 'taxmod'),

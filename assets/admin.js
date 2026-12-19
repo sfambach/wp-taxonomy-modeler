@@ -2156,6 +2156,7 @@
 
 		liste.appendChild( zeile );
 		wertPfeileSetzen( liste );
+		listeGeaendert( liste );
 	}
 
 	// ⚠️ **Das erste Bild ist das Titelbild** (D-1205) — sein Wort: «verschieben der bilder muss dann mögich sein». *Jede Zeile einer
@@ -2198,6 +2199,19 @@
 		document.addEventListener( 'DOMContentLoaded', alleTitelSterne );
 	} else {
 		alleTitelSterne();
+	}
+
+	// F30 (Stefan 17.12.2026: «Bilder ändern löst kein Speichern aus»): Pfeile, Stern, «+» und Mülleimer einer Werteliste ändern nur
+	// verborgene Felder oder Zeilen — kein Ereignis, also blieb «Speichern» grau und die Änderung ging beim Verlassen verloren. Ein
+	// «change» an einem Feld der Liste meldet sie wie eine Eingabe (save-state.js).
+	function listeGeaendert( liste ) {
+		var waehler = liste ? liste.closest( '.taxmod-switch-picker' ) : null;
+		var melder  = ( liste && liste.querySelector( 'li:not([hidden]) input' ) )
+			|| ( waehler && waehler.querySelector( '.taxmod-value-candidates, .taxmod-value-new, .taxmod-switch-candidates, input' ) );
+
+		if ( melder ) {
+			melder.dispatchEvent( new Event( 'change', { bubbles: true } ) );
+		}
 	}
 
 	function wertPfeileSetzen( liste ) {
@@ -2280,6 +2294,7 @@
 
 		zeile.remove();
 		wertPfeileSetzen( liste );
+		listeGeaendert( liste );
 	}, true );
 
 	// ⚠️ **Mehrfache Verweise als Zeilen** (D-859) — sein Wort: «ja bitte folge deinen vorschlag für mehrfach verweise». *«+» setzt unter die
@@ -2920,7 +2935,9 @@
 			+ '<button type="button" class="button taxmod-browse-cancel"></button></div></div>';
 		dialog.querySelector( '.taxmod-browse-title' ).textContent = worte ? ( worte.getAttribute( 'data-browse-title' ) || '' ) : '';
 		// D-804/K2 (Nacht-Review 12.12. D7): *«Abbrechen» neben dem Knopf, wie in jedem Dialog.*
-		dialog.querySelector( '.taxmod-browse-cancel' ).textContent = ( worte && worte.getAttribute( 'data-cancel' ) ) || '\u00d7';
+		// *Ein Modul mit eigenem `#taxmod-words` (Lager) kennt das Wort nicht — dann vom Träger des Wählers (RecordPick), live 12.12. «×».*
+		var abbrechen = worte && worte.hasAttribute( 'data-cancel' ) ? worte : document.querySelector( '.taxmod-pick-words[data-cancel], [data-cancel]' );
+		dialog.querySelector( '.taxmod-browse-cancel' ).textContent = ( abbrechen && abbrechen.getAttribute( 'data-cancel' ) ) || '\u00d7';
 		dialog.querySelector( '.taxmod-browse-filter' ).placeholder = worte ? ( worte.getAttribute( 'data-browse-filter' ) || '' ) : '';
 		dialog.querySelector( '.taxmod-browse-filter' ).addEventListener( 'input', function () {
 			knotenFiltern( dialog, this.value );
@@ -2936,6 +2953,7 @@
 			// D-1619 F1: *bei der Knotenwahl gibt es keine Sätze — das Suchfeld filtert nur den Baum.*
 			if ( dialog.getAttribute( 'data-mode' ) !== 'node' ) {
 				saetzeSuchen( dialog, this );
+				fernAnlegen( dialog );
 			}
 		} );
 		document.body.appendChild( dialog );
@@ -3390,6 +3408,7 @@
 			// *Stefan 01.12. 08:32: a request the server refused read «Nichts gefunden» — a failure now says it failed.*
 			leer.textContent = worte ? ( ( saetze === null && worte.getAttribute( 'data-failed' ) ) || worte.getAttribute( 'data-no-hits' ) || '' ) : '';
 			liste.appendChild( leer );
+			fernAnlegen( dialog );
 
 			return;
 		}
@@ -3456,6 +3475,8 @@
 				liste.appendChild( orte );
 			}
 		} );
+
+		fernAnlegen( dialog );
 	}
 
 	// D-1619: *die Chips des Einsatzes stehen über dem Suchfeld des Baums, jeder mit × weg; dann sucht der Baum neu.*
@@ -3605,6 +3626,27 @@
 				}
 			}
 		} );
+	} );
+
+	// F26b: *das «+» neben dem Baum öffnet denselben Dialog (der Zuhörer oben, es ist auch ein Baumknopf) mit dem getippten Namen.*
+	document.addEventListener( 'click', function ( ereignis ) {
+		var knopf  = ereignis.target instanceof Element ? ereignis.target.closest( '.taxmod-record-browse-create' ) : null;
+		var dialog = knopf ? document.querySelector( '.taxmod-browse' ) : null;
+
+		if ( ! dialog || dialog.hidden || baumFuer !== knopf.closest( '.taxmod-record-pick' ) ) {
+			return;
+		}
+
+		var feld   = baumFuer.querySelector( '.taxmod-record-quick' );
+		var filter = dialog.querySelector( '.taxmod-browse-filter' );
+
+		if ( feld && feld.value.trim() !== '' ) {
+			filter.value = feld.value.trim();
+			filter.dispatchEvent( new Event( 'input', { bubbles: true } ) );
+		}
+
+		fernAnlegen( dialog );
+		filter.focus();
 	} );
 
 	document.addEventListener( 'click', function ( ereignis ) {
@@ -3860,6 +3902,146 @@
 		dialog.querySelector( '.taxmod-browse-list' ).appendChild( knopf );
 	}
 
+	// F26b (Stefan 18.12. «wir müssen Materialien anlegen können, was wir aktuell nicht können»): *ein Wähler, der sucht (ab 500 Sätzen,
+	// D-1587), legt im einen Baumdialog an wie der in der Seite (D-1488): getippt wird oben, die Gruppe ist der links gewählte Knoten; hat
+	// kein Treffer genau das Wort, steht «+ «Wort» anlegen · Gruppe» unter den Treffern. Angelegt wird über denselben Rand (D-1171), danach
+	// ist der neue Satz gewählt wie ein Treffer.*
+	function fernAnlegen( dialog ) {
+		var liste = dialog.querySelector( '.taxmod-browse-list' );
+		var alt   = liste.querySelector( ':scope > .taxmod-browse-create' );
+
+		if ( alt ) {
+			alt.remove();
+		}
+
+		var wahl   = baumFuer;
+		var muster = wahl ? wahl.getAttribute( 'data-browse-create' ) || '' : '';
+		var wort   = dialog.querySelector( '.taxmod-browse-filter' ).value.trim();
+		var klein  = wort.toLowerCase();
+		var modus  = dialog.getAttribute( 'data-mode' );
+
+		if ( muster === '' || wort === '' || modus === 'static' || modus === 'node' || wahl.getAttribute( 'data-browse-choose' ) === 'stock'
+			|| Array.prototype.some.call( liste.querySelectorAll( '.taxmod-browse-record' ), function ( satz ) {
+				return ( satz.getAttribute( 'data-taxmod-word' ) || '' ).trim().toLowerCase() === klein;
+			} ) ) {
+			return;
+		}
+
+		var knoten = dialog.querySelector( '.taxmod-browse-node.is-active' );
+		var alle   = dialog.querySelectorAll( '.taxmod-browse-node' );
+
+		// *Ein Baum mit nur einem Knoten braucht keine Wahl der Gruppe.*
+		if ( ! knoten && alle.length === 1 ) {
+			knoten = alle[ 0 ];
+		}
+
+		var worte = document.querySelector( '[data-record-create]' ) || worteTraeger( wahl );
+		var knopf = document.createElement( 'button' );
+		var ort   = knoten ? knoten.textContent.replace( /^[▸\s]+/, '' ).trim() : '';
+
+		knopf.type = 'button';
+		knopf.className = 'button taxmod-record-create taxmod-browse-create';
+		knopf.textContent = '+ ' + ( muster.indexOf( '%s' ) >= 0 ? muster.replace( '%s', wort ) : muster + ' «' + wort + '»' ) + ( ort ? ' · ' + ort : '' );
+
+		if ( ! knoten ) {
+			knopf.disabled = true;
+			knopf.title = worte ? worte.getAttribute( 'data-create-where' ) || '' : '';
+		}
+
+		knopf.addEventListener( 'click', function () {
+			var adresse = worte ? worte.getAttribute( 'data-record-create' ) || '' : '';
+			var daten   = new FormData();
+			var id      = knoten.getAttribute( 'data-node' ) || '';
+
+			if ( adresse === '' ) {
+				return;
+			}
+
+			daten.append( 'node', id );
+			daten.append( 'name', wort );
+			knopf.disabled = true;
+			dialog.setAttribute( 'aria-busy', 'true' );
+
+			fetch( adresse, { method: 'POST', body: daten, credentials: 'same-origin' } ).then( function ( antwort ) {
+				return antwort.json();
+			} ).then( function ( antwort ) {
+				dialog.removeAttribute( 'aria-busy' );
+
+				if ( ! antwort || ! antwort.success ) {
+					throw new Error( antwort && antwort.data && antwort.data.message ? antwort.data.message : '' );
+				}
+
+				// *Die gemerkten Sätze dieses Knotens kennen den neuen nicht.*
+				Object.keys( baumSaetze ).forEach( function ( stelle ) {
+					if ( stelle === id || stelle.indexOf( id + '&' ) === 0 || stelle.indexOf( id + '|' ) === 0 ) {
+						delete baumSaetze[ stelle ];
+					}
+				} );
+
+				var satz = document.createElement( 'button' );
+
+				satz.type = 'button';
+				satz.className = 'taxmod-record-hit taxmod-browse-record';
+				satz.textContent = String( antwort.data.word );
+				satz.setAttribute( 'data-taxmod-value', String( antwort.data.id ) );
+				satz.setAttribute( 'data-taxmod-word', String( antwort.data.word ) );
+				knopf.replaceWith( satz );
+				baumGewaehlt( dialog, satz );
+				baumUebernehmen( dialog );
+			} ).catch( function ( fehler ) {
+				var hinweis = document.createElement( 'span' );
+
+				dialog.removeAttribute( 'aria-busy' );
+				knopf.disabled = false;
+				hinweis.className = 'taxmod-record-nohit taxmod-browse-create-failed';
+				hinweis.textContent = ( fehler && fehler.message ) || ( worte && worte.getAttribute( 'data-save-failed' ) ) || '';
+				liste.querySelectorAll( '.taxmod-browse-create-failed' ).forEach( function ( vorher ) {
+					vorher.remove();
+				} );
+				knopf.after( hinweis );
+			} );
+		} );
+		// *Oben, vor den Sätzen der Gruppe — unter einer langen Liste sah man ihn nicht.*
+		liste.insertBefore( knopf, liste.firstChild );
+	}
+
+	// *Die bisherige Wahl steht sichtbar da: jeder Ast über ihr ist offen und zeigt ALLE seine Kinder, nicht nur den Weg — live 12.12.
+	// (Stefan, Standard-Lagerort): unter «Regal 1 › Fach 3» stand nur der gewählte Platz, die Plätze daneben fehlten.*
+	function wegAufklappen( knopf ) {
+		var tiefe = parseInt( knopf.getAttribute( 'data-depth' ) || '0', 10 );
+		var aeste = [];
+
+		knopf.hidden = false;
+
+		for ( var lauf = knopf.previousElementSibling; lauf && tiefe > 0; lauf = lauf.previousElementSibling ) {
+			var eigene = parseInt( lauf.getAttribute( 'data-depth' ) || '0', 10 );
+
+			if ( eigene < tiefe ) {
+				aeste.push( lauf );
+				tiefe = eigene;
+			}
+		}
+
+		aeste.forEach( function ( ast ) {
+			var astTiefe = parseInt( ast.getAttribute( 'data-depth' ) || '0', 10 );
+
+			ast.hidden = false;
+			ast.classList.add( 'is-open' );
+
+			for ( var kind = ast.nextElementSibling; kind; kind = kind.nextElementSibling ) {
+				var kindTiefe = parseInt( kind.getAttribute( 'data-depth' ) || '0', 10 );
+
+				if ( kindTiefe <= astTiefe ) {
+					break;
+				}
+
+				if ( kindTiefe === astTiefe + 1 ) {
+					kind.hidden = false;
+				}
+			}
+		} );
+	}
+
 	function satzWahlOeffnen( wurzel ) {
 		var dialog = baumDialog();
 		var wahl   = wurzel.querySelector( '.taxmod-chooser.taxmod-pick' );
@@ -3878,28 +4060,31 @@
 			: ( worte ? worte.getAttribute( 'data-browse-title' ) || '' : '' );
 		dialog.querySelector( '.taxmod-browse-chips' ).hidden = true;
 		dialog.querySelector( '.taxmod-browse-filter' ).value = '';
-		dialog.querySelector( '.taxmod-browse-filter' ).placeholder = worte ? worte.getAttribute( 'data-browse-filter' ) || '' : '';
+		// *e2e 12.12. («Shop hinzufügen»): das Suchwort eines Moduls («Material oder Gruppe suchen …») passt nicht zu jeder Satzwahl —
+		// hier das allgemeine des Baums, vom Träger des Wählers, wenn der Seitenträger es nicht kennt.*
+		var suchwort = worte && worte.hasAttribute( 'data-node-filter' ) ? worte : document.querySelector( '.taxmod-pick-words[data-node-filter], [data-node-filter]' );
+
+		dialog.querySelector( '.taxmod-browse-filter' ).placeholder = suchwort ? suchwort.getAttribute( 'data-node-filter' ) || '' : '';
 		knotenZeichnen( dialog, reihen );
 
-		// *Der Ast der bisherigen Wahl steht offen da, mit allen Ästen über ihm.*
+		// *Der Ast der bisherigen Wahl steht offen da, mit allen Ästen über ihm — und rechts seine Sätze, die Wahl markiert.*
+		var gewaehlt = null;
+
 		dialog.querySelectorAll( '.taxmod-browse-node' ).forEach( function ( knopf, i ) {
 			if ( ! reihen[ i ].an ) {
 				return;
 			}
 
-			var tiefe = reihen[ i ].depth;
-
-			for ( var lauf = knopf; lauf; lauf = lauf.previousElementSibling ) {
-				var eigene = parseInt( lauf.getAttribute( 'data-depth' ) || '0', 10 );
-
-				if ( eigene <= tiefe ) {
-					lauf.hidden = false;
-					tiefe = eigene - 1;
-				}
-			}
+			wegAufklappen( knopf );
+			knopf.classList.add( 'is-active' );
+			gewaehlt = gewaehlt || knopf;
 		} );
 
-		saetzeZeichnen( dialog, satzWahlSaetze( wurzel, null, '' ) );
+		saetzeZeichnen( dialog, satzWahlSaetze( wurzel, gewaehlt ? gewaehlt.getAttribute( 'data-node' ) : null, '' ) );
+
+		if ( gewaehlt && gewaehlt.scrollIntoView ) {
+			gewaehlt.scrollIntoView( { block: 'center' } );
+		}
 
 		var fuss = dialog.querySelector( '.taxmod-browse-foot' );
 
@@ -3967,16 +4152,7 @@
 
 			// *Die bisherige Wahl steht markiert und sichtbar da, mit allen Knoten über ihr.*
 			knopf.classList.add( 'is-active' );
-			var tiefe = reihen[ i ].depth;
-
-			for ( var lauf = knopf; lauf; lauf = lauf.previousElementSibling ) {
-				var eigene = parseInt( lauf.getAttribute( 'data-depth' ) || '0', 10 );
-
-				if ( eigene <= tiefe ) {
-					lauf.hidden = false;
-					tiefe = eigene - 1;
-				}
-			}
+			wegAufklappen( knopf );
 		} );
 
 		var aktiv = dialog.querySelector( '.taxmod-browse-node.is-active' );
@@ -4060,6 +4236,11 @@
 	document.addEventListener( 'change', function ( ereignis ) {
 		var schalter = ereignis.target instanceof HTMLInputElement && ereignis.target.classList.contains( 'taxmod-dialog-switch' ) ? ereignis.target : null;
 
+		// *F23 (Stefan 19.12.): ein Wähler in einem Mehrfeld-Dialog öffnet keinen zweiten Dialog — sein Baum steht dort (D-1747, D-1467).*
+		if ( schalter && schalter.parentNode && schalter.parentNode.closest && schalter.parentNode.closest( '.taxmod-dialog-panel' ) ) {
+			return;
+		}
+
 		if ( schalter && einzigerWaehlerOeffnen( schalter ) ) {
 			ereignis.stopImmediatePropagation();
 
@@ -4116,6 +4297,9 @@
 
 		if ( leer ) {
 			leer.checked = true;
+			// *F54 (Stefan 19.12.): gesetzt per Skript, ohne «change» — «Speichern» blieb grau und das Entfernen ging verloren. Wie eine Wahl aus der
+			// Schnellsuche meldet es sich als Wahl (save-state.js, live.js); `cleared` sagt, dass es «nichts» war.*
+			leer.dispatchEvent( new CustomEvent( 'taxmod-record-picked', { bubbles: true, detail: { cleared: true } } ) );
 
 			// *Ohne Speichern-Knopf wird das Entfernen sofort geschrieben (D-860).*
 			if ( autosaveAn( leer ) ) {
@@ -4246,6 +4430,7 @@
 			eintrag.remove();
 			auswahl.value = '';
 			auswahlZustand( auswahl );
+			mitglied.dispatchEvent( new Event( 'change', { bubbles: true } ) );
 
 			return;
 		}
@@ -4267,6 +4452,7 @@
 		zurueck.textContent = ( weggenommen.querySelector( '.taxmod-switch-name' ) || weggenommen ).textContent;
 		auswahl.appendChild( zurueck );
 		auswahlZustand( auswahl );
+		feld.dispatchEvent( new Event( 'change', { bubbles: true } ) );
 	} );
 
 	// ⚠️ **Die Pfeile einer geordneten Schalterliste** (D-794) — sein Wort: «more ordered by arrows». *Eine gewählte Zeile tauscht mit
@@ -4330,6 +4516,7 @@
 		} );
 
 		titelSterne( liste );
+		listeGeaendert( liste );
 
 		if ( ! knopf.disabled ) {
 			knopf.focus();
@@ -4432,6 +4619,120 @@
 	// *Name tippen, «Anlegen» oder Enter: der Server legt den Satz am Knoten der Gruppe an, er steht in der Liste und ist gewählt — wie ein
 	// Klick auf einen vorhandenen. Gespeichert wird die Wahl wie jede andere mit «OK»; der Satz selbst ist schon da und lässt sich auf
 	// seiner Seite ergänzen oder löschen.*
+	// D-1755 (Stefan 12.12. «ein Plus an erweiterbaren Listen»): «+» beside a choice list opens a name field in place — no dialog in a
+	// dialog (D-1747). «Anlegen» or Enter creates the value in the list, adds it to the select and chooses it; Escape closes the field.
+	function listeWaechst( huelle ) {
+		var feld    = huelle.querySelector( '.taxmod-choice-new-name' );
+		var auswahl = huelle.querySelector( 'select' );
+		var name    = feld ? feld.value.trim() : '';
+		var worte   = worteTraeger();
+
+		if ( ! feld || ! auswahl || name === '' || huelle.classList.contains( 'is-busy' ) ) {
+			return;
+		}
+
+		var daten = new FormData();
+
+		daten.append( 'node', huelle.getAttribute( 'data-taxmod-grow' ) || '' );
+		daten.append( 'field', huelle.getAttribute( 'data-taxmod-grow-field' ) || '' );
+		daten.append( 'name', name );
+		huelle.classList.add( 'is-busy' );
+
+		fetch( huelle.getAttribute( 'data-taxmod-grow-url' ) || '', { method: 'POST', body: daten, credentials: 'same-origin' } ).then( function ( antwort ) {
+			return antwort.json();
+		} ).then( function ( antwort ) {
+			huelle.classList.remove( 'is-busy' );
+
+			if ( ! antwort || ! antwort.success ) {
+				window.alert( antwort && antwort.data && antwort.data.message ? antwort.data.message : ( worte ? worte.getAttribute( 'data-save-failed' ) || '' : '' ) );
+
+				return;
+			}
+
+			var wert   = String( antwort.data.id );
+			var option = Array.prototype.find.call( auswahl.options, function ( o ) { return o.value === wert; } );
+
+			if ( ! option ) {
+				option = new Option( String( antwort.data.word ), wert );
+				auswahl.add( option );
+			}
+
+			auswahl.disabled = false;
+			auswahl.classList.remove( 'taxmod-grey-when-disabled' );
+			auswahl.value = wert;
+			auswahl.dispatchEvent( new Event( 'change', { bubbles: true } ) );
+			listeWaechstZu( huelle );
+		} ).catch( function () {
+			huelle.classList.remove( 'is-busy' );
+			window.alert( worte ? worte.getAttribute( 'data-save-failed' ) || '' : '' );
+		} );
+	}
+
+	function listeWaechstZu( huelle ) {
+		var platz = huelle.querySelector( '.taxmod-choice-new' );
+		var feld  = huelle.querySelector( '.taxmod-choice-new-name' );
+
+		if ( platz ) {
+			platz.hidden = true;
+		}
+
+		if ( feld ) {
+			feld.value = '';
+		}
+
+		var plus = huelle.querySelector( '.taxmod-choice-add' );
+
+		if ( plus ) {
+			plus.focus();
+		}
+	}
+
+	document.addEventListener( 'click', function ( ereignis ) {
+		var ziel   = ereignis.target instanceof Element ? ereignis.target : null;
+		var huelle = ziel ? ziel.closest( '.taxmod-choice-grows' ) : null;
+
+		if ( ! huelle ) {
+			return;
+		}
+
+		if ( ziel.closest( '.taxmod-choice-add' ) ) {
+			ereignis.preventDefault();
+			var platz = huelle.querySelector( '.taxmod-choice-new' );
+
+			if ( platz ) {
+				platz.hidden = ! platz.hidden;
+
+				if ( ! platz.hidden ) {
+					platz.querySelector( '.taxmod-choice-new-name' ).focus();
+				}
+			}
+		} else if ( ziel.closest( '.taxmod-choice-new-go' ) ) {
+			ereignis.preventDefault();
+			listeWaechst( huelle );
+		} else if ( ziel.closest( '.taxmod-choice-new-cancel' ) ) {
+			ereignis.preventDefault();
+			listeWaechstZu( huelle );
+		}
+	} );
+
+	document.addEventListener( 'keydown', function ( ereignis ) {
+		var ziel   = ereignis.target instanceof Element ? ereignis.target : null;
+		var huelle = ziel && ziel.classList.contains( 'taxmod-choice-new-name' ) ? ziel.closest( '.taxmod-choice-grows' ) : null;
+
+		if ( ! huelle ) {
+			return;
+		}
+
+		if ( ereignis.key === 'Enter' ) {
+			ereignis.preventDefault();
+			listeWaechst( huelle );
+		} else if ( ereignis.key === 'Escape' ) {
+			ereignis.preventDefault();
+			ereignis.stopPropagation();
+			listeWaechstZu( huelle );
+		}
+	} );
+
 	function neuAnlegen( platz, name ) {
 		var baum    = platz ? platz.closest( '.taxmod-record-tree' ) : null;
 		// *Die Adresse steht am Wortträger der Seite oder, in einem Modul, an einem eigenen (D-1182).*
@@ -5748,3 +6049,282 @@
 		remember();
 	}
 }() );
+
+/**
+ * Platz für Schwebendes im Rollrahmen (D-1754, zweiter Nachtrag 12.12., Earth-e2e Fotos 81/83).
+ *
+ * Der Rollrahmen einer Liste (`.taxmod-table-scroll`) rollt waagerecht und schneidet darum auch nach unten: die Trefferliste
+ * einer Satzauswahl und der Satz eines Hinweises in den letzten Zeilen wären nur hinter einem eigenen Rollbalken zu sehen.
+ * 0.2.385 liess den Rahmen nichts schneiden, solange etwas offen stand — dann ragte aber die ganze Tabelle über ihre Karte,
+ * und die Liste hing unter dem Hauptbereich der Seite. Darum bleibt der Rahmen jetzt ein Rahmen und bekommt unten genau so
+ * viel Platz (`--taxmod-float-room`, screen.css), wie das Schwebende über ihn hinausragt; die offene Trefferliste wird in
+ * Sicht gerollt. Im Dialog steht die Liste im Fluss (admin.css) und braucht nichts davon.
+ */
+( function () {
+	'use strict';
+
+	var RAUM    = '--taxmod-float-room';
+	var RAHMEN  = '.taxmod-table-scroll';
+	var LISTE   = '.taxmod-record-hits';
+	var HINWEIS = '.taxmod-hint';
+	var LUFT    = 8; // der Schatten der Liste und ein Rand darunter
+
+	function schwebendes( rahmen ) {
+		var teile = Array.prototype.slice.call( rahmen.querySelectorAll( LISTE + ':not([hidden])' ) );
+
+		Array.prototype.forEach.call( rahmen.querySelectorAll( HINWEIS + ':hover, ' + HINWEIS + ':focus, ' + HINWEIS + ':focus-within' ), function ( hinweis ) {
+			var satz = hinweis.querySelector( '.taxmod-hint-text' );
+
+			if ( satz ) {
+				teile.push( satz );
+			}
+		} );
+
+		return teile;
+	}
+
+	/** Wie weit das Schwebende unter den Inhalt des Rahmens reicht — gemessen ohne den Platz, den er schon bekommen hat. */
+	function ueberhang( rahmen ) {
+		var schon  = parseFloat( rahmen.style.getPropertyValue( RAUM ) ) || 0;
+		var balken = rahmen.offsetHeight - rahmen.clientHeight;
+		var unten  = rahmen.getBoundingClientRect().bottom - balken - schon;
+		var mehr   = 0;
+
+		schwebendes( rahmen ).forEach( function ( teil ) {
+			mehr = Math.max( mehr, teil.getBoundingClientRect().bottom - unten );
+		} );
+
+		return mehr > 0 ? Math.ceil( mehr ) + LUFT : 0;
+	}
+
+	function raumGeben( rahmen ) {
+		var runde;
+		var mehr;
+
+		// Zweimal: der erste Platz nimmt dem Rahmen seinen senkrechten Balken, und damit kann der waagerechte kommen oder gehen.
+		for ( runde = 0; runde < 2; runde++ ) {
+			mehr = ueberhang( rahmen );
+
+			if ( mehr > 0 ) {
+				rahmen.style.setProperty( RAUM, mehr + 'px' );
+			} else {
+				rahmen.style.removeProperty( RAUM );
+			}
+		}
+
+		rahmen.scrollTop = 0;
+	}
+
+	function rahmenVon( knoten ) {
+		return knoten && knoten.nodeType === 1 && knoten.closest ? knoten.closest( RAHMEN ) : null;
+	}
+
+	function listeVon( knoten ) {
+		return knoten && knoten.nodeType === 1 && knoten.closest ? knoten.closest( LISTE ) : null;
+	}
+
+	if ( ! window.MutationObserver || ! document.body ) {
+		return;
+	}
+
+	// Trefferlisten: geöffnet, geschlossen oder mit anderen Treffern gefüllt.
+	new MutationObserver( function ( aenderungen ) {
+		var rahmen = [];
+		var offen  = [];
+
+		aenderungen.forEach( function ( aenderung ) {
+			var liste = listeVon( aenderung.target );
+			var um    = liste ? rahmenVon( liste ) : null;
+
+			if ( ! um ) {
+				return;
+			}
+
+			if ( rahmen.indexOf( um ) < 0 ) {
+				rahmen.push( um );
+			}
+
+			if ( ! liste.hidden && offen.indexOf( liste ) < 0 ) {
+				offen.push( liste );
+			}
+		} );
+
+		rahmen.forEach( raumGeben );
+		// «nearest» rollt nur, wenn die Liste nicht schon ganz zu sehen ist — auch den Hauptbereich der Seite.
+		offen.forEach( function ( liste ) {
+			if ( liste.scrollIntoView ) {
+				liste.scrollIntoView( { block: 'nearest', inline: 'nearest' } );
+			}
+		} );
+	} ).observe( document.body, { subtree: true, childList: true, attributes: true, attributeFilter: [ 'hidden' ] } );
+
+	// Hinweise zeigt das Stylesheet allein (D-661); gemessen wird, wenn der Zeiger oder der Fokus sie erreicht oder verlässt.
+	[ 'mouseover', 'mouseout', 'focusin', 'focusout' ].forEach( function ( art ) {
+		document.addEventListener( art, function ( ereignis ) {
+			var ziel   = ereignis.target && ereignis.target.nodeType === 1 && ereignis.target.closest ? ereignis.target.closest( HINWEIS ) : null;
+			var rahmen = ziel ? rahmenVon( ziel ) : null;
+
+			if ( rahmen ) {
+				window.setTimeout( function () {
+					raumGeben( rahmen );
+				}, 0 );
+			}
+		} );
+	} );
+
+	window.addEventListener( 'resize', function () {
+		Array.prototype.forEach.call( document.querySelectorAll( RAHMEN ), function ( rahmen ) {
+			if ( rahmen.style.getPropertyValue( RAUM ) || rahmen.querySelector( LISTE + ':not([hidden])' ) ) {
+				raumGeben( rahmen );
+			}
+		} );
+	} );
+}() );
+
+/**
+ * F50 (Stefan 19.12. «Unterort anlegen und so weiter als Button hinter jedem Knoten»): the module's acts behind every row of an
+ * inline record tree — the server draws them once (`template.taxmod-row-actions`), here each row gets a copy with its record for
+ * `__ID__`. A link with `taxmod_dialog=<switch id>` opens that dialog of the page it leads to.
+ */
+( function () {
+	'use strict';
+
+	function zeilenAkte( bereich ) {
+		( bereich || document ).querySelectorAll( '.taxmod-record-tree > template.taxmod-row-actions' ).forEach( function ( vorlage ) {
+			vorlage.parentNode.querySelectorAll( '.taxmod-tree-row' ).forEach( function ( zeile ) {
+				var feld = zeile.querySelector( 'input[type="radio"]' );
+
+				if ( ! feld || zeile.querySelector( ':scope > .taxmod-tree-actions' ) ) {
+					return;
+				}
+
+				var akte = document.createElement( 'span' );
+
+				akte.className = 'taxmod-tree-actions';
+				akte.appendChild( vorlage.content.cloneNode( true ) );
+				akte.querySelectorAll( 'a[href]' ).forEach( function ( link ) {
+					link.setAttribute( 'href', link.getAttribute( 'href' ).split( '__ID__' ).join( encodeURIComponent( feld.value ) ) );
+					link.setAttribute( 'draggable', 'false' );
+				} );
+				zeile.appendChild( akte );
+			} );
+		} );
+	}
+
+	function dialogAusAdresse() {
+		var adresse = new URL( window.location.href );
+		var name    = adresse.searchParams.get( 'taxmod_dialog' );
+		var schalter = name ? document.getElementById( name ) : null;
+
+		if ( ! name ) {
+			return;
+		}
+
+		// *Einmal: ein Neuladen öffnet ihn nicht wieder.*
+		adresse.searchParams.delete( 'taxmod_dialog' );
+		window.history.replaceState( window.history.state, '', adresse.toString() );
+
+		if ( schalter instanceof HTMLInputElement && schalter.classList.contains( 'taxmod-dialog-switch' ) && ! schalter.checked ) {
+			schalter.checked = true;
+			schalter.dispatchEvent( new Event( 'change', { bubbles: true } ) );
+		}
+	}
+
+	function start() {
+		zeilenAkte( document );
+		dialogAusAdresse();
+	}
+
+	if ( document.readyState === 'loading' ) {
+		document.addEventListener( 'DOMContentLoaded', start );
+	} else {
+		start();
+	}
+
+	document.addEventListener( 'taxmod:replaced', function ( ereignis ) {
+		zeilenAkte( ereignis.target instanceof Element ? ereignis.target : document );
+	} );
+} )();
+
+/*
+ * F55 (Stefan 19.12. «bei Stück gibt's eigentlich kein Präfix»): the prefix choice of a unit value follows its unit — hidden while the
+ * unit takes none, narrowed to the prefixes it allows otherwise, at once and without a reload. The unit select carries the map.
+ */
+( function () {
+	'use strict';
+
+	function praefixWahl( einheit ) {
+		var feld = einheit.getAttribute( 'data-taxmod-prefix-field' );
+		var name = einheit.name.replace( /\[\d+\]$/, '[' + feld + ']' );
+		var ort  = einheit.parentElement;
+
+		while ( ort ) {
+			var treffer = Array.prototype.filter.call( ort.querySelectorAll( 'select' ), function ( s ) {
+				return s.name === name;
+			} );
+
+			if ( treffer.length ) {
+				return treffer[ 0 ];
+			}
+
+			ort = ort.parentElement;
+		}
+
+		return null;
+	}
+
+	function folgen( einheit ) {
+		var praefix = praefixWahl( einheit );
+		var huelle  = praefix ? praefix.closest( '.taxmod-unit-prefix' ) : null;
+		var karte;
+
+		if ( ! huelle ) {
+			return;
+		}
+
+		try {
+			karte = JSON.parse( einheit.getAttribute( 'data-taxmod-unit-prefixes' ) || '{}' );
+		} catch ( e ) {
+			return;
+		}
+
+		var erlaubt = Object.prototype.hasOwnProperty.call( karte, einheit.value ) ? karte[ einheit.value ].map( String ) : null;
+		var aus     = erlaubt !== null && erlaubt.length === 0;
+
+		huelle.hidden = aus;
+
+		Array.prototype.forEach.call( praefix.options, function ( o ) {
+			var weg = o.value !== '' && ( aus || ( erlaubt !== null && erlaubt.indexOf( o.value ) === -1 ) );
+			o.hidden   = weg;
+			o.disabled = weg;
+		} );
+
+		if ( praefix.selectedOptions.length && praefix.selectedOptions[ 0 ].disabled ) {
+			praefix.value = '';
+		}
+	}
+
+	function alle( wurzel ) {
+		Array.prototype.forEach.call( wurzel.querySelectorAll( 'select[data-taxmod-unit-prefixes]' ), folgen );
+	}
+
+	document.addEventListener( 'change', function ( ereignis ) {
+		var ziel = ereignis.target;
+
+		if ( ziel instanceof HTMLSelectElement && ziel.hasAttribute( 'data-taxmod-unit-prefixes' ) ) {
+			folgen( ziel );
+		}
+	} );
+
+	if ( document.readyState === 'loading' ) {
+		document.addEventListener( 'DOMContentLoaded', function () {
+			alle( document );
+		} );
+	} else {
+		alle( document );
+	}
+
+	document.addEventListener( 'taxmod:replaced', function ( ereignis ) {
+		alle( ereignis.target instanceof Element ? ereignis.target : document );
+	} );
+} )();

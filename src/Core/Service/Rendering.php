@@ -1407,19 +1407,23 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
 
     private string $createWord = '';
 
+    /** F26b: the tooltip of the «+» beside a chooser that searches — a record is created in its tree dialog. */
+    private string $createTitle = '';
+
     /**
      * Dieselbe Zeichnung, aber mit einem Weg zum Anlegen im Satzdialog ([D-792](../../../docs/NewConcept/90-decision-log.md), Zeile 154) —
      * *sein Wort: «if the part does not exists he needs to enter a new one».*
      *
      * @param \Closure(int): string $url Knoten ⇒ Adresse seiner Seite
      */
-    public function withRecordCreation(\Closure $url, string $word, string $newName = '', string $create = ''): static
+    public function withRecordCreation(\Closure $url, string $word, string $newName = '', string $create = '', string $createTitle = ''): static
     {
         $kopie                = $this->kopie();
         $kopie->newRecordUrl  = $url;
         $kopie->newRecordWord = $word;
         $kopie->newNameWord   = $newName;
         $kopie->createWord    = $create;
+        $kopie->createTitle   = $createTitle;
 
         return $kopie;
     }
@@ -1472,6 +1476,8 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         if ($mitVerweislisten) {
             $typen    = $this->typesOf($relations);
             $angaben  = $this->settingsForUseSites($relations);
+            // Read with the first target asked, not before — a page that never asks reads nothing more (CD-7).
+            $this->geteiltVorgemerkt = array_map(static fn (Relation $kante): int => $kante->toNodeId, $relations);
 
             foreach ($relations as $kante) {
                 if ($this->listsRecordsAsTable($kante, $typen[$kante->id] ?? null, $angaben[$kante->id] ?? [])) {
@@ -2098,6 +2104,8 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         ));
         // D-1643: the colour rings of a unit value whose node chose them, with the tolerance of this record — only where it is shown.
         $ringeJeSatz = $purpose === Purpose::Display && $recordId !== 0 ? $this->colourBandsOf($relations, $values) : [];
+        // D-1771: a unit value sorts by its value in the reference unit of its quantity — only where it is shown.
+        $bezugJeSatz = $purpose === Purpose::Display && $recordId !== 0 ? $this->referenceValuesOf($this->unitValuePartsIn($relations, $values)) : [];
         // ⚠️ *Ein Medienfeld mit Beschriftungsfeld zeigt die Beschriftung als Linktext (D-856); angezeigt steht die Beschriftung dann nicht
         // noch einmal daneben.*
         $beschriftet     = $this->captionFieldsOf($relations, $types);
@@ -2448,11 +2456,14 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                     searchRoot: (int) ($saetze['fern'][$relation->id] ?? 0),
                     offersChips: isset($saetze['fern'][$relation->id]) && $this->formsOffer($relation),
                     demandsField: $purpose === Purpose::Edit && isset($saetze['fern'][$relation->id]) ? $this->vorgabenFeld($forNode, $relation) : 0,
-                    dialogWords: $this->dialogWords,
+                    // F26b: where the form may create records (D-1171), the chooser that searches creates one in its tree dialog too.
+                    dialogWords: $this->dialogWords + ($purpose === Purpose::Edit && $this->createWord !== '' && $this->newNameWord !== ''
+                        ? ['create' => $this->createWord, 'new' => $this->createTitle] : []),
                     mediaLibrary: $this->media,
                     sharedBodies: $this->geteilteKoerper,
                     swatches: $farbwerte,
                     bands: $ringeJeSatz,
+                    sortKeys: $bezugJeSatz,
                     // ⚠️ **«Nichts» ist eine Möglichkeit nur dort, wo die Multiplizität es zulässt.**
                     //
                     // ⚠️ *Der Eigentümer: «`render` ist `1..1` in `DisplayOption`, sollte somit nicht die
@@ -2468,6 +2479,12 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                     // Angabe.***
                     mayBeNothing: $dieWahl->mayBeNothing,
                     formId: $formId,
+                    // D-1755: a single choice from a flat list of the constants, switched on, gets «+» beside it.
+                    growsUnder: $istWahl && ($this->flacheListen[$relation->toNodeId] ?? false) && ! $relation->multiplicity->allowsMany()
+                        && ! isset($allowedChoices[$relation->id])
+                        && ((($settings[\Taxmod\Core\Model\NodeClass\Choice::EXTENDABLE] ?? null)?->value->asBool()) ?? true)
+                        ? $relation->toNodeId : 0,
+                    growsField: $relation->id,
                 ),
                 shown: $type === SimpleType::Jump ? $this->jumpWord : ($this->convertedCharacters($value, $settings, $type) ?? $this->decimalShown($value, $type, $minDecimals)),
             );
@@ -2507,8 +2524,8 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                     // ⚠️ *Das Ziel wird nur für einen Wähler-Renderer nachgeschlagen — sonst wäre es eine Abfrage je Feld (CD-7).*
                     // ⚠️ *Auch ein Auswahlfeld bietet nur die erlaubten an (D-783): in «Abmessung» stand an der Einheit `choice`, und es bot
                     // die Gruppen «With prefix / Without prefix» statt «m» an — sein Befund: «das auswahlfeld wird nicht richtig gerendert» (D-1140).*
-                    ? (($renderer instanceof ChooserRenderer || ($renderer instanceof ChoiceRenderer && isset($allowedChoices[$relation->id]))
-                        ? $this->chooserMarkup($this->gemerkterKnoten($relation->toNodeId), $renderer, $context->settings, $value, $context->fieldName, $formId, $locale, $level, $allowedChoices[$relation->id] ?? null, $relation->multiplicity->requiresOne(), $this->wurzelnAt[$relation->id] ?? [], $editable && ! $relation->multiplicity->requiresOne() && ! $relation->multiplicity->allowsMany(), $relation->label())
+                    ? (($renderer instanceof ChooserRenderer || ($renderer instanceof ChoiceRenderer && (isset($allowedChoices[$relation->id]) || $relation->id === ($this->praefixFolge['prefix'] ?? 0)))
+                        ? $this->chooserMarkup($this->gemerkterKnoten($relation->toNodeId), $renderer, $context->settings, $value, $context->fieldName, $formId, $locale, $level, ...$this->followingPrefix($relation->id, $allowedChoices[$relation->id] ?? null), required: $relation->multiplicity->requiresOne(), wurzeln: $this->wurzelnAt[$relation->id] ?? [], clearable: $editable && ! $relation->multiplicity->requiresOne() && ! $relation->multiplicity->allowsMany(), chooses: $relation->label(), growsUnder: $context->surroundings->growsUnder, growsField: $relation->id)
                         : null) ?? $renderer->render($relation, $context))
                     : $this->chosenAndItsFields($relation, $type, $renderer, $context, $tiefer['result'])),
                 // Carried for the **layout**: R75 puts read-only values first, as context rather
@@ -3332,6 +3349,30 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
             }
         }
 
+        // D-1772/D-1771: a unit-value cell reads as its words with the prefix that fits and sorts by its reference value — all rows at once.
+        $teilJeZeile = [];
+        $auftrag     = [];
+
+        foreach ($relations as $relation) {
+            if ($relation->kind !== RelationKind::Composition || $relation->isSetting() || $relation->multiplicity->allowsMany()
+                || $this->gemerkterKnoten($relation->toNodeId)?->klasse !== \Taxmod\Core\Model\NodeClass\UnitValue::class) {
+                continue;
+            }
+
+            foreach ($rows as $row) {
+                $teil = (int) ($teile[$row['id']][$relation->id][0]['id'] ?? 0);
+
+                if ($teil !== 0) {
+                    $teilJeZeile[$row['id']][$relation->id] = $teil;
+                    $auftrag[$relation->id]['records'][]    = $teil;
+                    $auftrag[$relation->id]['relation']     = $relation;
+                }
+            }
+        }
+
+        $teilWorte = $auftrag === [] ? [] : $this->summaryTextsOf(array_map(static fn (array $eines): array => $eines + ['ownWords' => true], array_values($auftrag)));
+        $teilBezug = $auftrag === [] ? [] : $this->referenceValuesOf(array_merge(...array_map(static fn (array $eines): array => $eines['records'], array_values($auftrag))));
+
         // ⚠️ *In der Satztabelle steht von mehreren Medien nur ihre Anzahl (D-878) — der Merker gilt nur, solange die Zeilen gezeichnet werden.*
         $this->inSatztabelle = true;
 
@@ -3347,10 +3388,16 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
             // ⚠️ **In der Tabelle steht ein zusammengesetzter Teil als Worte** ([D-889](../../../docs/NewConcept/90-decision-log.md),
             // sein Befund an der Adresse: *«das sieht auch nicht so schön aus»*) — *vier Eingaben in einer Zelle waren es vorher.
             // In der Filterzeile (Satz 0) bleibt die Zelle leer: über zusammengesetzte Felder filtert die Zeile ohnehin nicht (D-768).*
+            $teilHier = $teilJeZeile[$row['id']] ?? [];
             $alsWorte = static fn (array $felder): array => array_map(
                 static fn (RenderedField $feld): RenderedField => $feld->rows === [] || $feld->relation->isSetting() || $feld->isHidden()
                     ? $feld
-                    : \Taxmod\Core\Renderer\ComplexRenderer::asWords($feld, $row['id'] === 0),
+                    : \Taxmod\Core\Renderer\ComplexRenderer::asWords(
+                        $feld,
+                        $row['id'] === 0,
+                        isset($teilHier[$feld->relation->id]) ? (($teilWorte[$feld->relation->id][$teilHier[$feld->relation->id]] ?? null) ?: null) : null,
+                        isset($teilHier[$feld->relation->id]) ? ($teilBezug[$teilHier[$feld->relation->id]] ?? '') : ''
+                    ),
                 $felder
             );
 
@@ -5446,7 +5493,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
             $ziel = $type === SimpleType::NodeRef ? $this->gemerkterKnoten($relation->toNodeId) : null;
 
             if ($ziel === null
-                || in_array($ziel->klasse, [\Taxmod\Core\Model\NodeClass\Choice::class, \Taxmod\Core\Model\NodeClass\Constant::class, \Taxmod\Core\Model\NodeClass\Unit::class], true)
+                || in_array($ziel->klasse, [\Taxmod\Core\Model\NodeClass\Choice::class, \Taxmod\Core\Model\NodeClass\Constant::class, \Taxmod\Core\Model\NodeClass\Unit::class, \Taxmod\Core\Model\NodeClass\Quantity::class], true)
                 // ⚠️ *Ohne benannten Ast hält ein Knoten Sätze, solange er kein Rahmenknoten ist ([D-890](../../../docs/NewConcept/90-decision-log.md)).
                 // Sein Bild an BerryBase: «übernommen durch» → `Organisation` unter `Kontakt` stand ohne Auswahl da, weil hier `false` der Rückfall war.*
                 || ! ($this->framework->branchOf($ziel)?->holdsData() ?? ! $this->framework->isProtected($ziel))
@@ -5514,10 +5561,44 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
     private array $geteilteZiele = [];
 
     /** Whether more than one field points at this node — its records are then master data shared by several holders. */
+    /**
+     * {@see self::sharedTarget()} for many targets in one read — Revisionen-Seite 13.12.: 26 reads, one per field of a parts list.
+     *
+     * @param list<int> $nodeIds
+     */
+    private function sharedTargets(array $nodeIds): void
+    {
+        $offen = array_values(array_diff(array_unique($nodeIds), array_keys($this->geteilteZiele)));
+
+        if ($this->relations === null || $offen === []) {
+            return;
+        }
+
+        $zahl = array_fill_keys($offen, 0);
+
+        foreach ($this->relations->fieldRelationsTo($offen) as $r) {
+            if (! $r->isSetting() && isset($zahl[$r->toNodeId])) {
+                $zahl[$r->toNodeId]++;
+            }
+        }
+
+        foreach ($zahl as $id => $n) {
+            $this->geteilteZiele[$id] = $n > 1;
+        }
+    }
+
+    /** @var list<int> targets {@see self::sharedTarget()} will be asked about next, read together with the first one asked */
+    private array $geteiltVorgemerkt = [];
+
     private function sharedTarget(int $nodeId): bool
     {
         if ($this->relations === null) {
             return false;
+        }
+
+        if (! isset($this->geteilteZiele[$nodeId])) {
+            $this->sharedTargets([$nodeId, ...$this->geteiltVorgemerkt]);
+            $this->geteiltVorgemerkt = [];
         }
 
         return $this->geteilteZiele[$nodeId] ??= count(array_filter(
@@ -5846,6 +5927,9 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
             }
         }
 
+        // D-1772: per unit shown here, the prefixes it offers with their factor and sign — only for shown words, never a stored text.
+        $praefixWahl = $codes ? $this->prefixChoicesOf(array_values(array_intersect_key($bekannte, $istEinheit)), $praefixAnker) : [];
+
         $dezimal = $this->decimalSeparator;
 
 
@@ -6104,7 +6188,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         }
 
         $bezugsWaehrung = $this->referenceCurrency;
-        $eigenesWort = static function (int $satzId, array $feldIds, int $stufe = 0, bool $ohneWahl = false) use (&$wort, &$eigenesWort, $werte, $saetze, $erstesTextfeld, $feldwahlJeKnoten, $textfelderJeKnoten, $knotenNamen, $zeichen, $istPraefix, $istEinheit, $artNamen, $bezugsWaehrung, $ohneAbstand, $dezimal, $verbinder, $rasterJeKnoten, $massJeKnoten, $kantenWahl, $wandler, $wandlerJeTeil, $umrechnungen): string {
+        $eigenesWort = static function (int $satzId, array $feldIds, int $stufe = 0, bool $ohneWahl = false) use (&$wort, &$eigenesWort, $werte, $saetze, $erstesTextfeld, $feldwahlJeKnoten, $textfelderJeKnoten, $knotenNamen, $zeichen, $istPraefix, $istEinheit, $artNamen, $bezugsWaehrung, $ohneAbstand, $dezimal, $verbinder, $rasterJeKnoten, $massJeKnoten, $kantenWahl, $wandler, $wandlerJeTeil, $umrechnungen, $praefixWahl): string {
             $teile    = [];
             $knotenId = ($saetze[$satzId] ?? null)?->nodeId;
             $ausWahl  = false;
@@ -6145,6 +6229,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                 $praefix    = '';
                 $einheit    = '';
                 $einheitId  = null;
+                $praefixId  = null;
                 $sonst      = [];
                 $kurs       = null;
                 $bezug      = $bezugsWaehrung;
@@ -6167,7 +6252,8 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                         $knotenWort = (string) ($zeichen[$v->reference] ?? $knotenNamen[$v->reference] ?? '');
 
                         if (isset($istPraefix[$v->reference])) {
-                            $praefix = $knotenWort;
+                            $praefix   = $knotenWort;
+                            $praefixId = $v->reference;
                         } elseif (isset($istEinheit[$v->reference])) {
                             $einheit   = $knotenWort;
                             $einheitId = $v->reference;
@@ -6181,6 +6267,29 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                         $zahlen[]     = DecimalText::shown($v->decimal === null ? $zahl : DecimalText::padded($zahl, $stellen[$knotenId ?? 0] ?? 0), $dezimal);
                     } elseif (! $v->isAReference()) {
                         $sonst[] = $v->rawValue();
+                    }
+                }
+
+                // D-1772: a number out of range shows in the prefix that fits — in the reference unit of its quantity where the unit is a
+                // plain multiple of it («262144 bit» → «32 KiB»), else in its own unit. The part itself stays as it is stored.
+                $wahl      = $einheitId === null || $kurs !== null ? null : ($praefixWahl[$einheitId] ?? null);
+                $gespeichert = $wahl === null || $praefixId === null ? null : ($wahl['all'][$praefixId] ?? null);
+
+                if ($wahl !== null && ! \Taxmod\Core\Service\ShownPrefix::fits($roheZahlen, $gespeichert, $wahl['offered'], $wahl['named'])) {
+                    $gezeigt = null;
+
+                    if ($wahl['reference'] !== null) {
+                        $imBezug = array_map(static fn (string $zahl): string => \Taxmod\Core\Service\ShownPrefix::inReference($zahl, $gespeichert, $wahl['reference']['factor']), $roheZahlen);
+                        $gezeigt = \Taxmod\Core\Service\ShownPrefix::of($imBezug, null, $wahl['reference']['offered'], $wahl['reference']['named'])
+                            ?? ['numbers' => array_map(static fn (string $zahl): string => \Taxmod\Core\Service\ShownPrefix::rounded((float) $zahl), $imBezug), 'symbol' => ''];
+                        $einheit = $wahl['reference']['symbol'];
+                    } elseif ($wahl['offered'] !== []) {
+                        $gezeigt = \Taxmod\Core\Service\ShownPrefix::of($roheZahlen, $gespeichert, $wahl['offered'], $wahl['named']);
+                    }
+
+                    if ($gezeigt !== null) {
+                        $praefix = $gezeigt['symbol'];
+                        $zahlen  = array_map(static fn (string $zahl): string => DecimalText::shown($zahl, $dezimal), $gezeigt['numbers']);
                     }
                 }
 
@@ -6547,6 +6656,11 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
             $einstellungen = $this->resolver->forNode($einer);
             $faktor        = isset($einstellungen['factor']) && $einstellungen['factor']->fromOwnerId !== 0 ? (string) $einstellungen['factor']->value->rawValue() : '';
 
+            // ⚠️ *°C carries only its offset: a factor of 1 is the default and is not stored, so the offset alone makes a conversion.*
+            if ($faktor === '' && isset($einstellungen['offset']) && $einstellungen['offset']->fromOwnerId !== 0) {
+                $faktor = '1';
+            }
+
             if ($faktor !== '') {
                 $umrechnungen[$einer->id] = ['factor' => $faktor, 'offset' => isset($einstellungen['offset']) ? (string) $einstellungen['offset']->value->rawValue() : '0'];
             }
@@ -6712,6 +6826,159 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         }
 
         return $weiteste === null ? null : \Taxmod\Core\Service\KeyValues::normal($weiteste);
+    }
+
+    /**
+     * D-1772: per unit shown here, what its words may become — the prefixes it offers (the named list, or every prefix where it names
+     * none; nothing when it takes none) and, for a unit without offset, the reference unit of its quantity with that unit's prefixes.
+     * Read in one go for all units of a page (`CD-7`).
+     *
+     * @param  list<Node> $einheiten
+     * @return array<int, array{all: array<int, array{id: int, factor: string, symbol: string}>, offered: list<array{id: int, factor: string, symbol: string}>, named: bool, reference: ?array{factor: string, symbol: string, offered: list<array{id: int, factor: string, symbol: string}>, named: bool}}>
+     */
+    private function prefixChoicesOf(array $einheiten, ?Node $praefixAnker): array
+    {
+        if ($this->resolver === null || $praefixAnker === null || $einheiten === []) {
+            return [];
+        }
+
+        $praefixe = $this->nodes->childrenOf($praefixAnker);
+        $faktoren = $this->conversionsOfNodes($praefixe);
+        $zeichen  = $this->labels?->forNodes($praefixe, SeededRole::Symbol, '') ?? [];
+        $alle     = [];
+
+        foreach ($praefixe as $praefix) {
+            if (isset($faktoren[$praefix->id])) {
+                $alle[$praefix->id] = ['id' => $praefix->id, 'factor' => $faktoren[$praefix->id]['factor'], 'symbol' => (string) ($zeichen[$praefix->id] ?? $praefix->name)];
+            }
+        }
+
+        $groessen = [];
+
+        foreach ($einheiten as $einheit) {
+            $groessen[$einheit->parentNodeId] = true;
+        }
+
+        $bezugJeGroesse = [];
+
+        foreach ($this->gemerkteKnoten(array_keys($groessen)) as $groesse) {
+            if ($groesse->klasse === \Taxmod\Core\Model\NodeClass\Quantity::class) {
+                $bezug = $this->resolver->referenceAt($groesse, \Taxmod\Core\Model\NodeClass\Quantity::BEZUGSEINHEIT);
+                $bezugJeGroesse[$groesse->id] = $bezug === null ? 0 : (int) $bezug;
+            }
+        }
+
+        $bezugsKnoten = $this->gemerkteKnoten(array_values(array_filter($bezugJeGroesse)));
+        $jeId = [];
+
+        foreach ([...$einheiten, ...array_values($bezugsKnoten)] as $knoten) {
+            $jeId[$knoten->id] = $knoten;
+        }
+
+        $alleEinheiten = array_values($jeId);
+        $this->resolver->preload($alleEinheiten);
+        $umrechnungen = $this->conversionsOfNodes($alleEinheiten);
+        $einheitZeichen = $this->labels?->forNodes($alleEinheiten, SeededRole::Symbol, '') ?? [];
+
+        $angebot = function (Node $einheit) use ($alle): array {
+            if (($this->resolver?->forNode($einheit)['mit_praefix'] ?? null)?->value->asBool() !== true) {
+                return [[], false];
+            }
+
+            $genannt = [];
+
+            foreach ($this->resolver?->listOf($einheit, \Taxmod\Core\Model\NodeClass\Unit::ERLAUBTE_PRAEFIXE) ?? [] as $glied) {
+                if ($glied->aktiv && $glied->reference !== null && isset($alle[(int) $glied->reference])) {
+                    $genannt[] = $alle[(int) $glied->reference];
+                }
+            }
+
+            return [$genannt === [] ? array_values($alle) : $genannt, $genannt !== []];
+        };
+
+        $aus = [];
+
+        foreach ($einheiten as $einheit) {
+            [$eigene, $genannt] = $angebot($einheit);
+            $bezugId  = $bezugJeGroesse[$einheit->parentNodeId] ?? 0;
+            $bezug    = $bezugId === 0 || $bezugId === $einheit->id ? null : ($bezugsKnoten[$bezugId] ?? null);
+            $umrechnung = $umrechnungen[$einheit->id] ?? null;
+            $wechsel  = null;
+
+            // ⚠️ *Only a unit that is a plain multiple of its reference unit — «°C» has an offset and stays «°C».*
+            if ($bezug !== null && $umrechnung !== null && KeyValues::normal($umrechnung['offset']) === '0') {
+                [$bezugsPraefixe, $bezugGenannt] = $angebot($bezug);
+
+                if ($bezugsPraefixe !== []) {
+                    $wechsel = ['factor' => $umrechnung['factor'], 'symbol' => (string) ($einheitZeichen[$bezug->id] ?? $bezug->name), 'offered' => $bezugsPraefixe, 'named' => $bezugGenannt];
+                }
+            }
+
+            if ($eigene !== [] || $wechsel !== null) {
+                $aus[$einheit->id] = ['all' => $alle, 'offered' => $eigene, 'named' => $genannt, 'reference' => $wechsel];
+            }
+        }
+
+        return $aus;
+    }
+
+    /**
+     * The unit-value parts these values point at, through a composition to a unit-value element.
+     *
+     * @param  list<Relation>         $relations
+     * @param  array<int, TypedValue> $values
+     * @return array<int, int> relation id → part record id
+     */
+    private function unitValuePartsIn(array $relations, array $values): array
+    {
+        $aus = [];
+
+        foreach ($relations as $relation) {
+            $wert = $values[$relation->id] ?? null;
+
+            if ($relation->kind === RelationKind::Composition && $wert?->referenceSpace === ReferenceSpace::Record && $wert->reference !== null
+                && $this->gemerkterKnoten($relation->toNodeId)?->klasse === \Taxmod\Core\Model\NodeClass\UnitValue::class) {
+                $aus[$relation->id] = (int) $wert->reference;
+            }
+        }
+
+        return $aus;
+    }
+
+    /**
+     * D-1771: each part's one number in the reference unit of its quantity (prefix first, then factor and offset) — what a table
+     * sorts by. One read for all parts and one for their prefixes and units (`CD-7`); a part without one number is absent.
+     *
+     * @param  array<int, int>|list<int> $teile part record ids
+     * @return array<int, string> part record id → reference value
+     */
+    private function referenceValuesOf(array $teile): array
+    {
+        $teile = array_values(array_unique(array_filter(array_map('intval', $teile))));
+
+        if ($teile === []) {
+            return [];
+        }
+
+        [, $werte] = $this->gemerkteSaetze($teile);
+        $alle      = [];
+
+        foreach ($teile as $teil) {
+            $alle = [...$alle, ...($werte[$teil] ?? [])];
+        }
+
+        $umrechnungen = $this->conversionsOfNodes($this->nodesNamedIn($alle));
+        $aus          = [];
+
+        foreach ($teile as $teil) {
+            $bezug = \Taxmod\Core\Service\Amounts::baseOf($werte[$teil] ?? [], $umrechnungen);
+
+            if ($bezug !== null) {
+                $aus[$teil] = $bezug;
+            }
+        }
+
+        return $aus;
     }
 
     /**
@@ -7357,7 +7624,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
      * @param array<string, ResolvedSetting> $settings Die aufgelösten Angaben der Stelle — darunter `dialog` und `display_size` des Wählers.
      */
     /** @param list<int> $wurzeln the roots the choice offers (D-1546); empty is the whole target */
-    private function chooserMarkup(?Node $target, Renderer $renderer, array $settings, TypedValue $value, string $fieldName, string $formId, string $locale, Level $level, ?array $erlaubt = null, bool $required = false, array $wurzeln = [], bool $clearable = false, string $chooses = ''): ?RenderResult
+    private function chooserMarkup(?Node $target, Renderer $renderer, array $settings, TypedValue $value, string $fieldName, string $formId, string $locale, Level $level, ?array $erlaubt = null, bool $required = false, array $wurzeln = [], bool $clearable = false, string $chooses = '', int $growsUnder = 0, int $growsField = 0, array $unitPrefixes = [], string $prefixFollows = ''): ?RenderResult
     {
         if ($target === null || ! ($renderer instanceof ChooserRenderer || ($renderer instanceof ChoiceRenderer && $erlaubt !== null))) {
             return null;
@@ -7368,7 +7635,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         // ⚠️ **Nur die erlaubten, wo der Teil sie nennt** (D-783) — *erlaubte Einheiten am Feld, erlaubte Präfixe an der Einheit.*
         // *Eine leere Liste, die der Teil **nennt**, heisst «nichts zu wählen» — der Präfix einer Einheit ohne Präfix.*
         if ($erlaubt !== null) {
-            return $erlaubt === [] ? RenderResult::nothing() : $this->allowedChoiceMarkup($target, $erlaubt, $gewaehlt, $fieldName, $formId, $locale, $level, $settings, $required);
+            return $erlaubt === [] ? RenderResult::nothing() : $this->allowedChoiceMarkup($target, $erlaubt, $gewaehlt, $fieldName, $formId, $locale, $level, $settings, $required, $unitPrefixes, $prefixFollows);
         }
 
         // ⚠️ **Ein Verweis auf den Typ «Node reference» selbst ist unbeschränkt: der ganze Baum, als Dialog** ([D-740](../../../docs/NewConcept/90-decision-log.md)) —
@@ -7440,7 +7707,8 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                     editable: true,
                     fieldName: $fieldName,
                     type: SimpleType::NodeRef,
-                    surroundings: new Surroundings(options: $options, mayBeNothing: true, formId: $formId),
+                    // D-1755, e2e 12.12.: a list with a renderer at its node comes this way — the «+» comes with it.
+                    surroundings: new Surroundings(options: $options, mayBeNothing: true, formId: $formId, growsUnder: $growsUnder, growsField: $growsField),
                 ));
             }
         }
@@ -8204,6 +8472,10 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         ));
         $aus     = [];
         $einheit = null;
+        // F55: what the prefix choice does when the unit changes, for this use site; set below where the units are named.
+        $this->praefixFolge = null;
+        $einheitFeld = 0;
+        $erlaubteEinheiten = [];
 
         foreach ($felder as $feld) {
             if ($einheiten === null || $feld->toNodeId !== $einheiten->id) {
@@ -8211,12 +8483,21 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
             }
 
             $erlaubt = $aktive($this->resolver->allowedUnitsOf($ziel, $traeger));
+            $einheitFeld = $feld->id;
+            $erlaubteEinheiten = $erlaubt;
 
             if ($erlaubt !== []) {
                 $aus[$feld->id] = $erlaubt;
             }
 
             $einheit = ($werte[$feld->id] ?? null)?->reference ?? (count($erlaubt) === 1 ? $erlaubt[0] : null);
+
+            // F55, his word 2026-12-19: «bei Stück gibt's eigentlich kein Präfix» — an empty part shows the unit its element presets
+            // (D-1667), so the prefix choice follows that unit, not the full list.
+            if ($einheit === null) {
+                $vorgabe = $this->resolver->defaultUnitOf($ziel, $traeger);
+                $einheit = $vorgabe !== null && ($erlaubt === [] || in_array((int) $vorgabe, $erlaubt, true)) ? (int) $vorgabe : null;
+            }
         }
 
         $einheitKnoten = $einheit === null ? null : $this->gemerkterKnoten($einheit);
@@ -8241,7 +8522,88 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
             }
         }
 
+        // F55, Stefan 2026-12-19: switching the unit shows, narrows or hides the prefix choice at once — only where the use site names
+        // its units (a select of them), and only with more than one to switch between.
+        $praefixFeld = 0;
+
+        foreach ($felder as $feld) {
+            if ($praefixe !== null && $feld->toNodeId === $praefixe->id) {
+                $praefixFeld = $feld->id;
+            }
+        }
+
+        if ($praefixFeld > 0 && $einheitFeld > 0 && count($erlaubteEinheiten) > 1) {
+            $schluessel = $ziel->id . '-' . $traeger->id;
+            $karte      = $this->praefixKarten[$schluessel] ??= $this->prefixesPerUnit($erlaubteEinheiten, $praefixe);
+            $alle       = array_values(array_unique(array_merge(...array_values($karte) ?: [[]])));
+
+            if ($alle !== []) {
+                $this->praefixFolge = ['unit' => $einheitFeld, 'prefix' => $praefixFeld, 'map' => $karte, 'all' => $alle];
+            }
+        }
+
         return $aus;
+    }
+
+    /**
+     * F55: the allowed choices of a unit value's unit and prefix field while its prefix follows the unit — the unit carries the map, the
+     * prefix offers every prefix of the allowed units and is hidden ('off') while the unit takes none; admin.js narrows it.
+     *
+     * @param list<int>|null $erlaubt what {@see self::allowedChoicesIn()} said for this field
+     * @return array{erlaubt: list<int>|null, unitPrefixes: array{field?: int, map?: array<int, list<int>>}, prefixFollows: string}
+     */
+    private function followingPrefix(int $relation, ?array $erlaubt): array
+    {
+        $folge = $this->praefixFolge;
+
+        if ($folge !== null && $relation === $folge['unit']) {
+            return ['erlaubt' => $erlaubt, 'unitPrefixes' => ['field' => $folge['prefix'], 'map' => $folge['map']], 'prefixFollows' => ''];
+        }
+
+        if ($folge !== null && $relation === $folge['prefix']) {
+            return ['erlaubt' => $folge['all'], 'unitPrefixes' => [], 'prefixFollows' => $erlaubt === [] ? 'off' : 'on'];
+        }
+
+        return ['erlaubt' => $erlaubt, 'unitPrefixes' => [], 'prefixFollows' => ''];
+    }
+
+    /** @var array{unit: int, prefix: int, map: array<int, list<int>>, all: list<int>}|null F55: the part being drawn, see allowedChoicesIn() */
+    private ?array $praefixFolge = null;
+
+    /** @var array<string, array<int, list<int>>> F55: per data element and use site, the prefixes each allowed unit takes */
+    private array $praefixKarten = [];
+
+    /**
+     * F55: per unit the prefixes it allows — none without `mit_praefix`, its named list, else every prefix. The units come in one read
+     * (`CD-7`); their settings are the resolver's.
+     *
+     * @param list<int> $einheiten
+     * @return array<int, list<int>>
+     */
+    private function prefixesPerUnit(array $einheiten, ?Node $praefixAnker): array
+    {
+        if ($this->resolver === null || $praefixAnker === null) {
+            return [];
+        }
+
+        $jeder = array_map(static fn (Node $k): int => $k->id, $this->gemerkteSichtbareKinder([$praefixAnker->id])[$praefixAnker->id] ?? []);
+        $karte = [];
+
+        foreach ($this->gemerkteKnoten($einheiten) as $einheit) {
+            if (($this->resolver->forNode($einheit)['mit_praefix'] ?? null)?->value->asBool() !== true) {
+                $karte[$einheit->id] = [];
+
+                continue;
+            }
+
+            $genannt = array_values(array_map(
+                static fn ($glied): int => (int) $glied->reference,
+                array_filter($this->resolver->listOf($einheit, \Taxmod\Core\Model\NodeClass\Unit::ERLAUBTE_PRAEFIXE), static fn ($glied): bool => $glied->aktiv && $glied->reference !== null)
+            ));
+            $karte[$einheit->id] = $genannt === [] ? $jeder : $genannt;
+        }
+
+        return $karte;
     }
 
     /**
@@ -8432,7 +8794,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         return $aus;
     }
 
-    private function allowedChoiceMarkup(Node $target, array $erlaubt, ?int $gewaehlt, string $fieldName, string $formId, string $locale, Level $level, array $settings, bool $required = false): RenderResult
+    private function allowedChoiceMarkup(Node $target, array $erlaubt, ?int $gewaehlt, string $fieldName, string $formId, string $locale, Level $level, array $settings, bool $required = false, array $unitPrefixes = [], string $prefixFollows = ''): RenderResult
     {
         $ids    = $gewaehlt === null || in_array($gewaehlt, $erlaubt, true) ? $erlaubt : [...$erlaubt, $gewaehlt];
         $knoten = $this->gemerkteKnoten($ids);
@@ -8445,7 +8807,8 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
             }
         }
 
-        $einzig = count($options) === 1 ? (int) array_key_first($options) : null;
+        // F55: a prefix that follows its unit stays a select, so the page can narrow it.
+        $einzig = count($options) === 1 && $prefixFollows === '' ? (int) array_key_first($options) : null;
         $wert   = $gewaehlt ?? $einzig;
 
         $auswahl = $this->renderers->byName(ChoiceRenderer::NAME)->render($target, new RenderContext(
@@ -8458,7 +8821,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
             fieldName: $fieldName,
             type: SimpleType::NodeRef,
             // ⚠️ *Ein Pflichtfeld bietet kein «—» an: die Währung eines Preises ist nie leer (D-931).*
-            surroundings: new Surroundings(options: $options, mayBeNothing: $einzig === null && ! $required, formId: $formId),
+            surroundings: new Surroundings(options: $options, mayBeNothing: ($einzig === null && ! $required) || $prefixFollows !== '', formId: $formId, unitPrefixes: $unitPrefixes, prefixFollows: $prefixFollows),
         ));
 
         if ($einzig === null || $fieldName === '') {
@@ -9729,6 +10092,9 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                 ownerValues: $values,
                 minDecimals: $this->resolver?->minDecimalsOf($ziel, $relation) ?? 0
             );
+
+            // F55: the prefix follows only the unit of this part.
+            $this->praefixFolge = null;
         }
 
         if ($purpose === Purpose::Display) {
@@ -10219,7 +10585,10 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
 
         // D-1642: a field naming a record (the guide material of a position) offers the fields of the record's node — one read.
         if ($value->referenceSpace === \Taxmod\Core\Model\ReferenceSpace::Record) {
-            return (int) ($this->records?->find((int) $value->reference)?->nodeId ?? 0);
+            // Revisionen-Seite 13.12.: the rows' chosen records are read in one go ({@see self::gemerkteSaetze()}); 19 single reads before.
+            $id = (int) $value->reference;
+
+            return (int) ((array_key_exists($id, $this->gelesenSaetze) ? $this->gelesenSaetze[$id] : $this->records?->find($id))?->nodeId ?? 0);
         }
 
         return (int) $value->reference;
@@ -10254,7 +10623,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         $relation = $relationId > 0 ? $this->relations?->byId($relationId) : null;
         $ziel     = $relation === null || $relation->isSetting() ? null : $this->gemerkterKnoten($relation->toNodeId);
 
-        if ($ziel === null || ! in_array($ziel->klasse, [\Taxmod\Core\Model\NodeClass\Choice::class, \Taxmod\Core\Model\NodeClass\Constant::class, \Taxmod\Core\Model\NodeClass\Unit::class], true)) {
+        if ($ziel === null || ! in_array($ziel->klasse, [\Taxmod\Core\Model\NodeClass\Choice::class, \Taxmod\Core\Model\NodeClass\Constant::class, \Taxmod\Core\Model\NodeClass\Unit::class, \Taxmod\Core\Model\NodeClass\Quantity::class], true)) {
             return [];
         }
 
@@ -10307,6 +10676,77 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         }
 
         return $out;
+    }
+
+    /**
+     * The names of a node's ancestors and its own, from the root down — read with the nodes {@see self::headFieldsOf()} reads, so a
+     * record head asks for its path once (CD-7).
+     *
+     * @return list<string>
+     */
+    public function pathNamesOf(int $nodeId): array
+    {
+        $node = $this->gemerkterKnoten($nodeId);
+
+        if ($node === null) {
+            return [];
+        }
+
+        $ids   = $this->framework->inheritanceOwnersOf($node);
+        $found = $this->gemerkteKnoten($ids);
+
+        return array_values(array_map(static fn (int $id): string => isset($found[$id]) ? $found[$id]->name : '#' . $id, $ids));
+    }
+
+    /**
+     * The fields the head of a record page shows for records of this node: `head_fields` of the node or of the nearest owner above
+     * that names some — found the way `summary_fields` is (Stefan 2026-12-18, one head for every record page).
+     *
+     * @return list<Relation> in the order chosen; hidden fields and settings left out
+     */
+    public function headFieldsOf(int $nodeId): array
+    {
+        $node = $this->gemerkterKnoten($nodeId);
+
+        if ($node === null || $this->relations === null) {
+            return [];
+        }
+
+        $besitzer = $this->framework->inheritanceOwnersOf($node);
+        $this->resolver->preload(array_values($this->gemerkteKnoten($besitzer)));
+
+        foreach (array_reverse($besitzer) as $besitzerId) {
+            $traeger = $besitzerId === $node->id ? $node : $this->gemerkterKnoten($besitzerId);
+
+            if ($traeger === null) {
+                continue;
+            }
+
+            $gewaehlt = [];
+
+            foreach ($this->resolver->listOf($traeger, \Taxmod\Core\Model\NodeClass\Category::HEAD_FIELDS) as $glied) {
+                if ($glied->aktiv && $glied->reference !== null) {
+                    $gewaehlt[] = (int) $glied->reference;
+                }
+            }
+
+            if ($gewaehlt === []) {
+                continue;
+            }
+
+            $kanten = [];
+
+            foreach ($this->relations->fieldRelationsOf($besitzer) as $kante) {
+                $kanten[$kante->id] = $kante;
+            }
+
+            return array_values(array_filter(
+                array_map(static fn (int $id): ?Relation => $kanten[$id] ?? null, $gewaehlt),
+                static fn (?Relation $kante): bool => $kante !== null && ! $kante->isSetting() && ! $kante->hide
+            ));
+        }
+
+        return [];
     }
 
     /**
@@ -10448,8 +10888,13 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         }
 
         foreach ($konstanten as $id => $ziel) {
-            $angebot[$id] = [$id => $ziel->name];
+            $flach = array_filter($kinder[$id] ?? [], static fn (Node $kind): bool => ($kinder[$kind->id] ?? []) !== []) === [];
+            // D-1477 «Vaterknoten auswählen … dann weiß man, dass es alles ist» gilt für Listen mit Ebenen; eine flache Liste bietet nur
+            // ihre Werte an — e2e 12.12.: «Beziehung» bot «Bezeichnungsbeziehungen» selbst als Wert an. Ein gespeicherter Wert bleibt (D-360).
+            $angebot[$id] = $flach && ($kinder[$id] ?? []) !== [] ? [] : [$id => $ziel->name];
             $this->unterMitWeg($id, '', $kinder, $angebot[$id]);
+            // D-1755: a flat list of the constants takes new values beside its select (whether it is switched on decides the use site).
+            $this->flacheListen[$id] = $flach && $ziel->klasse === \Taxmod\Core\Model\NodeClass\Choice::class && ! $this->framework->isProtected($ziel);
         }
 
         $sonst = array_values(array_diff($parentIds, array_keys($konstanten)));
@@ -10461,6 +10906,34 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         }
 
         return $angebot;
+    }
+
+    /** @var array<int, bool> D-1755: target id ⇒ a flat choice list under «Konstanten» that is no framework node. */
+    private array $flacheListen = [];
+
+    /**
+     * D-1755: whether «+» beside a select may add a value to this list — Stefan 12.12. «ein Plus an erweiterbaren Listen»: a flat choice
+     * list under «Konstanten» (as Stammdaten › Auswahllisten keeps them, D-1474), not a framework node, and its switch `extendable` on.
+     * The server asks this before it creates anything; the form asks the same through {@see self::$flacheListen} and its use site.
+     */
+    public function takesNewValues(int $nodeId, int $fieldId = 0): bool
+    {
+        $ziel = $nodeId > 0 ? $this->gemerkterKnoten($nodeId) : null;
+
+        if ($ziel === null) {
+            return false;
+        }
+
+        $this->offeredUnder([$nodeId]);
+
+        // *Wie jede Einstellung: die Liste gibt die Vorgabe, das Feld (die Verwendungsstelle) entscheidet — Stefan 12.12.: «wir benutzen
+        // Felder … aus'm Feldkatalog».*
+        $feld = $fieldId > 0 ? $this->relations?->byId($fieldId) : null;
+        $feld = $feld !== null && $feld->toNodeId === $nodeId ? $feld : null;
+        $gesetzt = $feld !== null ? ($this->resolver?->forUseSite($feld, $ziel) ?? []) : ($this->resolver?->forNode($ziel) ?? []);
+
+        return ($this->flacheListen[$nodeId] ?? false)
+            && (($gesetzt[\Taxmod\Core\Model\NodeClass\Choice::EXTENDABLE] ?? null)?->value->asBool() ?? true);
     }
 
     /** Wie tief eine Konstantenauswahl hinabsteigt — eine Grenze gegen einen Fehler im Baum, keine des Modells (D-1477). */

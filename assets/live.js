@@ -87,9 +87,21 @@
 					throw new Error( String( answer.status ) );
 				}
 
+				// *A scanned code in a search opens its record (ScanLookup): the answer came from elsewhere, so go there.*
+				if ( answer.redirected && pageOf( answer.url ) !== pageOf( url ) ) {
+					running[ targetId ] = null;
+					window.location.href = answer.url;
+
+					return null;
+				}
+
 				return answer.text();
 			} )
 			.then( function ( html ) {
+				if ( html === null ) {
+					return;
+				}
+
 				var fresh = new DOMParser().parseFromString( html, 'text/html' ).getElementById( targetId );
 				var old   = document.getElementById( targetId );
 

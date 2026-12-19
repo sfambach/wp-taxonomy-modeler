@@ -142,6 +142,34 @@ unset($_GET['tab']);
 $seite = (new SettingsScreen())->render();
 $pruefe(str_contains($seite, 'nav-tab') && ! str_contains($seite, '__ct-stock') && str_contains($seite, 'neutral_locale'), 'General still shows the installation settings');
 
+// Earth e2e 16.12.2026: Reichelt dropped a feed address on the wrong host under «Saved.». A module that refuses what was typed
+// answers save() with its reason (a string); the page comes back with taxmod_saved=0 and says «Not saved: …», not «Saved.».
+add_filter(SettingsScreen::TABS_FILTER, static fn (array $tabs): array => $tabs + [
+    '__ctno' => ['title' => 'Refuse', 'render' => static fn (): string => '<p id="__ct-no">refuse</p>', 'save' => static fn (array $post): string => '__ct wrong host'],
+]);
+$_POST    = ['tab' => '__ctno', '_taxmod_nonce' => wp_create_nonce(SettingsScreen::ACTION)];
+$_REQUEST = $_POST;
+$wohin    = '';
+$halt     = static function (string $url) use (&$wohin): string {
+    $wohin = $url;
+
+    throw new \RuntimeException('__ct redirect'); // handlePost() exits after its redirect; the check stops it here
+};
+add_filter('wp_redirect', $halt, 1);
+
+try {
+    (new SettingsScreen())->handlePost();
+} catch (\RuntimeException) {
+}
+
+remove_filter('wp_redirect', $halt, 1);
+$pruefe(str_contains($wohin, 'tab=__ctno') && str_contains($wohin, 'taxmod_saved=0'), 'a module that refuses comes back with taxmod_saved=0');
+$_GET  = ['tab' => '__ctno', 'taxmod_saved' => '0'];
+$seite = (new SettingsScreen())->render();
+$pruefe(str_contains($seite, 'notice-error') && str_contains($seite, '__ct wrong host') && ! str_contains($seite, 'notice-success'), 'the page says why it did not save, not «Saved.»');
+$pruefe(get_transient(SettingsScreen::REFUSED . get_current_user_id()) === false, 'the reason is shown once');
+$_POST = $_REQUEST = $_GET = [];
+
 // ⚠️ *D-1741 (Stefan 09.12.2026): «Sollen die API-Zugangsdaten … nach Logistik › Einstellungen umziehen? → ja». A module tab whose
 // address the logistics names leaves the tab bar; the form stays the same, posts here and comes back there; the modeller's own tabs stay.*
 $woanders = static fn (string $url, string $slug): string => $slug === 'stock' || $slug === 'printing' ? 'http://example.org/wp-admin/admin.php?page=taxmod-lager-modul&module=__ct-' . $slug : $url;
@@ -157,5 +185,21 @@ $pruefe(SettingsScreen::shows('stock') && ! SettingsScreen::shows('ctsrc'), 'a m
 $pruefe(SettingsScreen::moduleTab('__nicht_da') === '', 'an unknown tab draws nothing');
 remove_filter(SettingsScreen::TAB_URL_FILTER, $woanders, 10);
 $pruefe(str_contains(SettingsScreen::tabUrl('stock'), 'page=taxmod-settings&tab=stock'), 'unanswered, a tab stays on Configuration — the way back is the answer leaving');
+
+// Stefan 18.12. (TME settings): beside the guide a row's explanation stands under its field, not in a sliver beside it.
+$form = \Taxmod\WordPress\Admin\ListPage::settings([['label' => 'Key', 'control' => '<input type="password" id="__ct-key">', 'for' => '__ct-key', 'hint' => 'Stored encrypted.']]);
+$pruefe(str_contains($form, '<span class="taxmod-form-explain">Stored encrypted.</span>'), 'a settings row carries its explanation');
+// The stock test tab has a guide; drawn on its own page above ($umgezogen), its form stands in the class the rule below names.
+$pruefe(str_contains($umgezogen, 'class="taxmod-settings-main"') && str_contains($umgezogen, '__ct-guide'), 'the form beside a guide has its own class');
+$pruefe(preg_match('/\.taxmod-settings-main \.taxmod-form-row > \.taxmod-form-explain\s*\{[^}]*grid-column:\s*2;[^}]*grid-row:\s*2;/', (string) file_get_contents(__DIR__ . '/../../assets/admin.css')) === 1, 'beside a guide the explanation stands under its field (admin.css)');
+
+// Stefan 18.12.: a supplier's price breaks one per line in the site's notation, «—» when none (ListPage::breaks).
+$trenner = \Taxmod\WordPress\Plugin::siteDecimalSeparator();
+$staffel = \Taxmod\WordPress\Admin\ListPage::breaks([[1, 0.14], [10, '0.094'], [1000, 0.0313]], 'EUR');
+$zeilen  = explode('<br>', $staffel);
+$pruefe(count($zeilen) === 3 && str_contains($zeilen[0], '1: 0' . $trenner . '14 EUR') && str_contains($zeilen[1], '10: 0' . $trenner . '094 EUR')
+    && str_contains($zeilen[2], number_format_i18n(1000) . ': 0' . $trenner . '0313 EUR'), 'price breaks: one line each, quantity grouped, price in the site\'s decimal sign: ' . $staffel);
+$pruefe(\Taxmod\WordPress\Admin\ListPage::breaks([], 'EUR') === '—', 'no price breaks read «—»');
+$pruefe(! str_contains(\Taxmod\WordPress\Admin\ListPage::breaks([[1, 2]], '<b>'), '<b>'), 'the price breaks are escaped');
 
 exit($fehler === 0 ? 0 : 1);

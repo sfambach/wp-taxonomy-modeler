@@ -120,6 +120,11 @@ final class ChoiceRenderer extends RendererNode
             width: $context->setting('display_size')?->int,
             // ⚠️ *Unerfüllbar: der Grund steht im Titel, sonst sieht die Zeile aus, als könne man sie füllen.*
             hint: $unsatisfiable ? ($context->surroundings->refersTo ?? '') : null,
+            // D-1755: «+» beside a list that takes new values — only where it can be typed into.
+            growsUnder: $context->editable ? $context->surroundings->growsUnder : 0,
+            growsField: $context->surroundings->growsField ?: ($subject instanceof Relation ? $subject->id : 0),
+            unitPrefixes: $context->surroundings->unitPrefixes,
+            prefixFollows: $context->surroundings->prefixFollows,
         ));
     }
 

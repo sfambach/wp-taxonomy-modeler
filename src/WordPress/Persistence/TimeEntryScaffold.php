@@ -16,7 +16,7 @@ use Taxmod\WordPress\ModelAbilities;
  * flowchart LR
  *   E["Zeiteintrag (record)"] -->|"Objekt · aggregation to Model"| R["any record under Model"]
  *   E --> A["Art · the step it ran in"]
- *   E --> D["Start · Ende · Dauer (s) · Person · abgerechnet durch"]
+ *   E --> D["Start · Ende · Dauer (s) · Person · abgerechnet durch · Info"]
  * ```
  *
  * ⚠️ *Laid once through the change list, so it is one act like any authored change, then ordinary content (D-119): the names are
@@ -29,12 +29,18 @@ final class TimeEntryScaffold
     public const OPTION = 'taxmod_time_entry_scaffold';
 
     /** Raise it only to deliver something genuinely new; every raise re-enters every install. */
-    public const VERSION = 1;
+    public const VERSION = 2;
 
     public const NODE_OPTION = 'taxmod_time_entry_node';
 
     /** The fields by their role; each noted as `FIELD_OPTION_PREFIX . role`. */
     public const FIELDS = ['object', 'kind', 'start', 'end', 'duration', 'person', 'settled'];
+
+    /**
+     * Stefan 2026-12-18 «vielleicht optionale Info dazu»: fields delivered after the node stood (version 2); the entries work without
+     * them until the upgrade has laid them.
+     */
+    public const LATER_FIELDS = ['info'];
 
     public const FIELD_OPTION_PREFIX = 'taxmod_time_entry_field_';
 
@@ -58,7 +64,7 @@ final class TimeEntryScaffold
     {
         $ids = [];
 
-        foreach (self::FIELDS as $role) {
+        foreach ([...self::FIELDS, ...self::LATER_FIELDS] as $role) {
             $id = (int) get_option(self::FIELD_OPTION_PREFIX . $role, 0);
 
             if ($id !== 0) {
@@ -87,7 +93,7 @@ final class TimeEntryScaffold
     public function import(): array
     {
         if (self::nodeId() !== null) {
-            return [];
+            return $this->layLater();
         }
 
         $type    = fn (SimpleType $t): int => (int) $this->typeNodes->nodeId($t);
@@ -110,14 +116,38 @@ final class TimeEntryScaffold
             ['op' => 'set_list', 'node' => $value, 'field' => '@duration', 'attribute' => 'erlaubte_einheiten', 'members' => [$second]],
             ['op' => 'add_field', 'ref' => 'person', 'node' => '@node', 'target' => $type(SimpleType::UserRef), 'name' => 'Person'],
             ['op' => 'add_field', 'ref' => 'settled', 'node' => '@node', 'target' => $type(SimpleType::Int), 'name' => 'Abgerechnet durch'],
+            ['op' => 'add_field', 'ref' => 'info', 'node' => '@node', 'target' => $type(SimpleType::Text), 'name' => 'Info'],
         ], []);
 
         update_option(self::NODE_OPTION, (int) $answer['refs']['node'], true);
 
-        foreach (self::FIELDS as $role) {
+        foreach ([...self::FIELDS, ...self::LATER_FIELDS] as $role) {
             update_option(self::FIELD_OPTION_PREFIX . $role, (int) $answer['refs'][$role], true);
         }
 
         return ['Zeiteintrag'];
+    }
+
+    /** @return list<string> the later fields laid at a node that stood before them, one act; none when all are there */
+    private function layLater(): array
+    {
+        $missing = array_values(array_filter(self::LATER_FIELDS, static fn (string $role): bool => (int) get_option(self::FIELD_OPTION_PREFIX . $role, 0) === 0));
+
+        if ($missing === []) {
+            return [];
+        }
+
+        $text   = (int) $this->typeNodes->nodeId(SimpleType::Text);
+        $names  = ['info' => 'Info'];
+        $answer = ($this->abilities)()->applyChangeList(array_map(
+            static fn (string $role): array => ['op' => 'add_field', 'ref' => $role, 'node' => (int) self::nodeId(), 'target' => $text, 'name' => $names[$role]],
+            $missing,
+        ), []);
+
+        foreach ($missing as $role) {
+            update_option(self::FIELD_OPTION_PREFIX . $role, (int) $answer['refs'][$role], true);
+        }
+
+        return array_map(static fn (string $role): string => 'Zeiteintrag › ' . $names[$role], $missing);
     }
 }

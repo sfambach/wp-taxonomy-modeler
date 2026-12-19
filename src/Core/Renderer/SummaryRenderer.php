@@ -65,7 +65,7 @@ final class SummaryRenderer extends TypedFieldRenderer
         }
 
         // ⚠️ *Ein angezeigter Satzverweis führt zu seinem Satz (D-852) — ohne Adresse bleibt es beim Wort.*
-        return new ShownValue($context->surroundings->refersTo, ValueKind::Record, (string) $context->surroundings->href, $context->surroundings->swatches[(int) $context->value->reference] ?? '', $context->surroundings->bands[(int) $context->value->reference] ?? []);
+        return new ShownValue($context->surroundings->refersTo, ValueKind::Record, (string) $context->surroundings->href, $context->surroundings->swatches[(int) $context->value->reference] ?? '', $context->surroundings->bands[(int) $context->value->reference] ?? [], $context->surroundings->sortKeys[(int) $context->value->reference] ?? '');
     }
 
     protected function input(RenderContext $context): Describes
@@ -125,7 +125,9 @@ final class SummaryRenderer extends TypedFieldRenderer
             under: $context->surroundings->searchRoot,
             chips: $context->surroundings->offersChips && $gewaehlt !== null ? \Taxmod\Core\Listing\NameChips::of((string) $context->surroundings->refersTo) : [],
             // D-1642: with a list for the demands, the script asks for the chosen record's key values as chips with a rule each.
-            browse: $context->surroundings->demandsField > 0 && $gewaehlt !== null ? ['demands' => (string) $context->surroundings->demandsField, 'guide' => (string) $gewaehlt] : []
+            browse: ($context->surroundings->demandsField > 0 && $gewaehlt !== null ? ['demands' => (string) $context->surroundings->demandsField, 'guide' => (string) $gewaehlt] : [])
+                // F26b: the «+» and the create button of the tree dialog, where the form may create records.
+                + array_filter(['create' => (string) ($context->surroundings->dialogWords['create'] ?? ''), 'new' => (string) ($context->surroundings->dialogWords['new'] ?? '')], static fn (string $w): bool => $w !== '')
         );
     }
 

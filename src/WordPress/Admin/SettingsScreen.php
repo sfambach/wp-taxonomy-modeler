@@ -57,6 +57,8 @@ final class SettingsScreen
     /** Where a module registers its tab ([D-945](../../../docs/NewConcept/90-decision-log.md)). */
     /** The «Test connection» button and the transient that carries its answer to the next page (D-981). */
     public const TEST = 'taxmod_test_connection';
+    /** Transient prefix for a module's reason why it did not save (see handlePost). */
+    public const REFUSED = 'taxmod_save_refused';
     public const FORGET = 'taxmod_forget_access';
 
     public const TABS_FILTER = \Taxmod\WordPress\Plugin::CONFIG_TABS_FILTER;
@@ -816,7 +818,16 @@ final class SettingsScreen
                 MailReading::save($reiter[$tab]['reader'], $reiter[$tab]['source'] !== '', wp_unslash($_POST));
             }
 
-            ($reiter[$tab]['save'])(wp_unslash($_POST));
+            // A module that refuses what was typed answers with its reason (a string) instead of true/false: the page then says
+            // that, not «Saved.» (Earth e2e 16.12.: a Reichelt feed address on the wrong host was dropped under «Saved.»).
+            $answer = ($reiter[$tab]['save'])(wp_unslash($_POST));
+
+            if (is_string($answer) && $answer !== '') {
+                set_transient(self::REFUSED . get_current_user_id(), $answer, 60);
+                wp_safe_redirect(self::tabUrl($tab, ['taxmod_saved' => '0']));
+
+                exit;
+            }
 
             if (isset($_POST[self::TEST]) && $reiter[$tab]['test'] !== null) {
                 set_transient(self::TEST . get_current_user_id(), (string) ($reiter[$tab]['test'])(), 60);
@@ -1057,6 +1068,13 @@ final class SettingsScreen
     {
         if (! isset($_GET['taxmod_saved'])) {
             return '';
+        }
+
+        $refused = get_transient(self::REFUSED . get_current_user_id());
+        delete_transient(self::REFUSED . get_current_user_id());
+
+        if ((string) wp_unslash($_GET['taxmod_saved']) === '0' && is_string($refused) && $refused !== '') {
+            return '<div class="notice notice-error is-dismissible"><p>' . esc_html__('Not saved:', 'taxmod') . ' ' . esc_html($refused) . '</p></div>';
         }
 
         $test = get_transient(self::TEST . get_current_user_id());

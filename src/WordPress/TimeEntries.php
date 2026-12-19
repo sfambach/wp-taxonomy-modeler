@@ -17,7 +17,13 @@ use Taxmod\WordPress\Persistence\TimeEntryScaffold;
  *   P["⏸ stop(record)"] --> U["its running entry: Ende, Dauer"]
  *   H["typed time"] --> N["new entry: Art, Dauer"]
  *   A["settlement (Abschluss)"] --> M["open entries: abgerechnet durch = act"]
+ *   W["the step changes"] --> F["follow: running entries end in the old step, go on in the new one"]
+ *   D["🗑 an entry"] --> X["removed, one act"]
  * ```
+ *
+ * Stefan 2026-12-18 «pro Schritt die Zeit … gleicher Schritt Zeit wird addiert» / «mit Schritt meinte ich die Prozessschritte … über
+ * aktuellen Schritt … bestimmt» / «optionale Info dazu, vorbelegt aus vorangegangenen»: the kind stays the step, every entry may
+ * carry an info.
  *
  * @see docs/NewConcept/90-decision-log.md D-1629
  */
@@ -32,7 +38,8 @@ final class TimeEntries
 
     public static function exists(): bool
     {
-        return count(TimeEntryScaffold::fieldIds()) === count(TimeEntryScaffold::FIELDS);
+        // The fields delivered later (the info) are not asked: without them the entries work as before.
+        return array_diff(TimeEntryScaffold::FIELDS, array_keys(TimeEntryScaffold::fieldIds())) === [];
     }
 
     /** The step a record stands in, as its module says; '' when none does. */
@@ -72,14 +79,19 @@ final class TimeEntries
                 'seconds' => (float) ($amounts[$entry][$fields['duration']] ?? 0.0),
                 'person'  => (int) ($row[$fields['person']][0] ?? 0),
                 'settled' => (int) ($row[$fields['settled']][0] ?? 0),
+                'info'    => isset($fields['info']) ? (string) ($row[$fields['info']][0] ?? '') : '',
             ];
         }
 
         return array_map(static fn (array $list): TimeLog => new TimeLog($list), $by);
     }
 
-    /** ▶: a new running entry in the record's step; this person running already writes nothing. @return ?int the act */
-    public function start(int $record, int $person, string $now): ?int
+    /**
+     * ▶: a new running entry in the record's step; this person running already writes nothing. The info, when given, goes with it.
+     *
+     * @return ?int the act
+     */
+    public function start(int $record, int $person, string $now, ?string $info = null): ?int
     {
         if ($this->logsOf([$record])[$record]->runningOf($person) !== null) {
             return null;
@@ -87,11 +99,16 @@ final class TimeEntries
 
         $fields = $this->fields();
 
-        return $this->create($record, [$fields['kind'] => self::stepOf($record), $fields['start'] => $now, $fields['person'] => (string) $person]);
+        return $this->create($record, [$fields['kind'] => self::stepOf($record), $fields['start'] => $now, $fields['person'] => (string) $person] + $this->info($info));
     }
 
-    /** ⏸: the person's running entry ends now with its duration, one act; nothing running writes nothing. @return ?int the act */
-    public function stop(int $record, int $person, string $now): ?int
+    /**
+     * ⏸: the person's running entry ends now with its duration, one act; nothing running writes nothing. An info given here is the
+     * entry's info from now on (typed while the clock ran).
+     *
+     * @return ?int the act
+     */
+    public function stop(int $record, int $person, string $now, ?string $info = null): ?int
     {
         $running = $this->logsOf([$record])[$record]->runningOf($person);
 
@@ -101,14 +118,14 @@ final class TimeEntries
 
         $fields = $this->fields();
 
-        return ModelDoor::inAct(function () use ($running, $fields, $now): void {
-            $this->door->write([['op' => 'set_values', 'record' => (string) $running['id'], 'values' => [$fields['end'] => $now]]]);
+        return ModelDoor::inAct(function () use ($running, $fields, $now, $info): void {
+            $this->door->write([['op' => 'set_values', 'record' => (string) $running['id'], 'values' => [$fields['end'] => $now] + $this->info($info, true)]]);
             $this->door->putAmount($running['id'], $fields['duration'], $running['seconds'] + TimeLog::between((string) $running['start'], $now));
         })['act'];
     }
 
     /** A time typed by hand, in seconds, as its own entry in the record's step. @return ?int the act; null for nothing */
-    public function add(int $record, int $person, float $seconds, ?string $kind = null): ?int
+    public function add(int $record, int $person, float $seconds, ?string $kind = null, ?string $info = null): ?int
     {
         if ($seconds <= 0.0) {
             return null;
@@ -116,7 +133,74 @@ final class TimeEntries
 
         $fields = $this->fields();
 
-        return $this->create($record, [$fields['kind'] => $kind ?? self::stepOf($record), $fields['person'] => (string) $person], $seconds);
+        return $this->create($record, [$fields['kind'] => $kind ?? self::stepOf($record), $fields['person'] => (string) $person] + $this->info($info), $seconds);
+    }
+
+    /**
+     * Stefan 2026-12-18 «Schrittwechsel nimmt die laufende Uhr mit»: the module calls this right after the record has gone into
+     * another step. Every entry running in a step the record has left ends now and goes on as a new entry in the step it stands in,
+     * with the same person and info — in the act the module runs in, so one undo takes the step and the clocks back. A record in no
+     * step any more (the module names none) only ends them.
+     *
+     * @return list<int> the entries ended
+     */
+    public function follow(int $record, string $now): array
+    {
+        $step   = self::stepOf($record);
+        $fields = $this->fields();
+        $node   = (int) TimeEntryScaffold::nodeId();
+        $left   = array_values(array_filter($this->logsOf([$record])[$record]->running(), static fn (array $e): bool => $e['kind'] !== $step));
+
+        if ($left === []) {
+            return [];
+        }
+
+        // Nested in the module's act when it runs one, so it is that act; on its own it is one act of its own.
+        ModelDoor::inAct(function () use ($left, $fields, $node, $record, $step, $now): void {
+            foreach ($left as $entry) {
+                $this->door->write([['op' => 'set_values', 'record' => (string) $entry['id'], 'values' => [$fields['end'] => $now]]]);
+                $this->door->putAmount($entry['id'], $fields['duration'], $entry['seconds'] + TimeLog::between((string) $entry['start'], $now));
+
+                if ($step !== '') {
+                    $this->door->write([['op' => 'create_record', 'node' => $node, 'values' => [
+                        $fields['object'] => (string) $record, $fields['kind'] => $step, $fields['start'] => $now, $fields['person'] => (string) $entry['person'],
+                    ] + $this->info($entry['info'] ?? '')]]);
+                }
+            }
+        });
+
+        return array_column($left, 'id');
+    }
+
+    /**
+     * 🗑 at an entry's line (Rückweg an der Zeile): the entry goes, one act its undo takes back. One a settlement has taken stays — its
+     * time is booked on what the settlement made; the settlement's storno opens it first.
+     *
+     * @return int the act
+     */
+    public function remove(int $record, int $entry): int
+    {
+        $found = $this->logsOf([$record])[$record]->entry($entry) ?? throw ModelDoorRefused::because('This entry is not one of this record.');
+
+        if ($found['settled'] !== 0) {
+            throw ModelDoorRefused::because(__('This time is settled; it can only go with the storno of its settlement.', 'taxmod'));
+        }
+
+        return (int) ModelDoor::inAct(function () use ($entry): void {
+            $this->door->write([['op' => 'remove_record', 'record' => (string) $entry]]);
+        })['act'];
+    }
+
+    /**
+     * @param bool $clearing an existing entry: an empty info empties it; a new one simply has none
+     * @return array<int, string> the info as a value to write; nothing when none was given or the field is not laid yet
+     */
+    private function info(?string $info, bool $clearing = false): array
+    {
+        $fields = TimeEntryScaffold::fieldIds();
+        $info   = $info === null ? null : trim($info);
+
+        return $info === null || ! isset($fields['info']) || ($info === '' && ! $clearing) ? [] : [$fields['info'] => $info];
     }
 
     /**

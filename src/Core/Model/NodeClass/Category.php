@@ -64,6 +64,18 @@ final class Category implements NodeClass
     public const MASS_FELDER = 'mass_felder';
 
     /**
+     * Which fields the head of a record page shows beside the record's number and path, in this order (Stefan 2026-12-18: «der soll
+     * ja die wichtigsten Daten eines Objekts zeigen. Und das Bild.»). Set at the node, inherited down; the nearest owner naming fields
+     * wins. None: the head shows number, path and the pictures only.
+     *
+     * @var list<int> Kanten-Ids
+     */
+    #[Attribut(listOf: 'relation')]
+    public array $head_fields = [];
+
+    public const HEAD_FIELDS = 'head_fields';
+
+    /**
      * D-1379: at the use site (this node, a field), which branches a choice offers — the nodes named and everything below them; empty: the
      * whole target. Inherited down, the nearest owner naming it wins. *His case: a resistor in «THT» chooses only THT packages.*
      *

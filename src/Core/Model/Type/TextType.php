@@ -53,6 +53,13 @@ final class TextType extends SpecialisedType
 
     public const LINK_FESTER_ANBIETER = 'link_fester_anbieter';
 
+    /**
+     * «Scannbar»: what a camera may scan into this field (Stefan 2026-12-18) — set at the data element, held by every field pointing
+     * at it. Off unless said; see {@see \Taxmod\Core\Renderer\ScanCode}.
+     */
+    #[\Taxmod\Core\Model\NodeClass\Attribut]
+    public \Taxmod\Core\Renderer\ScanCode $scan = \Taxmod\Core\Renderer\ScanCode::Off;
+
     /** Der Platzhalter der Vorlagen, der den Inhalt des Feldes aufnimmt — dieselbe Schreibweise wie in den Vorlagen der Logistik (D-1249). */
     public const PLACEHOLDER = '{nr}';
 

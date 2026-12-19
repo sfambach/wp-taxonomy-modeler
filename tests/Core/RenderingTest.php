@@ -3964,6 +3964,92 @@ final class RenderingTest extends TestCase
         self::assertFalse($selected($markup(), $meter->id));
     }
 
+    /** F55, his word 2026-12-19: «bei Stück gibt's eigentlich kein Präfix» — the preset unit decides the prefix choice of an empty part. */
+    #[Test]
+    public function an_empty_unit_value_whose_preset_unit_takes_no_prefix_draws_no_prefix_choice(): void
+    {
+        $einheiten = $this->editor->createNode('Base units', $this->branchRoot['constants']->id);
+        $meter     = $this->editor->createNode('m', $einheiten->id, \Taxmod\Core\Model\NodeClass\Unit::class);
+        $stueck    = $this->editor->createNode('Stk', $einheiten->id, \Taxmod\Core\Model\NodeClass\Unit::class);
+        $praefixe  = $this->editor->createNode('Prefixes', $this->branchRoot['constants']->id);
+        $this->editor->createNode('kilo', $praefixe->id, \Taxmod\Core\Model\NodeClass\Constant::class);
+        $menge     = $this->editor->createNode('Menge', $this->branchRoot['compositions']->id, \Taxmod\Core\Model\NodeClass\UnitValue::class);
+        $this->editor->addField($menge->id, $this->type('Decimal')->id, 'zahl');
+        $praefix   = $this->editor->addField($menge->id, $praefixe->id, 'praefix', RelationKind::Aggregation);
+        $this->editor->addField($menge->id, $einheiten->id, 'einheit', RelationKind::Aggregation);
+        $feld      = $this->editor->addField($this->thing('Display')->id, $menge->id, 'anzahl');
+        $settings  = new SettingsEditor($this->settings, $this->nodes, $this->resolver, ShippedRenderers::registry(), ShippedConverters::registry());
+        $settings->put($meter, 'mit_praefix', '1');
+
+        $markup = function () use ($einheiten, $praefixe, $feld): string {
+            $this->resolver->forget();
+            $rendering = new Rendering(
+                $this->nodes,
+                new FixedFramework($this->wurzel, $this->nodes->byId($this->wurzel->id + 1), $this->branchRoot, self::INSTALLATION, self::ROLE_IDS, ['units' => $einheiten, 'prefixes' => $praefixe]),
+                ShippedRenderers::registry(),
+                $this->typeNodes,
+                new Labels($this->labelStore, 'en_US'),
+                ShippedConverters::registry(),
+                resolver: $this->resolver,
+                relations: $this->relations,
+                records: $this->records,
+            );
+
+            return \Taxmod\WordPress\Draw\Markup::of($rendering->fieldsFor([$feld], [], Purpose::Edit, 'v')[0]->result);
+        };
+
+        $praefixFeld = '[' . $praefix->id . ']';
+
+        self::assertStringContainsString($praefixFeld, $markup(), 'no unit chosen or preset: the prefix choice stays');
+
+        $settings->put($menge, \Taxmod\Core\Model\NodeClass\UnitValue::VORGABE_EINHEIT, (string) $stueck->id);
+
+        self::assertStringNotContainsString($praefixFeld, $markup(), 'preset «Stk» takes no prefix: no prefix choice');
+
+        $settings->put($menge, \Taxmod\Core\Model\NodeClass\UnitValue::VORGABE_EINHEIT, (string) $meter->id);
+
+        self::assertStringContainsString($praefixFeld, $markup(), 'preset «m» takes prefixes: the choice stays');
+    }
+
+    /** F55: with named units the prefix choice follows the unit on the page — the unit select carries what each unit allows. */
+    #[Test]
+    public function a_unit_value_with_named_units_lets_the_prefix_follow_the_unit(): void
+    {
+        $einheiten = $this->editor->createNode('Base units', $this->branchRoot['constants']->id);
+        $meter     = $this->editor->createNode('m', $einheiten->id, \Taxmod\Core\Model\NodeClass\Unit::class);
+        $stueck    = $this->editor->createNode('Stk', $einheiten->id, \Taxmod\Core\Model\NodeClass\Unit::class);
+        $praefixe  = $this->editor->createNode('Prefixes', $this->branchRoot['constants']->id);
+        $kilo      = $this->editor->createNode('kilo', $praefixe->id, \Taxmod\Core\Model\NodeClass\Constant::class);
+        $menge     = $this->editor->createNode('Menge', $this->branchRoot['compositions']->id, \Taxmod\Core\Model\NodeClass\UnitValue::class);
+        $this->editor->addField($menge->id, $this->type('Decimal')->id, 'zahl');
+        $praefix   = $this->editor->addField($menge->id, $praefixe->id, 'praefix', RelationKind::Aggregation);
+        $this->editor->addField($menge->id, $einheiten->id, 'einheit', RelationKind::Aggregation);
+        $feld      = $this->editor->addField($this->thing('Display')->id, $menge->id, 'anzahl');
+        $settings  = new SettingsEditor($this->settings, $this->nodes, $this->resolver, ShippedRenderers::registry(), ShippedConverters::registry());
+        $settings->put($meter, 'mit_praefix', '1');
+        $settings->setMembers($menge, \Taxmod\Core\Model\NodeClass\UnitValue::ERLAUBTE_EINHEITEN, [$meter->id, $stueck->id], $feld);
+        $settings->put($menge, \Taxmod\Core\Model\NodeClass\UnitValue::VORGABE_EINHEIT, (string) $stueck->id);
+
+        $this->resolver->forget();
+        $rendering = new Rendering(
+            $this->nodes,
+            new FixedFramework($this->wurzel, $this->nodes->byId($this->wurzel->id + 1), $this->branchRoot, self::INSTALLATION, self::ROLE_IDS, ['units' => $einheiten, 'prefixes' => $praefixe]),
+            ShippedRenderers::registry(),
+            $this->typeNodes,
+            new Labels($this->labelStore, 'en_US'),
+            ShippedConverters::registry(),
+            resolver: $this->resolver,
+            relations: $this->relations,
+            records: $this->records,
+        );
+        $html = \Taxmod\WordPress\Draw\Markup::of($rendering->fieldsFor([$feld], [], Purpose::Edit, 'v')[0]->result);
+
+        self::assertMatchesRegularExpression('/<span class="taxmod-unit-prefix" hidden><select name="[^"]*\[' . $praefix->id . '\]"/', $html, 'preset «Stk»: the prefix is there, hidden');
+        self::assertStringContainsString('<option value="' . $kilo->id . '">', $html, 'it offers what «m» allows');
+        self::assertStringContainsString('data-taxmod-prefix-field="' . $praefix->id . '"', $html);
+        self::assertStringContainsString('data-taxmod-unit-prefixes="{&quot;' . $meter->id . '&quot;:[' . $kilo->id . '],&quot;' . $stueck->id . '&quot;:[]}"', $html, 'the unit select says what each unit allows');
+    }
+
     /** D-1379: a group narrows a choice to its branches and presets one; a group without a word offers everything. */
     #[Test]
     public function a_group_offers_only_its_branches_of_a_choice_and_presets_one(): void
@@ -4611,6 +4697,13 @@ final class RenderingTest extends TestCase
         self::assertSame(['units' => 75000, 'shape' => null], $rechner->rechnen([[$plus, 1], [$mal, 2]], [1 => TypedValue::ofDecimal('2.5'), 2 => TypedValue::ofInt(3)], []));
         self::assertNull($rechner->rechnen([[$plus, 1], [$durch, 2]], [1 => TypedValue::ofInt(1), 2 => TypedValue::ofInt(0)], []), 'durch null');
         self::assertNull($rechner->rechnen([[$plus, 1]], [], []), 'ohne einen Wert nichts');
+
+        // D-1767: «× 2^Adressleitungen» — 62256 = 15 lines × 8 bit = 262144 bit; a fraction or a negative power is not reckonable.
+        $hoch = \Taxmod\Core\Addon\CalculationOperation::TimesTwoToThe;
+        self::assertSame(['units' => 2621440000, 'shape' => null], $rechner->rechnen([[$plus, 1], [$hoch, 2]], [1 => TypedValue::ofInt(8), 2 => TypedValue::ofInt(15)], []));
+        self::assertNull($rechner->rechnen([[$plus, 1], [$hoch, 2]], [1 => TypedValue::ofInt(8), 2 => TypedValue::ofDecimal('1.5')], []), 'kein Bruch');
+        self::assertNull($rechner->rechnen([[$plus, 1], [$hoch, 2]], [1 => TypedValue::ofInt(8), 2 => TypedValue::ofInt(-1)], []), 'nicht negativ');
+        self::assertNull($rechner->rechnen([[$plus, 1], [$hoch, 2]], [1 => TypedValue::ofInt(8)], []), 'ohne Adressleitungen nichts');
         self::assertNull($rechner->rechnen([[$plus, 1]], [1 => TypedValue::ofText('drei')], []), 'ein Text ist keine Zahl');
 
         // D-1669: «÷ Anzahl» in Stück divides euros into euros — a factor's unit is not compared; two summand units still refuse.
@@ -4676,5 +4769,95 @@ final class RenderingTest extends TestCase
         self::assertStringContainsString('Choose: Bauform', $markup);
         self::assertStringNotContainsString('Choose: SMD', $markup);
         self::assertStringContainsString('<span class="screen-reader-text">Bauform</span>', $markup, 'the empty choice names the field for a reader');
+    }
+
+    /** D-1755 (Stefan 12.12. «ein Plus an erweiterbaren Listen»): a flat choice list under «Konstanten» gets «+» beside its select. */
+    #[Test]
+    public function a_flat_choice_list_of_the_constants_takes_new_values_beside_its_select(): void
+    {
+        $liste = $this->editor->createNode('Verdrahtungen', $this->branchRoot['constants']->id, \Taxmod\Core\Model\NodeClass\Choice::class);
+        $this->editor->createNode('1:1 (Patch)', $liste->id);
+        $this->editor->createNode('Nullmodem', $liste->id);
+        $feld  = $this->editor->addField($this->thing('Kabel')->id, $liste->id, 'Verdrahtung', RelationKind::Aggregation);
+        $this->neuZeichnen();
+
+        $wahl = $this->rendering->fieldsFor([$feld], [], Purpose::Edit, 'v')[0]->result->piece;
+
+        self::assertInstanceOf(\Taxmod\Core\Description\Choosing::class, $wahl);
+        self::assertSame($liste->id, $wahl->growsUnder);
+        self::assertTrue($this->rendering->takesNewValues($liste->id));
+        self::assertSame(0, $this->rendering->fieldsFor([$feld], [], Purpose::Display, 'v')[0]->result->piece?->growsUnder ?? 0, 'shown, not typed: no «+»');
+    }
+
+    /** D-1755: a list whose values the code knows is switched off at the list — no «+», and the server refuses. */
+    #[Test]
+    public function a_choice_list_switched_off_takes_no_new_values(): void
+    {
+        $liste = $this->editor->createNode('Bestellstatus', $this->branchRoot['constants']->id, \Taxmod\Core\Model\NodeClass\Choice::class);
+        $this->editor->createNode('offen', $liste->id);
+        $this->editor->createNode('bestellt', $liste->id);
+        $feld  = $this->editor->addField($this->thing('Bestellung')->id, $liste->id, 'Status', RelationKind::Aggregation);
+        $this->einstellung($liste, \Taxmod\Core\Model\NodeClass\Choice::EXTENDABLE, TypedValue::ofBool(false));
+
+        self::assertSame(0, $this->rendering->fieldsFor([$feld], [], Purpose::Edit, 'v')[0]->result->piece->growsUnder);
+        self::assertFalse($this->rendering->takesNewValues($liste->id));
+
+        // Like every setting: the list presets, the field decides — form and server answer alike.
+        $this->einstellung($feld, \Taxmod\Core\Model\NodeClass\Choice::EXTENDABLE, TypedValue::ofBool(true));
+
+        self::assertSame($liste->id, $this->rendering->fieldsFor([$feld], [], Purpose::Edit, 'v')[0]->result->piece->growsUnder);
+        self::assertSame($feld->id, $this->rendering->fieldsFor([$feld], [], Purpose::Edit, 'v')[0]->result->piece->growsField);
+        self::assertTrue($this->rendering->takesNewValues($liste->id, $feld->id));
+        self::assertFalse($this->rendering->takesNewValues($liste->id));
+    }
+
+    /** D-1755: a list with levels (and a list outside the constants) keeps its select alone — «+» would not know where the value goes. */
+    #[Test]
+    public function a_choice_list_with_levels_or_outside_the_constants_takes_no_new_values(): void
+    {
+        $systeme = $this->editor->createNode('Computer-Systeme', $this->branchRoot['constants']->id, \Taxmod\Core\Model\NodeClass\Choice::class);
+        $pc      = $this->editor->createNode('PC', $systeme->id, \Taxmod\Core\Model\NodeClass\Choice::class);
+        $this->editor->createNode('XT', $pc->id);
+        $draussen = $this->editor->createNode('Formen', $this->thing('Teil')->id, \Taxmod\Core\Model\NodeClass\Choice::class);
+        $this->editor->createNode('rund', $draussen->id);
+        $this->editor->createNode('eckig', $draussen->id);
+        $this->neuZeichnen();
+
+        self::assertFalse($this->rendering->takesNewValues($systeme->id));
+        self::assertFalse($this->rendering->takesNewValues($draussen->id));
+        self::assertFalse($this->rendering->takesNewValues(0));
+    }
+
+    /** D-1755, e2e 12.12. («Verdrahtung» ohne «+»): a list with a renderer at its node is drawn by the chooser — the «+» comes along. */
+    #[Test]
+    public function a_flat_list_with_a_renderer_at_its_node_keeps_its_plus(): void
+    {
+        foreach ([\Taxmod\Core\Renderer\ChoiceRenderer::NAME, \Taxmod\Core\Renderer\ComplexRenderer::NAME, \Taxmod\Core\Renderer\ChooserRenderer::NAME] as $renderer) {
+            $liste = $this->editor->createNode('Verdrahtungen ' . $renderer, $this->branchRoot['constants']->id, \Taxmod\Core\Model\NodeClass\Choice::class);
+            $this->editor->createNode('1:1 (Patch)', $liste->id);
+            $this->editor->createNode('Nullmodem', $liste->id);
+            $feld  = $this->editor->addField($this->thing('Kabel')->id, $liste->id, 'Verdrahtung ' . $renderer, RelationKind::Aggregation);
+            $this->einstellung($liste, 'renderer', TypedValue::ofText($renderer));
+
+            $wahl = $this->rendering->fieldsFor([$feld], [], Purpose::Edit, 'v')[0]->result->piece;
+
+            self::assertInstanceOf(\Taxmod\Core\Description\Choosing::class, $wahl, $renderer);
+            self::assertSame($liste->id, $wahl->growsUnder, $renderer);
+            self::assertSame($feld->id, $wahl->growsField, $renderer);
+        }
+    }
+
+    /** D-1477 for lists with levels only — e2e 12.12.: «Beziehung» offered «Bezeichnungsbeziehungen» itself as a value. */
+    #[Test]
+    public function a_flat_constant_list_does_not_offer_itself(): void
+    {
+        $liste = $this->editor->createNode('Bezeichnungsbeziehungen', $this->branchRoot['constants']->id, \Taxmod\Core\Model\NodeClass\Choice::class);
+        $syn   = $this->editor->createNode('Synonym', $liste->id);
+        $alt   = $this->editor->createNode('Altname', $liste->id);
+        $feld  = $this->editor->addField($this->thing('Bezeichnung')->id, $liste->id, 'Beziehung', RelationKind::Aggregation);
+        $this->neuZeichnen();
+
+        self::assertSame([$syn->id => 'Synonym', $alt->id => 'Altname'], $this->rendering->offeredFor($feld));
+        self::assertArrayNotHasKey($liste->id, $this->rendering->fieldsFor([$feld], [], Purpose::Edit, 'v')[0]->result->piece->options);
     }
 }

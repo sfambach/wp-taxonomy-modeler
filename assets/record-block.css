@@ -198,3 +198,10 @@
 	margin-top: 0;
 	margin-bottom: 0;
 }
+
+/* Bild eines Medienfelds im Beitrag: ganz zeigen, nach Breite einpassen, nie beschneiden. */
+.taxmod-record-block .taxmod-media-thumb {
+	max-width: 100%;
+	height: auto;
+	object-fit: contain;
+}

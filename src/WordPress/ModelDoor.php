@@ -173,7 +173,7 @@ final class ModelDoor
     /**
      * The fields of a node as the modeller lists them, inherited ones included — from the same read as its records.
      *
-     * @return array<int, array{name: string, target: int, type: string|null, kind: string, multiplicity: string, addons: list<string>, records: bool, declared: int}> relation id → field
+     * @return array<int, array{name: string, target: int, type: string|null, kind: string, multiplicity: string, addons: list<string>, records: bool, declared: int, composed: bool}> relation id → field
      */
     public function fields(int $node): array
     {
@@ -191,6 +191,9 @@ final class ModelDoor
                 'records'      => ! empty($field['records']),
                 // Stefan 09.12. (Bestellungskopf): the node the field is declared at — a module tells its own fields from inherited ones.
                 'declared'     => (int) ($field['declared_at'] ?? 0),
+                // F37 (Stefan 18.12.: «Namensregel gewinnt»): whether the field is composed at this node (D-888) — a module then asks for
+                // no value of it, which the modeller would overwrite in the same act.
+                'composed'     => ! empty($field['composed_of']),
             ];
         }
 
@@ -204,6 +207,25 @@ final class ModelDoor
     public function targetOf(int $relation): int
     {
         return (new Persistence\WpdbRelationRepository())->byId($relation)?->toNodeId ?? 0;
+    }
+
+    /**
+     * D-1762 (Fertigung, Bestück-Reihenfolge nach Höhe): every field that points at this node — e.g. each «Höhe» of the Feldkatalog
+     * element, wherever it is used. One query, whatever the number of owners (CD-7); setting edges are left out.
+     *
+     * @return list<int> relation ids
+     */
+    public function fieldsPointingAt(int $node): array
+    {
+        $out = [];
+
+        foreach ($node > 0 ? (new Persistence\WpdbRelationRepository())->fieldRelationsTo([$node]) : [] as $relation) {
+            if ($relation->kind !== \Taxmod\Core\Model\RelationKind::Setting) {
+                $out[] = (int) $relation->id;
+            }
+        }
+
+        return $out;
     }
 
     /**
@@ -370,6 +392,15 @@ final class ModelDoor
      */
     public function dataBranches(): array
     {
+        $this->fresh();
+
+        // Revisionen-Seite 13.12. (4,95 s): asked once per node of every record dialog's tree — the roots do not move in a request.
+        return $this->shapeAnswers['data-branches'] ??= $this->dataBranchesRead();
+    }
+
+    /** @return array<int, string> */
+    private function dataBranchesRead(): array
+    {
         $framework = new Persistence\SeededFrameworkNodes(new Persistence\WpdbNodeRepository(), new Persistence\WpdbRelationRepository(), new Persistence\WpdbChangelog(new SystemClock()));
         $out       = [];
 
@@ -383,6 +414,17 @@ final class ModelDoor
 
     /** D-1666: the data branch ({@see dataBranches()}) a node lies in — the branch itself included; 0 for none. */
     public function branchOf(int $node): int
+    {
+        if ($node <= 0) {
+            return 0;
+        }
+
+        $this->fresh();
+
+        return $this->shapeAnswers['branch|' . $node] ??= $this->branchOfRead($node);
+    }
+
+    private function branchOfRead(int $node): int
     {
         $found = $node > 0 ? (new Persistence\WpdbNodeRepository())->find($node) : null;
 
@@ -451,6 +493,32 @@ final class ModelDoor
         return $out;
     }
 
+    /**
+     * D-1755: whether «+» beside a select may add values to these choice lists — the list's own switch `extendable`; a list without one
+     * is extendable (the default). Stammdaten › Auswahllisten shows it and switches it.
+     *
+     * @param  list<int>         $nodes
+     * @return array<int, bool>
+     */
+    public function extendableLists(array $nodes): array
+    {
+        $out = array_fill_keys(array_map('intval', $nodes), true);
+
+        foreach ((new Persistence\WpdbSettingsRepository())->valuesNamed(\Taxmod\Core\Model\NodeClass\Choice::EXTENDABLE) as $row) {
+            if ($row->relationId === null && isset($out[(int) $row->nodeId])) {
+                $out[(int) $row->nodeId] = $row->value->asBool() ?? true;
+            }
+        }
+
+        return $out;
+    }
+
+    /** D-1755: switch «+» for a choice list on or off — one act, its change number takes it back. */
+    public function setExtendable(int $node, bool $on): int
+    {
+        return $this->applied([['op' => 'set_setting', 'node' => $node, 'attribute' => \Taxmod\Core\Model\NodeClass\Choice::EXTENDABLE, 'value' => $on ? '1' : '0']]);
+    }
+
     /** D-1458, D-1474: every choice of `$from` chooses `$into`, `$from` goes to the trash; the modeller's rules refuse with a reason. */
     public function mergeConstant(int $from, int $into): int
     {
@@ -461,6 +529,138 @@ final class ModelDoor
     public function trashUnusedConstant(int $node): int
     {
         return $this->applied([['op' => 'trash_unused_constant', 'node' => $node]]);
+    }
+
+    /**
+     * D-1771: the units as the Logistik page «Einheiten» keeps them — every quantity (Größe) under the base units with its
+     * reference unit and its units, each with symbol, factor, offset and whether it takes a prefix; and the prefixes with their
+     * factors. The nodes stay where D-1770 put them; the page shows them as one table. Three reads, whatever the size (CD-7):
+     * the two trees, the settings of all their nodes, their symbols. `factorShown` is the factor as the converter chosen at the node
+     * (or inherited from the prefixes or base units) reads it — «10²⁴» with `scientific`; without one, the factor itself.
+     *
+     * @return array{root: int, prefixRoot: int, prefixes: array<int, array{name: string, symbol: string, factor: string, factorShown: string}>,
+     *               quantities: array<int, array{name: string, reference: int, units: array<int, array{name: string, symbol: string, factor: string, factorShown: string, offset: string, prefix: bool}>}>}
+     */
+    public function unitCatalogue(): array
+    {
+        $root       = (int) get_option(Persistence\UnitScaffold::NODE_OPTION_PREFIX . 'base_units', 0);
+        $prefixRoot = (int) get_option(Persistence\UnitScaffold::NODE_OPTION_PREFIX . 'prefixes', 0);
+        $out        = ['root' => $root, 'prefixRoot' => $prefixRoot, 'prefixes' => [], 'quantities' => []];
+
+        if ($root === 0 || ! current_user_can(Rights::VIEW)) {
+            return $out;
+        }
+
+        $baum    = $this->tree($root, 3);
+        $praefix = $prefixRoot === 0 ? [] : $this->tree($prefixRoot, 1);
+        $ids     = array_values(array_unique([...array_keys($baum), ...array_keys($praefix)]));
+        $nodes   = (new Persistence\WpdbNodeRepository())->byIds($ids);
+        $resolver = $this->resolver();
+        $resolver->preload(array_values($nodes));
+        $zeichen = $this->symbolsOf($ids);
+        $wert    = static function (array $settings, string $name): string {
+            return isset($settings[$name]) && $settings[$name]->fromOwnerId !== 0 ? (string) $settings[$name]->value->rawValue() : '';
+        };
+        // D-1784 (Stefan 16.12.): the factor reads as the converter chosen in the model says («10²⁴» with `scientific`) — never formatted by the page.
+        $wandler = \Taxmod\Core\Converter\ShippedConverters::registry();
+        // ⚠️ *A prefix is a Constant under the Choice «Prefixes», a unit a Unit under its Quantity: the class chain does not carry a
+        // setting from one to the other, so the node's own converter wins and else the one of its parent — chosen once for all.*
+        $gezeigt = static function (array $settings, string $faktor, array $vater = []) use ($wandler): string {
+            $name = ($settings['converter'] ?? null)?->value->text;
+            $name = $name === null || $name === '' ? ($vater['converter'] ?? null)?->value->text : $name;
+
+            if ($faktor === '' || $name === null || $name === '' || ! $wandler->knows($name)
+                || ! in_array(\Taxmod\Core\Model\SimpleType::Decimal, $wandler->byName($name)->handles(), true)) {
+                return $faktor;
+            }
+
+            return $wandler->byName($name)->shown(\Taxmod\Core\Model\TypedValue::ofDecimal($faktor));
+        };
+
+        $praefixWurzel = isset($nodes[$prefixRoot]) ? $resolver->forNode($nodes[$prefixRoot]) : [];
+
+        foreach ($praefix as $id => $row) {
+            if ($id !== $prefixRoot && $row['parent'] === $prefixRoot && isset($nodes[$id])) {
+                $einstellungen = $resolver->forNode($nodes[$id]);
+                $faktor        = $wert($einstellungen, 'factor');
+                $out['prefixes'][$id] = ['name' => $row['name'], 'symbol' => $zeichen[$id] ?? '', 'factor' => $faktor, 'factorShown' => $gezeigt($einstellungen, $faktor, $praefixWurzel)];
+            }
+        }
+
+        foreach ($baum as $id => $row) {
+            $node = $nodes[$id] ?? null;
+
+            if ($node === null || $row['parent'] !== $root || $node->klasse !== \Taxmod\Core\Model\NodeClass\Quantity::class) {
+                continue;
+            }
+
+            $out['quantities'][$id] = ['name' => $row['name'], 'reference' => (int) ($resolver->referenceAt($node, \Taxmod\Core\Model\NodeClass\Quantity::BEZUGSEINHEIT) ?? 0), 'units' => []];
+        }
+
+        foreach ($baum as $id => $row) {
+            $node = $nodes[$id] ?? null;
+
+            if ($node === null || ! isset($out['quantities'][$row['parent']]) || $node->klasse !== \Taxmod\Core\Model\NodeClass\Unit::class) {
+                continue;
+            }
+
+            $settings = $resolver->forNode($node);
+            $out['quantities'][$row['parent']]['units'][$id] = [
+                'name'   => $row['name'],
+                'symbol' => $zeichen[$id] ?? '',
+                'factor' => $wert($settings, 'factor'),
+                'factorShown' => $gezeigt($settings, $wert($settings, 'factor'), isset($nodes[$row['parent']]) ? $resolver->forNode($nodes[$row['parent']]) : []),
+                'offset' => $wert($settings, 'offset'),
+                'prefix' => ($settings['mit_praefix'] ?? null)?->value->asBool() === true,
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * D-1771: one change of the page «Einheiten» as one act of the modeller; its number takes it back ({@see undoModel()}). Only
+     * these ops, and only on the quantities, units and prefixes of {@see unitCatalogue()} — the page cannot reach any other node:
+     * create_node (a quantity under the base units, a unit under a quantity, a prefix under the prefixes), rename_node, move_node (a
+     * unit to another quantity), set_label (symbol), set_setting (umrechnung, factor, offset, mit_praefix, bezugseinheit).
+     *
+     * @param list<array<string, mixed>> $changes
+     */
+    public function keepUnits(array $changes): int
+    {
+        $katalog = $this->unitCatalogue();
+        $root    = $katalog['root'];
+        $praefix = $katalog['prefixRoot'];
+        $mengen  = $katalog['quantities'];
+        $einheit = [];
+
+        foreach ($mengen as $menge) {
+            $einheit += array_fill_keys(array_keys($menge['units']), true);
+        }
+
+        $knoten = static fn (mixed $id): bool => is_string($id) && str_starts_with($id, '@')
+            || isset($mengen[(int) $id]) || isset($einheit[(int) $id]) || isset($katalog['prefixes'][(int) $id]);
+        $erlaubt = ['umrechnung', 'factor', 'offset', 'mit_praefix', 'bezugseinheit'];
+
+        foreach ($changes as $change) {
+            $op = (string) ($change['op'] ?? '');
+            $ok = match ($op) {
+                'create_node' => ((int) ($change['parent'] ?? 0) === $root && ($change['class'] ?? '') === 'Quantity')
+                    || (isset($mengen[(int) ($change['parent'] ?? 0)]) || str_starts_with((string) ($change['parent'] ?? ''), '@')) && ($change['class'] ?? '') === 'Unit'
+                    || ($praefix !== 0 && (int) ($change['parent'] ?? 0) === $praefix && ($change['class'] ?? '') === 'Constant'),
+                'rename_node' => $knoten($change['node'] ?? 0),
+                'move_node'   => isset($einheit[(int) ($change['node'] ?? 0)]) && isset($mengen[(int) ($change['parent'] ?? 0)]),
+                'set_label'   => $knoten($change['node'] ?? 0) && ($change['role'] ?? '') === 'symbol',
+                'set_setting' => $knoten($change['node'] ?? 0) && in_array((string) ($change['attribute'] ?? ''), $erlaubt, true),
+                default       => false,
+            };
+
+            if (! $ok) {
+                throw ModelDoorRefused::because('The page «Einheiten» may not do «' . $op . '» there.');
+            }
+        }
+
+        return $this->applied($changes);
     }
 
     /** D-1474: take back one of the acts above (or {@see createChild()}) by its number; its answer is the undo's own number. */
@@ -676,6 +876,77 @@ final class ModelDoor
 
         foreach ($records === [] ? [] : (new WpdbRecordRepository())->byIds($records) as $id => $record) {
             $out[(int) $id] = (int) $record->nodeId;
+        }
+
+        return $out;
+    }
+
+    /**
+     * D-1794: each node's path — its ancestors and itself, root first — so a module finds the node several records share. One read
+     * of the nodes the modeller keeps for the request.
+     *
+     * @param list<int> $nodes
+     * @return array<int, list<int>> node id → path
+     */
+    public function pathsOf(array $nodes): array
+    {
+        $out = [];
+
+        foreach ($nodes === [] ? [] : (new Persistence\WpdbNodeRepository())->byIds(array_values(array_unique(array_map('intval', $nodes)))) as $node) {
+            $out[$node->id] = [...$node->ancestorIds(), $node->id];
+        }
+
+        return $out;
+    }
+
+    /**
+     * D-1794 (Stefan 19.12. «bau die Einstellung auch im Lager»): the node's preset record (D-654, the first `default` record), so
+     * a module can open it in the record editor ({@see Plugin::RECORD_EDITOR_FILTER}). 0 when it has none; with `$create` an
+     * empty one is made first — one act, undoable.
+     */
+    public function presetRecordOf(int $node, bool $create = false): int
+    {
+        foreach ((new WpdbRecordRepository())->ofNode($node) as $record) {
+            if ($record->recordType === RecordType::Default) {
+                return $record->id;
+            }
+        }
+
+        if (! $create) {
+            return 0;
+        }
+
+        $this->read   = [];
+        $this->narrow = [];
+
+        return (int) ($this->execute('taxmod/apply', ['changes' => [['op' => 'create_record', 'ref' => 'preset', 'node' => $node, 'record_type' => RecordType::Default->value]]])['refs']['preset'] ?? 0);
+    }
+
+    /**
+     * D-1794: the user records standing directly in a node — a variant group's members, without its preset record.
+     *
+     * @return list<int>
+     */
+    public function userRecordsOf(int $node): array
+    {
+        return array_values(array_map(static fn ($record): int => $record->id, array_filter((new WpdbRecordRepository())->ofNode($node), static fn ($record): bool => $record->recordType === RecordType::User)));
+    }
+
+    /**
+     * D-1794: the presets of the nodes in their paths that live at these records, as stored (ids, not words) — record → field →
+     * values, and the node each comes from — so a module can write them back into the records before it dissolves a group.
+     *
+     * @param list<int> $records
+     * @return array<int, array<int, array{node: int, values: list<string>}>>
+     */
+    public function livePresetsOf(array $records): array
+    {
+        $out = [];
+
+        foreach ($records === [] ? [] : (new WpdbRecordRepository())->livePresetsOf(array_map('intval', $records)) as $record => $fields) {
+            foreach ($fields as $field => $rows) {
+                $out[(int) $record][(int) $field] = ['node' => $rows[0]->presetFrom, 'values' => array_map(static fn ($row): string => $row->value->rawValue(), $rows)];
+            }
         }
 
         return $out;
@@ -1056,10 +1327,11 @@ final class ModelDoor
     }
 
     /**
-     * The conversions (factor, offset) of these nodes; a node without one is absent.
+     * The conversions (factor, offset) of these nodes; a node without one is absent. D-1770: a unit under a «Größe» carries that
+     * quantity, and the quantity's reference unit is there as × 1, marked `reference` (still the base, no conversion, for a writer).
      *
      * @param list<int> $ids
-     * @return array<int, array{factor: string, offset: string}>
+     * @return array<int, array{factor: string, offset: string, quantity?: int, reference?: bool}>
      */
     private function conversionsOfNodes(array $ids): array
     {
@@ -1070,18 +1342,55 @@ final class ModelDoor
         }
 
         $resolver = $this->resolver();
-        $resolver->preload(array_values($nodes));
+        $repository = new Persistence\WpdbNodeRepository();
+
+        // D-1770: a unit belongs to its quantity — the parent of class «Größe» that names a reference unit. One read for
+        // the parents of all units asked (CD-7).
+        $elternIds = [];
+
+        foreach ($nodes as $node) {
+            if ($node->klasse === \Taxmod\Core\Model\NodeClass\Unit::class && $node->parentNodeId !== null) {
+                $elternIds[(int) $node->parentNodeId] = true;
+            }
+        }
+
+        $eltern = $elternIds === [] ? [] : $repository->byIds(array_keys($elternIds));
+        $resolver->preload([...array_values($nodes), ...array_values($eltern)]);
+        $bezug = [];
+
+        foreach ($eltern as $groesse) {
+            if ($groesse->klasse === \Taxmod\Core\Model\NodeClass\Quantity::class) {
+                $bezug[(int) $groesse->id] = (int) ($resolver->referenceAt($groesse, \Taxmod\Core\Model\NodeClass\Quantity::BEZUGSEINHEIT) ?? 0);
+            }
+        }
+
         $out = [];
 
         foreach ($nodes as $node) {
             $settings = $resolver->forNode($node);
             $factor   = isset($settings['factor']) && $settings['factor']->fromOwnerId !== 0 ? $settings['factor']->value->rawValue() : null;
+            // ⚠️ *°C carries only its offset: a factor of 1 is the default and is not stored, so the offset alone makes a conversion.*
+            $factor   = ($factor === null || $factor === '') && isset($settings['offset']) && $settings['offset']->fromOwnerId !== 0 ? '1' : $factor;
+
+            $groesse = $node->klasse === \Taxmod\Core\Model\NodeClass\Unit::class ? (int) ($node->parentNodeId ?? 0) : 0;
+
+            // D-1770: the reference unit of a quantity folds as × 1 into that quantity — it stays the base (no conversion) for a writer.
+            if ($groesse !== 0 && ($bezug[$groesse] ?? 0) === (int) $node->id) {
+                $out[(int) $node->id] = ['factor' => '1', 'offset' => '0', 'quantity' => $groesse, 'reference' => true];
+
+                continue;
+            }
 
             if ($factor !== null && $factor !== '') {
                 $out[(int) $node->id] = [
                     'factor' => (string) $factor,
                     'offset' => isset($settings['offset']) ? (string) $settings['offset']->value->rawValue() : '0',
                 ];
+
+                // D-1770: a unit under a quantity carries it, so only units of one quantity meet.
+                if ($groesse !== 0 && isset($bezug[$groesse])) {
+                    $out[(int) $node->id]['quantity'] = $groesse;
+                }
             }
         }
 
@@ -1259,7 +1568,7 @@ final class ModelDoor
             }
         }
 
-        $baseUnits = array_values(array_diff($allowed, array_keys($this->conversionsOfNodes($allowed))));
+        $baseUnits = array_values(array_diff($allowed, array_keys(array_filter($this->conversionsOfNodes($allowed), static fn (array $conversion): bool => ! ($conversion['reference'] ?? false)))));
 
         if (count($baseUnits) !== 1) {
             throw ModelDoorRefused::because(sprintf('Field %d allows %d units without a conversion; one is needed.', $field, count($baseUnits)));

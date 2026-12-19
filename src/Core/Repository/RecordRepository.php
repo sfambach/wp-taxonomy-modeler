@@ -108,6 +108,15 @@ interface RecordRepository
     public function valuesOfMany(array $recordIds): array;
 
     /**
+     * D-1794: the presets of the nodes in the path that live at these records — field → rows marked with their node
+     * ({@see \Taxmod\Core\Model\LivePresets}). The reads above already show them; a write asks here to store only a difference.
+     *
+     * @param list<int> $recordIds
+     * @return array<int, array<int, list<RelationRecord>>> record → field → rows; a record without live presets is absent
+     */
+    public function livePresetsOf(array $recordIds): array;
+
+    /**
      * Die Werte aller Sätze eines Knotens, aber nur in den genannten Feldern — **eine Abfrage** (`CD-7`,
      * [D-1486](../../../docs/NewConcept/90-decision-log.md)).
      *
@@ -282,6 +291,16 @@ interface RecordRepository
      * @return list<int> record ids
      */
     public function findByRelationValue(int $relationId, TypedValue $value): array;
+
+    /**
+     * Records holding one of these texts exactly at one of these relations — the scan engine's lookup of an EAN or a part number
+     * in the fields marked `scan` (Stefan 2026-12-18), one read for all fields and all texts.
+     *
+     * @param  list<int>    $relationIds
+     * @param  list<string> $texts
+     * @return list<int> record ids, the part records as they stand (their owner is not looked up here)
+     */
+    public function recordsHoldingText(array $relationIds, array $texts): array;
 
     /**
      * Welche Sätze über diese Kante schon von einem Satz gehalten werden — Satzverweis => der haltende Satz. Für eine eindeutige

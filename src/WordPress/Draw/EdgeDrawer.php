@@ -452,6 +452,10 @@ final class EdgeDrawer implements Drawer
             . '<input type="search" class="taxmod-record-quick" autocomplete="off" placeholder="' . self::e($p->searchWord) . '" aria-label="' . self::e($p->searchWord) . '"' . ($nichts ? '' : ' hidden') . '>'
             . ($p->treeWord === '' ? '' : IconMarkup::lifted('<button type="button" class="button ' . ControlMarkup::ICON_ONLY . ' taxmod-record-browse"' . ($nichts ? '' : ' hidden') . ' title="' . self::e($p->treeWord) . '">'
                 . IconMarkup::dashicon('networking', $p->treeWord) . '</button>'))
+            // F26b (Stefan 18.12. «wir müssen Materialien anlegen können»): the guide's «Anlegen (+)» beside the tree — it opens the same
+            // tree dialog with the typed name; the group is chosen there and the record is created under it.
+            . (($p->browse['create'] ?? '') === '' || $p->treeWord === '' ? '' : IconMarkup::lifted('<button type="button" class="button ' . ControlMarkup::ICON_ONLY . ' taxmod-record-browse taxmod-record-browse-create"' . ($nichts ? '' : ' hidden') . ' title="' . self::e((string) ($p->browse['new'] ?? '')) . '">'
+                . IconMarkup::dashicon('plus-alt2', (string) ($p->browse['new'] ?? '')) . '</button>'))
             . $zeigt
             . $offen . $ende;
     }
@@ -1009,11 +1013,11 @@ final class EdgeDrawer implements Drawer
         return match ($value->kind) {
             ValueKind::Unchosen => '<span class="taxmod-value taxmod-no-renderer">' . self::e($text) . '</span>',
             ValueKind::Dangling => '<span class="taxmod-value taxmod-dangling">' . self::e($text) . '</span>',
-            ValueKind::Record   => self::valueSpan(self::patch($value->colour) . ($value->target === '' ? self::e($text) : \Taxmod\WordPress\Admin\Link::to($value->target, $text, 'taxmod-record-link')) . self::bands($value->bands)),
+            ValueKind::Record   => self::valueSpan(self::patch($value->colour) . ($value->target === '' ? self::e($text) : \Taxmod\WordPress\Admin\Link::to($value->target, $text, 'taxmod-record-link')) . self::bands($value->bands), $value->sortKey),
             ValueKind::Link     => self::valueSpan($value->target === '' || esc_url($value->target, ['http', 'https']) === '' ? self::e($text) : \Taxmod\WordPress\Admin\Link::to($value->target, $text, 'taxmod-field-link')),
             ValueKind::LongText => '<span class="taxmod-value taxmod-pre-wrap">' . self::e($text) . '</span>',
             ValueKind::Code     => '<pre class="taxmod-value taxmod-code" data-taxmod-code="' . self::e($value->target) . '">' . self::e($text) . '</pre>',
-            ValueKind::Text     => self::valueSpan(self::e($text)),
+            ValueKind::Text     => self::valueSpan(self::e($text), $value->sortKey),
             ValueKind::Colour   => self::valueSpan($text === '' ? '' : self::patch($text) . self::e($text)),
             ValueKind::Email    => self::valueSpan($text === '' ? '' : '<a href="mailto:' . self::e($text) . '">' . self::e($text) . '</a>'),
             ValueKind::Jump     => self::valueSpan($value->target === '' ? '' : '<a class="taxmod-jump" href="' . self::e($value->target) . '">'
@@ -1037,13 +1041,15 @@ final class EdgeDrawer implements Drawer
     public static function control(ValueInput $in): string
     {
         $required = $in->required ? 'true' : null;
+        // «Scannbar» (Stefan 2026-12-18): the camera button finds its input by id, so a scannable input without one gets one.
+        $scanId = $in->scan !== '' && $in->id === '' ? ScanButton::idFor($in->name) : $in->id;
 
         return match ($in->kind) {
             InputKind::Unchosen => self::tag('input', ['type' => 'text', 'class' => 'taxmod-no-renderer', 'name' => $in->name, 'form' => $in->form, 'aria-required' => $required, 'value' => $in->value]),
-            InputKind::Line     => self::tag('input', [
-                'type' => 'text', 'id' => $in->id, 'aria-label' => $in->ariaLabel, 'placeholder' => $in->placeholder, 'name' => $in->name, 'form' => $in->form, 'aria-required' => $required, 'value' => $in->value,
+            InputKind::Line     => ScanButton::around(self::tag('input', [
+                'type' => 'text', 'id' => $scanId, 'aria-label' => $in->ariaLabel, 'placeholder' => $in->placeholder, 'name' => $in->name, 'form' => $in->form, 'aria-required' => $required, 'value' => $in->value,
                 'size' => $in->size, 'pattern' => $in->pattern, 'inputmode' => $in->inputMode, 'list' => $in->suggestions,
-            ]),
+            ]), $scanId, $in->scan),
             InputKind::Number   => self::tag('input', [
                 'type' => 'number', 'id' => $in->id, 'aria-label' => $in->ariaLabel, 'placeholder' => $in->placeholder, 'name' => $in->name, 'form' => $in->form, 'aria-required' => $required, 'value' => $in->value,
                 'min' => $in->min, 'max' => $in->max, 'step' => $in->step,
@@ -1096,6 +1102,12 @@ final class EdgeDrawer implements Drawer
 
     private function choosing(Choosing $wahl): string
     {
+        // F55: a unit value's prefix follows its unit — admin.js shows, narrows or hides it when the unit changes.
+        if ($wahl->prefixFollows !== '') {
+            return '<span class="taxmod-unit-prefix"' . ($wahl->prefixFollows === 'off' ? ' hidden' : '') . '>'
+                . $this->choosing(new Choosing(...[...get_object_vars($wahl), 'prefixFollows' => ''])) . '</span>';
+        }
+
         $merkmale = match ($wahl->purpose) {
             ChoicePurpose::Value => [],
             ChoicePurpose::Summary        => ['class' => 'taxmod-summary-choice'],
@@ -1112,6 +1124,11 @@ final class EdgeDrawer implements Drawer
 
         if ($wahl->hint !== null) {
             $merkmale['title'] = $wahl->hint;
+        }
+
+        if (($wahl->unitPrefixes['field'] ?? 0) > 0) {
+            $merkmale['data-taxmod-prefix-field'] = (string) $wahl->unitPrefixes['field'];
+            $merkmale['data-taxmod-unit-prefixes'] = (string) json_encode((object) ($wahl->unitPrefixes['map'] ?? []));
         }
 
         // D-1552: a filter's value follows the field chosen in its row — the page asks for that field's values.
@@ -1132,6 +1149,12 @@ final class EdgeDrawer implements Drawer
             }
         }
 
+        // D-1755 (Stefan 12.12. «ein Plus an erweiterbaren Listen»): beside a list that takes new values, «+» opens a name field in
+        // place (no dialog in a dialog, D-1747); the new value is created in the list and chosen.
+        if ($wahl->swatches === [] && $wahl->purpose === ChoicePurpose::Value && $wahl->growsUnder > 0 && current_user_can(\Taxmod\WordPress\Rights::MODEL)) {
+            return self::growingChoice($wahl, $merkmale);
+        }
+
         // *Auch ein Verweis auf Sätze mit Farbwert zeigt sein Kästchen vor der Auswahl (D-1635).*
         if ($wahl->swatches === []) {
             return SelectMarkup::select($wahl, $merkmale);
@@ -1140,6 +1163,33 @@ final class EdgeDrawer implements Drawer
         $merkmale['data-taxmod-swatches'] = (string) json_encode($wahl->swatches);
 
         return '<span class="taxmod-color-choice">' . self::swatch($wahl->swatches[(int) $wahl->now] ?? '') . SelectMarkup::select($wahl, $merkmale) . '</span>';
+    }
+
+    /** Action of «+» beside a choice list (D-1755): a new value in the list, by its name. */
+    public const CHOICE_ADD_ACTION = 'taxmod_choice_add';
+
+    /**
+     * A select with «+» beside it and the hidden name field it opens (D-1755) — admin.js sends the name, adds the option and chooses it.
+     *
+     * @param array<string, string> $merkmale
+     */
+    private static function growingChoice(Choosing $wahl, array $merkmale): string
+    {
+        $neu = __('New value', 'taxmod');
+
+        return '<span class="taxmod-choice-grows" data-taxmod-grow="' . $wahl->growsUnder . '" data-taxmod-grow-field="' . $wahl->growsField . '" data-taxmod-grow-url="' . self::e(add_query_arg([
+            'action'      => self::CHOICE_ADD_ACTION,
+            '_ajax_nonce' => wp_create_nonce(self::CHOICE_ADD_ACTION),
+        ], admin_url('admin-post.php'))) . '">'
+            . SelectMarkup::select($wahl, $merkmale)
+            . IconMarkup::lifted('<button type="button" class="button ' . ControlMarkup::ICON_ONLY . ' taxmod-choice-add taxmod-ink" title="'
+                . self::e(__('Add a new value to this list', 'taxmod')) . '">'
+                . IconMarkup::dashicon('plus-alt2', __('Add a new value to this list', 'taxmod')) . '</button>')
+            . '<span class="taxmod-choice-new" hidden>'
+            . '<input type="text" class="taxmod-choice-new-name" autocomplete="off" placeholder="' . self::e($neu) . '" aria-label="' . self::e($neu) . '">'
+            . '<button type="button" class="button taxmod-choice-new-go">' . self::e(__('Create', 'taxmod')) . '</button>'
+            . '<button type="button" class="button-link taxmod-choice-new-cancel">' . self::e(__('Cancel', 'taxmod')) . '</button>'
+            . '</span></span>';
     }
 
     /** The patch of a chosen colour; dashed where the colour is not one a browser draws. */
@@ -1200,9 +1250,10 @@ final class EdgeDrawer implements Drawer
         };
     }
 
-    private static function valueSpan(string $markup): string
+    /** D-1771: a unit value sorts by its reference value — comma, no grouping, as the list head reads a number. */
+    private static function valueSpan(string $markup, string $sortKey = ''): string
     {
-        return '<span class="taxmod-value">' . $markup . '</span>';
+        return '<span class="taxmod-value"' . ($sortKey === '' ? '' : ' data-taxmod-sort="' . self::e(str_replace('.', ',', $sortKey)) . '"') . '>' . $markup . '</span>';
     }
 
     /**

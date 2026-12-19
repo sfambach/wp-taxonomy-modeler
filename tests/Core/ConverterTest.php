@@ -330,8 +330,9 @@ final class ConverterTest extends TestCase
         // (D-511). *A converter that is registered and not planted is one the choice never offers,
         // and nothing would go red.* The boundary run measures the nodes; this measures the list.
         // D-150 (2026-12-02): the capacitor code joins — it maps a quantity, not a simple type, so `eligibleFor()` never offers it.
+        // Stefan 16.12.: `scientific` joins for decimals («10²⁴»), display only — so it is not among the invertible ones for `int`.
         self::assertSame(
-            ['binary', 'capacitor_code', 'hexadecimal', 'octal', 'resistor_colour_code', 'roman'],
+            ['binary', 'capacitor_code', 'hexadecimal', 'octal', 'resistor_colour_code', 'roman', 'scientific'],
             ShippedConverters::registry()->namesForNodes(),
             'sorted, so two runs sow in the same order'
         );
@@ -463,5 +464,22 @@ final class ConverterTest extends TestCase
         self::assertNull($code->bandsFor('4700', null, new \Taxmod\Core\Converter\ColourTable([4 => new \Taxmod\Core\Converter\ColourBand('#ff0', 'gelb')], [])), 'a digit missing in the data');
         self::assertFalse($code->isInvertible(), 'it draws and does not read');
         self::assertNull($code->codeFor('4700'), 'no characters, only rings');
+    }
+
+    #[Test]
+    public function scientificWritesPowersAndLeavesOtherNumbers(): void
+    {
+        $c = new \Taxmod\Core\Converter\ScientificNotationConverter();
+
+        self::assertSame('10²⁴', $c->shown(TypedValue::ofDecimal('1000000000000000000000000')));
+        self::assertSame('10³', $c->shown(TypedValue::ofDecimal('1000')));
+        self::assertSame('10⁻³', $c->shown(TypedValue::ofDecimal('0.001')));
+        self::assertSame('10⁻²⁴', $c->shown(TypedValue::ofDecimal('0.000000000000000000000001')));
+        self::assertSame('2¹⁰', $c->shown(TypedValue::ofDecimal('1024')));
+        self::assertSame('2⁶⁰', $c->shown(TypedValue::ofDecimal('1152921504606846976')));
+        self::assertSame('100', $c->shown(TypedValue::ofDecimal('100')));
+        self::assertSame('0.125', $c->shown(TypedValue::ofDecimal('0.125')));
+        self::assertSame('0.0254', $c->shown(TypedValue::ofDecimal('0.0254')));
+        self::assertFalse($c->isInvertible());
     }
 }

@@ -47,6 +47,10 @@ final class WpdbRecordRepository implements RecordRepository
             ['%d', '%d', '%s', '%s', '%d', '%d']
         );
 
+        if ($record->recordType === RecordType::Default) {
+            LivePresetReads::defaultWritten();
+        }
+
         return (int) $wpdb->insert_id;
     }
 
@@ -230,7 +234,74 @@ final class WpdbRecordRepository implements RecordRepository
             $nachSatz[(int) $r['node_record_id']][] = self::wert($r);
         }
 
-        return $nachSatz;
+        // D-1794: what the nodes preset lives at the record — read here, the one place every read of values passes.
+        return LivePresetReads::shownOf($nachSatz);
+    }
+
+    /**
+     * D-1794: the presets that live at these records — record → field → rows, marked with the node they come from — so a write
+     * can tell a value the node already says from a real difference. One read for all (CD-7).
+     *
+     * @param list<int> $recordIds
+     * @return array<int, array<int, list<RelationRecord>>>
+     */
+    public function livePresetsOf(array $recordIds): array
+    {
+        return LivePresetReads::forRecords($recordIds);
+    }
+
+    /**
+     * One row of `relation_records` as the core knows it — for a reader of the same table beside this one.
+     *
+     * @param array<string, string|null> $r
+     */
+    public static function rowOf(array $r): RelationRecord
+    {
+        return self::wert($r);
+    }
+
+    /**
+     * D-1794: the rows of the `default` records of these nodes, each with its node — for {@see LivePresetReads}. Over the index
+     * (node_id, relation_id) of the records; only the nodes of a path.
+     *
+     * @param list<int> $nodes
+     * @return list<array<string, string|null>>
+     */
+    public static function presetRowsOf(array $nodes): array
+    {
+        global $wpdb;
+
+        if ($nodes === []) {
+            return [];
+        }
+
+        return Query::rows('Vorbelegungen der Knoten im Pfad lesen', $wpdb->prepare(
+            'SELECT s.node_id, w.id, w.node_record_id, w.relation_id, w.locale, w.position, w.value_int, w.value_decimal, w.value_text, w.value_date, w.value_ref, w.value_ref_kind, w.value_precision
+             FROM ' . Schema::table('node_records') . ' s
+             JOIN ' . Schema::table('relation_records') . ' w ON w.node_record_id = s.id
+             WHERE s.node_id IN (' . implode(',', array_fill(0, count($nodes), '%d')) . ") AND s.relation_id = 0 AND s.record_type = 'default' AND w.relation_id <> 0
+             ORDER BY s.id ASC, w.position ASC, w.id ASC",
+            ...$nodes
+        ));
+    }
+
+    /**
+     * D-1794: whether any preset can live at all, in one short read — a node with «Vorbelegung lebend» switched on, or a
+     * `default` record that presets a read-only field (such a preset lives without the switch).
+     */
+    public static function anyPresetLives(string $switch): bool
+    {
+        global $wpdb;
+
+        // ⚠️ *Starts with SELECT: a statement in brackets would count as a write (Query::watchWrites) and empty the request's memory.*
+        return Query::value('Lebende Vorbelegungen suchen', $wpdb->prepare(
+            'SELECT EXISTS(SELECT 1 FROM ' . Schema::table('settings_value') . ' WHERE attribut = %s AND node_id IS NOT NULL AND relation_id IS NULL AND aktiv = 1 AND wert_int = 1)
+             OR EXISTS(SELECT 1 FROM ' . Schema::table('node_records') . ' s
+              JOIN ' . Schema::table('relation_records') . ' w ON w.node_record_id = s.id
+              JOIN ' . Schema::table('relations') . " r ON r.id = w.relation_id
+              WHERE s.record_type = 'default' AND s.relation_id = 0 AND r.read_only = 1)",
+            $switch
+        )) === '1';
     }
 
     /**
@@ -292,6 +363,17 @@ final class WpdbRecordRepository implements RecordRepository
 
         foreach ($rows ?: [] as $r) {
             $nachSatz[(int) $r['node_record_id']][] = self::wert($r);
+        }
+
+        if ($nachSatz === []) {
+            return [];
+        }
+
+        // D-1794: presets only on the fields asked for, and only where a record holds rows here — a record without any stays out as before.
+        $gefragt = array_flip($felder);
+
+        foreach (LivePresetReads::shownOf($nachSatz, array_fill_keys(array_keys($nachSatz), $nodeId)) as $satz => $zeilen) {
+            $nachSatz[$satz] = array_values(array_filter($zeilen, static fn (RelationRecord $z): bool => isset($gefragt[$z->relationId])));
         }
 
         return $nachSatz;
@@ -357,6 +439,29 @@ final class WpdbRecordRepository implements RecordRepository
         }, '#' . $nodeId);
         $ablegen();
 
+        return self::withRawPresets($nachSatz, $nodeId);
+    }
+
+    /**
+     * D-1794: the live presets laid over the raw values of one node's records, in the raw shape (record → field → raw values).
+     *
+     * @param array<int, array<int, list<string>>> $nachSatz
+     * @return array<int, array<int, list<string>>>
+     */
+    private static function withRawPresets(array $nachSatz, int $nodeId): array
+    {
+        if ($nachSatz === []) {
+            return $nachSatz;
+        }
+
+        foreach (LivePresetReads::forRecords(array_keys($nachSatz), array_fill_keys(array_keys($nachSatz), $nodeId)) as $satz => $felder) {
+            foreach ($felder as $feld => $zeilen) {
+                if (LivePresetReads::isReadOnly($feld) || ! isset($nachSatz[$satz][$feld])) {
+                    $nachSatz[$satz][$feld] = array_map(static fn (RelationRecord $z): string => $z->value->rawValue(), $zeilen);
+                }
+            }
+        }
+
         return $nachSatz;
     }
 
@@ -395,7 +500,9 @@ final class WpdbRecordRepository implements RecordRepository
             $recordId
         ));
 
-        return array_map(static fn (array $r): RelationRecord => self::wert($r), $rows ?: []);
+        $eigene = array_map(static fn (array $r): RelationRecord => self::wert($r), $rows ?: []);
+
+        return LivePresetReads::shownOf([$recordId => $eigene])[$recordId] ?? $eigene;
     }
 
     public function referrersOf(int $recordId): array
@@ -605,6 +712,7 @@ final class WpdbRecordRepository implements RecordRepository
         }
 
         TileCounts::forget(TileCounts::MODEL);
+        LivePresetReads::defaultWritten($value->recordId);
 
         $spalten = [
             'node_record_id'     => $value->recordId,
@@ -673,6 +781,7 @@ final class WpdbRecordRepository implements RecordRepository
         global $wpdb;
 
         TileCounts::forget(TileCounts::MODEL);
+        LivePresetReads::defaultWritten();
 
         // ⚠️ *Vor dem Löschen gelesen: die Version, die diese Änderung erzeugt hat, ist die, mit der
         // die Zeile in den Schatten geht — das Aufheben zählt sie nicht hoch.*
@@ -713,6 +822,7 @@ final class WpdbRecordRepository implements RecordRepository
         global $wpdb;
 
         TileCounts::forget(TileCounts::MODEL);
+        LivePresetReads::recordChanged($id);
 
         $version = Query::value('Version des Datensatzes vor dem Entfernen lesen', $wpdb->prepare(
             'SELECT version FROM ' . Schema::table('node_records') . ' WHERE id = %d',
@@ -740,6 +850,7 @@ final class WpdbRecordRepository implements RecordRepository
         global $wpdb;
 
         TileCounts::forget(TileCounts::MODEL);
+        LivePresetReads::recordChanged($id);
 
         $version = Query::value('Version des Datensatzes vor dem Umstellen lesen', $wpdb->prepare(
             'SELECT version FROM ' . Schema::table('node_records') . ' WHERE id = %d',
@@ -827,6 +938,7 @@ final class WpdbRecordRepository implements RecordRepository
 
         TileCounts::forget(TileCounts::MODEL);
         \Taxmod\WordPress\Privacy\FieldSealJob::lookThroughAgain();
+        LivePresetReads::recordChanged($id);
 
         $version = Query::value('Version des Datensatzes vor dem Verschieben lesen', $wpdb->prepare(
             'SELECT version FROM ' . Schema::table('node_records') . ' WHERE id = %d',
@@ -857,6 +969,7 @@ final class WpdbRecordRepository implements RecordRepository
         global $wpdb;
 
         TileCounts::forget(TileCounts::MODEL);
+        LivePresetReads::defaultWritten($recordId);
 
         $version = $this->versionOfValues(
             'node_record_id = %d AND relation_id = %d AND locale = %s',
@@ -908,6 +1021,28 @@ final class WpdbRecordRepository implements RecordRepository
         ));
 
         return array_values(array_unique([...array_map(intval(...), $ids ?: []), ...$sealed]));
+    }
+
+    public function recordsHoldingText(array $relationIds, array $texts): array
+    {
+        global $wpdb;
+
+        $relations = array_values(array_unique(array_filter(array_map(intval(...), $relationIds))));
+        $texts     = array_values(array_unique(array_filter(array_map(trim(...), $texts), static fn (string $text): bool => $text !== '')));
+
+        if ($relations === [] || $texts === []) {
+            return [];
+        }
+
+        $ids = Query::column('Saetze mit gescanntem Text lesen', $wpdb->prepare(
+            'SELECT DISTINCT node_record_id FROM ' . Schema::table('relation_records') . '
+             WHERE relation_id IN (' . implode(',', array_fill(0, count($relations), '%d')) . ')
+             AND value_text IN (' . implode(',', array_fill(0, count($texts), '%s')) . ')',
+            ...$relations,
+            ...$texts
+        ));
+
+        return array_map(intval(...), $ids ?: []);
     }
 
     public function recordsWithValuesOn(int $relationId): array
