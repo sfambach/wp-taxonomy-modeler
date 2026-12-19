@@ -309,6 +309,18 @@ final class NodesScreen
 
     private string|false $movePendingAfterAct = false;
 
+    /**
+     * Ein Umzug, der geerbte Felder kostet und auf seine Bestätigung wartet — `<Knoten>:<Ziel>` (D-155, F47).
+     *
+     * *Die Liste wird auf der Seite neu gerechnet, nicht durch die Adresse getragen: Namen und Zahlen ändern sich, die zwei Nummern nicht.*
+     */
+    private const MOVE_LOSES = 'taxmod_move_loses';
+
+    /** Das Feld, mit dem der Umzugsakt sagt «die wegfallenden Felder habe ich gelesen». */
+    private const MOVE_CONFIRM_FIELDS = 'taxmod_move_confirm_fields';
+
+    private string|false $moveLosesAfterAct = false;
+
     /** Stands in for the chosen locale until the browser puts the real one in its place. */
     private const LOCALE_MARKER = '__taxmod_locale__';
 
@@ -2037,7 +2049,7 @@ final class NodesScreen
             . ' data-taxmod-autosave="' . (SettingsScreen::autosaves() ? 'on' : 'off') . '"'
             . ' style="--taxmod-icon:' . SettingsScreen::defaultIconSize() . 'px;'
             . '--taxmod-font:' . SettingsScreen::defaultFontSize() . 'px"';
-        $html = $this->notice() . ($selected === null ? '' : $this->movePendingForm($selected));
+        $html = $this->notice() . ($selected === null ? '' : $this->moveLosesForm($selected) . $this->movePendingForm($selected));
         // The owner's proportions: a third for the tree, two thirds for the detail.
         //
         // ⚠️ **Each half scrolls on its own and the page itself does not.** The owner asked for the
@@ -10298,6 +10310,10 @@ final class NodesScreen
             $extra[self::MOVE_PENDING] = $this->movePendingAfterAct;
         }
 
+        if ($this->moveLosesAfterAct !== false) {
+            $extra[self::MOVE_LOSES] = $this->moveLosesAfterAct;
+        }
+
         // ⚠️ *Ist ein Satz in der Vorschau geöffnet, landet die Seite nach dem Akt wieder an seiner Eingabe (D-788) — sein Befund an der
         // Stückliste: «add line … is reloading the page and losses the selected dataset». Gemessen blieb der Satz in der Adresse; ohne
         // Anker sprang die Seite aber nach oben, weg von der Zeile, die gerade dazukam.*
@@ -10670,6 +10686,20 @@ final class NodesScreen
             }
         }
 
+        // ⚠️ **[D-155](../../../docs/NewConcept/90-decision-log.md): vor dem Umzug sagen, welche geerbten Felder wegfallen und wie viele
+        // Sätze dort einen Wert haben** — F47 (19.12.): «Motortreiber» ging von «Module» nach «Motoren» ohne ein Wort, neun Felder
+        // mit Werten in vier Sätzen waren danach nur noch versteckt. *Die Werte bleiben gespeichert; erst die Bestätigung zieht um. Nach der Frage unter
+        // `Primitives` (D-701): deren Bestätigung deckt den Umzug ganz.*
+        if ($knoten !== null && $ziel !== null && empty($_POST[self::MOVE_CONFIRM_FIELDS]) && empty($_POST[self::MOVE_CONFIRM])) {
+            $verloren = $this->data->fieldsLostByMove($knoten, $ziel);
+
+            if ($verloren !== []) {
+                $this->moveLosesAfterAct = $id . ':' . $target;
+
+                throw NotYetStorable::moveLosesFields($knoten->name, $ziel->name, count($verloren));
+            }
+        }
+
         return $this->editor->move($id, $target);
     }
 
@@ -10711,6 +10741,71 @@ final class NodesScreen
                 (int) $t[4]
             )) . '</span> '
             . ControlMarkup::button(new Control('do', 'move', __('I confirm — move it', 'taxmod'), __('The entries go to the shadow and can be brought back from there.', 'taxmod'), true, true, 'trash', address: Address::ofNode($selected->id)))
+            . '</form>';
+    }
+
+    /**
+     * The inherited fields a move costs, each as «name (records with a value)» — for `apply` (D-155, F47); empty when none.
+     *
+     * @return list<string>
+     */
+    public function lostByMove(int $id, int $target): array
+    {
+        $knoten = $this->editor->find($id);
+        $ziel   = $this->editor->find($target);
+
+        return $knoten === null || $ziel === null ? [] : array_map(
+            static fn (array $f): string => $f['relation']->name . ' (' . $f['relation']->id . ': ' . $f['records'] . ')',
+            $this->data->fieldsLostByMove($knoten, $ziel)
+        );
+    }
+
+    /**
+     * Der Umzug, der geerbte Felder kostet, als Satz mit Knopf (D-155, F47) — jedes Feld mit der Zahl der Sätze, die dort einen Wert haben.
+     *
+     * *Skriptfrei wie {@see movePendingForm()}: derselbe Akt «move», mit dem Feld «die Felder habe ich gelesen».*
+     */
+    private function moveLosesForm(Node $selected): string
+    {
+        $roh = $this->circumstance(self::MOVE_LOSES);
+
+        if ($roh === null || preg_match('/^(\d+):(\d+)$/', $roh, $t) !== 1 || (int) $t[1] !== $selected->id) {
+            return '';
+        }
+
+        $ziel     = $this->editor->find((int) $t[2]);
+        $verloren = $ziel === null ? [] : $this->data->fieldsLostByMove($selected, $ziel);
+
+        if ($verloren === []) {
+            return '';
+        }
+
+        $felder = implode(', ', array_map(
+            static fn (array $f): string => $f['records'] > 0
+                /* translators: 1: field, 2: records holding a value. */
+                ? sprintf(_n('%1$s (%2$d record with a value)', '%1$s (%2$d records with a value)', $f['records'], 'taxmod'), $f['relation']->name, $f['records'])
+                : $f['relation']->name,
+            $verloren
+        ));
+
+        return '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" class="taxmod-acts taxmod-move-pending">'
+            . $this->hidden($selected->id)
+            . '<input type="hidden" name="target" value="' . (int) $t[2] . '">'
+            . '<input type="hidden" name="' . self::MOVE_CONFIRM_FIELDS . '" value="1">'
+            . '<span class="description">' . esc_html(sprintf(
+                /* translators: 1: node, 2: target, 3: number of fields, 4: the fields. */
+                _n(
+                    'Move «%1$s» under «%2$s»: %3$d inherited field is no longer there — %4$s. The values stay stored and come back with the field.',
+                    'Move «%1$s» under «%2$s»: %3$d inherited fields are no longer there — %4$s. The values stay stored and come back with the fields.',
+                    count($verloren),
+                    'taxmod'
+                ),
+                $selected->name,
+                $ziel->name,
+                count($verloren),
+                $felder
+            )) . '</span> '
+            . ControlMarkup::button(new Control('do', 'move', __('I confirm — move it', 'taxmod'), __('The node moves; the fields named are no longer shown under it.', 'taxmod'), true, true, 'warning', address: Address::ofNode($selected->id)))
             . '</form>';
     }
 

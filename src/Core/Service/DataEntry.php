@@ -1283,6 +1283,49 @@ final class DataEntry
     }
 
     /**
+     * The inherited fields a node and its branch lose when moved under `$target`, and how many of their records hold a value.
+     *
+     * ⚠️ **[D-155](../../../docs/NewConcept/90-decision-log.md): moving never loses data, but it changes who has the field — and
+     * warns before, naming what is lost and how many records hold a value.** *F47 (19.12.): «Motortreiber» went from «Module» to
+     * «Motoren» without a word, and nine fields with values in four records were only hidden afterwards.* Own fields travel with
+     * the node; what the new ancestors declare too stays. The values are not touched — they wait for the field to come back.
+     *
+     * @return list<array{relation: Relation, records: int}> in the order of the old ancestors, top first
+     */
+    public function fieldsLostByMove(Node $node, Node $target): array
+    {
+        $bleiben = array_flip([...$this->framework->inheritanceOwnersOf($target), $node->id]);
+        $weg     = array_values(array_filter($this->framework->inheritanceOwnersOf($node), static fn (int $id): bool => ! isset($bleiben[$id])));
+
+        if ($weg === []) {
+            return [];
+        }
+
+        $felder = $this->relations->fieldRelationsOf($weg);
+
+        if ($felder === []) {
+            return [];
+        }
+
+        $saetze = [];
+
+        foreach ($this->records->ofNodes([$node->id, ...array_map(static fn (Node $n): int => $n->id, $this->nodes->subtreeOf($node))]) as $liste) {
+            foreach ($liste as $satz) {
+                $saetze[$satz->id] = true;
+            }
+        }
+
+        $verloren = [];
+
+        foreach ($felder as $feld) {
+            $mit = $saetze === [] ? 0 : count(array_filter($this->records->recordsWithValuesOn($feld->id), static fn (int $id): bool => isset($saetze[$id])));
+            $verloren[] = ['relation' => $feld, 'records' => $mit];
+        }
+
+        return $verloren;
+    }
+
+    /**
      * Die Benutzersätze ohne Verwender unter einem Knoten in den Schatten — nach seiner Bestätigung (D-701).
      *
      * @return int Wie viele Sätze gingen.
