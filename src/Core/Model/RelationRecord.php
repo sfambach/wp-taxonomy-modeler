@@ -52,7 +52,18 @@ final class RelationRecord
          * [D-407](../../../docs/NewConcept/90-decision-log.md).*
          */
         public readonly int $position = 0,
+        /**
+         * D-1794: the node whose preset this value is — read from that node's `default` record, not stored at this record; 0 for a
+         * value the record holds itself. Such a row has no id and is never written.
+         */
+        public readonly int $presetFrom = 0,
     ) {
+    }
+
+    /** D-1794: a node's live preset shown at this record, not a row of its own. */
+    public function isPreset(): bool
+    {
+        return $this->presetFrom > 0;
     }
 
     /**

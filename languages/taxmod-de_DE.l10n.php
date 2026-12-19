@@ -1049,6 +1049,12 @@ return [
         'Scan with the camera' => 'Mit der Kamera scannen',
         'Several records hold this code:' => 'Mehrere Sätze tragen diesen Code:',
         'Scanned number' => 'Gescannte Nummer',
+        // D-1794: live presets.
+        'Live presets: records follow the preset of this group while they hold no value of their own' => 'Vorbelegung lebend: Materialien folgen der Vorbelegung dieser Gruppe, solange sie keinen eigenen Wert haben',
+        'Take the group value' => 'Gruppenwert übernehmen',
+        'Drop the own value: the record follows the group\'s preset again' => 'Eigenen Wert entfernen: der Satz folgt wieder der Vorbelegung der Gruppe',
+        'From the group' => 'Aus Gruppe',
+        'Own value beside the group\'s' => 'Eigener Wert statt Gruppenwert',
         'The camera could not be started.' => 'Die Kamera ließ sich nicht starten.',
         'Not a code for this field: %s' => 'Kein Code für dieses Feld: %s',
         'What a camera may scan into this field: off, a label code (M-, O-, K- …), an EAN/GTIN, or any code (tracking, part or serial number). Set at the data element, it holds for every field using it.' => 'Was die Kamera in dieses Feld scannen darf: aus, ein Etikett-Code (M-, O-, K- …), eine EAN/GTIN oder jeder Code (Sendungs-, Teile- oder Seriennummer). Am Datenelement gesetzt, gilt es für jedes Feld, das es nutzt.',

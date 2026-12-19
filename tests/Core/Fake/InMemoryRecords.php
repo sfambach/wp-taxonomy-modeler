@@ -157,6 +157,17 @@ final class InMemoryRecords implements RecordRepository
         return $nachKnoten;
     }
 
+    /** @var array<int, array<int, list<RelationRecord>>> D-1794: record → field → live preset rows, as a test sets them */
+    public array $livePresets = [];
+
+    /** @var array<int, true> D-1794: read-only fields */
+    public array $liveReadOnly = [];
+
+    public function livePresetsOf(array $recordIds): array
+    {
+        return array_intersect_key($this->livePresets, array_flip($recordIds));
+    }
+
     /**
      * @param  list<int>                    $recordIds
      * @return array<int, list<RelationRecord>>
@@ -221,7 +232,9 @@ final class InMemoryRecords implements RecordRepository
             static fn (RelationRecord $a, RelationRecord $b): int => [$a->position, $a->id ?? 0] <=> [$b->position, $b->id ?? 0]
         );
 
-        return array_values($meine);
+        $presets = $this->livePresets[$recordId] ?? [];
+
+        return $presets === [] ? array_values($meine) : \Taxmod\Core\Model\LivePresets::shown(array_values($meine), $presets, $this->liveReadOnly);
     }
 
     /**

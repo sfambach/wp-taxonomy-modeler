@@ -1194,3 +1194,8 @@ span.taxmod-link-list-link {
 .taxmod-timelog .taxmod-timelog-toggle[aria-expanded="true"] .dashicons { transform: rotate(90deg); }
 .taxmod-timelog-info { width: 16em; max-width: 100%; }
 .taxmod-timelog-note .description { margin-left: 6px; }
+
+/* D-1794: fields that follow a group's live preset, and «Gruppenwert übernehmen» beside an own value. */
+.taxmod-presets p { margin: 0.25em 0; }
+.taxmod-presets .taxmod-preset-own { display: inline-flex; align-items: center; gap: 0.25em; margin-right: 0.75em; }
+.taxmod-presets .taxmod-acts { display: inline-flex; }

@@ -108,6 +108,15 @@ interface RecordRepository
     public function valuesOfMany(array $recordIds): array;
 
     /**
+     * D-1794: the presets of the nodes in the path that live at these records — field → rows marked with their node
+     * ({@see \Taxmod\Core\Model\LivePresets}). The reads above already show them; a write asks here to store only a difference.
+     *
+     * @param list<int> $recordIds
+     * @return array<int, array<int, list<RelationRecord>>> record → field → rows; a record without live presets is absent
+     */
+    public function livePresetsOf(array $recordIds): array;
+
+    /**
      * Die Werte aller Sätze eines Knotens, aber nur in den genannten Feldern — **eine Abfrage** (`CD-7`,
      * [D-1486](../../../docs/NewConcept/90-decision-log.md)).
      *
