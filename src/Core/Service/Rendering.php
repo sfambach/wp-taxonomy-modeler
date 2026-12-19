@@ -2524,8 +2524,8 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                     // ⚠️ *Das Ziel wird nur für einen Wähler-Renderer nachgeschlagen — sonst wäre es eine Abfrage je Feld (CD-7).*
                     // ⚠️ *Auch ein Auswahlfeld bietet nur die erlaubten an (D-783): in «Abmessung» stand an der Einheit `choice`, und es bot
                     // die Gruppen «With prefix / Without prefix» statt «m» an — sein Befund: «das auswahlfeld wird nicht richtig gerendert» (D-1140).*
-                    ? (($renderer instanceof ChooserRenderer || ($renderer instanceof ChoiceRenderer && isset($allowedChoices[$relation->id]))
-                        ? $this->chooserMarkup($this->gemerkterKnoten($relation->toNodeId), $renderer, $context->settings, $value, $context->fieldName, $formId, $locale, $level, $allowedChoices[$relation->id] ?? null, $relation->multiplicity->requiresOne(), $this->wurzelnAt[$relation->id] ?? [], $editable && ! $relation->multiplicity->requiresOne() && ! $relation->multiplicity->allowsMany(), $relation->label(), $context->surroundings->growsUnder, $relation->id)
+                    ? (($renderer instanceof ChooserRenderer || ($renderer instanceof ChoiceRenderer && (isset($allowedChoices[$relation->id]) || $relation->id === ($this->praefixFolge['prefix'] ?? 0)))
+                        ? $this->chooserMarkup($this->gemerkterKnoten($relation->toNodeId), $renderer, $context->settings, $value, $context->fieldName, $formId, $locale, $level, ...$this->followingPrefix($relation->id, $allowedChoices[$relation->id] ?? null), required: $relation->multiplicity->requiresOne(), wurzeln: $this->wurzelnAt[$relation->id] ?? [], clearable: $editable && ! $relation->multiplicity->requiresOne() && ! $relation->multiplicity->allowsMany(), chooses: $relation->label(), growsUnder: $context->surroundings->growsUnder, growsField: $relation->id)
                         : null) ?? $renderer->render($relation, $context))
                     : $this->chosenAndItsFields($relation, $type, $renderer, $context, $tiefer['result'])),
                 // Carried for the **layout**: R75 puts read-only values first, as context rather
@@ -7624,7 +7624,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
      * @param array<string, ResolvedSetting> $settings Die aufgelösten Angaben der Stelle — darunter `dialog` und `display_size` des Wählers.
      */
     /** @param list<int> $wurzeln the roots the choice offers (D-1546); empty is the whole target */
-    private function chooserMarkup(?Node $target, Renderer $renderer, array $settings, TypedValue $value, string $fieldName, string $formId, string $locale, Level $level, ?array $erlaubt = null, bool $required = false, array $wurzeln = [], bool $clearable = false, string $chooses = '', int $growsUnder = 0, int $growsField = 0): ?RenderResult
+    private function chooserMarkup(?Node $target, Renderer $renderer, array $settings, TypedValue $value, string $fieldName, string $formId, string $locale, Level $level, ?array $erlaubt = null, bool $required = false, array $wurzeln = [], bool $clearable = false, string $chooses = '', int $growsUnder = 0, int $growsField = 0, array $unitPrefixes = [], string $prefixFollows = ''): ?RenderResult
     {
         if ($target === null || ! ($renderer instanceof ChooserRenderer || ($renderer instanceof ChoiceRenderer && $erlaubt !== null))) {
             return null;
@@ -7635,7 +7635,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         // ⚠️ **Nur die erlaubten, wo der Teil sie nennt** (D-783) — *erlaubte Einheiten am Feld, erlaubte Präfixe an der Einheit.*
         // *Eine leere Liste, die der Teil **nennt**, heisst «nichts zu wählen» — der Präfix einer Einheit ohne Präfix.*
         if ($erlaubt !== null) {
-            return $erlaubt === [] ? RenderResult::nothing() : $this->allowedChoiceMarkup($target, $erlaubt, $gewaehlt, $fieldName, $formId, $locale, $level, $settings, $required);
+            return $erlaubt === [] ? RenderResult::nothing() : $this->allowedChoiceMarkup($target, $erlaubt, $gewaehlt, $fieldName, $formId, $locale, $level, $settings, $required, $unitPrefixes, $prefixFollows);
         }
 
         // ⚠️ **Ein Verweis auf den Typ «Node reference» selbst ist unbeschränkt: der ganze Baum, als Dialog** ([D-740](../../../docs/NewConcept/90-decision-log.md)) —
@@ -8472,6 +8472,10 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         ));
         $aus     = [];
         $einheit = null;
+        // F55: what the prefix choice does when the unit changes, for this use site; set below where the units are named.
+        $this->praefixFolge = null;
+        $einheitFeld = 0;
+        $erlaubteEinheiten = [];
 
         foreach ($felder as $feld) {
             if ($einheiten === null || $feld->toNodeId !== $einheiten->id) {
@@ -8479,12 +8483,21 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
             }
 
             $erlaubt = $aktive($this->resolver->allowedUnitsOf($ziel, $traeger));
+            $einheitFeld = $feld->id;
+            $erlaubteEinheiten = $erlaubt;
 
             if ($erlaubt !== []) {
                 $aus[$feld->id] = $erlaubt;
             }
 
             $einheit = ($werte[$feld->id] ?? null)?->reference ?? (count($erlaubt) === 1 ? $erlaubt[0] : null);
+
+            // F55, his word 2026-12-19: «bei Stück gibt's eigentlich kein Präfix» — an empty part shows the unit its element presets
+            // (D-1667), so the prefix choice follows that unit, not the full list.
+            if ($einheit === null) {
+                $vorgabe = $this->resolver->defaultUnitOf($ziel, $traeger);
+                $einheit = $vorgabe !== null && ($erlaubt === [] || in_array((int) $vorgabe, $erlaubt, true)) ? (int) $vorgabe : null;
+            }
         }
 
         $einheitKnoten = $einheit === null ? null : $this->gemerkterKnoten($einheit);
@@ -8509,7 +8522,88 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
             }
         }
 
+        // F55, Stefan 2026-12-19: switching the unit shows, narrows or hides the prefix choice at once — only where the use site names
+        // its units (a select of them), and only with more than one to switch between.
+        $praefixFeld = 0;
+
+        foreach ($felder as $feld) {
+            if ($praefixe !== null && $feld->toNodeId === $praefixe->id) {
+                $praefixFeld = $feld->id;
+            }
+        }
+
+        if ($praefixFeld > 0 && $einheitFeld > 0 && count($erlaubteEinheiten) > 1) {
+            $schluessel = $ziel->id . '-' . $traeger->id;
+            $karte      = $this->praefixKarten[$schluessel] ??= $this->prefixesPerUnit($erlaubteEinheiten, $praefixe);
+            $alle       = array_values(array_unique(array_merge(...array_values($karte) ?: [[]])));
+
+            if ($alle !== []) {
+                $this->praefixFolge = ['unit' => $einheitFeld, 'prefix' => $praefixFeld, 'map' => $karte, 'all' => $alle];
+            }
+        }
+
         return $aus;
+    }
+
+    /**
+     * F55: the allowed choices of a unit value's unit and prefix field while its prefix follows the unit — the unit carries the map, the
+     * prefix offers every prefix of the allowed units and is hidden ('off') while the unit takes none; admin.js narrows it.
+     *
+     * @param list<int>|null $erlaubt what {@see self::allowedChoicesIn()} said for this field
+     * @return array{erlaubt: list<int>|null, unitPrefixes: array{field?: int, map?: array<int, list<int>>}, prefixFollows: string}
+     */
+    private function followingPrefix(int $relation, ?array $erlaubt): array
+    {
+        $folge = $this->praefixFolge;
+
+        if ($folge !== null && $relation === $folge['unit']) {
+            return ['erlaubt' => $erlaubt, 'unitPrefixes' => ['field' => $folge['prefix'], 'map' => $folge['map']], 'prefixFollows' => ''];
+        }
+
+        if ($folge !== null && $relation === $folge['prefix']) {
+            return ['erlaubt' => $folge['all'], 'unitPrefixes' => [], 'prefixFollows' => $erlaubt === [] ? 'off' : 'on'];
+        }
+
+        return ['erlaubt' => $erlaubt, 'unitPrefixes' => [], 'prefixFollows' => ''];
+    }
+
+    /** @var array{unit: int, prefix: int, map: array<int, list<int>>, all: list<int>}|null F55: the part being drawn, see allowedChoicesIn() */
+    private ?array $praefixFolge = null;
+
+    /** @var array<string, array<int, list<int>>> F55: per data element and use site, the prefixes each allowed unit takes */
+    private array $praefixKarten = [];
+
+    /**
+     * F55: per unit the prefixes it allows — none without `mit_praefix`, its named list, else every prefix. The units come in one read
+     * (`CD-7`); their settings are the resolver's.
+     *
+     * @param list<int> $einheiten
+     * @return array<int, list<int>>
+     */
+    private function prefixesPerUnit(array $einheiten, ?Node $praefixAnker): array
+    {
+        if ($this->resolver === null || $praefixAnker === null) {
+            return [];
+        }
+
+        $jeder = array_map(static fn (Node $k): int => $k->id, $this->gemerkteSichtbareKinder([$praefixAnker->id])[$praefixAnker->id] ?? []);
+        $karte = [];
+
+        foreach ($this->gemerkteKnoten($einheiten) as $einheit) {
+            if (($this->resolver->forNode($einheit)['mit_praefix'] ?? null)?->value->asBool() !== true) {
+                $karte[$einheit->id] = [];
+
+                continue;
+            }
+
+            $genannt = array_values(array_map(
+                static fn ($glied): int => (int) $glied->reference,
+                array_filter($this->resolver->listOf($einheit, \Taxmod\Core\Model\NodeClass\Unit::ERLAUBTE_PRAEFIXE), static fn ($glied): bool => $glied->aktiv && $glied->reference !== null)
+            ));
+            $karte[$einheit->id] = $genannt === [] ? $jeder : $genannt;
+        }
+
+        return $karte;
     }
 
     /**
@@ -8700,7 +8794,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         return $aus;
     }
 
-    private function allowedChoiceMarkup(Node $target, array $erlaubt, ?int $gewaehlt, string $fieldName, string $formId, string $locale, Level $level, array $settings, bool $required = false): RenderResult
+    private function allowedChoiceMarkup(Node $target, array $erlaubt, ?int $gewaehlt, string $fieldName, string $formId, string $locale, Level $level, array $settings, bool $required = false, array $unitPrefixes = [], string $prefixFollows = ''): RenderResult
     {
         $ids    = $gewaehlt === null || in_array($gewaehlt, $erlaubt, true) ? $erlaubt : [...$erlaubt, $gewaehlt];
         $knoten = $this->gemerkteKnoten($ids);
@@ -8713,7 +8807,8 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
             }
         }
 
-        $einzig = count($options) === 1 ? (int) array_key_first($options) : null;
+        // F55: a prefix that follows its unit stays a select, so the page can narrow it.
+        $einzig = count($options) === 1 && $prefixFollows === '' ? (int) array_key_first($options) : null;
         $wert   = $gewaehlt ?? $einzig;
 
         $auswahl = $this->renderers->byName(ChoiceRenderer::NAME)->render($target, new RenderContext(
@@ -8726,7 +8821,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
             fieldName: $fieldName,
             type: SimpleType::NodeRef,
             // ⚠️ *Ein Pflichtfeld bietet kein «—» an: die Währung eines Preises ist nie leer (D-931).*
-            surroundings: new Surroundings(options: $options, mayBeNothing: $einzig === null && ! $required, formId: $formId),
+            surroundings: new Surroundings(options: $options, mayBeNothing: ($einzig === null && ! $required) || $prefixFollows !== '', formId: $formId, unitPrefixes: $unitPrefixes, prefixFollows: $prefixFollows),
         ));
 
         if ($einzig === null || $fieldName === '') {
@@ -9997,6 +10092,9 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                 ownerValues: $values,
                 minDecimals: $this->resolver?->minDecimalsOf($ziel, $relation) ?? 0
             );
+
+            // F55: the prefix follows only the unit of this part.
+            $this->praefixFolge = null;
         }
 
         if ($purpose === Purpose::Display) {

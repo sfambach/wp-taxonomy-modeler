@@ -6243,3 +6243,86 @@
 		zeilenAkte( ereignis.target instanceof Element ? ereignis.target : document );
 	} );
 } )();
+
+/*
+ * F55 (Stefan 19.12. «bei Stück gibt's eigentlich kein Präfix»): the prefix choice of a unit value follows its unit — hidden while the
+ * unit takes none, narrowed to the prefixes it allows otherwise, at once and without a reload. The unit select carries the map.
+ */
+( function () {
+	'use strict';
+
+	function praefixWahl( einheit ) {
+		var feld = einheit.getAttribute( 'data-taxmod-prefix-field' );
+		var name = einheit.name.replace( /\[\d+\]$/, '[' + feld + ']' );
+		var ort  = einheit.parentElement;
+
+		while ( ort ) {
+			var treffer = Array.prototype.filter.call( ort.querySelectorAll( 'select' ), function ( s ) {
+				return s.name === name;
+			} );
+
+			if ( treffer.length ) {
+				return treffer[ 0 ];
+			}
+
+			ort = ort.parentElement;
+		}
+
+		return null;
+	}
+
+	function folgen( einheit ) {
+		var praefix = praefixWahl( einheit );
+		var huelle  = praefix ? praefix.closest( '.taxmod-unit-prefix' ) : null;
+		var karte;
+
+		if ( ! huelle ) {
+			return;
+		}
+
+		try {
+			karte = JSON.parse( einheit.getAttribute( 'data-taxmod-unit-prefixes' ) || '{}' );
+		} catch ( e ) {
+			return;
+		}
+
+		var erlaubt = Object.prototype.hasOwnProperty.call( karte, einheit.value ) ? karte[ einheit.value ].map( String ) : null;
+		var aus     = erlaubt !== null && erlaubt.length === 0;
+
+		huelle.hidden = aus;
+
+		Array.prototype.forEach.call( praefix.options, function ( o ) {
+			var weg = o.value !== '' && ( aus || ( erlaubt !== null && erlaubt.indexOf( o.value ) === -1 ) );
+			o.hidden   = weg;
+			o.disabled = weg;
+		} );
+
+		if ( praefix.selectedOptions.length && praefix.selectedOptions[ 0 ].disabled ) {
+			praefix.value = '';
+		}
+	}
+
+	function alle( wurzel ) {
+		Array.prototype.forEach.call( wurzel.querySelectorAll( 'select[data-taxmod-unit-prefixes]' ), folgen );
+	}
+
+	document.addEventListener( 'change', function ( ereignis ) {
+		var ziel = ereignis.target;
+
+		if ( ziel instanceof HTMLSelectElement && ziel.hasAttribute( 'data-taxmod-unit-prefixes' ) ) {
+			folgen( ziel );
+		}
+	} );
+
+	if ( document.readyState === 'loading' ) {
+		document.addEventListener( 'DOMContentLoaded', function () {
+			alle( document );
+		} );
+	} else {
+		alle( document );
+	}
+
+	document.addEventListener( 'taxmod:replaced', function ( ereignis ) {
+		alle( ereignis.target instanceof Element ? ereignis.target : document );
+	} );
+} )();

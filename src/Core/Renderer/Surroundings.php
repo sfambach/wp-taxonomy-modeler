@@ -323,6 +323,15 @@ final class Surroundings
         public readonly int $growsUnder = 0,
         /** D-1755: the field (relation id) whose setting decides with the list, sent with a new value. */
         public readonly int $growsField = 0,
+        /**
+         * F55 (Stefan 19.12. «bei Stück gibt's eigentlich kein Präfix»): at the unit choice of a unit value, the prefix field (relation id)
+         * and per unit the prefixes it allows ([] for none) — the page shows, narrows or hides the prefix choice as the unit changes.
+         *
+         * @var array{field?: int, map?: array<int, list<int>>}
+         */
+        public readonly array $unitPrefixes = [],
+        /** F55: this choice is the prefix of a unit value that follows its unit — 'on' shown, 'off' hidden (the unit takes none). */
+        public readonly string $prefixFollows = '',
     ) {
     }
 

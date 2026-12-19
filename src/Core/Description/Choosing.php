@@ -46,6 +46,14 @@ final class Choosing implements Describes
         public readonly int $growsUnder = 0,
         /** D-1755: the field (relation id) whose setting decides with the list — sent along with a new value. */
         public readonly int $growsField = 0,
+        /**
+         * F55: at a unit choice, the prefix field and the prefixes each unit allows.
+         *
+         * @var array{field?: int, map?: array<int, list<int>>}
+         */
+        public readonly array $unitPrefixes = [],
+        /** F55: a prefix choice that follows its unit — 'on', 'off' (hidden), '' not one. */
+        public readonly string $prefixFollows = '',
     ) {
     }
 
@@ -72,6 +80,8 @@ final class Choosing implements Describes
         int $valueOf = 0,
         int $growsUnder = 0,
         int $growsField = 0,
+        array $unitPrefixes = [],
+        string $prefixFollows = '',
     ): self {
         $wahl = Choice::forSetting($options, ! $mayBeNothing, $now === null || $now === '' ? null : TypedValue::ofText($now), $editable);
 
@@ -96,6 +106,8 @@ final class Choosing implements Describes
             $valueOf,
             $growsUnder,
             $growsField,
+            $unitPrefixes,
+            $prefixFollows,
         );
     }
 

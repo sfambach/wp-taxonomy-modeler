@@ -123,6 +123,8 @@ final class ChoiceRenderer extends RendererNode
             // D-1755: «+» beside a list that takes new values — only where it can be typed into.
             growsUnder: $context->editable ? $context->surroundings->growsUnder : 0,
             growsField: $context->surroundings->growsField ?: ($subject instanceof Relation ? $subject->id : 0),
+            unitPrefixes: $context->surroundings->unitPrefixes,
+            prefixFollows: $context->surroundings->prefixFollows,
         ));
     }
 
