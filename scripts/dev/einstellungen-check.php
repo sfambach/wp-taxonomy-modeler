@@ -773,6 +773,10 @@ check('display_size ist dabei — die Typklasse erklärt es (3.6.2, D-724)', in_
 $zuklappen = $_GET['taxmod_inherited'] ?? null;
 $zu        = preg_replace('/<dialog\b.*?<\/dialog>/s', '', seite($kind->id)) ?? '';
 check('die geerbten Felder stehen zugeklappt da — eine Zeile, die sie nachlädt, und keine geerbte Feldzeile (D-871)', str_contains($zu, 'data-taxmod-inherited="') && ! str_contains($zu, '<em>inherited</em>'));
+// Stefan 19.12.: an act on a fetched inherited row shut the list again — the fetch asks with the merker, and the script keeps it on the page.
+$holAdresse = preg_match('/data-taxmod-inherited="([^"]*)"/', $zu, $hol) === 1 ? html_entity_decode($hol[1]) : '';
+check('das Nachladen fragt mit dem Merker «gezeigt», damit die Akte der geholten Zeilen ihn mitschicken', str_contains($holAdresse, 'taxmod_inherited=1'), $holAdresse);
+check('das Skript schreibt den Merker nach dem Nachladen in die Formulare des Knotens und die Adresse', (bool) preg_match('/function gezeigtMerken\( knoten \).*?taxmod_inherited.*?replaceState/s', (string) file_get_contents(__DIR__ . '/../../assets/admin.js')));
 $geholt = $pluginObj->screen()->inheritedFieldRows($kind);
 check('das Nachladen liefert genau die geerbten Zeilen, ohne Tabelle drumherum (D-871)', substr_count($geholt, 'class="taxmod-field"') >= 2 && str_contains($geholt, '<em>inherited</em>') && ! str_contains($geholt, '<em>own</em>') && ! str_contains($geholt, '<table class="wp-list-table'));
 $_GET['taxmod_inherited'] = '1';
