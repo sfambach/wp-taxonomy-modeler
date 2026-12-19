@@ -3136,8 +3136,13 @@
 	function knotenFiltern( dialog, text ) {
 		var wort   = text.trim().toLowerCase();
 		var reihen = Array.prototype.slice.call( dialog.querySelectorAll( '.taxmod-browse-node' ) );
+		// *Stefan 19.12.: «6 x 6» zeigte Hardware › Extern und Software › Linux, Unix — das «x» des Maßes stand in ihren Namen.
+		// Ein Wort zählt für den Baum erst ab zwei Buchstaben; bleibt keines, bleibt der Baum wie ohne Suche.*
+		var woerter = wort.split( /\s+/ ).filter( function ( teil ) {
+			return /\p{L}/u.test( teil ) && teil.replace( /[^\p{L}]/gu, '' ).length >= 2;
+		} );
 
-		if ( wort === '' ) {
+		if ( wort === '' || ! woerter.length ) {
 			reihen.forEach( function ( reihe ) {
 				reihe.hidden = parseInt( reihe.getAttribute( 'data-depth' ) || '0', 10 ) > 1;
 				reihe.classList.remove( 'is-open' );
@@ -3152,9 +3157,6 @@
 
 		// *Stefan 30.11. «das ist keine Baumansicht mehr»: «16 elektrolyt» stand als Ganzes in keiner Gruppe, der Baum wurde leer. Eine
 		// Gruppe zeigt sich, wenn eines der Wörter mit Buchstaben in ihr steht; Zahlen und Werte findet die Suche rechts.*
-		var woerter = wort.split( /\s+/ ).filter( function ( teil ) {
-			return /\p{L}/u.test( teil );
-		} );
 
 		reihen.forEach( function ( reihe, i ) {
 			var name = reihe.textContent.toLowerCase();
