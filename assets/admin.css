@@ -921,6 +921,28 @@ a.taxmod-tree-fold-box {
     min-width: 0;
 }
 
+/* F50 (Stefan 19.12.): the module's acts behind a row of an inline tree — shown on the row under the pointer, the focused and the
+ * chosen one; on a touch screen always. */
+.taxmod-tree-actions {
+    display: inline-flex;
+    flex: none;
+    gap: 2px;
+    margin-left: 4px;
+    visibility: hidden;
+}
+
+.taxmod-tree-row:hover > .taxmod-tree-actions,
+.taxmod-tree-row:focus-within > .taxmod-tree-actions,
+.taxmod-tree-row:has(input[type="radio"]:checked) > .taxmod-tree-actions {
+    visibility: visible;
+}
+
+@media (hover: none) {
+    .taxmod-tree-actions {
+        visibility: visible;
+    }
+}
+
 .taxmod-tree-node {
     display: flex;
     /* D-1449: the row's buttons go under the name when the third of the page is too narrow — never cut off at the edge. */

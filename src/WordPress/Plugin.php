@@ -118,6 +118,7 @@ final class Plugin
      * `apply_filters(RECORD_CHOOSER_FILTER, '', ['name', 'node', 'parent_field', 'label_field', 'root', 'exclude' => [], 'unpickable' => [], 'preselected', 'form'])`:
      * the records of one node as a tree, in the node chooser's dialog (D-1084). With `inline` the tree stands on the page instead,
      * `pick_url` (with `{id}`) opens a record on click, `drag` lets records be dropped on records, `suffix` (id → text) follows a word (D-1090), `preferred` (record ids) stand on top in a group «Preferred» (D-1360), `title` names what is chosen in the dialog's title (D-1436).
+     * `row_actions` (list of `icon`, `label`, `url` with `{id}`) stand as squares behind every row of an inline tree (F50).
      */
     public const RECORD_CHOOSER_FILTER = 'taxmod_record_chooser';
 
@@ -473,7 +474,13 @@ final class Plugin
                 ! empty($args['rank_drop']),
                 ! empty($args['shared']),
                 // Stefan 03.12. «Wählen: Bauteile»: what the module's chooser chooses, for the dialog's title (D-1436).
-                sanitize_text_field((string) ($args['title'] ?? ''))
+                sanitize_text_field((string) ($args['title'] ?? '')),
+                // F50 (Stefan 19.12. «Unterort anlegen und so weiter als Button hinter jedem Knoten»): the module's acts per row.
+                array_values(array_filter(array_map(static fn (mixed $act): ?array => is_array($act) && ! empty($act['url']) && trim((string) ($act['label'] ?? '')) !== '' ? [
+                    'icon'  => sanitize_key((string) ($act['icon'] ?? '')),
+                    'label' => sanitize_text_field((string) $act['label']),
+                    'url'   => esc_url_raw(str_replace('{id}', '__ID__', (string) $act['url'])),
+                ] : null, is_array($args['row_actions'] ?? null) ? $args['row_actions'] : [])))
             );
         }, 10, 2);
 
