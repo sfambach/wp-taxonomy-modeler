@@ -18,6 +18,20 @@ if ($root === '' || ! is_readable($root . '/wp-load.php')) {
     exit(2);
 }
 
+// ⚠️ *Earth 19.12.: in a web request WordPress's fatal handler — the first shutdown function — shows its error page and ends in
+// wp_die(), and no later shutdown function runs. In this CLI child it shows none, so the case «timeout-page» puts a stand-in for
+// it in first place: the default page's filter, then exit, as display_default_error_template() does (Review #868).*
+if (($argv[2] ?? '') === 'case' && ($argv[3] ?? '') === 'timeout-page') {
+    register_shutdown_function(static function (): void {
+        $error = error_get_last();
+
+        if (is_array($error) && $error['type'] === E_ERROR && function_exists('apply_filters')) {
+            apply_filters('wp_php_error_message', '<p>There has been a critical error on this website.</p>', $error);
+            exit;
+        }
+    });
+}
+
 define('WP_USE_THEMES', false);
 require $root . '/wp-load.php';
 require dirname(__DIR__, 2) . '/vendor/autoload.php';
@@ -58,6 +72,10 @@ if (($argv[2] ?? '') === 'case') {
 
     // Cut off after the second new part: the time limit strikes inside the act, as live on Strato.
     if (str_starts_with($case, 'timeout')) {
+        // As a web request (Earth 19.12.): nothing printed before the fatal, so WordPress's handler shows its page and ends in
+        // wp_die() — the error goes to the log (stderr here), not to the output.
+        ini_set('display_errors', '0');
+        ini_set('log_errors', '1');
         add_filter('query', static function (mixed $sql) use (&$seen): mixed {
             if (is_string($sql) && str_contains($sql, 'INSERT INTO `' . $GLOBALS['wpdb']->prefix . 'taxmod_node_records`') && ++$seen === 2) {
                 set_time_limit(1);
@@ -86,7 +104,7 @@ if (($argv[2] ?? '') === 'case') {
         });
     }
 
-    $answer = taxmod_apply(parts_list($ids, 5, in_array($case, ['refuse', 'timeout-dry'], true), str_starts_with($case, 'refuse')));
+    $answer = taxmod_apply(parts_list($ids, 5, in_array($case, ['refuse', 'timeout-dry', 'timeout-page'], true), str_starts_with($case, 'refuse')));
     $wpdb->query('DROP TABLE IF EXISTS ' . $wpdb->prefix . 'taxmod_rollback_probe');
     echo json_encode(is_wp_error($answer) ? ['error' => $answer->get_error_message()] : $answer), "\n";
     exit(0);
@@ -143,6 +161,7 @@ $cases = [
     'refuse'       => 'a dry run refused at its last change leaves no part and no change number',
     'refuse-real'  => 'a real run refused at its last change leaves no part and no change number',
     'timeout-dry'  => 'a dry run cut off by the time limit leaves no part, even when a shutdown hook commits',
+    'timeout-page' => 'a dry run cut off while WordPress shows its error page and exits leaves no part',
     'timeout-real' => 'a real run cut off by the time limit leaves no part and no change number (all or nothing)',
     'ddl'          => 'a statement inside the act that would commit is refused, and the act leaves no part and no change number',
 ];
@@ -158,8 +177,14 @@ foreach ($cases as $case => $what) {
         check('… and the refusal names the statement', str_contains($out, 'would commit the act in part'), substr(trim($out), 0, 300));
     }
 
+    if ($case === 'timeout-page') {
+        check('… and the act itself rolled back before the error page ended the process', str_contains($out, 'rolled back whole'), substr(trim($out), 0, 300));
+    }
+
     if ($case === 'timeout-dry') {
         check('… and the process really was cut off', str_contains($out, 'Maximum execution time'), substr(trim($out), 0, 300));
+        // Earth 19.12.: WordPress's fatal handler ends with wp_die() in a shutdown function, before the shutdown action.
+        check('… and the act itself rolled back (not only the closing connection)', str_contains($out, 'rolled back whole'), substr(trim($out), 0, 300));
     }
 }
 
