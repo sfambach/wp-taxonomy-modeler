@@ -99,6 +99,46 @@ final class DataEntryTest extends TestCase
         $this->description = $this->editor->addField($this->part->id, $this->text->id, 'description');
     }
 
+    /** D-155, F47: a move names the inherited fields it costs and how many records hold a value; own fields and shared ancestors stay. */
+    #[Test]
+    public function a_move_names_the_inherited_fields_it_costs(): void
+    {
+        $module  = $this->editor->createNode('Module', $this->part->id);
+        $treiber = $this->editor->createNode('Motortreiber', $module->id);
+        $l298    = $this->editor->createNode('L298', $treiber->id);
+        $motoren = $this->editor->createNode('Motoren', $this->part->id);
+        $typ     = $this->editor->addField($module->id, $this->text->id, 'Typ');
+        $gewicht = $this->editor->addField($module->id, $this->text->id, 'Gewicht');
+        $eigen   = $this->editor->addField($treiber->id, $this->text->id, 'Kanäle');
+
+        $a = $this->data->create($treiber->id);
+        $b = $this->data->create($l298->id);
+        $c = $this->data->create($module->id);
+        $this->data->put($a->id, $typ->id, TypedValue::ofText('H-Brücke'));
+        $this->data->put($b->id, $typ->id, TypedValue::ofText('Dual'));
+        $this->data->put($c->id, $typ->id, TypedValue::ofText('fremd'));
+        $this->data->put($a->id, $eigen->id, TypedValue::ofText('2'));
+
+        $weg = $this->data->fieldsLostByMove($this->nodes->byId($treiber->id), $this->nodes->byId($motoren->id));
+
+        self::assertSame(['Typ' => 2, 'Gewicht' => 0], array_combine(
+            array_map(static fn (array $f): string => $f['relation']->name, $weg),
+            array_column($weg, 'records')
+        ), 'Module\'s fields go, counted in the branch only; «description» of Part and the own «Kanäle» stay');
+        self::assertSame(['Kanäle'], array_map(static fn (array $f): string => $f['relation']->name, $this->data->fieldsLostByMove($this->nodes->byId($l298->id), $this->nodes->byId($module->id))), 'one level up costs only what the old parent declared');
+        self::assertSame([], $this->data->fieldsLostByMove($this->nodes->byId($l298->id), $this->nodes->byId($treiber->id)), 'under the same parent nothing is lost');
+        self::assertNotContains($gewicht->id, array_map(static fn (array $f): int => $f['relation']->id, $this->data->fieldsLostByMove($this->nodes->byId($treiber->id), $this->nodes->byId($module->id))));
+
+        // His word 19.12. «verschwinden dürfen sie nicht einfach»: after the move the fields with values are the node's own.
+        $this->editor->move($treiber->id, $motoren->id);
+        $eigeneNeu = $this->editor->takeFieldsAlong($treiber->id, [$typ]);
+        self::assertSame($treiber->id, $eigeneNeu[0]->fromNodeId);
+        self::assertSame(['H-Brücke'], array_map(static fn (RelationRecord $r): string => $r->value->text, array_values(array_filter($this->records->valuesOf($a->id), static fn (RelationRecord $r): bool => $r->relationId === $eigeneNeu[0]->id))), 'the value moved to the own field');
+        self::assertSame(['Dual'], array_map(static fn (RelationRecord $r): string => $r->value->text, array_values(array_filter($this->records->valuesOf($b->id), static fn (RelationRecord $r): bool => $r->relationId === $eigeneNeu[0]->id))), 'the branch below too');
+        self::assertSame(['fremd'], array_map(static fn (RelationRecord $r): string => $r->value->text, array_values(array_filter($this->records->valuesOf($c->id), static fn (RelationRecord $r): bool => $r->relationId === $typ->id))), 'the old owner keeps its field and values');
+        self::assertSame([], $this->data->fieldsLostByMove($this->nodes->byId($treiber->id), $this->nodes->byId($motoren->id)), 'nothing left to lose');
+    }
+
     /** D-1794: a value the node presets live is no difference — nothing is stored, and an own value equal to it goes. */
     #[Test]
     public function a_value_equal_to_the_live_preset_is_not_stored_and_an_own_one_goes(): void

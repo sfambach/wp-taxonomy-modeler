@@ -75,6 +75,17 @@ final class NotYetStorable extends DomainError
         ));
     }
 
+    /** D-155, F47: the move costs inherited fields — said with their names, confirmed below before anything moves. */
+    public static function moveLosesFields(string $node, string $target, int $fields): self
+    {
+        return new self(sprintf(
+            'Under «%2$s», «%1$s» no longer inherits %3$d field(s). Nothing was moved yet — read below what comes along and confirm.',
+            $node,
+            $target,
+            $fields
+        ));
+    }
+
     /**
      * Ein Knoten mit Einträgen soll unter `Primitives` — erst die Bestätigung, dann der Umzug (D-701).
      */
