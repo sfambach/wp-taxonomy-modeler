@@ -5742,7 +5742,7 @@ final class NodesScreen
         return $bodies === [] ? '' : \Taxmod\WordPress\Draw\SharedTemplates::of($bodies, new \Taxmod\WordPress\Draw\EdgeDrawer(), $this->grosseKoerperAuslagern(...));
     }
 
-    public function recordChooserForModule(string $name, int $node, int $parentField, int|array $labelField = 0, int $root = 0, array $exclude = [], array $unpickable = [], ?int $preselected = null, string $formId = '', bool $inline = false, string $pickUrl = '', bool $drag = false, array $suffix = [], array $preferred = [], array $rank = [], bool $rankable = false, bool $shared = false, string $chooses = ''): string
+    public function recordChooserForModule(string $name, int $node, int $parentField, int|array $labelField = 0, int $root = 0, array $exclude = [], array $unpickable = [], ?int $preselected = null, string $formId = '', bool $inline = false, string $pickUrl = '', bool $drag = false, array $suffix = [], array $preferred = [], array $rank = [], bool $rankable = false, bool $shared = false, string $chooses = '', array $rowActions = []): string
     {
         if ($node <= 0 || $this->editor->find($node) === null) {
             return '';
@@ -5789,7 +5789,25 @@ final class NodesScreen
         // ⚠️ *D-1090: der Modeller meldet nur, was geschah (Wahl, Ablage); was daraus wird, entscheidet das Modul.*
         return '<div class="taxmod-record-tree"'
             . ($pickUrl === '' ? '' : ' data-taxmod-pick="' . esc_attr($pickUrl) . '"')
-            . ($drag ? ' data-taxmod-drag="1"' : '') . ($drag && $rankable ? ' data-taxmod-drag-order="1"' : '') . '>' . $baum . '</div>';
+            . ($drag ? ' data-taxmod-drag="1"' : '') . ($drag && $rankable ? ' data-taxmod-drag-order="1"' : '') . '>' . $baum . $this->treeRowActions($rowActions) . '</div>';
+    }
+
+    /**
+     * F50 (Stefan 19.12.): the module's acts behind every row of an inline tree — drawn once as a template, the script puts a copy
+     * behind each row with `__ID__` for its record.
+     *
+     * @param list<array{icon: string, label: string, url: string}> $actions
+     */
+    private function treeRowActions(array $actions): string
+    {
+        if ($actions === []) {
+            return '';
+        }
+
+        return '<template class="taxmod-row-actions">' . implode('', array_map(
+            static fn (array $act): string => ListPage::iconLink($act['icon'], $act['label'], $act['url']),
+            $actions
+        )) . '</template>';
     }
 
     /**

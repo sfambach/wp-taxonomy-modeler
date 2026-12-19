@@ -6175,3 +6175,68 @@
 		} );
 	} );
 }() );
+
+/**
+ * F50 (Stefan 19.12. «Unterort anlegen und so weiter als Button hinter jedem Knoten»): the module's acts behind every row of an
+ * inline record tree — the server draws them once (`template.taxmod-row-actions`), here each row gets a copy with its record for
+ * `__ID__`. A link with `taxmod_dialog=<switch id>` opens that dialog of the page it leads to.
+ */
+( function () {
+	'use strict';
+
+	function zeilenAkte( bereich ) {
+		( bereich || document ).querySelectorAll( '.taxmod-record-tree > template.taxmod-row-actions' ).forEach( function ( vorlage ) {
+			vorlage.parentNode.querySelectorAll( '.taxmod-tree-row' ).forEach( function ( zeile ) {
+				var feld = zeile.querySelector( 'input[type="radio"]' );
+
+				if ( ! feld || zeile.querySelector( ':scope > .taxmod-tree-actions' ) ) {
+					return;
+				}
+
+				var akte = document.createElement( 'span' );
+
+				akte.className = 'taxmod-tree-actions';
+				akte.appendChild( vorlage.content.cloneNode( true ) );
+				akte.querySelectorAll( 'a[href]' ).forEach( function ( link ) {
+					link.setAttribute( 'href', link.getAttribute( 'href' ).split( '__ID__' ).join( encodeURIComponent( feld.value ) ) );
+					link.setAttribute( 'draggable', 'false' );
+				} );
+				zeile.appendChild( akte );
+			} );
+		} );
+	}
+
+	function dialogAusAdresse() {
+		var adresse = new URL( window.location.href );
+		var name    = adresse.searchParams.get( 'taxmod_dialog' );
+		var schalter = name ? document.getElementById( name ) : null;
+
+		if ( ! name ) {
+			return;
+		}
+
+		// *Einmal: ein Neuladen öffnet ihn nicht wieder.*
+		adresse.searchParams.delete( 'taxmod_dialog' );
+		window.history.replaceState( window.history.state, '', adresse.toString() );
+
+		if ( schalter instanceof HTMLInputElement && schalter.classList.contains( 'taxmod-dialog-switch' ) && ! schalter.checked ) {
+			schalter.checked = true;
+			schalter.dispatchEvent( new Event( 'change', { bubbles: true } ) );
+		}
+	}
+
+	function start() {
+		zeilenAkte( document );
+		dialogAusAdresse();
+	}
+
+	if ( document.readyState === 'loading' ) {
+		document.addEventListener( 'DOMContentLoaded', start );
+	} else {
+		start();
+	}
+
+	document.addEventListener( 'taxmod:replaced', function ( ereignis ) {
+		zeilenAkte( ereignis.target instanceof Element ? ereignis.target : document );
+	} );
+} )();
