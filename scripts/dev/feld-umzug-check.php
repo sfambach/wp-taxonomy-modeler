@@ -83,9 +83,9 @@ $um = $apply->execute(['changes' => [['op' => 'move_node', 'node' => $ref['chip'
 global $wpdb;
 
 $eigen = (int) $wpdb->get_var($wpdb->prepare(
-    "SELECT id FROM {$wpdb->prefix}taxmod_relations WHERE from_node_id = %d AND name = %s",
+    "SELECT id FROM {$wpdb->prefix}taxmod_relations WHERE from_node_id = %d AND to_node_id = %d",
     $ref['chip'],
-    '__fu Teilenummer'
+    $text->id
 ));
 $pruefe(is_array($um) && $eigen > 0 && $wert($eigen) === 'Z80' && $wert((int) $ref['f']) === null, 'after the node moved, the field comes along as its own and the value stays (F47)');
 
