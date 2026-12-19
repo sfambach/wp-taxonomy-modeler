@@ -185,5 +185,11 @@ check('dissolve_group: emptied, the group goes to the trash, the record keeps th
 $answer = $data->execute(['changes' => [['op' => 'create_node', 'parent' => $ref['m'], 'name' => '__lp no']]]);
 check('write-data still refuses a plain create_node', is_wp_error($answer), $why($answer));
 
+echo "The preset record for a module's editor (presetRecordOf)\n";
+check('presetRecordOf finds the group\'s preset record', $fresh()->presetRecordOf($ref['g']) === (int) $ref['d']);
+check('presetRecordOf without create gives 0 at a node without one', $fresh()->presetRecordOf($ref['m']) === 0);
+$made = $fresh()->presetRecordOf($ref['m'], true);
+check('presetRecordOf with create makes one, and finds it again', $made > 0 && $fresh()->presetRecordOf($ref['m']) === $made && $fresh()->userRecordsOf($ref['m']) === array_values(array_diff($fresh()->userRecordsOf($ref['m']), [$made])), (string) $made);
+
 echo "\n$ok ok, $bad failed\n";
 exit($bad === 0 ? 0 : 1);
