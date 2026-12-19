@@ -10700,7 +10700,29 @@ final class NodesScreen
             }
         }
 
-        return $this->editor->move($id, $target);
+        return $this->moveKeepingFields($id, $target);
+    }
+
+    /**
+     * Verschieben, ohne dass Daten verschwinden: geerbte Felder, die danach fehlen und im Ast Werte haben, werden eigene Felder des
+     * Knotens, mit ihren Werten (D-155, D-750; F47, sein Wort 19.12. «verschwinden dürfen sie nicht einfach»). Felder ohne Wert im Ast
+     * bleiben beim alten Besitzer zurück. *Der eine Weg für die Maske und `apply` `move_node`.*
+     */
+    public function moveKeepingFields(int $id, int $target): Node
+    {
+        $knoten = $this->editor->find($id);
+        $ziel   = $this->editor->find($target);
+        $mit    = $knoten === null || $ziel === null ? [] : array_values(array_map(
+            static fn (array $f): \Taxmod\Core\Model\Relation => $f['relation'],
+            array_filter($this->data->fieldsLostByMove($knoten, $ziel), static fn (array $f): bool => $f['records'] > 0)
+        ));
+        $gezogen = $this->editor->move($id, $target);
+
+        if ($mit !== []) {
+            $this->editor->takeFieldsAlong($id, $mit);
+        }
+
+        return $gezogen;
     }
 
     /**
@@ -10745,22 +10767,6 @@ final class NodesScreen
     }
 
     /**
-     * The inherited fields a move costs, each as «name (records with a value)» — for `apply` (D-155, F47); empty when none.
-     *
-     * @return list<string>
-     */
-    public function lostByMove(int $id, int $target): array
-    {
-        $knoten = $this->editor->find($id);
-        $ziel   = $this->editor->find($target);
-
-        return $knoten === null || $ziel === null ? [] : array_map(
-            static fn (array $f): string => $f['relation']->name . ' (' . $f['relation']->id . ': ' . $f['records'] . ')',
-            $this->data->fieldsLostByMove($knoten, $ziel)
-        );
-    }
-
-    /**
      * Der Umzug, der geerbte Felder kostet, als Satz mit Knopf (D-155, F47) — jedes Feld mit der Zahl der Sätze, die dort einen Wert haben.
      *
      * *Skriptfrei wie {@see movePendingForm()}: derselbe Akt «move», mit dem Feld «die Felder habe ich gelesen».*
@@ -10780,32 +10786,41 @@ final class NodesScreen
             return '';
         }
 
-        $felder = implode(', ', array_map(
-            static fn (array $f): string => $f['records'] > 0
-                /* translators: 1: field, 2: records holding a value. */
-                ? sprintf(_n('%1$s (%2$d record with a value)', '%1$s (%2$d records with a value)', $f['records'], 'taxmod'), $f['relation']->name, $f['records'])
-                : $f['relation']->name,
-            $verloren
-        ));
+        $mit  = array_values(array_filter($verloren, static fn (array $f): bool => $f['records'] > 0));
+        $ohne = array_values(array_filter($verloren, static fn (array $f): bool => $f['records'] === 0));
+        $saetze = [];
+
+        if ($mit !== []) {
+            $saetze[] = sprintf(
+                /* translators: %s: fields with the records holding a value. */
+                __('Fields with values come along as fields of their own, with their values: %s.', 'taxmod'),
+                implode(', ', array_map(
+                    /* translators: 1: field, 2: records holding a value. */
+                    static fn (array $f): string => sprintf(_n('%1$s (%2$d record with a value)', '%1$s (%2$d records with a value)', $f['records'], 'taxmod'), $f['relation']->name, $f['records']),
+                    $mit
+                ))
+            );
+        }
+
+        if ($ohne !== []) {
+            $saetze[] = sprintf(
+                /* translators: %s: fields without a value. */
+                __('Fields without a value stay behind with their owner: %s.', 'taxmod'),
+                implode(', ', array_map(static fn (array $f): string => $f['relation']->name, $ohne))
+            );
+        }
 
         return '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" class="taxmod-acts taxmod-move-pending">'
             . $this->hidden($selected->id)
             . '<input type="hidden" name="target" value="' . (int) $t[2] . '">'
             . '<input type="hidden" name="' . self::MOVE_CONFIRM_FIELDS . '" value="1">'
             . '<span class="description">' . esc_html(sprintf(
-                /* translators: 1: node, 2: target, 3: number of fields, 4: the fields. */
-                _n(
-                    'Move «%1$s» under «%2$s»: %3$d inherited field is no longer there — %4$s. The values stay stored and come back with the field.',
-                    'Move «%1$s» under «%2$s»: %3$d inherited fields are no longer there — %4$s. The values stay stored and come back with the fields.',
-                    count($verloren),
-                    'taxmod'
-                ),
+                /* translators: 1: node, 2: target. */
+                __('Move «%1$s» under «%2$s»: there it no longer inherits every field.', 'taxmod'),
                 $selected->name,
-                $ziel->name,
-                count($verloren),
-                $felder
-            )) . '</span> '
-            . ControlMarkup::button(new Control('do', 'move', __('I confirm — move it', 'taxmod'), __('The node moves; the fields named are no longer shown under it.', 'taxmod'), true, true, 'warning', address: Address::ofNode($selected->id)))
+                $ziel->name
+            ) . ' ' . implode(' ', $saetze)) . '</span> '
+            . ControlMarkup::button(new Control('do', 'move', __('I confirm — move it', 'taxmod'), __('The node moves; fields with values become its own.', 'taxmod'), true, true, 'warning', address: Address::ofNode($selected->id)))
             . '</form>';
     }
 

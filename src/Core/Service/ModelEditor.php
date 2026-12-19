@@ -1699,22 +1699,8 @@ final class ModelEditor
             $neue = [];
 
             foreach (array_values(array_unique(array_map(intval(...), $childIds))) as $childId) {
-                $kind = $kinder[$childId] ?? throw ImpossibleMove::notAChildOf($childId, $owner->name);
-                $neu  = $this->addedField($kind->id, $relation->toNodeId, $relation->name, $relation->kind);
-                $wie  = $neu
-                    ->withMultiplicity($relation->multiplicity)
-                    ->withReadOnly($relation->readOnly)
-                    ->withUnique($relation->unique)
-                    ->withHide($relation->hide);
-
-                if ($wie !== $neu) {
-                    $this->relations->save($wie, $neu->version);
-                    $neu = $wie;
-                }
-
-                $this->carryValuesDown($kind, $relation->id, $neu->id);
-                $this->carrySettingsDown($relation, $neu);
-                $neue[] = $neu;
+                $kind   = $kinder[$childId] ?? throw ImpossibleMove::notAChildOf($childId, $owner->name);
+                $neue[] = $this->ownCopyAt($kind, $relation);
             }
 
             if ($neue !== []) {
@@ -1725,6 +1711,52 @@ final class ModelEditor
         } finally {
             $this->changelog->endAct();
         }
+    }
+
+    /**
+     * Fields a moved node no longer inherits, declared at the node itself — values of its branch and the settings come along, the old
+     * field stays with its owner for everyone else (D-155, F47).
+     *
+     * ⚠️ **His word 19.12.: «verschwinden dürfen sie nicht einfach» — «entweder müssen die Felder dann auch mitgenommen werden als eigene
+     * Felder».** *The same step as «in die Kinder schieben» ([D-750](../../../docs/NewConcept/90-decision-log.md)) for one node, without
+     * parking the old edge: the siblings keep it. From here «in den Vater schieben» takes it further up.* Called **after** the move, so
+     * the node no longer carries a field of the same name.
+     *
+     * @param  list<Relation> $fields
+     * @return list<Relation> the node's own new fields, in the same order
+     */
+    public function takeFieldsAlong(int $nodeId, array $fields): array
+    {
+        $this->changelog->beginAct();
+
+        try {
+            $knoten = $this->nodes->byId($nodeId);
+
+            return array_map(fn (Relation $feld): Relation => $this->ownCopyAt($knoten, $feld), $fields);
+        } finally {
+            $this->changelog->endAct();
+        }
+    }
+
+    /** A field of an ancestor as the node's own: target, kind, switches and settings of the old one, the values of its branch on it (D-750). */
+    private function ownCopyAt(Node $kind, Relation $relation): Relation
+    {
+        $neu = $this->addedField($kind->id, $relation->toNodeId, $relation->name, $relation->kind);
+        $wie = $neu
+            ->withMultiplicity($relation->multiplicity)
+            ->withReadOnly($relation->readOnly)
+            ->withUnique($relation->unique)
+            ->withHide($relation->hide);
+
+        if ($wie !== $neu) {
+            $this->relations->save($wie, $neu->version);
+            $neu = $wie;
+        }
+
+        $this->carryValuesDown($kind, $relation->id, $neu->id);
+        $this->carrySettingsDown($relation, $neu);
+
+        return $neu;
     }
 
     /**

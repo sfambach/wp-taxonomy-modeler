@@ -73,7 +73,7 @@ final class ModelAbilities
         'set_class' => '{node, class} — switches the node to another class, as the page does; refused unless the parent allows it and it allows every child; settings the new class does not declare fall (D-733)',
         'trash_node' => '{node}',
         'trash_unused_constant' => '{node} — a value of a choice list into the trash, one act; refused if it has children, is a field target, is a framework node, or any record or setting still chooses it (then merge_constant) (D-1474)',
-        'move_node' => '{node, parent, lose_fields?} — hangs the node and its subtree under another parent; refused while it would no longer inherit a field, naming them with their records holding a value, unless lose_fields is true (D-155)',
+        'move_node' => '{node, parent} — hangs the node and its subtree under another parent; inherited fields it loses there that hold values in its branch become its own fields with those values, empty ones stay behind (D-155)',
         'add_field' => '{node, target, name?, kind?, multiplicity?}',
         'rename_field' => '{node, field, name}',
         'remove_field' => '{node, field} — parks a field the node owns, with its values',
@@ -1587,15 +1587,8 @@ final class ModelAbilities
 
             case 'move_node':
                 // ⚠️ *Built so a currency can hang under «Base units» without a hand in the admin (D-928).*
-                // D-155, F47: a move that costs inherited fields is said first, and only «lose_fields» lets it go through.
-                $unter = $this->node($at('parent'))->id;
-                $weg   = empty($change['lose_fields']) ? $screen->lostByMove($at('node'), $unter) : [];
-
-                if ($weg !== []) {
-                    throw new \InvalidArgumentException(sprintf('move_node: the node no longer inherits %s (field id: records holding a value); the values stay stored. Repeat with "lose_fields": true (D-155).', implode(', ', $weg)));
-                }
-
-                return $editor->move($at('node'), $unter)->id;
+                // D-155, F47: inherited fields with values in the branch come along as the node's own fields — nothing disappears.
+                return $screen->moveKeepingFields($at('node'), $this->node($at('parent'))->id)->id;
 
             case 'add_field':
                 $target = $this->node($at('target'));

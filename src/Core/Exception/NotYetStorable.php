@@ -79,7 +79,7 @@ final class NotYetStorable extends DomainError
     public static function moveLosesFields(string $node, string $target, int $fields): self
     {
         return new self(sprintf(
-            'Under «%2$s», «%1$s» no longer inherits %3$d field(s). Nothing was moved — confirm below.',
+            'Under «%2$s», «%1$s» no longer inherits %3$d field(s). Nothing was moved yet — read below what comes along and confirm.',
             $node,
             $target,
             $fields

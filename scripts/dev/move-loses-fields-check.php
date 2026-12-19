@@ -1,19 +1,20 @@
 <?php declare(strict_types=1);
 
 /**
- * Verschieben warnt vor wegfallenden geerbten Feldern — erst die Bestätigung zieht um (D-155, F47).
+ * Verschieben nimmt geerbte Felder mit Werten als eigene Felder mit — vorher sagt die Seite, was mitkommt (D-155, D-750, F47).
  *
  *     php scripts/dev/move-loses-fields-check.php [path/to/wordpress]
  *
  * ⚠️ **F47 (19.12.):** «Motortreiber» ging von «Module» nach «Motoren» ohne ein Wort; neun Felder mit Werten in vier Sätzen
  * waren danach nur noch versteckt. [D-155](../../docs/NewConcept/90-decision-log.md) verlangt die Warnung **vor** dem Umzug,
- * mit Feldnamen und der Zahl der Sätze, die dort einen Wert haben.
+ * mit Feldnamen und der Zahl der Sätze, die dort einen Wert haben. Sein Wort 19.12.: *«verschwinden dürfen sie nicht einfach»* —
+ * Felder mit Werten werden eigene Felder des Knotens, leere bleiben beim alten Besitzer.
  *
  * ```mermaid
  * flowchart LR
  *   M["__lf Module · Feld __lf Typ"] --> T["__lf Treiber · Satz mit Typ"]
  *   T -->|"move nach __lf Motoren"| W["Seite nennt __lf Typ (1 Satz) · nichts zieht"]
- *   W -->|"Bestätigung"| U["Treiber unter Motoren · Wert bleibt gespeichert"]
+ *   W -->|"Bestätigung"| U["Treiber unter Motoren · eigenes Feld __lf Typ mit Wert · Module behält sein Feld"]
  * ```
  *
  * @see docs/NewConcept/20-interaction.md
@@ -148,15 +149,18 @@ echo "== die Wiese: Module mit Feld, darunter ein Treiber mit Wert; Motoren dane
 $modellWurzel = $framework->rootOf(Branch::Model);
 $module  = $editor->createNode('__lf Module', $modellWurzel->id);
 $typ     = $editor->addField($module->id, $text->id, '__lf Typ');
+$leer    = $editor->addField($module->id, $text->id, '__lf Leer');
 $treiber = $editor->createNode('__lf Treiber', $module->id);
 $motoren = $editor->createNode('__lf Motoren', $modellWurzel->id);
 $satz    = $data->create($treiber->id);
 $data->put($satz->id, $typ->id, TypedValue::ofText('__lf H-Brücke'));
+$fremd   = $data->create($module->id);
+$data->put($fremd->id, $typ->id, TypedValue::ofText('__lf fremd'));
 
 echo "\n== 1. ohne Bestätigung: nichts zieht, die Seite nennt Feld und Sätze ==\n";
 
 $antwort = verschieben($treiber->id, $motoren->id);
-check('die Antwort verlangt die Bestätigung', str_contains($antwort['nachricht'], '1 field') && str_contains($antwort['nachricht'], 'confirm below'), $antwort['nachricht']);
+check('die Antwort verlangt die Bestätigung', str_contains($antwort['nachricht'], '2 field') && str_contains($antwort['nachricht'], 'confirm'), $antwort['nachricht']);
 check('der Knoten steht noch unter Module', $editor->find($treiber->id)?->parentNodeId === $module->id);
 
 $umstand = (string) ($antwort['umstaende']['taxmod_move_loses'] ?? '');
@@ -164,9 +168,10 @@ check('die Weiterleitung trägt den wartenden Umzug', $umstand === "{$treiber->i
 
 $markup = seite($treiber->id, ['taxmod_move_loses' => $umstand]);
 check('die Seite nennt das Feld mit seinem Satz', str_contains($markup, '__lf Typ (1 record with a value)') || str_contains($markup, '__lf Typ (1 Satz mit Wert)'), substr(strip_tags($markup), 0, 300));
+check('und das leere Feld, das zurückbleibt', str_contains($markup, ': __lf Leer.'));
 check('und zeigt den Knopf mit Ziel', str_contains($markup, 'name="taxmod_move_confirm_fields"') && str_contains($markup, 'name="target" value="' . $motoren->id . '"'));
 
-echo "\n== 2. mit Bestätigung: der Knoten zieht um, der Wert bleibt gespeichert ==\n";
+echo "\n== 2. mit Bestätigung: der Knoten zieht um, «__lf Typ» kommt als eigenes Feld mit seinem Wert ==\n";
 
 $antwort = abschicken([
     'do'                         => 'move',
@@ -176,9 +181,13 @@ $antwort = abschicken([
     'taxmod_move_confirm_fields' => '1',
 ]);
 check('der Umzug ist durch', $editor->find($treiber->id)?->parentNodeId === $motoren->id, $antwort['nachricht']);
-check('der Wert steht noch in der Tabelle', (int) $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM ' . Schema::table('relation_records') . ' WHERE node_record_id = %d AND relation_id = %d', $satz->id, $typ->id)) === 1);
+$eigen = array_values(array_filter($editor->fieldsOf($treiber->id), static fn ($f): bool => $f->name === '__lf Typ'));
+check('der Treiber hat «__lf Typ» als eigenes Feld', count($eigen) === 1 && $eigen[0]->fromNodeId === $treiber->id && $eigen[0]->id !== $typ->id);
+check('der Wert hängt am eigenen Feld', count($eigen) === 1 && (string) ($data->valuesOf($satz->id)[0] ?? null)?->value->text === '__lf H-Brücke' && ($data->valuesOf($satz->id)[0] ?? null)?->relationId === $eigen[0]->id);
+check('«__lf Leer» kam nicht mit', array_filter($editor->fieldsOf($treiber->id), static fn ($f): bool => $f->name === '__lf Leer') === []);
+check('Module behält sein Feld und dessen Wert', in_array($typ->id, array_map(static fn ($f): int => $f->id, $editor->fieldsOf($module->id)), true) && ($data->valuesOf($fremd->id)[0] ?? null)?->relationId === $typ->id);
 
-echo "\n== 3. ein Umzug ohne Verlust fragt nicht ==\n";
+echo "\n== 3. ein Umzug ohne Verlust fragt nicht — das eigene Feld reist mit ==\n";
 
 $antwort = verschieben($treiber->id, $modellWurzel->id);
 check('nach oben unter Model geht sofort', $editor->find($treiber->id)?->parentNodeId === $modellWurzel->id, $antwort['nachricht']);

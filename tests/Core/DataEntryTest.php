@@ -128,6 +128,15 @@ final class DataEntryTest extends TestCase
         self::assertSame(['Kanäle'], array_map(static fn (array $f): string => $f['relation']->name, $this->data->fieldsLostByMove($this->nodes->byId($l298->id), $this->nodes->byId($module->id))), 'one level up costs only what the old parent declared');
         self::assertSame([], $this->data->fieldsLostByMove($this->nodes->byId($l298->id), $this->nodes->byId($treiber->id)), 'under the same parent nothing is lost');
         self::assertNotContains($gewicht->id, array_map(static fn (array $f): int => $f['relation']->id, $this->data->fieldsLostByMove($this->nodes->byId($treiber->id), $this->nodes->byId($module->id))));
+
+        // His word 19.12. «verschwinden dürfen sie nicht einfach»: after the move the fields with values are the node's own.
+        $this->editor->move($treiber->id, $motoren->id);
+        $eigeneNeu = $this->editor->takeFieldsAlong($treiber->id, [$typ]);
+        self::assertSame($treiber->id, $eigeneNeu[0]->fromNodeId);
+        self::assertSame(['H-Brücke'], array_map(static fn (RelationRecord $r): string => $r->value->text, array_values(array_filter($this->records->valuesOf($a->id), static fn (RelationRecord $r): bool => $r->relationId === $eigeneNeu[0]->id))), 'the value moved to the own field');
+        self::assertSame(['Dual'], array_map(static fn (RelationRecord $r): string => $r->value->text, array_values(array_filter($this->records->valuesOf($b->id), static fn (RelationRecord $r): bool => $r->relationId === $eigeneNeu[0]->id))), 'the branch below too');
+        self::assertSame(['fremd'], array_map(static fn (RelationRecord $r): string => $r->value->text, array_values(array_filter($this->records->valuesOf($c->id), static fn (RelationRecord $r): bool => $r->relationId === $typ->id))), 'the old owner keeps its field and values');
+        self::assertSame([], $this->data->fieldsLostByMove($this->nodes->byId($treiber->id), $this->nodes->byId($motoren->id)), 'nothing left to lose');
     }
 
     /** D-1794: a value the node presets live is no difference — nothing is stored, and an own value equal to it goes. */

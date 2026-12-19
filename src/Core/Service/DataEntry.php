@@ -1288,7 +1288,8 @@ final class DataEntry
      * ⚠️ **[D-155](../../../docs/NewConcept/90-decision-log.md): moving never loses data, but it changes who has the field — and
      * warns before, naming what is lost and how many records hold a value.** *F47 (19.12.): «Motortreiber» went from «Module» to
      * «Motoren» without a word, and nine fields with values in four records were only hidden afterwards.* Own fields travel with
-     * the node; what the new ancestors declare too stays. The values are not touched — they wait for the field to come back.
+     * the node; what the new ancestors declare too stays. Nothing is written here — fields with values are taken along by
+     * {@see \Taxmod\Core\Service\ModelEditor::takeFieldsAlong()}.
      *
      * @return list<array{relation: Relation, records: int}> in the order of the old ancestors, top first
      */
