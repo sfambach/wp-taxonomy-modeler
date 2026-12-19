@@ -103,7 +103,7 @@ $vor   = strpos($admin, "schalter.parentNode.closest( '.taxmod-dialog-panel' )")
 $say($vor !== false && $vor < (int) strpos($admin, 'einzigerWaehlerOeffnen( schalter ) )'), 'F23: ein Wähler im Mehrfeld-Dialog öffnet keinen zweiten Dialog (D-1747)');
 
 // F54 (Stefan 19.12.): the trash at a reference wakes «Speichern» — it announces a pick of nothing (taxmod-record-picked, cleared).
-$say((bool) preg_match('/leer\.checked = true;.*?dispatchEvent\( new CustomEvent\( \'taxmod-record-picked\', \{ bubbles: true, detail: \{ cleared: true \} \} \) \)/s', $js('admin.js')), 'F54: der Mülleimer am Verweis meldet eine Wahl (💾 wird wach)');
+$say((bool) preg_match('/leer\.checked = true;.*?dispatchEvent\( new CustomEvent\( \'taxmod-record-picked\', \{ bubbles: true, detail: \{ cleared: true \} \} \) \)/s', $js('admin.js')), 'F54: der Mülleimer am Verweis meldet eine Wahl («Speichern» wird wach)');
 
 // His screenshots 2026-11-19 05:47/05:49: in a dialog the tree's search sits at the top of its list and the tree takes the field's
 // width; a click on the group already chosen in a module's side tree opens it again, and the page starts at its top; a table
