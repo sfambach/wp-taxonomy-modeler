@@ -184,6 +184,21 @@ foreach ([$real['act'] ?? null, $setup['act'] ?? null] as $act) {
     }
 }
 
+// The undo notes «act undone» in the change book, without a version: left there, version-check names it as unexplained
+// whenever it runs after this check (Grenzlauf order, PR #849). Not under the clamp, so the check takes its notes back itself.
+$undone = array_values(array_filter([(int) ($real['act'] ?? 0), (int) ($setup['act'] ?? 0)]));
+
+if ($undone !== []) {
+    $wpdb->query($wpdb->prepare(
+        "DELETE FROM {$wpdb->prefix}taxmod_changelog WHERE what = 'act undone' AND owner_kind = 'installation' AND owner_id IN (" . implode(',', array_fill(0, count($undone), '%d')) . ')',
+        ...$undone
+    ));
+    check('clean-up: no «act undone» note of this run is left', (int) $wpdb->get_var($wpdb->prepare(
+        "SELECT COUNT(*) FROM {$wpdb->prefix}taxmod_changelog WHERE what = 'act undone' AND owner_id IN (" . implode(',', array_fill(0, count($undone), '%d')) . ')',
+        ...$undone
+    )) === 0);
+}
+
 $labels = array_values(array_filter($labels, static fn (int $id): bool => $id > 0));
 
 if ($labels !== []) {
