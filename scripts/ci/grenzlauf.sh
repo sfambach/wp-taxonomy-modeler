@@ -70,15 +70,24 @@ cmd_composer() {
 }
 
 cmd_wordpress() {
-    local wait
-    for wait in 10 30 60 0; do
-        wp core download --locale=de_DE --path="$WP" --quiet --force && break
-        [ $wait = 0 ] && exit 1
+    # The version the live site runs (WP_VERSION overrides): a fresh WordPress release does not slip into the comparison, and a
+    # locale package the CDN still serves half-updated (md5 differs from the release hash, 19.12. with 7.2) does not stop the run.
+    local wait version=${WP_VERSION:-7.1.5}
+    for wait in 10 30 0; do
+        wp core download --version="$version" --locale=de_DE --path="$WP" --quiet --force && break
+        if [ $wait = 0 ]; then
+            echo "::warning::de_DE package of $version refused; en_US core plus the de_DE language pack"
+            wp core download --version="$version" --path="$WP" --quiet --force || exit 1
+            WP_LANGUAGE_LATER=1
+        fi
         sleep $wait
     done
     wp config create --path="$WP" --dbname=wordpress --dbuser=root --dbpass=wp --dbhost=127.0.0.1 --quiet || exit 1
     wp core install --path="$WP" --url=http://127.0.0.1:8080 --title=Taxmod --admin_user=admin --admin_password=admin \
         --admin_email=admin@example.com --skip-email --quiet || exit 1
+    if [ -n "${WP_LANGUAGE_LATER:-}" ]; then
+        wp language core install de_DE --activate --path="$WP" --quiet || exit 1
+    fi
     for plugin in wp-taxonomy-modeler "$@"; do
         local target=$WP/wp-content/plugins/$plugin
         [ -d "$target" ] && continue
