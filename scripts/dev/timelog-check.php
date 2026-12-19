@@ -198,6 +198,8 @@ check('two entries of one step are added up in its row', ($log->totals('2026-12-
 check('the info is kept with its entry, an empty one stays empty', array_column($log->entriesOf('bau'), 'info') === ['IC-Sockel gelötet', ''], json_encode($log->entriesOf('bau')));
 $shown = TimeLogRest::block($z);
 check('the info of the current step is offered from the last entry that had one', str_contains($shown, 'class="taxmod-timelog-info" maxlength="200" value="IC-Sockel gelötet"'), $shown);
+$addRow = (string) strstr($shown, 'taxmod-timelog-add');
+check('the info stands in the row «add time»: time, info, + (Stefan 19.12.)', strpos($addRow, 'taxmod-timelog-typed') < strpos($addRow, 'taxmod-timelog-info') && strpos($addRow, 'taxmod-timelog-info') < strpos($addRow, 'value="add"') && strpos($addRow, 'value="add"') < strpos($addRow, '</tr>'), $shown);
 check('a step without time stays in its place before the steps with time (Earth-e2e 18.12.)', strpos($shown, '>Planung<') < strpos($shown, '>Bau<'), $shown);
 check('▸ lists the entries of a step under its row, with 🗑 each', substr_count($shown, 'data-taxmod-timelog-of="bau"') === 2 && substr_count($shown, 'value="remove"') === 2 && str_contains($shown, 'IC-Sockel gelötet'), $shown);
 $times->start($z, $me, '2026-12-01 10:00:00', 'Nacharbeit R4');
