@@ -160,7 +160,8 @@ $data->put($fremd->id, $typ->id, TypedValue::ofText('__lf fremd'));
 echo "\n== 1. ohne Bestätigung: nichts zieht, die Seite nennt Feld und Sätze ==\n";
 
 $antwort = verschieben($treiber->id, $motoren->id);
-check('die Antwort verlangt die Bestätigung', str_contains($antwort['nachricht'], '2 field') && str_contains($antwort['nachricht'], 'confirm'), $antwort['nachricht']);
+// *Die Antwort ist ein Satz der Seite, übersetzt (Earth-e2e 0.2.423) — englisch oder deutsch.*
+check('die Antwort verlangt die Bestätigung', (str_contains($antwort['nachricht'], '2 fields') && str_contains($antwort['nachricht'], 'confirm')) || (str_contains($antwort['nachricht'], '2 Felder') && str_contains($antwort['nachricht'], 'bestätigen')), $antwort['nachricht']);
 check('der Knoten steht noch unter Module', $editor->find($treiber->id)?->parentNodeId === $module->id);
 
 $umstand = (string) ($antwort['umstaende']['taxmod_move_loses'] ?? '');
