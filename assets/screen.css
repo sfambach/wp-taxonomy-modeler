@@ -321,10 +321,11 @@
 .taxmod-page .taxmod-record-head-text {
 	flex: 0 1 auto;
 	max-width: 25%;
+	font-size: 14px;
 }
 /* Stefan 2026-12-19: the description in the head «größere Schrift». */
 .taxmod-page .taxmod-record-head-about {
-	font-size: 15px;
+	font-size: 16px;
 	line-height: 1.4;
 }
 .taxmod-page .taxmod-record-head-line {
