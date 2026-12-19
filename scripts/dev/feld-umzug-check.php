@@ -6,8 +6,9 @@
  *     php scripts/dev/feld-umzug-check.php [path/to/wordpress]
  *
  * ⚠️ **[D-941](../../docs/NewConcept/90-decision-log.md), his word:** *«Ja, bauen»* — for the tidy-up of D-940. *A sandbox `__fu`:
- * (1) move_field is refused while a record with values would end up outside; (2) after the node moved, it goes through and the value
- * stays; (3) merge_field puts the value onto the other field and parks the old one.*
+ * (1) move_field is refused while a record with values would end up outside; (2) after the node moved, the field comes along as
+ * the node's own with its value (F47), and move_field goes through;
+ * (3) merge_field puts the value onto the other field and parks the old one.*
  */
 
 $wordpress = $argv[1] ?? (getenv('WP_ROOT') ?: 'C:/Devel/Wordpress');
@@ -76,16 +77,23 @@ $wert = static function (int $kante) use ($ref): ?string {
 $zu = $apply->execute(['changes' => [['op' => 'move_field', 'node' => $ref['alt'], 'field' => $ref['f'], 'to' => $ref['neu']]]]);
 $pruefe(is_wp_error($zu), 'move_field is refused while the record still lies under the old node');
 
-$um = $apply->execute(['changes' => [
-    ['op' => 'move_node', 'node' => $ref['chip'], 'parent' => $ref['neu']],
-    ['op' => 'move_field', 'node' => $ref['alt'], 'field' => $ref['f'], 'to' => $ref['neu']],
-]]);
-$pruefe(is_array($um) && $wert((int) $ref['f']) === 'Z80', 'after the node moved, the field follows and the value stays');
-
-$zusammen = $apply->execute(['changes' => [['op' => 'merge_field', 'node' => $ref['neu'], 'field' => $ref['f'], 'into' => $ref['g']]]]);
-$pruefe(is_array($zusammen) && $wert((int) $ref['g']) === 'Z80' && $wert((int) $ref['f']) === null, 'merge_field moves the value onto the other field');
+// F47 (Stefan 19.12. «verschwinden dürfen sie nicht einfach»): the moved node takes the field with its value along as its own.
+$um = $apply->execute(['changes' => [['op' => 'move_node', 'node' => $ref['chip'], 'parent' => $ref['neu']]]]);
 
 global $wpdb;
+
+$eigen = (int) $wpdb->get_var($wpdb->prepare(
+    "SELECT id FROM {$wpdb->prefix}taxmod_relations WHERE from_node_id = %d AND name = %s",
+    $ref['chip'],
+    '__fu Teilenummer'
+));
+$pruefe(is_array($um) && $eigen > 0 && $wert($eigen) === 'Z80' && $wert((int) $ref['f']) === null, 'after the node moved, the field comes along as its own and the value stays (F47)');
+
+$folgt = $apply->execute(['changes' => [['op' => 'move_field', 'node' => $ref['alt'], 'field' => $ref['f'], 'to' => $ref['neu']]]]);
+$pruefe(is_array($folgt), 'move_field goes through once no record with a value is left behind');
+
+$zusammen = $apply->execute(['changes' => [['op' => 'merge_field', 'node' => $ref['chip'], 'field' => $eigen, 'into' => $ref['g']]]]);
+$pruefe(is_array($zusammen) && $wert((int) $ref['g']) === 'Z80' && $wert($eigen) === null, 'merge_field moves the value onto the other field');
 
 $verweis = $apply->execute(['changes' => [
     ['op' => 'add_field', 'ref' => 'n', 'node' => $ref['neu'], 'target' => $ref['alt'], 'name' => '__fu Nachfolger', 'kind' => 'aggregation', 'multiplicity' => '0..1'],
