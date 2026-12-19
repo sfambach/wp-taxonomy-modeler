@@ -4295,6 +4295,9 @@
 
 		if ( leer ) {
 			leer.checked = true;
+			// *F54 (Stefan 19.12.): gesetzt per Skript, ohne «change» — «Speichern» blieb grau und das Entfernen ging verloren. Wie eine Wahl aus der
+			// Schnellsuche meldet es sich als Wahl (save-state.js, live.js); `cleared` sagt, dass es «nichts» war.*
+			leer.dispatchEvent( new CustomEvent( 'taxmod-record-picked', { bubbles: true, detail: { cleared: true } } ) );
 
 			// *Ohne Speichern-Knopf wird das Entfernen sofort geschrieben (D-860).*
 			if ( autosaveAn( leer ) ) {
