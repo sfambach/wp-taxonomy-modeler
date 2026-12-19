@@ -1102,6 +1102,12 @@ final class EdgeDrawer implements Drawer
 
     private function choosing(Choosing $wahl): string
     {
+        // F55: a unit value's prefix follows its unit — admin.js shows, narrows or hides it when the unit changes.
+        if ($wahl->prefixFollows !== '') {
+            return '<span class="taxmod-unit-prefix"' . ($wahl->prefixFollows === 'off' ? ' hidden' : '') . '>'
+                . $this->choosing(new Choosing(...[...get_object_vars($wahl), 'prefixFollows' => ''])) . '</span>';
+        }
+
         $merkmale = match ($wahl->purpose) {
             ChoicePurpose::Value => [],
             ChoicePurpose::Summary        => ['class' => 'taxmod-summary-choice'],
@@ -1118,6 +1124,11 @@ final class EdgeDrawer implements Drawer
 
         if ($wahl->hint !== null) {
             $merkmale['title'] = $wahl->hint;
+        }
+
+        if (($wahl->unitPrefixes['field'] ?? 0) > 0) {
+            $merkmale['data-taxmod-prefix-field'] = (string) $wahl->unitPrefixes['field'];
+            $merkmale['data-taxmod-unit-prefixes'] = (string) json_encode((object) ($wahl->unitPrefixes['map'] ?? []));
         }
 
         // D-1552: a filter's value follows the field chosen in its row — the page asks for that field's values.
