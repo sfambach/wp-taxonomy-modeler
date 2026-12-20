@@ -768,6 +768,14 @@
 .wp-core-ui .taxmod-page .tablenav.taxmod-list-bar select {
 	max-width: 14em;
 }
+/* Stefan 20.12. (tablet, «Verkäufe › Zu buchen»): the bulk choice shrank to its arrow and showed no word — one bar for every
+ * list (Bar::bulk), so the fix stands here: the form keeps its width, the choice at least room for its words. */
+.taxmod-page .tablenav.taxmod-list-bar > form.bulkactions {
+	flex: 0 0 auto;
+}
+.wp-core-ui .taxmod-page .tablenav.taxmod-list-bar > form.bulkactions select {
+	min-width: 10em;
+}
 .taxmod-page :is(.taxmod-list-bar, .taxmod-toolbar, .taxmod-record-bar) p.search-box {
 	float: none;
 	margin: 0;
