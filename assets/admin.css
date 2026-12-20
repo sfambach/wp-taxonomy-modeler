@@ -4134,6 +4134,8 @@ a.taxmod-plain-link.taxmod-plain-link:is(:hover, :focus, :active) { text-decorat
 /* Suche im Baum (G7, Design-Crawl 09.12.): Treffer zeigen auch unter zugeklappten Vätern, Nicht-Treffer verschwinden. */
 .taxmod-tree-row.taxmod-tree-row-hit { display: flex; }
 .taxmod-tree-row.taxmod-tree-row-miss { display: none; }
+/* F48: die Väter eines Treffers stehen als Weg da, grau — gleichnamige Knoten sind so unterscheidbar. */
+.taxmod-tree-row.taxmod-tree-row-way { color: #646970; }
 .taxmod-tree-row.taxmod-tree-row-highlighted { background: #e8f0fb; }
 .taxmod-tree-indent { width: var(--taxmod-indent, 0); }
 .taxmod-tree-row[data-depth="0"] { --taxmod-indent: 0.00em; }

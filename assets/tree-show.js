@@ -29,7 +29,7 @@
 
 			// G7 (Design-Crawl 09.12.): sichtbar/verborgen über die Klasse, nicht als style-Attribut je Zeile.
 			zeile.style.removeProperty( 'display' );
-			zeile.classList.remove( 'taxmod-tree-row-hit', 'taxmod-tree-row-miss' );
+			zeile.classList.remove( 'taxmod-tree-row-hit', 'taxmod-tree-row-miss', 'taxmod-tree-row-way' );
 			zeile.classList.toggle( 'taxmod-tree-row-shut', ! sichtbar );
 
 			if ( zeile.getAttribute( 'style' ) === '' ) {
