@@ -220,6 +220,28 @@ final class SettingsEditorTest extends TestCase
         self::assertFalse($this->editor->put($this->kontakt, 'renderer', 'compact'), 'dieselbe Wahl noch einmal');
     }
 
+    #[Test]
+    public function a_use_site_takes_a_copy_of_a_stored_renderer_named_by_its_object(): void
+    {
+        $this->editor->put($this->kontakt, 'renderer', 'compact');
+        $this->editor->put($this->kontakt, 'orientation', 'vertical');
+        $this->editor->put($this->kontakt, 'with_label', '0');
+        $quelle = $this->settings->valuesOfNodes([$this->kontakt->id])[$this->kontakt->id][0]->valueObjectId;
+        $stelle = Relation::attribute(11, 1, $this->kontakt->id, RelationKind::Composition, 'teil', 0, Multiplicity::ExactlyOne);
+
+        self::assertTrue($this->editor->put($this->kontakt, 'renderer', 'settings_object_id:' . $quelle, $stelle));
+
+        $dort = $this->resolver->forUseSite($stelle, $this->kontakt);
+        self::assertSame('compact', $dort['renderer']->value->text);
+        self::assertSame('vertical', $dort['orientation']->value->text);
+        self::assertFalse($dort['with_label']->value->asBool());
+        self::assertSame(2, $this->settings->countObjects(), 'a copy, not the same object');
+        self::assertFalse($this->editor->put($this->kontakt, 'renderer', 'settings_object_id:' . $quelle, $stelle), 'the same copy again');
+
+        $this->expectException(SettingDoesNotApply::class);
+        $this->editor->put($this->kontakt, 'renderer', 'settings_object_id:999999', $stelle);
+    }
+
     /**
      * ⚠️ *D-904, sein Befund an `PC-Konfigurationen`: «Form Renderer Auswahl wird nicht übernommen». Ein doppeltes Speichern hatte zweimal
      * `table` an Stelle 1 hinterlassen; «form» ersetzte nur die erste Zeile, und die zweite gewann weiter.*
