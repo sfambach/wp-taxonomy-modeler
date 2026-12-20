@@ -392,7 +392,8 @@ final class SettingsEditor
     private function putObject(Node $node, AttributeDeclaration $erklaert, string $name, ?Relation $edge, bool $holdHere = false): bool
     {
         $name   = trim($name);
-        $klasse = $name === '' ? null : $this->classOf($erklaert, $name);
+        $quelle = $this->sourceObject($erklaert, $name);
+        $klasse = $name === '' ? null : ($quelle?->klasse ?? $this->classOf($erklaert, $name));
 
         if ($name !== '' && $klasse === null) {
             throw SettingDoesNotApply::named($erklaert->name . ' = ' . $name);
@@ -411,11 +412,17 @@ final class SettingsEditor
 
         // ⚠️ *Und am Knoten ohne eigene Zeile ebenso: «jeder Knoten hat seinen Renderer» ([D-808](../../../docs/NewConcept/90-decision-log.md),
         // [D-823](../../../docs/NewConcept/90-decision-log.md)) heisst eine Zeile, auch wenn sie der Vorgabe gleicht.*
-        if ($klasse !== null && ($geltend?->value->text ?? null) === $name && ! ($holdHere && ($edge !== null ? $anKante === [] : $amKnoten === []))) {
+        if ($quelle !== null) {
+            $hier = $erstes?->valueObjectId === null ? null : $this->settings->findObject($erstes->valueObjectId);
+
+            if ($hier !== null && $hier->klasse === $quelle->klasse && $this->innerValues($hier->id) === $this->innerValues($quelle->id)) {
+                return false;
+            }
+        } elseif ($klasse !== null && ($geltend?->value->text ?? null) === $name && ! ($holdHere && ($edge !== null ? $anKante === [] : $amKnoten === []))) {
             return false;
         }
 
-        if ($erstes !== null && $erstes->valueObjectId !== null && $klasse !== null
+        if ($quelle === null && $erstes !== null && $erstes->valueObjectId !== null && $klasse !== null
             && $this->settings->findObject($erstes->valueObjectId)?->klasse === $klasse) {
             return false;
         }
@@ -453,7 +460,7 @@ final class SettingsEditor
         // selected for all unit values, so why is rendering not working». Gemessen an `Betriebsspannung`: das neue Objekt trug die Vorgaben
         // der Klasse (`with_label` an) statt der Einstellungen von Einheitenwert (`with_label` aus), und die Stückliste zeichnete drei
         // beschriftete Zeilen. Die Kante zeigt jetzt auf das geerbte Objekt; was dort anders sein soll, überschreibt eine Zeile mit Kante.*
-        $geerbtesObjekt = $edge !== null && $holdHere ? ($amKnoten[0] ?? null)?->valueObjectId : null;
+        $geerbtesObjekt = $quelle === null && $edge !== null && $holdHere ? ($amKnoten[0] ?? null)?->valueObjectId : null;
 
         if ($geerbtesObjekt !== null && $this->settings->findObject($geerbtesObjekt)?->klasse === $klasse) {
             $this->settings->addValue(SettingsValue::objectAtNode($node->id, $erklaert->declaredBy, $erklaert->name, $geerbtesObjekt, $edge->id, 0));
@@ -464,6 +471,10 @@ final class SettingsEditor
         }
 
         $objekt = $this->settings->addObject(SettingsObject::create($klasse));
+
+        if ($quelle !== null) {
+            $this->copyInnerValues($quelle->id, $objekt->id);
+        }
 
         if ($edge === null) {
             // ⚠️ *Das erste Glied wird ersetzt: alte Zeile und altes Objekt wandern.*
@@ -656,6 +667,52 @@ final class SettingsEditor
      * Die Erklärung eines Attributs: aus dem Vertrag des Knotens — oder aus der Klasse eines gewählten
      * Objekts (des Renderers, des Umrechnungssatzes), denn dessen Attribute heissen wie dort (3.3).
      */
+    /**
+     * «settings_object_id:N», as taxmod/fields shows a stored object, names that object as the model for a copy: its class and the
+     * plain values inside it. A copy, not a share, so removing the source's field later does not take this use site's settings along.
+     */
+    private function sourceObject(AttributeDeclaration $erklaert, string $name): ?SettingsObject
+    {
+        if (preg_match('/^settings_object_id:(\d+)$/', $name, $treffer) !== 1) {
+            return null;
+        }
+
+        $objekt = $this->settings->findObject((int) $treffer[1]);
+
+        if ($objekt === null || ! is_a($objekt->klasse, $erklaert->objectClass, true)) {
+            throw SettingDoesNotApply::named($erklaert->name . ' = ' . $name);
+        }
+
+        foreach ($this->settings->valuesOfObjects([$objekt->id])[$objekt->id] ?? [] as $row) {
+            if ($row->valueObjectId !== null) {
+                throw SettingDoesNotApply::named($erklaert->name . ' = ' . $name . ' (it holds an object of its own)');
+            }
+        }
+
+        return $objekt;
+    }
+
+    private function copyInnerValues(int $from, int $into): void
+    {
+        foreach ($this->settings->valuesOfObjects([$from])[$from] ?? [] as $row) {
+            $this->settings->addValue(SettingsValue::inObject($into, $row->klasse, $row->attribut, $row->value, $row->relationId, $row->position, $row->aktiv));
+        }
+    }
+
+    /** @return list<string> The plain rows inside an object, comparable between two objects. */
+    private function innerValues(int $objectId): array
+    {
+        $aus = [];
+
+        foreach ($this->settings->valuesOfObjects([$objectId])[$objectId] ?? [] as $row) {
+            $aus[] = implode('|', [$row->klasse, $row->attribut, (string) $row->relationId, $row->position, $row->aktiv ? 1 : 0, serialize($row->value)]);
+        }
+
+        sort($aus);
+
+        return $aus;
+    }
+
     private function declarationOf(Node $node, string $attribut, ?Relation $edge): AttributeDeclaration
     {
         $vertrag = Contracts::of($node->klasse);
