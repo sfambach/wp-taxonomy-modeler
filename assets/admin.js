@@ -648,8 +648,10 @@
 	 * Das Suchfeld im Auswahldialog -- TASK-031.
 	 *
 	 * Der Baum ist eine flache Folge von Zeilen mit Einrueckung, keine Verschachtelung im DOM.
-	 * Deshalb reicht es, Zeilen ohne Treffer auszublenden. Die Eltern eines Treffers verschwinden
-	 * dabei mit, und das ist gewollt -- wer sucht, will die Liste und nicht den Baum.
+	 * Zeilen ohne Treffer verschwinden; die Vaeter eines Treffers bleiben als Weg stehen, grau.
+	 *
+	 * F48 (Earth-e2e 19.12.): *«Platinen» im Verschieben-Dialog traf zwei gleichnamige Knoten (Materialgruppe und eine Liste unter
+	 * den Typen) — ohne Vaeter waren sie nicht zu unterscheiden.* Wie der Baumdialog (D-1087): ein Treffer mit allen Knoten ueber ihm.
 	 */
 	document.addEventListener( 'input', function ( event ) {
 		var feld = event.target;
@@ -670,18 +672,39 @@
 
 		var gesucht = feld.value.trim().toLowerCase();
 		var zeilen  = panel.querySelectorAll( '.taxmod-tree-row' );
+		var treffer = [];
+		var weg     = [];
+		var stapel  = [];
+		var i;
 
-		for ( var i = 0; i < zeilen.length; i++ ) {
-			var name = zeilen[ i ].querySelector( '.taxmod-chooser-name' )
+		for ( i = 0; i < zeilen.length; i++ ) {
+			var name  = zeilen[ i ].querySelector( '.taxmod-chooser-name' )
 				|| zeilen[ i ].querySelector( '.taxmod-tree-label' );
-			var text = name ? name.textContent.toLowerCase() : '';
+			var text  = name ? name.textContent.toLowerCase() : '';
+			var tiefe = parseInt( zeilen[ i ].getAttribute( 'data-depth' ) || '0', 10 );
 
-			// Treffer zeigen, auch unter zugeklappten Vätern (wie vorher 'flex' im style-Attribut); seit G7 (Design-Crawl 09.12.)
-			// über Klassen, die Gestalt der Zeile (display:flex) steht in admin.css.
-			var treffer = gesucht === '' || text.indexOf( gesucht ) !== -1;
+			stapel[ tiefe ] = i;
+			stapel.length   = tiefe + 1;
+			treffer[ i ]    = gesucht === '' || text.indexOf( gesucht ) !== -1;
+
+			if ( treffer[ i ] && gesucht !== '' ) {
+				for ( var oben = 0; oben < tiefe; oben++ ) {
+					if ( stapel[ oben ] !== undefined ) {
+						weg[ stapel[ oben ] ] = true;
+					}
+				}
+			}
+		}
+
+		// Treffer zeigen, auch unter zugeklappten Vätern (wie vorher 'flex' im style-Attribut); seit G7 (Design-Crawl 09.12.)
+		// über Klassen, die Gestalt der Zeile (display:flex) steht in admin.css.
+		for ( i = 0; i < zeilen.length; i++ ) {
+			var nurWeg = ! treffer[ i ] && weg[ i ] === true;
+
 			zeilen[ i ].style.removeProperty( 'display' );
-			zeilen[ i ].classList.toggle( 'taxmod-tree-row-hit', treffer );
-			zeilen[ i ].classList.toggle( 'taxmod-tree-row-miss', ! treffer );
+			zeilen[ i ].classList.toggle( 'taxmod-tree-row-hit', treffer[ i ] || nurWeg );
+			zeilen[ i ].classList.toggle( 'taxmod-tree-row-way', nurWeg );
+			zeilen[ i ].classList.toggle( 'taxmod-tree-row-miss', ! treffer[ i ] && ! nurWeg );
 		}
 	} );
 
@@ -770,7 +793,7 @@
 
 			if ( zu ) {
 				naechste.style.display = '';
-				naechste.classList.remove( 'taxmod-tree-row-hit', 'taxmod-tree-row-miss' );
+				naechste.classList.remove( 'taxmod-tree-row-hit', 'taxmod-tree-row-miss', 'taxmod-tree-row-way' );
 				naechste.classList.add( 'taxmod-tree-row-shut' );
 
 				var innen = naechste.querySelector( '.taxmod-tree-fold' );
@@ -785,7 +808,7 @@
 				}
 			} else if ( eigene === tiefe + 1 ) {
 				naechste.style.display = '';
-				naechste.classList.remove( 'taxmod-tree-row-hit', 'taxmod-tree-row-miss' );
+				naechste.classList.remove( 'taxmod-tree-row-hit', 'taxmod-tree-row-miss', 'taxmod-tree-row-way' );
 				naechste.classList.remove( 'taxmod-tree-row-shut' );
 			}
 
