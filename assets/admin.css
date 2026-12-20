@@ -1376,11 +1376,12 @@ ol.taxmod-switch-cascade .taxmod-list-remove,
 }
 
 /* ⚠️ Das Suchfeld vor dem Satzdialog und seine Treffer darunter (D-792, Zeile 153); das «+» je Ast zum Anlegen (Zeile 154). */
+/* Stefan 20.12. (tablet): field and tree button as far apart as the squares beside them (.taxmod-ref). */
 .taxmod-record-pick {
     position: relative;
     display: inline-flex;
     align-items: center;
-    gap: .3em;
+    gap: 10px;
 }
 
 .taxmod-record-quick {
@@ -3862,12 +3863,13 @@ details.taxmod-record-section > summary {
     padding: 0;
 }
 
-/* D-1684: a reference field and its functions in one line; the field takes the room, the squares keep theirs. */
+/* D-1684: a reference field and its functions in one line; the field takes the room, the squares keep theirs.
+   Stefan 20.12. (tablet): the squares far enough apart for a finger. */
 .taxmod-ref {
     display: inline-flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 4px;
+    gap: 10px;
     max-width: 100%;
 }
 
