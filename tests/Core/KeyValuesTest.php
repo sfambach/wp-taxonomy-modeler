@@ -53,7 +53,7 @@ final class KeyValuesTest extends TestCase
     }
 
     /** @param array<int, SubstituteRule> $rules */
-    private static function keys(array $records, array $fields = [self::VALUE, self::PACKAGE], array $rules = []): KeyValues
+    private static function keys(array $records, array $fields = [self::VALUE, self::PACKAGE], array $rules = [], array $paths = []): KeyValues
     {
         $rows = [];
 
@@ -78,7 +78,30 @@ final class KeyValuesTest extends TestCase
             $parts,
             [self::KILO => ['factor' => '1000.000000000000000000000000000000', 'offset' => '0']],
             $rules,
+            [],
+            $paths,
         );
+    }
+
+    // Stefan 20.12. (card «Ja, Kinder erfüllen den Vater»): a bill asking «THT» takes «radial RM 2,5 mm» below it — only downward.
+
+    #[Test]
+    public function a_choice_below_the_wanted_one_fulfils_it(): void
+    {
+        // 5 «THT», 7 «radial RM 2,5 mm» below it, 6 «SMD» beside it.
+        $paths = [5 => '1.5', 7 => '1.5.7', 6 => '1.6'];
+        $keys  = self::keys([1 => [101, 5, 70], 2 => [101, 7, 71], 3 => [101, 6, 70]], paths: $paths);
+
+        self::assertSame([1 => [2]], $keys->matching([1 => [2, 3]]), '«THT» takes the radial one below it, not the sibling');
+    }
+
+    #[Test]
+    public function a_choice_above_the_wanted_one_does_not_fulfil_it(): void
+    {
+        $paths = [5 => '1.5', 7 => '1.5.7'];
+        $keys  = self::keys([1 => [101, 7, 70], 2 => [101, 5, 70]], paths: $paths);
+
+        self::assertSame([], $keys->matching([1 => [2]]), 'a material saying only «THT» does not fulfil «radial RM 2,5 mm»');
     }
 
     // D-1619 F2, Stefan 01.12. 13:47: the rule of each key value is data at the field — the part number «egal», a voltage «mindestens»,

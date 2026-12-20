@@ -1284,7 +1284,26 @@ final class ModelDoor
         $rules = $all === [] ? [] : apply_filters(Plugin::SUBSTITUTE_RULES_FILTER, [], $all);
         $rules = array_filter(array_map(static fn (mixed $rule): ?\Taxmod\Core\Addon\SubstituteRule => \Taxmod\Core\Addon\SubstituteRule::tryFrom((string) $rule) /* mixed: a filter's answer */, is_array($rules) ? $rules : []));
 
-        return new \Taxmod\Core\Service\KeyValues($keyFields, $rows, $partRows, $this->conversionsIn($partRows), $rules);
+        // Stefan 20.12.: the paths of the nodes chosen in key fields, so a choice below another fulfils it (one read, CD-7).
+        $chosen = [];
+
+        foreach ($rows as $record => $values) {
+            $wanted = array_flip($keyFields[$record] ?? []);
+
+            foreach ($values as $value) {
+                if (isset($wanted[$value->relationId]) && $value->value->reference !== null && $value->value->referenceSpace === \Taxmod\Core\Model\ReferenceSpace::Node) {
+                    $chosen[$value->value->reference] = true;
+                }
+            }
+        }
+
+        $paths = [];
+
+        foreach ($chosen === [] ? [] : (new Persistence\WpdbNodeRepository())->byIds(array_keys($chosen)) as $node) {
+            $paths[$node->id] = $node->path;
+        }
+
+        return new \Taxmod\Core\Service\KeyValues($keyFields, $rows, $partRows, $this->conversionsIn($partRows), $rules, [], $paths);
     }
 
     /**
