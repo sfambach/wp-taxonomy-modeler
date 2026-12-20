@@ -509,6 +509,8 @@ final class Plugin
         add_action('admin_head', static fn () => print \Taxmod\WordPress\Admin\FullScreen::style());
         add_action('in_admin_header', static fn () => print \Taxmod\WordPress\Admin\FullScreen::bar());
         add_action('admin_post_' . \Taxmod\WordPress\Admin\FullScreen::ACTION, [\Taxmod\WordPress\Admin\FullScreen::class, 'toggle']);
+        // Stefan 20.12.: an act goes back to its list with the list's search and filters, for every module.
+        add_filter('wp_redirect', [\Taxmod\WordPress\Admin\ListQuestion::class, 'keep']);
         add_filter('login_redirect', [\Taxmod\WordPress\Admin\TaxmodUser::class, 'loginRedirect'], 10, 3);
         add_filter('show_admin_bar', [\Taxmod\WordPress\Admin\TaxmodUser::class, 'showAdminBar']);
         // After the pages are known and before WordPress refuses a page the person may not open.

@@ -175,33 +175,6 @@
 		return new URL( url, window.location.href ).searchParams.get( 'page' ) || '';
 	}
 
-	/**
-	 * Stefan 20.12.: «wenn ich hier Buchen mache, dann wird die Seite neu geladen nach jedem einzelnen Buchen … dass der Filter
-	 * jedes Mal verschwindet». A module's act goes back to its list by an address of its own, without the list's question that
-	 * list-head.js keeps in the address (D-1462: search, column filters, order). The answer of an act on the same view is asked for
-	 * again with that question, so the list stays narrowed — in one place for every module.
-	 */
-	var QUESTION = /^(s|orderby|order|f\[[^\]]*\])$/;
-
-	function withQuestion( answered ) {
-		var now = new URL( window.location.href );
-		var to  = new URL( answered, window.location.href );
-		var add = false;
-
-		if ( now.searchParams.get( 'module' ) !== to.searchParams.get( 'module' ) ) {
-			return '';
-		}
-
-		now.searchParams.forEach( function ( value, name ) {
-			if ( QUESTION.test( name ) && value !== '' && ! to.searchParams.has( name ) ) {
-				to.searchParams.append( name, value );
-				add = true;
-			}
-		} );
-
-		return add ? to.toString() : '';
-	}
-
 	function wrapIn( root ) {
 		return root.querySelector( '#wpbody-content .wrap' ) || root.querySelector( '.wrap' );
 	}
@@ -561,16 +534,6 @@
 				return null;
 			}
 
-			var keep = init.method === 'POST' ? withQuestion( answer.url ) : '';
-
-			if ( keep !== '' ) {
-				return window.fetch( keep, { credentials: 'same-origin' } ).then( function ( again ) {
-					return again.text();
-				} ).then( function ( html ) {
-					place( html, keep );
-				} );
-			}
-
 			return answer.text().then( function ( html ) {
 				place( html, answer.url );
 			} );
@@ -676,6 +639,12 @@
 		}
 
 		markOf( form );
+
+		// *Stefan 20.12.: the act goes back to the list as it stands now — list-head.js keeps its search and filters in the address
+		// after the page was drawn, so the referer the server drew is older (`ListQuestion`).*
+		form.querySelectorAll( 'input[name="_wp_http_referer"]' ).forEach( function ( field ) {
+			field.value = window.location.pathname + window.location.search;
+		} );
 	}, true );
 
 	// *Back to a page from the browser's cache: its forms may be sent again — the server knows the mark and acts no more.*
