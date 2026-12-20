@@ -3628,6 +3628,68 @@
 		} );
 	} );
 
+	// Stefan 20.12. (tablet, «… der Plus-Button, der dann gleich … die Maske zum Material erstellen bietet»): a chooser whose module
+	// names its own «Neu»-mask (`data-browse-mask`, the switch of its dialog) creates there — group, name and the module's fields —
+	// instead of in the tree; the typed word goes into the mask's name field (`data-browse-mask-name`).
+	function maskeOeffnen( wahl, wort ) {
+		var schalter = wahl ? document.getElementById( wahl.getAttribute( 'data-browse-mask' ) || '' ) : null;
+		var name     = wahl ? wahl.getAttribute( 'data-browse-mask-name' ) || '' : '';
+		var feld     = name !== '' ? document.querySelector( '[name="' + CSS.escape( name ) + '"]' ) : null;
+
+		if ( ! schalter ) {
+			return false;
+		}
+
+		if ( feld && wort !== '' ) {
+			feld.value = wort;
+			feld.dispatchEvent( new Event( 'input', { bubbles: true } ) );
+		}
+
+		schalter.checked = true;
+		schalter.dispatchEvent( new Event( 'change', { bubbles: true } ) );
+
+		if ( feld ) {
+			feld.focus();
+		}
+
+		return true;
+	}
+
+	// *Mit Maske öffnet das «+» sie gleich, ohne den Baum (vor dessen Zuhörer, darum in der Fangphase).*
+	document.addEventListener( 'click', function ( ereignis ) {
+		var knopf = ereignis.target instanceof Element ? ereignis.target.closest( '.taxmod-record-browse-create' ) : null;
+		var wahl  = knopf ? knopf.closest( '.taxmod-record-pick[data-browse-mask]' ) : null;
+
+		if ( ! wahl ) {
+			return;
+		}
+
+		var schnell = wahl.querySelector( '.taxmod-record-quick' );
+
+		if ( maskeOeffnen( wahl, schnell ? schnell.value.trim() : '' ) ) {
+			ereignis.preventDefault();
+			ereignis.stopImmediatePropagation();
+		}
+	}, true );
+
+	// *Nach «Übernehmen» in der Maske zeigt das leere Feld, was beim Buchen neu angelegt wird.*
+	document.addEventListener( 'click', function ( ereignis ) {
+		var ok = ereignis.target instanceof Element ? ereignis.target.closest( '.taxmod-dialog-ok' ) : null;
+
+		if ( ! ok ) {
+			return;
+		}
+
+		document.querySelectorAll( '.taxmod-record-pick[data-browse-mask="' + CSS.escape( ok.getAttribute( 'for' ) || '' ) + '"]' ).forEach( function ( wahl ) {
+			var feld    = document.querySelector( '[name="' + CSS.escape( wahl.getAttribute( 'data-browse-mask-name' ) || '' ) + '"]' );
+			var schnell = wahl.querySelector( '.taxmod-record-quick' );
+
+			if ( feld && schnell ) {
+				schnell.placeholder = feld.value.trim() !== '' ? '+ ' + feld.value.trim() : schnell.getAttribute( 'data-placeholder' ) || schnell.placeholder;
+			}
+		} );
+	} );
+
 	// F26b: *das «+» neben dem Baum öffnet denselben Dialog (der Zuhörer oben, es ist auch ein Baumknopf) mit dem getippten Namen.*
 	document.addEventListener( 'click', function ( ereignis ) {
 		var knopf  = ereignis.target instanceof Element ? ereignis.target.closest( '.taxmod-record-browse-create' ) : null;
@@ -3943,12 +4005,27 @@
 		knopf.className = 'button taxmod-record-create taxmod-browse-create';
 		knopf.textContent = '+ ' + ( muster.indexOf( '%s' ) >= 0 ? muster.replace( '%s', wort ) : muster + ' «' + wort + '»' ) + ( ort ? ' · ' + ort : '' );
 
-		if ( ! knoten ) {
+		// Stefan 20.12.: with the module's mask the group is chosen there — creating always works, also without a hit in the tree.
+		var maske = wahl.hasAttribute( 'data-browse-mask' );
+
+		if ( maske ) {
+			ort = '';
+			knopf.textContent = '+ ' + ( muster.indexOf( '%s' ) >= 0 ? muster.replace( '%s', wort ) : muster + ' «' + wort + '»' );
+		}
+
+		if ( ! knoten && ! maske ) {
 			knopf.disabled = true;
 			knopf.title = worte ? worte.getAttribute( 'data-create-where' ) || '' : '';
 		}
 
 		knopf.addEventListener( 'click', function () {
+			if ( maske ) {
+				baumZu();
+				maskeOeffnen( wahl, wort );
+
+				return;
+			}
+
 			var adresse = worte ? worte.getAttribute( 'data-record-create' ) || '' : '';
 			var daten   = new FormData();
 			var id      = knoten.getAttribute( 'data-node' ) || '';

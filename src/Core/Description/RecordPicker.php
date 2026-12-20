@@ -77,7 +77,7 @@ final class RecordPicker implements Describes
             $opens,
             $under,
             $chips,
-            array_intersect_key($browse, array_flip(['search', 'branch', 'ok', 'choose', 'title', 'demands', 'guide', 'create', 'new']))
+            array_intersect_key($browse, array_flip(['search', 'branch', 'ok', 'choose', 'title', 'demands', 'guide', 'create', 'new', 'mask', 'mask-name']))
         );
     }
 
