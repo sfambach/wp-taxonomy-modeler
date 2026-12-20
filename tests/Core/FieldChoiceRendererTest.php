@@ -58,4 +58,19 @@ final class FieldChoiceRendererTest extends TestCase
         self::assertSame(575, $piece->toArray()['fields_of']);
         self::assertArrayNotHasKey('fields_of', Choosing::offer('x', ['1' => 'a'])->toArray(), 'an ordinary choice refills nothing');
     }
+
+    #[Test]
+    public function offers_no_field_as_its_own_choice_under_none_text(): void
+    {
+        $none = [FieldChoiceRenderer::NONE_TEXT => new ResolvedSetting(FieldChoiceRenderer::NONE_TEXT, TypedValue::ofText('nicht teilbar'), 1, true)];
+        $draw = static fn (Purpose $purpose, TypedValue $value, array $settings): string => \Taxmod\WordPress\Draw\Markup::of((new FieldChoiceRenderer())->render(
+            Node::create(1, 'Feld', null),
+            new RenderContext(purpose: $purpose, value: $value, level: Level::Admin, fieldName: 'f[7]', settings: $settings, surroundings: new Surroundings(options: ['40' => 'Polzahl'])),
+        ));
+
+        self::assertMatchesRegularExpression('/value="0"[^>]*selected/', $draw(Purpose::Edit, TypedValue::ofInt(0), $none));
+        self::assertStringContainsString('Polzahl', $draw(Purpose::Edit, TypedValue::ofInt(0), $none));
+        self::assertStringContainsString('nicht teilbar', $draw(Purpose::Display, TypedValue::ofInt(0), $none));
+        self::assertStringNotContainsString('value="0"', $draw(Purpose::Edit, TypedValue::ofInt(40), []), 'without the word nothing changes');
+    }
 }
