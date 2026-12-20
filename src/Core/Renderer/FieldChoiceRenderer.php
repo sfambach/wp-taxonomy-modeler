@@ -52,6 +52,12 @@ final class FieldChoiceRenderer extends RendererNode
     #[\Taxmod\Core\Model\NodeClass\Attribut]
     public int $art_schluessel = 0;
 
+    /** Stored as 0 and offered under this word: «no field» as a choice of its own, e.g. «not splittable» over a group's live preset. */
+    public const NONE_TEXT = 'none_text';
+
+    #[\Taxmod\Core\Model\NodeClass\Attribut]
+    public string $none_text = '';
+
     #[\Taxmod\Core\Model\NodeClass\Attribut]
     public int $art_felder_von = 0;
 
@@ -73,6 +79,8 @@ final class FieldChoiceRenderer extends RendererNode
     public function render(Renderable $subject, RenderContext $context): RenderResult
     {
         $offered = $context->surroundings->options;
+        $none    = trim((string) (($context->settings[self::NONE_TEXT] ?? null)?->value->text ?? ''));
+        $offered = $none === '' ? $offered : ['0' => $none] + $offered;
         $now     = $context->value->int === null ? '' : (string) $context->value->int;
 
         if ($context->purpose === Purpose::Display || ! $context->editable) {
