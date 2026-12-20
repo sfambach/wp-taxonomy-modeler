@@ -49,6 +49,8 @@ final class KeyValues
         private readonly array $rules = [],
         /** @var array<int, string> key field → the value a position demands, in the base unit (D-1642) */
         private readonly array $wanted = [],
+        /** @var array<int, string> chosen node → its materialised path (D-082), for a choice below another one ({@see self::below()}) */
+        private readonly array $paths = [],
     ) {
     }
 
@@ -73,7 +75,7 @@ final class KeyValues
             }
         }
 
-        return new self($this->keyFields, $this->rows, $this->partRows, $this->conversions, $rules, $wanted);
+        return new self($this->keyFields, $this->rows, $this->partRows, $this->conversions, $rules, $wanted, $this->paths);
     }
 
     /**
@@ -287,12 +289,40 @@ final class KeyValues
                 continue;
             }
 
-            if ($this->fieldKey($record, $field) !== $this->fieldKey($other, $field)) {
+            if ($this->fieldKey($record, $field) !== $this->fieldKey($other, $field) && ! $this->below($other, $record, $field)) {
                 $differ[] = $field;
             }
         }
 
         return $differ;
+    }
+
+    /**
+     * Stefan 20.12. (card «Ja, Kinder erfüllen den Vater»): a choice below the record's one fulfils it — a bill asking «THT» takes
+     * a material «radial RM 2,5 mm», as a list filter does (D-1477, {@see \Taxmod\Core\Listing\ChoiceFilter}). Only downward:
+     * a material that says no more than «THT» does not fulfil «radial RM 2,5 mm», its pitch is unknown.
+     */
+    private function below(int $other, int $record, int $field): bool
+    {
+        $want = $this->choiceOf($record, $field);
+        $have = $this->choiceOf($other, $field);
+
+        if ($want === null || $have === null) {
+            return false;
+        }
+
+        $top  = $this->paths[$want] ?? '';
+        $path = $this->paths[$have] ?? '';
+
+        return $top !== '' && str_starts_with($path, $top . '.');
+    }
+
+    /** The one node a record chose in a field; null for none, several or a value that is no node. */
+    private function choiceOf(int $record, int $field): ?int
+    {
+        $rows = array_values(array_filter($this->rows[$record] ?? [], static fn (RelationRecord $row): bool => $row->relationId === $field));
+
+        return count($rows) === 1 && $rows[0]->value->reference !== null && $rows[0]->value->referenceSpace === ReferenceSpace::Node ? $rows[0]->value->reference : null;
     }
 
     /**
