@@ -6462,3 +6462,41 @@
 		alle( ereignis.target instanceof Element ? ereignis.target : document );
 	} );
 } )();
+
+/**
+ * Design-Nachtcheck 21.12.: a submit button that needs a field filled (`data-taxmod-needs="<field name>"`,
+ * {@see ListPage::dialogAction()} `$needs`) stays off until a field of that name holds a value — a ticked radio or checkbox,
+ * else a value other than empty or «0». One place for every module, instead of each page's own script.
+ */
+( function () {
+	'use strict';
+
+	function filled( name ) {
+		return [].slice.call( document.querySelectorAll( '[name="' + CSS.escape( name ) + '"]' ) ).some( function ( feld ) {
+			if ( feld.type === 'radio' || feld.type === 'checkbox' ) {
+				return feld.checked && feld.value !== '';
+			}
+
+			return feld.value !== '' && feld.value !== '0';
+		} );
+	}
+
+	function pruefen() {
+		document.querySelectorAll( 'button[data-taxmod-needs]' ).forEach( function ( knopf ) {
+			knopf.disabled = ! filled( knopf.getAttribute( 'data-taxmod-needs' ) );
+		} );
+	}
+
+	[ 'change', 'input', 'taxmod-record-picked', 'taxmod:chosen', 'taxmod:replaced' ].forEach( function ( art ) {
+		document.addEventListener( art, pruefen );
+	} );
+	document.addEventListener( 'click', function () {
+		setTimeout( pruefen, 0 );
+	} );
+
+	if ( document.readyState === 'loading' ) {
+		document.addEventListener( 'DOMContentLoaded', pruefen );
+	} else {
+		pruefen();
+	}
+} )();
