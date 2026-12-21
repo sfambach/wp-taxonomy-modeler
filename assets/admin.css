@@ -4173,15 +4173,15 @@ a.taxmod-plain-link.taxmod-plain-link:is(:hover, :focus, :active) { text-decorat
 .taxmod-tree-row[data-depth="30"] { --taxmod-indent: 42.00em; }
 
 
-/* The node page: tree a third, detail the rest, each half clipped sideways. The pane rule beats `.taxmod-tree-pane { padding }` (0,1,0). */
-.taxmod-node-layout { width: 100%; border: 0; table-layout: fixed; }
-.taxmod-node-layout-row { vertical-align: top; }
-.taxmod-tree-column { width: 31%; padding: 0 1.5em 0 0; }
-.taxmod-tree-column-full { width: 100%; padding: 0; }
+/* The split layout (Split::layout, Stefan 21.12.): areas side by side as one grid, their widths from the page
+   (--taxmod-split-columns); on a narrow screen one under the other. */
+.taxmod-split { display: grid; grid-template-columns: var(--taxmod-split-columns, minmax(0,1fr)); gap: var(--taxmod-split-gap, 1.5em); align-items: start; width: 100%; }
+.taxmod-split > .taxmod-split-pane { min-width: 0; }
+@media (max-width: 782px) { .taxmod-split { grid-template-columns: minmax(0,1fr); } }
+
+/* The node page (a split): tree a third, detail the rest, each half clipped sideways. The pane rule beats `.taxmod-tree-pane { padding }` (0,1,0). */
 /* D-1704: a chosen node on a big-tree host stands alone over the whole width, «Zurück zum Baum» above it. */
-.taxmod-detail-column-full { width: 100%; padding: 0; }
 .taxmod-tree-back { margin: 0 0 12px; }
-.taxmod-detail-column { width: 69%; padding: 0; }
 .taxmod-tree-pane.taxmod-pane-clip,
 .taxmod-detail-pane.taxmod-pane-clip { overflow-x: clip; padding-right: .6em; }
 

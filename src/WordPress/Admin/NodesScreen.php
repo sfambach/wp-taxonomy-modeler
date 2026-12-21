@@ -2079,18 +2079,26 @@ final class NodesScreen
         // width too, and «Zurück zum Baum» leads back into the tree with its fold state; the tree is not drawn beside it.
         $alone   = $bigHost && $selected !== null;
 
-        $html .= '<table class="taxmod-node-layout' . ($big ? ' taxmod-tree-big' : '') . '"><tr class="taxmod-node-layout-row">' // G24: the model editor's two panes (tree | node), no list
+        // Stefan 21.12.: the two panes (tree | node) are the split layout, not a layout table (G24) — the same building block as
+        // every other page with areas side by side.
+        $panes = [];
+
+        if (! $alone) {
             // ⚠️ *35 zu 65 — erst «mach mal die baumansicht etwas breiter» (40 %), dann «baum kann 2/3 so breit sein wie jetzt» (D-776, 27 %),
             // dann am 18.11. «der baum zu schmal» (D-1449, 35 %), und mit der Zeile je Knoten «noch ein bisschen schmaler» (D-1450, 31 %).*
-            . ($alone ? '' : '<td class="' . ($big ? 'taxmod-tree-column-full' : 'taxmod-tree-column') . '">'
-            . '<div class="taxmod-tree-pane taxmod-pane-clip" id="' . self::TREE_PANE . '">' . $left . '</div>'
-            . '</td>')
-            . ($big ? '' : '<td class="' . ($alone ? 'taxmod-detail-column-full' : 'taxmod-detail-column') . '">'
-            . ($alone ? '<div class="taxmod-record-bar taxmod-tree-back">' . ListPage::button(__('Back to the tree', 'taxmod'), $this->backTo(null), icon: 'arrow-left-alt2') . '</div>' : '')
-            . '<div class="taxmod-detail-pane taxmod-pane-clip">'
-            . ($nurBaum ? '' : $times->measure(__('Detail', 'taxmod'), fn (): string => $this->detail($selected, $rows, $root)))
-            . '</div></td>')
-            . '</tr></table>';
+            $panes[] = ['class' => $big ? 'taxmod-tree-column-full' : 'taxmod-tree-column', 'width' => $big ? Split::REST : '31%',
+                'html' => '<div class="taxmod-tree-pane taxmod-pane-clip" id="' . self::TREE_PANE . '">' . $left . '</div>'];
+        }
+
+        if (! $big) {
+            $panes[] = ['class' => $alone ? 'taxmod-detail-column-full' : 'taxmod-detail-column',
+                'html' => ($alone ? '<div class="taxmod-record-bar taxmod-tree-back">' . ListPage::button(__('Back to the tree', 'taxmod'), $this->backTo(null), icon: 'arrow-left-alt2') . '</div>' : '')
+                    . '<div class="taxmod-detail-pane taxmod-pane-clip">'
+                    . ($nurBaum ? '' : $times->measure(__('Detail', 'taxmod'), fn (): string => $this->detail($selected, $rows, $root)))
+                    . '</div>'];
+        }
+
+        $html .= Split::layout($panes, 'taxmod-node-layout' . ($big ? ' taxmod-tree-big' : ''));
 
         // ⚠️ *Der eine Auswahlbaum der Seite, ausserhalb jedes Formulars — seine Zeilen schicken nie etwas ab (D-815). Dahinter die Körper der
         // Satzdialoge, einmal je gleichem Körper (D-866) — zuletzt, weil erst jetzt alle gezeichnet sind.*
