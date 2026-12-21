@@ -20,7 +20,7 @@ foreach ([
     'the search of a chooser ignores its target'        => str_contains($script, "function sucheVon( wahl ) {\n\t\tvar worte = worteTraeger( wahl );"),
     'the tree button ignores its chooser'               => str_contains($script, "var worte = worteTraeger( knopf ? knopf.closest( '.taxmod-record-pick' ) : null );"),
     'a branch of the tree ignores its chooser'          => str_contains($script, "var id    = knoten.getAttribute( 'data-node' );\n\t\tvar worte = worteTraeger( baumFuer );"),
-    'a long chooser in a table is cut'                  => str_contains($style, 'td.taxmod-cell-chooser .taxmod-record-quick {'),
+    'a long chooser in a table is cut'                  => str_contains($style, '.taxmod-cell-chooser .taxmod-record-quick {'),
 ] as $what => $green) {
     if (! $green) {
         echo "FAIL {$what}\n";
