@@ -52,7 +52,7 @@ final class ChangeListImport
             return '';
         }
 
-        return '<h2>' . esc_html__('Import change lists', 'taxmod') . '</h2>'
+        return Screen::title(__('Import change lists', 'taxmod'))
             . $this->report()
             . '<p>' . esc_html__('A .json file with a list of changes as taxmod/apply takes it, or a .zip with several of them. The files run in the order of their names, each as one act. A file that already ran is skipped. A large upload runs in steps; the page continues by itself until everything is in. The current state is saved first into the folder uploads/taxmod-backups.', 'taxmod') . '</p>'
             . '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" enctype="multipart/form-data">'

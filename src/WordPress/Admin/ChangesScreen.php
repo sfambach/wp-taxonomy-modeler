@@ -57,7 +57,7 @@ final class ChangesScreen
             $rows = '<tr><td colspan="8">' . esc_html__('No changes yet.', 'taxmod') . '</td></tr>';
         }
 
-        return ListPage::page(__('Changes', 'taxmod'), [], [['html' => self::notice()
+        return Screen::list(__('Changes', 'taxmod'), [['html' => self::notice()
             . '<p class="description">' . esc_html__('Every change made through the modeller, its modules and agents has a number. «Undo» takes it back as a new change, which can itself be undone. A change that another one wrote over since is refused; take the later one back first.', 'taxmod') . '</p>'
             . '<form method="get" id="' . esc_attr(self::FILTER_FORM) . '" action="' . esc_url(admin_url('admin.php')) . '">'
             . '<input type="hidden" name="page" value="' . esc_attr(self::PAGE) . '"></form>'

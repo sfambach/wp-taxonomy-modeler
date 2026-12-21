@@ -2,6 +2,7 @@
 
 namespace Taxmod\WordPress\Printing;
 
+use Taxmod\WordPress\Admin\Screen;
 use Taxmod\Core\Printing\ScannedCode;
 use Taxmod\WordPress\Admin\ListPage;
 use Taxmod\WordPress\Admin\NodesScreen;
@@ -64,7 +65,7 @@ final class ScannerTab
                 'slug'   => self::LOGISTICS_SLUG,
                 'label'  => __('Scanner', 'taxmod'),
                 'area'   => 'settings',
-                'render' => static fn (): string => ListPage::page(__('Scanner', 'taxmod'), [], [['html' => (new self($screen))->page()]]),
+                'render' => static fn (): string => \Taxmod\WordPress\Admin\Screen::list(__('Scanner', 'taxmod'), [['html' => (new self($screen))->page()]]),
             ];
 
             return $pages;
@@ -92,7 +93,7 @@ final class ScannerTab
             . '<label class="screen-reader-text" for="taxmod-scan-code">' . esc_html__('Scanned code', 'taxmod') . '</label>'
             // Stefan 18.12. (S1): the camera reads any code here, the page then looks it up as after a hand scan.
             . \Taxmod\WordPress\Draw\ScanButton::around('<input type="text" id="taxmod-scan-code" name="' . esc_attr(self::FIELD) . '" value="" class="regular-text taxmod-scan-code" autocomplete="off" autofocus placeholder="' . esc_attr__('e.g. M-123', 'taxmod') . '">', 'taxmod-scan-code', \Taxmod\Core\Renderer\ScanCode::Text->value, true)
-            . ListPage::button(__('Look up', 'taxmod'), primary: true)
+            . ListPage::button(__('Look up', 'taxmod'))
             . '</form>'
             . ($typed === '' ? '' : ($asked ? $this->result($typed) : '<div class="notice notice-error inline"><p>' . esc_html__('The link has expired. Scan again.', 'taxmod') . '</p></div>'));
     }
@@ -120,7 +121,7 @@ final class ScannerTab
     private function result(string $typed): string
     {
         $shown = sanitize_text_field($typed);
-        $html  = '<h2>' . esc_html__('Last scan', 'taxmod') . '</h2>'
+        $html  = Screen::title(__('Last scan', 'taxmod'))
             . '<p class="description">' . esc_html(sprintf(
                 /* translators: 1: what the scanner typed, 2: number of characters */
                 __('Received: «%1$s» (%2$d characters)', 'taxmod'),

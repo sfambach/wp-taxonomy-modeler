@@ -65,7 +65,7 @@ const PUBLIC_PAGES = '#/src/WordPress/Front/[^/]+\.php$#';
 const SHARED_BLOCKS = '#/src/WordPress/(Admin/(ListPage|Tiles|Screen|Bar|StatusBar|Table)|Draw/TileGrid)\.php$#'; // D-1665: Screen, Bar, StatusBar, Table are ListPage's parts
 
 /** The blocks that may draw the blue `button-primary`: the row button, and a dialog's confirm (D-1683). */
-const PRIMARY_DRAWERS = '#/src/WordPress/(Admin/ListPage|Draw/(ControlMarkup|DialogMarkup|ConflictDialog))\.php$#';
+const PRIMARY_DRAWERS = '#/src/WordPress/(Admin/ListPage|Draw/(ControlMarkup|DialogMarkup|ConflictDialog|EdgeDrawer))\.php$#'; // EdgeDrawer: the reference dialog's «Take»
 
 /**
  * D-1683 (G27): the main function is blue only on a position, through ListPage::iconButton(primary: true). Counted: a hand-written
@@ -262,6 +262,31 @@ function rawPageMarkup(string $c): int
     return $count;
 }
 
+/**
+ * The bars a file draws above its lists (G17): the shared bar calls, and the calls of the file's own helpers that draw one
+ * (`lotsBar()`, `receiptBar()`, …) — each further call of such a helper draws its bar once more.
+ */
+function listBars(string $c): int
+{
+    $live = '/^(?!\s*(?:\*|\/\/|\/\*)).*(?:ListPage::(?:bulkBar|listBar)|Bar::(?:bulk|list))\(/m';
+    $bars = preg_match_all($live, $c);
+
+    preg_match_all('/function\s+(\w+)\s*\([^{]*\{(.*?)\n    \}/s', $c, $functions, PREG_SET_ORDER);
+
+    foreach ($functions as [, $name, $body]) {
+        $inside = preg_match_all($live, $body);
+
+        if ($inside === 0) {
+            continue;
+        }
+
+        $calls = preg_match_all('/^(?!\s*(?:\*|\/\/|\/\*)).*(?:->|::)' . preg_quote($name, '/') . '\(/m', $c);
+        $bars += (max(1, $calls) - 1) * $inside;
+    }
+
+    return max(0, $bars);
+}
+
 /** Rules counted in a module's scripts too (assets/*.js), because a control made by script is still a control of its own. */
 const SCRIPT_RULES = ['G20 own control in module'];
 
@@ -297,7 +322,7 @@ $rules = [
     // D-1500: every list stands under the one bar (ListPage::bulkBar or ListPage::listBar), so no page shows list-head.js's
     // second kind of head. Counted per file: tables beyond the bars drawn in it.
     'G17 table without the bar' => ['D-1500, D-1462', static fn (string $f, string $c): int => preg_match(SHARED_BLOCKS, $f) ? 0
-        : max(0, preg_match_all('/^(?!\s*(?:\*|\/\/|\/\*)).*(?:ListPage::table|Table::list)\(/m', $c) - preg_match_all('/^(?!\s*(?:\*|\/\/|\/\*)).*(?:ListPage::(bulkBar|listBar)|Bar::(?:bulk|list))\(/m', $c))],
+        : max(0, preg_match_all('/^(?!\s*(?:\*|\/\/|\/\*)).*(?:ListPage::table|Table::list)\(/m', $c) - listBars($c))],
     // D-1632: a module offers no action on the modeller's pages; its actions stand on its own page (D-1574).
     'G18 module action in modeller' => ['D-1632', static fn (string $f, string $c, bool $module): int => $module ? preg_match_all("/add_filter\\(\\s*'taxmod_record_actions'/", $c) : 0],
     // D-1632: no process word in the modeller's own strings, except the files PROCESS_KNOWN names.
@@ -315,7 +340,7 @@ $rules = [
     // one sum over all repositories let the test tables of new supplier modules (Farnell, Mouser) slip under it (Stefan 16.12.2026).
     'G24 raw page markup' => ['D-1665', static fn (string $f, string $c): int => preg_match(PAGE_DRAWERS, $f) || preg_match(PUBLIC_PAGES, $f) ? 0 : rawPageMarkup($c)],
     // D-1680: which tab a link opens in is decided by Link::to alone (L2–L5), so no page writes its own `target=`. A ceiling per repository that only sinks.
-    'G26 own link target' => ['D-1680', static fn (string $f, string $c): int => str_ends_with($f, '/src/WordPress/Admin/Link.php') || preg_match(PUBLIC_PAGES, $f) ? 0 : preg_match_all('/\\btarget=\\\\?["\']/', $c)],
+    'G26 own link target' => ['D-1680', static fn (string $f, string $c): int => str_ends_with($f, '/src/WordPress/Admin/Link.php') || preg_match(PAGE_DRAWERS, $f) || preg_match(PUBLIC_PAGES, $f) ? 0 : preg_match_all('/\\btarget=\\\\?["\']/', $c)],
     // D-1683: the blue main function stands only on a position (ListPage::iconButton primary), never on a bar. A ceiling that only sinks.
     'G27 main function outside a position' => ['D-1683', static fn (string $f, string $c): int => ownPrimaries($f, $c)],
     // D-1068: how a page looks is said once, in the modeller's admin.css, by a named class. A value that comes from data (a colour

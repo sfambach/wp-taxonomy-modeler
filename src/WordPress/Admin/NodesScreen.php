@@ -2103,7 +2103,7 @@ final class NodesScreen
         // e2e 12.12.: embedded in a module's page (Gesamtbaum, Materialgruppen, Feldkatalog) the head names that page, not «Modell».
         $title = $this->pageSlug() !== 'taxmod' && function_exists('get_admin_page_title') ? trim(wp_strip_all_tags((string) get_admin_page_title())) : '';
 
-        return ListPage::page($title !== '' ? $title : __('Model', 'taxmod'), [], [['html' => $html . $times->line(strlen($html))]], attributes: $attributes);
+        return Screen::list($title !== '' ? $title : __('Model', 'taxmod'), [['html' => $html . $times->line(strlen($html))]], attributes: $attributes);
     }
 
     /** Ab welcher Grösse ein Satzdialog-Körper nachgeladen wird statt in der Seite zu stehen ([D-898](../../../docs/NewConcept/90-decision-log.md)). */
@@ -3271,11 +3271,11 @@ final class NodesScreen
 
         $belowRows = implode('', array_map(static fn (Node $child): string => $row($nameOf($child)), $below));
 
-        return ListPage::listHead(__('Fields', 'taxmod'), count($fields), '')
+        return Screen::title(sprintf('%s (%s)', __('Fields', 'taxmod'), ListPage::count(count($fields))))
             . Table::list([[__('Name', 'taxmod'), ''], [__('Type', 'taxmod'), ''], [__('Multiplicity', 'taxmod'), '8em']], $fieldRows === '' ? $empty(3, __('No fields.', 'taxmod')) : $fieldRows)
-            . ListPage::listHead(__('Used by', 'taxmod'), count($usedBy), '')
+            . Screen::title(sprintf('%s (%s)', __('Used by', 'taxmod'), ListPage::count(count($usedBy))))
             . Table::list([[__('Field', 'taxmod'), ''], [__('On node', 'taxmod'), '']], $useRows === '' ? $empty(2, __('Nothing uses it.', 'taxmod')) : $useRows)
-            . ListPage::listHead(__('Below it', 'taxmod'), count($below), '')
+            . Screen::title(sprintf('%s (%s)', __('Below it', 'taxmod'), ListPage::count(count($below))))
             . Table::list([[__('Name', 'taxmod'), '']], $belowRows === '' ? $empty(1, __('Nothing below it.', 'taxmod')) : $belowRows);
     }
 
@@ -3644,12 +3644,10 @@ final class NodesScreen
             // ⚠️ *«Nothing selected» ist die **Meldung** und bleibt stehen; wie man daran etwas
             // ändert, ist die **Erklärung** und steht seit
             // [D-661](../../../docs/NewConcept/90-decision-log.md) hinter dem Fragezeichen.*
-            return '<h2 class="taxmod-heading-with-hint">'
-                . HintMarkup::behind(
-                    esc_html__('Nothing selected', 'taxmod'),
-                    __('Click a name in the tree and it appears here.', 'taxmod')
-                )
-                . '</h2>';
+            return Screen::title('', 'taxmod-heading-with-hint', '', HintMarkup::behind(
+                esc_html__('Nothing selected', 'taxmod'),
+                __('Click a name in the tree and it appears here.', 'taxmod')
+            ));
         }
 
         if (($scope = $this->scopeFromRequest()) !== null) {

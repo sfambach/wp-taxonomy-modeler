@@ -80,9 +80,8 @@ final class CleanupScreen
             return '';
         }
 
-        return ListPage::page(
+        return Screen::list(
             __('Cleanup', 'taxmod'),
-            [],
             [['html' => $this->notice() . $this->renderer->render([
                 $this->valuesWithoutRelation(),
                 $this->nodesWithoutConnections(),

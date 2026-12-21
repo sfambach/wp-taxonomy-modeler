@@ -99,7 +99,7 @@ final class PrintJobsScreen
             . (isset($_GET['module']) ? '<input type="hidden" name="module" value="' . esc_attr(sanitize_key((string) $_GET['module'])) . '">' : '')
             . '</form>';
 
-        return ListPage::page(__('Print jobs', 'taxmod'), $this->tiles($counts, $active), [['html' => self::notice()
+        return \Taxmod\WordPress\Admin\Screen::list(__('Print jobs', 'taxmod'), tiles: $this->tiles($counts, $active), lists: [['html' => self::notice()
             . '<p class="description">' . esc_html__('Jobs for the print service at home. A job waits until the service fetches it; «Print again» sends a printed, failed or cancelled job once more.', 'taxmod') . '</p>'
             . $search
             . Bar::bulk(self::FORM, self::ACTION, [

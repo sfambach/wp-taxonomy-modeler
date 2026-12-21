@@ -69,7 +69,7 @@ final class InboxScreen
             return '';
         }
 
-        return ListPage::page(__('Inbox', 'taxmod'), [], [['html' => $this->content()]]);
+        return \Taxmod\WordPress\Admin\Screen::list(__('Inbox', 'taxmod'), [['html' => $this->content()]]);
     }
 
     /** What the page shows below its heading: the sources, then the orders waiting. */

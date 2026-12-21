@@ -278,7 +278,7 @@ final class PageTimesLog
             $head .= '<th>' . esc_html($column) . '</th>';
         }
 
-        return '<h2>' . esc_html__('Page times', 'taxmod') . '</h2>'
+        return Screen::title(__('Page times', 'taxmod'))
             . '<p class="description">' . esc_html(sprintf(
                 /* translators: 1: how many calls are kept, 2: on or off */
                 __('What the last %1$d calls of Taxmod pages took on the server, slowest page first. OPcache: %2$s.', 'taxmod'),

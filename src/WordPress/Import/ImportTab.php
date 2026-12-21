@@ -2,6 +2,7 @@
 
 namespace Taxmod\WordPress\Import;
 
+use Taxmod\WordPress\Admin\Screen;
 use Taxmod\WordPress\Admin\ListPage;
 use Taxmod\Core\Description\InputKind;
 /**
@@ -65,14 +66,14 @@ final class ImportTab
             'invoice'  => $this->fieldNames((int) $targets['invoices_node']),
         ];
 
-        $html = '<h2>' . esc_html__('Take automatically', 'taxmod') . '</h2><p><label><input type="hidden" name="auto_take" value="0">'
+        $html = Screen::title(__('Take automatically', 'taxmod')) . '<p><label><input type="hidden" name="auto_take" value="0">'
             . ListPage::field(InputKind::Tick, 'auto_take', '1', ['checked' => (string) (AutoTake::user() !== 0) === '1']) . ' '
             . esc_html__('Take new orders from the responsible source and status updates of existing orders without review. Anything else stays in the inbox; a status waits there until its order exists.', 'taxmod')
             . '</label></p><p><label>' . esc_html__('Discard parcel notices no order claims after', 'taxmod')
             . ' ' . \Taxmod\WordPress\Admin\ListPage::field(\Taxmod\Core\Description\InputKind::Number, 'orphan_days', (string) InboxScreen::orphanDays(), ['min' => 1, 'step' => 1]) . ' '
             . esc_html__('days', 'taxmod') . '</label></p>';
 
-        $html .= '<h2>' . esc_html__('Where taken orders go', 'taxmod') . '</h2><p>'
+        $html .= Screen::title(__('Where taken orders go', 'taxmod')) . '<p>'
             . esc_html__('Node and field ids for orders, purchases, sales and invoices, the same for every module. Type an id or pick from the list; change them only when the tree was rebuilt.', 'taxmod') . '</p>';
 
         foreach ($lists as $list => $names) {
