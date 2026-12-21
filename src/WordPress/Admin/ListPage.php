@@ -1875,9 +1875,17 @@ final class ListPage
         string $tooltip = '',
         /** D-1683: the row's main function — blue with a white icon; only on a row, never in a bar. */
         bool $primary = false,
+        /**
+         * Design-Nachtcheck 21.12.: the field the confirm button needs filled — it starts off and the modeller's script
+         * (admin.js, data-taxmod-needs) turns it on once a field of this name holds a value; `$needsTitle` says why it is off.
+         */
+        string $needs = '',
+        string $needsTitle = '',
     ): string {
         $submit = '<button type="submit" class="button' . ($back === '' ? ' button-primary' : '') . '" name="' . esc_attr($submitName) . '" value="' . esc_attr($submitValue) . '"'
-            . ($form === '' ? '' : ' form="' . esc_attr($form) . '"') . '>' . esc_html($submitLabel) . '</button>';
+            . ($form === '' ? '' : ' form="' . esc_attr($form) . '"')
+            . ($needs === '' ? '' : ' disabled data-taxmod-needs="' . esc_attr($needs) . '"' . ($needsTitle === '' ? '' : ' title="' . esc_attr($needsTitle) . '"'))
+            . '>' . esc_html($submitLabel) . '</button>';
 
         if ($back !== '') {
             $submit = '<button type="button" class="button button-primary ' . self::DIALOG_BACK . '">' . esc_html($back) . '</button>' . $submit;
@@ -1897,6 +1905,20 @@ final class ListPage
             openerTitle: $tooltip !== '' ? $tooltip : ($icon === '' ? '' : $opener),
             wide: $wide,
         );
+    }
+
+    /**
+     * Design-Nachtcheck 21.12. (G22/D-1661): a second opener of a dialog drawn elsewhere on the page — the icon square with its
+     * word as tooltip, the same look as {@see self::dialogAction()}'s opener; `$switch` is that dialog's id.
+     */
+    public static function dialogOpener(string $switch, string $label, string $icon, bool $primary = false): string
+    {
+        if (trim($label) === '') {
+            throw new \InvalidArgumentException('A dialog opener needs its word as tooltip (D-1661): ' . $switch);
+        }
+
+        return '<label class="button' . ($primary ? ' ' . self::PRIMARY : '') . ' taxmod-square" for="' . esc_attr($switch) . '" title="' . esc_attr($label) . '">'
+            . self::untitledIcon($icon, $label) . '</label>';
     }
 
     /**
