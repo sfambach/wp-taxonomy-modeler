@@ -62,6 +62,16 @@ final class Screen
     }
 
     /**
+     * The title of a part inside a card — «Tested – put away», «Place types», «History» (Stefan 21.12., «gleiche Darstellung =
+     * gleicher Baustein»): one heading for every part a page draws below its head, instead of each module's own `<h2>` (G24).
+     * `$class` adds a look the stylesheet already names (`taxmod-tiles-heading`, `taxmod-flush-top`, …); `$id` an anchor.
+     */
+    public static function title(string $title, string $class = '', string $id = ''): string
+    {
+        return '<h2' . ($id === '' ? '' : ' id="' . esc_attr($id) . '"') . ($class === '' ? '' : ' class="' . esc_attr($class) . '"') . '>' . esc_html($title) . '</h2>';
+    }
+
+    /**
      * A record page (D-1675 (2), D-1676, D-1677): the head «Modul › Kind – Name» with the log line, then in the first card the
      * record's status ({@see StatusBar::status()}, on top: Konzept 15.11.), its summary (picture, number, path, description, chips), the bar
      * («← Zurück» always first, D-1671, then the module's buttons, {@see Bar::buttons()}), the key-figure tiles, the view tabs

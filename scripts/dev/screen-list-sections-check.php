@@ -41,5 +41,8 @@ claim('head false leaves the list head out', ! str_contains($mixed, 'Things (3)'
 claim('the bar at the top and the tiles stand in the first card', (bool) preg_match('#taxmod-page-top"><nav id="steps"></nav>.*Ready#s', $mixed), $mixed);
 claim('the order of the entries is kept', strpos($mixed, 'form1') < strpos($mixed, 't2') && strpos($mixed, 't2') < strpos($mixed, 'form2'));
 
+claim('Screen::title draws the one part heading', Screen::title('Place types') === '<h2>Place types</h2>');
+claim('Screen::title takes a named look and an anchor', Screen::title('Period', 'taxmod-tiles-heading', 'p') === '<h2 id="p" class="taxmod-tiles-heading">Period</h2>');
+
 echo $red === 0 ? "screen-list-sections-check: green\n" : "screen-list-sections-check: {$red} red\n";
 exit($red === 0 ? 0 : 1);
