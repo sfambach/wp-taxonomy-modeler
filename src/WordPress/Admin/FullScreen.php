@@ -91,8 +91,7 @@ final class FullScreen
         return $pagenow === 'admin.php' && isset(self::$pages[sanitize_key(wp_unslash((string) ($_GET['page'] ?? '')))]);
     }
 
-    /** admin_head: the frame, on taxmod pages — and on the profile of a taxmod user, who has no other screen. */
-    /** The full-screen look as CSS ('' where it does not apply); Plugin hands it to WordPress as an inline style (G3). */
+    /** The full-screen look as CSS on taxmod pages and on the profile of a taxmod user, who has no other screen; '' where it does not apply. Plugin hands it to WordPress as an inline style (G3). */
     public static function style(): string
     {
         global $pagenow;
