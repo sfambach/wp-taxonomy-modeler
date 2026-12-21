@@ -114,7 +114,7 @@ final class ImportTab
             $rows .= $this->row('target[currencies][' . $code . ']', __('Currency', 'taxmod') . ' ' . $code . ' ' . __('(record id)', 'taxmod'), (int) $id, '', []);
         }
 
-        $html .= '<table class="form-table" role="presentation"><tbody>' . $rows . '</tbody></table>'
+        $html .= $rows
             . '<p class="description">' . esc_html__('A sale uses the order roles from the seller\'s side: merchant is the buyer, ordered_at the day sold, shipping_cost the shipping the buyer paid.', 'taxmod') . '</p>';
 
         return $html . '<details><summary>' . esc_html__('All at once as JSON', 'taxmod') . '</summary><p>'
@@ -129,10 +129,9 @@ final class ImportTab
         $field = 'taxmod-import-' . sanitize_key(str_replace(['[', ']'], '-', $name));
         $known = $id === 0 || $names === [] ? '' : ($names[$id] ?? __('not found', 'taxmod'));
 
-        return '<tr><th scope="row"><label for="' . esc_attr($field) . '">' . esc_html($label) . '</label></th><td>'
-            . '<input type="number" min="0" step="1" id="' . esc_attr($field) . '" name="' . esc_attr($name) . '" value="' . esc_attr((string) $id) . '"'
-            . ($list === '' ? '' : ' list="taxmod-import-' . esc_attr($list) . '"') . ' class="regular-text"> '
-            . '<span class="description">' . esc_html($known) . '</span></td></tr>';
+        // Stefan 21.12. «gleiche Darstellung = gleicher Baustein»: one row of the shared settings block, the number as the shared field.
+        return ListPage::settings([['label' => $label, 'for' => $field, 'hint' => $known,
+            'control' => ListPage::field(\Taxmod\Core\Description\InputKind::Number, $name, (string) $id, ['id' => $field, 'min' => '0', 'step' => '1', 'list' => $list === '' ? '' : 'taxmod-import-' . $list])]]);
     }
 
     /** @return array<int, string> every node of the tree, «name (#id)», read once through the modeller's own ability */

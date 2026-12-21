@@ -449,17 +449,16 @@ final class InboxScreen
             return $note;
         }
 
-        $html = '<table class="widefat striped taxmod-space-below-half"><caption class="screen-reader-text">' . esc_html__('Model against source', 'taxmod') . '</caption><thead><tr>'
-            . '<th scope="col">' . esc_html__('Take', 'taxmod') . '</th><th scope="col">' . esc_html__('Field', 'taxmod') . '</th>'
-            . '<th scope="col">' . esc_html__('Model', 'taxmod') . '</th><th scope="col">' . esc_html__('Source', 'taxmod') . '</th></tr></thead><tbody>';
+        // Stefan 21.12. «gleiche Darstellung = gleicher Baustein»: the shared plain grid.
+        $rows = [];
 
         foreach ($differences as $role => $side) {
-            $html .= '<tr><td><input type="checkbox" name="fields[]" value="' . esc_attr($role) . '"' . checked(! $side['conflict'], true, false) . disabled($enabled, false, false)
-                . ' aria-label="' . esc_attr(self::fieldLabel($role)) . '"></td><td>' . esc_html(self::fieldLabel($role)) . ($side['conflict'] ? ' <strong>≠</strong>' : '') . '</td>'
-                . '<td>' . esc_html($side['model'] ?? '–') . '</td><td>' . esc_html($side['source']) . '</td></tr>';
+            $rows[] = ['<input type="checkbox" name="fields[]" value="' . esc_attr($role) . '"' . checked(! $side['conflict'], true, false) . disabled($enabled, false, false)
+                . ' aria-label="' . esc_attr(self::fieldLabel($role)) . '">', esc_html(self::fieldLabel($role)) . ($side['conflict'] ? ' <strong>≠</strong>' : ''),
+                esc_html($side['model'] ?? '–'), esc_html($side['source'])];
         }
 
-        return $html . '</tbody></table>' . $note;
+        return \Taxmod\WordPress\Admin\Table::plain([[__('Take', 'taxmod')], [__('Field', 'taxmod')], [__('Model', 'taxmod')], [__('Source', 'taxmod')]], $rows, '', 'taxmod-space-below-half') . $note;
     }
 
     /**
@@ -479,29 +478,28 @@ final class InboxScreen
             return $units === null || $quantity === null ? null : Money::format((int) round($units * $quantity));
         };
 
-        $html = '<table class="widefat striped taxmod-space-y-half"><caption class="screen-reader-text">' . esc_html__('Items', 'taxmod') . '</caption><thead><tr>'
-            . ($pick === null ? '' : '<th scope="col">' . esc_html__('Take', 'taxmod') . '</th>')
-            . '<th scope="col">' . esc_html__('Item', 'taxmod') . '</th>'
-            . ($matched === [] ? '' : '<th scope="col">' . esc_html__('Fills in the model', 'taxmod') . '</th>')
-            . '<th scope="col">' . esc_html__('Quantity', 'taxmod') . '</th><th scope="col">' . esc_html__('Price each', 'taxmod') . '</th>'
-            . '<th scope="col">' . esc_html__('Line total', 'taxmod') . '</th>'
-            . '<th scope="col">' . esc_html__('Landed each (with shipping and fees)', 'taxmod') . '</th><th scope="col">' . esc_html__('Landed total', 'taxmod') . '</th>'
-            . '<th scope="col">' . esc_html__('Article no.', 'taxmod') . '</th></tr></thead><tbody>';
+        // Stefan 21.12. «gleiche Darstellung = gleicher Baustein»: the shared plain grid.
+        $number  = \Taxmod\WordPress\Draw\GridMarkup::NUMBER;
+        $columns = [...($pick === null ? [] : [[__('Take', 'taxmod')]]), [__('Item', 'taxmod')], ...($matched === [] ? [] : [[__('Fills in the model', 'taxmod')]]),
+            [__('Quantity', 'taxmod'), $number], [__('Price each', 'taxmod'), $number], [__('Line total', 'taxmod'), $number],
+            [__('Landed each (with shipping and fees)', 'taxmod'), $number], [__('Landed total', 'taxmod'), $number], [__('Article no.', 'taxmod')]];
+        $rows    = [];
 
         foreach ($proposal->lines as $index => $line) {
-            $html .= '<tr>'
-                . ($pick === null ? '' : '<td><input type="checkbox" name="lines[]" value="' . esc_attr((string) $index) . '" checked' . disabled($pick, false, false) . ' aria-label="' . esc_attr($line->title) . '"></td>')
-                . '<td>' . esc_html($line->title) . '</td>'
-                . ($matched === [] ? '' : '<td>' . esc_html($matched[$index] ?? '–') . '</td>')
-                . '<td>' . esc_html($line->quantity === null ? '–' : (string) $line->quantity) . '</td>'
-                . '<td>' . esc_html($amount($line->unitPrice)) . '</td>'
-                . '<td>' . esc_html($amount($times($line->unitPrice, $line->quantity))) . '</td>'
-                . '<td>' . esc_html($amount($landed[$index] ?? null)) . '</td>'
-                . '<td>' . esc_html($amount($times($landed[$index] ?? null, $line->quantity))) . '</td>'
-                . '<td>' . esc_html((string) $line->articleNumber) . '</td></tr>';
+            $rows[] = [
+                ...($pick === null ? [] : ['<input type="checkbox" name="lines[]" value="' . esc_attr((string) $index) . '" checked' . disabled($pick, false, false) . ' aria-label="' . esc_attr($line->title) . '">']),
+                esc_html($line->title),
+                ...($matched === [] ? [] : [esc_html($matched[$index] ?? '–')]),
+                esc_html($line->quantity === null ? '–' : (string) $line->quantity),
+                esc_html($amount($line->unitPrice)),
+                esc_html($amount($times($line->unitPrice, $line->quantity))),
+                esc_html($amount($landed[$index] ?? null)),
+                esc_html($amount($times($landed[$index] ?? null, $line->quantity))),
+                esc_html((string) $line->articleNumber),
+            ];
         }
 
-        return $html . '</tbody></table>';
+        return \Taxmod\WordPress\Admin\Table::plain($columns, $rows, '', 'taxmod-space-y-half');
     }
 
     /** When a message came: as the source received it, else when the inbox filed it. */

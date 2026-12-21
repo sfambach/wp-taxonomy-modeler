@@ -2031,7 +2031,7 @@ final class NodesScreen
 
         // ⚠️ **The chosen sizes reach the stylesheet as custom properties** — the file stays static
         // and cacheable, and the two numbers a person picked ride on the page ([D-397](../../../docs/NewConcept/90-decision-log.md)).
-        // *The alternative was a `<style>` block again, which is what the stylesheet was extracted from.*
+        // *The alternative was an inline style block again, which is what the stylesheet was extracted from.*
         // ⚠️ **Der Auswahlbaum steht nicht mehr in der Seite, nur seine Adresse** (Ladezeit S1, nach D-898). *Gemessen 17.11.: alle
         // 837 Knoten, ~360 KB in jeder Knotenseite, meist ungeöffnet. Er wird beim ersten Öffnen geholt. Früher hier zuerst gezeichnet,
         // weil sein Lauf die Einstellungen aller Knoten für die Detailhälfte vorlud (D-814) — die Messzeile (S0) zeigt, was das jetzt kostet.*
@@ -2079,7 +2079,7 @@ final class NodesScreen
         // width too, and «Zurück zum Baum» leads back into the tree with its fold state; the tree is not drawn beside it.
         $alone   = $bigHost && $selected !== null;
 
-        $html .= '<table class="taxmod-node-layout' . ($big ? ' taxmod-tree-big' : '') . '"><tr class="taxmod-node-layout-row">'
+        $html .= '<table class="taxmod-node-layout' . ($big ? ' taxmod-tree-big' : '') . '"><tr class="taxmod-node-layout-row">' // G24: the model editor's two panes (tree | node), no list
             // ⚠️ *35 zu 65 — erst «mach mal die baumansicht etwas breiter» (40 %), dann «baum kann 2/3 so breit sein wie jetzt» (D-776, 27 %),
             // dann am 18.11. «der baum zu schmal» (D-1449, 35 %), und mit der Zeile je Knoten «noch ein bisschen schmaler» (D-1450, 31 %).*
             . ($alone ? '' : '<td class="' . ($big ? 'taxmod-tree-column-full' : 'taxmod-tree-column') . '">'
@@ -3272,10 +3272,13 @@ final class NodesScreen
         $belowRows = implode('', array_map(static fn (Node $child): string => $row($nameOf($child)), $below));
 
         return Screen::title(sprintf('%s (%s)', __('Fields', 'taxmod'), ListPage::count(count($fields))))
+            . Bar::list('')
             . Table::list([[__('Name', 'taxmod'), ''], [__('Type', 'taxmod'), ''], [__('Multiplicity', 'taxmod'), '8em']], $fieldRows === '' ? $empty(3, __('No fields.', 'taxmod')) : $fieldRows)
             . Screen::title(sprintf('%s (%s)', __('Used by', 'taxmod'), ListPage::count(count($usedBy))))
+            . Bar::list('')
             . Table::list([[__('Field', 'taxmod'), ''], [__('On node', 'taxmod'), '']], $useRows === '' ? $empty(2, __('Nothing uses it.', 'taxmod')) : $useRows)
             . Screen::title(sprintf('%s (%s)', __('Below it', 'taxmod'), ListPage::count(count($below))))
+            . Bar::list('')
             . Table::list([[__('Name', 'taxmod'), '']], $belowRows === '' ? $empty(1, __('Nothing below it.', 'taxmod')) : $belowRows);
     }
 
@@ -5399,7 +5402,7 @@ final class NodesScreen
 
         $html .= $body === ''
             ? '<p><em>' . esc_html__('None yet.', 'taxmod') . '</em></p>'
-            : '<table class="wp-list-table widefat striped"><thead><tr>'
+            : '<table class="wp-list-table widefat striped"><thead><tr>' // G24: the model editor's field rows, each an edit form of its own
                 // ⚠️ *Sein Wort: «das override tickfeld mal an den anfang der setting zeile und als richtige spalte».*
                 . (false ? '<th class="taxmod-width-4em">' . esc_html__('override', 'taxmod') . '</th>' : '')
                 . '<th>' . esc_html__('Name', 'taxmod') . '</th>'

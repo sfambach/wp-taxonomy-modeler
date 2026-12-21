@@ -243,7 +243,8 @@ function oldPageParts(string $c): int
 
 /**
  * Page markup written by hand instead of by the renderer (D-1665, G24): one finding per line with `<h2`, `nav-tab`, `<table`,
- * `wp-list-table` or `tablenav`. Comment lines and a print sheet that is its own document (a line naming `// S5:`) are skipped.
+ * `wp-list-table` or `tablenav`. Comment lines and a print sheet that is its own document (a line naming `// S5:`) are skipped, and a line naming `// G24:` with its reason (a page
+ * WordPress draws, such as the profile, or the model editor's own layout, Stefan 21.12.).
  */
 function rawPageMarkup(string $c): int
 {
@@ -252,7 +253,7 @@ function rawPageMarkup(string $c): int
     foreach (explode("\n", $c) as $line) {
         $line = trim($line);
 
-        if (str_starts_with($line, '//') || str_starts_with($line, '*') || str_starts_with($line, '/*') || str_contains($line, '// S5:')) {
+        if (str_starts_with($line, '//') || str_starts_with($line, '*') || str_starts_with($line, '/*') || str_contains($line, '// S5:') || str_contains($line, '// G24:')) {
             continue;
         }
 

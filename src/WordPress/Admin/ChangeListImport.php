@@ -83,7 +83,17 @@ final class ChangeListImport
             )) . '</p>'
             . ListPage::button(__('Continue', 'taxmod'), '', false, 'submit', __('Continue', 'taxmod'))
             . '</form>'
-            . '<script>setTimeout(function () { document.getElementById("taxmod-change-list-continue").submit(); }, 1500);</script>';
+            . self::continueScript();
+    }
+
+    /** G3 (Stefan 21.12.): the page goes on by itself through a script handed to WordPress, not one written into the page. */
+    private static function continueScript(): string
+    {
+        wp_register_script('taxmod-change-list-continue', false, [], \Taxmod\WordPress\Plugin::VERSION, true);
+        wp_enqueue_script('taxmod-change-list-continue');
+        wp_add_inline_script('taxmod-change-list-continue', 'setTimeout(function () { var f = document.getElementById("taxmod-change-list-continue"); if (f) { f.submit(); } }, 1500);');
+
+        return '';
     }
 
     public function handle(): void

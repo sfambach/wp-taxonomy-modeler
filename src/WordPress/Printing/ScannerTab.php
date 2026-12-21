@@ -232,10 +232,11 @@ final class ScannerTab
             $body = '<p class="description">' . esc_html($e->getMessage()) . '</p>';
         }
 
-        return '<table class="taxmod-config taxmod-scan-result"><tbody>'
-            . '<tr><th scope="row">' . esc_html__('Code', 'taxmod') . '</th><td>' . esc_html($codeText) . '</td><td>' . esc_html($what !== '' ? $what : ($kind === null ? __('Record id', 'taxmod') : ($kinds[$kind] ?? $kind))) . '</td></tr>'
-            . '<tr><th scope="row">' . esc_html__('Node', 'taxmod') . '</th><td>' . esc_html(self::pathOf($record->nodeId)) . '</td><td>' . esc_html(sprintf(/* translators: %d: record id */ __('record %d', 'taxmod'), $id)) . '</td></tr>'
-            . '</tbody></table>'
+        // Stefan 21.12. «gleiche Darstellung = gleicher Baustein»: the shared settings block — name, value, what it is beside it.
+        return ListPage::settings([
+            ['label' => __('Code', 'taxmod'), 'control' => esc_html($codeText), 'hint' => $what !== '' ? $what : ($kind === null ? __('Record id', 'taxmod') : ($kinds[$kind] ?? $kind))],
+            ['label' => __('Node', 'taxmod'), 'control' => esc_html(self::pathOf($record->nodeId)), 'hint' => sprintf(/* translators: %d: record id */ __('record %d', 'taxmod'), $id)],
+        ])
             . '<p class="taxmod-scan-actions">' . trim($buttons) . '</p>'
             . $body;
     }

@@ -41,7 +41,7 @@ final class BackupScreen
 
         $post = esc_url(admin_url('admin-post.php'));
 
-        return ListPage::page(__('Backup', 'taxmod'), [], [['html' => $this->report()
+        return Screen::list(__('Backup', 'taxmod'), [['html' => $this->report()
             . '<p>' . esc_html(\Taxmod\WordPress\Persistence\LatestNightlyCopy::pickupLine()) . '</p>'
             . Screen::title(__('Download', 'taxmod'))
             . '<p>' . esc_html__('One ZIP file with every table of the model, its settings and every media file a value points at.', 'taxmod') . '</p>'

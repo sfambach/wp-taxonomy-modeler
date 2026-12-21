@@ -506,7 +506,16 @@ final class Plugin
         add_action('admin_init', [\Taxmod\WordPress\Admin\Bar::class, 'refuseWithoutRight'], 0);
         // D-1585 step 2: one full-screen frame for every taxmod page, and the taxmod user who never leaves it.
         add_action('admin_menu', [\Taxmod\WordPress\Admin\FullScreen::class, 'capture'], PHP_INT_MAX);
-        add_action('admin_head', static fn () => print \Taxmod\WordPress\Admin\FullScreen::style());
+        // G3 (Stefan 21.12.): the full-screen look is a stylesheet in the head, not an inline style tag in the page.
+        add_action('admin_enqueue_scripts', static function (): void {
+            $css = \Taxmod\WordPress\Admin\FullScreen::style();
+
+            if ($css !== '') {
+                wp_register_style('taxmod-fullscreen', false, [], self::VERSION);
+                wp_enqueue_style('taxmod-fullscreen');
+                wp_add_inline_style('taxmod-fullscreen', $css);
+            }
+        });
         add_action('in_admin_header', static fn () => print \Taxmod\WordPress\Admin\FullScreen::bar());
         add_action('admin_post_' . \Taxmod\WordPress\Admin\FullScreen::ACTION, [\Taxmod\WordPress\Admin\FullScreen::class, 'toggle']);
         // Stefan 20.12.: an act goes back to its list with the list's search and filters, for every module.
@@ -965,7 +974,7 @@ final class Plugin
     /**
      * The modelling screen's stylesheet — a real file, and only on that screen.
      *
-     * ⚠️ **It used to be a `<style>` block inside the screen class**, and the owner asked the question
+     * ⚠️ **It used to be an inline style block inside the screen class**, and the owner asked the question
      * that settles it: *do you put that in a taxmod css or do you hard-code it?* Hard-coded, and fine
      * while it was three lines for the tree; at forty it was a stylesheet living in a PHP string —
      * every quote escaped, no editor help, re-sent on every page load rather than cached.

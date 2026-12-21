@@ -261,21 +261,11 @@ final class PageTimesLog
             return '';
         }
 
-        $rows = '';
+        $rows = [];
 
         foreach (PageTimes::summary(self::entries()) as $page => $took) {
-            $rows .= '<tr><td><code>' . esc_html((string) $page) . '</code></td>'
-                . '<td>' . (int) $took['calls'] . '</td>'
-                . '<td>' . (int) $took['median_ms'] . '</td>'
-                . '<td>' . (int) $took['max_ms'] . '</td>'
-                . '<td>' . (int) $took['median_queries'] . '</td>'
-                . '<td>' . esc_html(ListPage::date((int) $took['last'], true)) . '</td></tr>';
-        }
-
-        $head = '';
-
-        foreach ([__('Page', 'taxmod'), __('Calls', 'taxmod'), __('Middle ms', 'taxmod'), __('Longest ms', 'taxmod'), __('Middle queries', 'taxmod'), __('Last call', 'taxmod')] as $column) {
-            $head .= '<th>' . esc_html($column) . '</th>';
+            $rows[] = ['<code>' . esc_html((string) $page) . '</code>', (string) (int) $took['calls'], (string) (int) $took['median_ms'], (string) (int) $took['max_ms'],
+                (string) (int) $took['median_queries'], esc_html(ListPage::date((int) $took['last'], true))];
         }
 
         return Screen::title(__('Page times', 'taxmod'))
@@ -285,9 +275,10 @@ final class PageTimesLog
                 count(self::entries()),
                 self::opcache() ? __('on', 'taxmod') : __('off', 'taxmod')
             )) . '</p>'
-            . ($rows === ''
-                ? '<p>' . esc_html__('Nothing measured yet.', 'taxmod') . '</p>'
-                : '<table class="wp-list-table widefat striped taxmod-page-times"><thead><tr>' . $head . '</tr></thead><tbody>' . $rows . '</tbody></table>');
+            // Stefan 21.12. «gleiche Darstellung = gleicher Baustein»: the shared plain grid.
+            . Table::plain([[__('Page', 'taxmod')], [__('Calls', 'taxmod'), \Taxmod\WordPress\Draw\GridMarkup::NUMBER], [__('Middle ms', 'taxmod'), \Taxmod\WordPress\Draw\GridMarkup::NUMBER],
+                [__('Longest ms', 'taxmod'), \Taxmod\WordPress\Draw\GridMarkup::NUMBER], [__('Middle queries', 'taxmod'), \Taxmod\WordPress\Draw\GridMarkup::NUMBER], [__('Last call', 'taxmod')]],
+                $rows, __('Nothing measured yet.', 'taxmod'), 'taxmod-page-times');
     }
 
     /**
