@@ -64,11 +64,12 @@ final class Screen
     /**
      * The title of a part inside a card — «Tested – put away», «Place types», «History» (Stefan 21.12., «gleiche Darstellung =
      * gleicher Baustein»): one heading for every part a page draws below its head, instead of each module's own `<h2>` (G24).
-     * `$class` adds a look the stylesheet already names (`taxmod-tiles-heading`, `taxmod-flush-top`, …); `$id` an anchor.
+     * `$class` adds a look the stylesheet already names (`taxmod-tiles-heading`, `taxmod-flush-top`, …); `$id` an anchor; `$after`
+     * escaped HTML behind the words inside the heading (a mark such as «overdue»).
      */
-    public static function title(string $title, string $class = '', string $id = ''): string
+    public static function title(string $title, string $class = '', string $id = '', string $after = ''): string
     {
-        return '<h2' . ($id === '' ? '' : ' id="' . esc_attr($id) . '"') . ($class === '' ? '' : ' class="' . esc_attr($class) . '"') . '>' . esc_html($title) . '</h2>';
+        return '<h2' . ($id === '' ? '' : ' id="' . esc_attr($id) . '"') . ($class === '' ? '' : ' class="' . esc_attr($class) . '"') . '>' . esc_html($title) . $after . '</h2>';
     }
 
     /**

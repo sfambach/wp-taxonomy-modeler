@@ -43,6 +43,7 @@ claim('the order of the entries is kept', strpos($mixed, 'form1') < strpos($mixe
 
 claim('Screen::title draws the one part heading', Screen::title('Place types') === '<h2>Place types</h2>');
 claim('Screen::title takes a named look and an anchor', Screen::title('Period', 'taxmod-tiles-heading', 'p') === '<h2 id="p" class="taxmod-tiles-heading">Period</h2>');
+claim('Screen::title keeps a mark inside the heading', Screen::title('Order 7', after: ' <span>late</span>') === '<h2>Order 7 <span>late</span></h2>');
 
 echo $red === 0 ? "screen-list-sections-check: green\n" : "screen-list-sections-check: {$red} red\n";
 exit($red === 0 ? 0 : 1);
