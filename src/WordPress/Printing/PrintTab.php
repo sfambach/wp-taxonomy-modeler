@@ -196,10 +196,10 @@ final class PrintTab
             delete_transient(self::NEW_CODE . get_current_user_id());
         }
 
-        $rows = '';
+        $rows = [];
         foreach ($settings['services'] as $key => $service) {
             $name = PrintService::nameOf($service);
-            $rows .= '<tr><td>' . esc_html(self::serviceState($service)) . '</td><td class="taxmod-right taxmod-nowrap">'
+            $rows[] = [esc_html(self::serviceState($service)), '<span class="taxmod-right taxmod-nowrap">'
                 . ListPage::dialogAction(
                     'taxmod-print-pair-' . $key,
                     __('Pairing code', 'taxmod'),
@@ -224,7 +224,7 @@ final class PrintTab
                     self::DO,
                     'remove:' . $key,
                     __('Remove', 'taxmod')
-                ) . '</td></tr>';
+                ) . '</span>'];
         }
         $add = ListPage::dialogAction(
             'taxmod-print-add',
@@ -238,20 +238,20 @@ final class PrintTab
         );
 
         $config = $token === '' ? '' : '<p><strong>' . esc_html__('For the print service — copy into its config.json now:', 'taxmod') . '</strong></p>'
-            . '<textarea readonly rows="7" class="large-text code" onclick="this.select()">' . esc_textarea((string) wp_json_encode([
+            . ListPage::field(\Taxmod\Core\Description\InputKind::Code, 'taxmod_print_config', (string) wp_json_encode([
                 'rest'     => rest_url(PrintRest::ROUTES . '/'),
                 'token'    => $token,
                 'ntfy'     => PrintService::NTFY_SERVER . '/' . $settings['topic'],
                 'wake_url' => PrintService::wakeUrl(),
-            ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)) . '</textarea>';
+            ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES), ['rows' => '7']);
 
         $pairing = $code === '' ? '' : '<p><strong>' . esc_html__('Pairing code — enter it in «Taxmod Druckdienst» on that computer within 15 minutes:', 'taxmod') . '</strong> '
             . '<code class="taxmod-pairing-code">' . esc_html($code) . '</code></p>';
 
         return self::message() . $pairing
-            . '<table class="widefat striped taxmod-print-service"><tbody>' . $rows
-            . '<tr><td>' . ($rows === '' ? esc_html(self::status()) : '') . '</td><td class="taxmod-right taxmod-nowrap">' . $add . '</td></tr>'
-            . '</tbody></table>' . $config;
+            // Stefan 21.12. «gleiche Darstellung = gleicher Baustein»: the shared plain grid, the last row «add».
+            . \Taxmod\WordPress\Admin\Table::plain([[__('Print service', 'taxmod')], ['']],
+                [...$rows, [$rows === [] ? esc_html(self::status()) : '', '<span class="taxmod-right taxmod-nowrap">' . $add . '</span>']], '', 'taxmod-print-service') . $config;
     }
 
     /** The setup of the print service at home, step by step, in the box beside the tab (D-963, D-1116). */

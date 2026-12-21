@@ -41,16 +41,16 @@ final class BackupScreen
 
         $post = esc_url(admin_url('admin-post.php'));
 
-        return ListPage::page(__('Backup', 'taxmod'), [], [['html' => $this->report()
+        return Screen::list(__('Backup', 'taxmod'), [['html' => $this->report()
             . '<p>' . esc_html(\Taxmod\WordPress\Persistence\LatestNightlyCopy::pickupLine()) . '</p>'
-            . '<h2>' . esc_html__('Download', 'taxmod') . '</h2>'
+            . Screen::title(__('Download', 'taxmod'))
             . '<p>' . esc_html__('One ZIP file with every table of the model, its settings and every media file a value points at.', 'taxmod') . '</p>'
             . '<form method="post" action="' . $post . '">'
             . '<input type="hidden" name="action" value="' . esc_attr(self::DOWNLOAD_ACTION) . '">'
             . wp_nonce_field(self::DOWNLOAD_ACTION, '_taxmod_nonce', true, false)
             . ListPage::button(__('Download backup', 'taxmod'), '', true, 'submit', __('Download backup', 'taxmod'))
             . '</form>'
-            . '<h2>' . esc_html__('Restore', 'taxmod') . '</h2>'
+            . Screen::title(__('Restore', 'taxmod'))
             . '<p>' . esc_html__('Replaces the whole model on this site. The media files are added to the media library and the values are pointed at them. The current state is saved first into the folder uploads/taxmod-backups.', 'taxmod') . '</p>'
             . '<form method="post" action="' . $post . '" enctype="multipart/form-data">'
             . '<input type="hidden" name="action" value="' . esc_attr(self::RESTORE_ACTION) . '">'

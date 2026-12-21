@@ -106,7 +106,7 @@ final class RulesPage
         $types = $this->types();
 
         if ($types === []) {
-            return ListPage::page(__('Rules', 'taxmod'), [], [['html' => '<div class="notice notice-warning inline"><p>' . esc_html__('The rules node has no rule types yet.', 'taxmod') . '</p></div>']], $this->version, $this->plugin);
+            return Screen::list(__('Rules', 'taxmod'), [['html' => '<div class="notice notice-warning inline"><p>' . esc_html__('The rules node has no rule types yet.', 'taxmod') . '</p></div>']], '', $this->version, $this->plugin);
         }
 
         $type   = absint($_GET['tab'] ?? 0);
@@ -123,10 +123,18 @@ final class RulesPage
             $missing = $rules[$chosen]['node'] > 0 || empty($_GET['gespeichert']) ? '' : '<div class="notice notice-error inline"><p>' . esc_html__('A node must be chosen. Without a node the rule does not apply.', 'taxmod') . '</p></div>';
             [$bin, $binForm] = $this->removeDialog($type, $chosen, $word, true);
 
-            return ListPage::page($types[$type], [], [['html' => $missing . ListPage::recordHead($one, $word, self::url($type), $types[$type], $hint)
-                // Stefan 2026-12-18: the head every record page has — number, path, the fields `head_fields` names.
-                . (string) apply_filters(Plugin::RECORD_HEAD_FILTER, '', $chosen, [])
-                . (string) apply_filters(Plugin::RECORD_EDITOR_FILTER, '', $chosen, self::url($type, ['satz' => $chosen, 'gespeichert' => 1]), [[$bin]], $this->types[$type]['roots'] ?? []) . $binForm]], $this->version, $this->plugin, tabs: $tabs);
+            // Stefan 21.12. «gleiche Darstellung = gleicher Baustein»: one rule is the record page (D-1665) — «Regel – Name», the way back
+            // to its type, and the head every record page has (Stefan 2026-12-18: number, path, the fields `head_fields` names).
+            return Screen::record($types[$type], [
+                'kind'      => $one,
+                'name'      => $word,
+                'back'      => self::url($type),
+                'backLabel' => $types[$type],
+                'hint'      => $hint,
+                'head'      => ['record' => $chosen],
+                'summary'   => $missing,
+                'details'   => (string) apply_filters(Plugin::RECORD_EDITOR_FILTER, '', $chosen, self::url($type, ['satz' => $chosen, 'gespeichert' => 1]), [[$bin]], $this->types[$type]['roots'] ?? []) . $binForm,
+            ], $this->version, $this->plugin);
         }
 
         $own     = $this->ownFields($type);

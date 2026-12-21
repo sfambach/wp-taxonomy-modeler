@@ -17,12 +17,12 @@
 /** Counted 2026-11-20 on main; only ever lowered. */
 const CEILINGS = [
     'wp-taxonomy-modeler/src/Core/Service/Rendering.php' => 4,
-    'wp-taxonomy-modeler/src/WordPress/Admin/NodesScreen.php' => 9,
-    'wp-taxonomy-modeler/src/WordPress/Import/ImportTab.php' => 1,
+    'wp-taxonomy-modeler/src/WordPress/Admin/NodesScreen.php' => 8,
+    'wp-taxonomy-modeler/src/WordPress/Import/ImportTab.php' => 0,
     'wp-taxonomy-modeler/src/WordPress/Import/InboxScreen.php' => 2,
     'wp-taxonomy-modeler/src/WordPress/Import/MailReading.php' => 1,
     'wp-taxonomy-modeler/src/WordPress/Plugin.php' => 2,
-    'wp-taxonomy-modeler/src/WordPress/Printing/PrintTab.php' => 1,
+    'wp-taxonomy-modeler/src/WordPress/Printing/PrintTab.php' => 0,
     'wp-taxonomy-modeler/src/WordPress/Printing/ScannerTab.php' => 1,
     'wp_tax_api_ebay/src/WordPress/ShippingScreen.php' => 1,
     'wp_tax_ebay/src/WordPress/ShippingScreen.php' => 1,

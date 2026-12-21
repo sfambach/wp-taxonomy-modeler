@@ -82,17 +82,16 @@ final class DataKeyTab
                 . self::changeForm() . self::oldKeysTable(time());
         }
 
+        // Stefan 21.12. «gleiche Darstellung = gleicher Baustein»: the shared settings block, not WordPress's form table.
         $proposal = FieldSealRows::sealedSample(FieldSeal::keyId()) === null
-            ? '<tr><th scope="row">' . esc_html__('New key', 'taxmod') . '</th><td><code>' . esc_html(FieldCipher::newKeyText()) . '</code><p class="description">'
-                . esc_html__('A fresh key, shown only here. Copy it into your password manager, then paste it into the field below.', 'taxmod') . '</p></td></tr>'
-            : '';
+            ? [['label' => __('New key', 'taxmod'), 'control' => '<code>' . esc_html(FieldCipher::newKeyText()) . '</code>',
+                'hint' => __('A fresh key, shown only here. Copy it into your password manager, then paste it into the field below.', 'taxmod')]]
+            : [];
 
-        return $html . '<table class="form-table" role="presentation"><tbody>' . $proposal
-            . '<tr><th scope="row"><label for="taxmod-data-key">' . esc_html__('Key', 'taxmod') . '</label></th>'
-            . '<td>' . ListPage::field(InputKind::Secret, self::FIELD, '', ['id' => 'taxmod-data-key', 'size' => 70]) . '</td></tr>'
-            . '<tr><th scope="row">' . esc_html__('Copy kept', 'taxmod') . '</th>'
-            . '<td><label>' . ListPage::field(InputKind::Flag, self::KEPT, '0') . ' ' . esc_html__('I keep a copy of this key outside this server.', 'taxmod') . '</label></td></tr>'
-            . '</tbody></table>';
+        return $html . ListPage::settings([...$proposal,
+            ['label' => __('Key', 'taxmod'), 'control' => ListPage::field(InputKind::Secret, self::FIELD, '', ['id' => 'taxmod-data-key', 'size' => 70]), 'for' => 'taxmod-data-key'],
+            ['label' => __('Copy kept', 'taxmod'), 'control' => '<label>' . ListPage::field(InputKind::Flag, self::KEPT, '0') . ' ' . esc_html__('I keep a copy of this key outside this server.', 'taxmod') . '</label>'],
+        ]);
     }
 
     /** D-1562: the form of a change of key, with a fresh proposal and both ticks. */
@@ -100,16 +99,13 @@ final class DataKeyTab
     {
         return '<h3>' . esc_html__('Change key', 'taxmod') . '</h3>'
             . '<p>' . esc_html__('The key in use stays stored as a former key, so everything sealed with it still opens; everything is then encrypted again with the new key in the background.', 'taxmod') . '</p>'
-            . '<table class="form-table" role="presentation"><tbody>'
-            . '<tr><th scope="row">' . esc_html__('New key', 'taxmod') . '</th><td><code>' . esc_html(FieldCipher::newKeyText()) . '</code><p class="description">'
-            . esc_html__('A fresh key, shown only here. Copy it into your password manager, then paste it into the field below.', 'taxmod') . '</p></td></tr>'
-            . '<tr><th scope="row"><label for="taxmod-data-key-new">' . esc_html__('Key', 'taxmod') . '</label></th>'
-            . '<td>' . ListPage::field(InputKind::Secret, self::NEW_FIELD, '', ['id' => 'taxmod-data-key-new', 'size' => 70]) . '</td></tr>'
-            . '<tr><th scope="row">' . esc_html__('Copy kept', 'taxmod') . '</th>'
-            . '<td><label>' . ListPage::field(InputKind::Flag, self::KEPT, '0') . ' ' . esc_html__('I keep a copy of this key outside this server.', 'taxmod') . '</label></td></tr>'
-            . '<tr><th scope="row">' . esc_html__('Change', 'taxmod') . '</th>'
-            . '<td><label>' . ListPage::field(InputKind::Flag, self::CHANGE, '0') . ' ' . esc_html__('Yes, change the key now.', 'taxmod') . '</label></td></tr>'
-            . '</tbody></table>';
+            . ListPage::settings([
+                ['label' => __('New key', 'taxmod'), 'control' => '<code>' . esc_html(FieldCipher::newKeyText()) . '</code>',
+                'hint' => __('A fresh key, shown only here. Copy it into your password manager, then paste it into the field below.', 'taxmod')],
+                ['label' => __('Key', 'taxmod'), 'control' => ListPage::field(InputKind::Secret, self::NEW_FIELD, '', ['id' => 'taxmod-data-key-new', 'size' => 70]), 'for' => 'taxmod-data-key-new'],
+                ['label' => __('Copy kept', 'taxmod'), 'control' => '<label>' . ListPage::field(InputKind::Flag, self::KEPT, '0') . ' ' . esc_html__('I keep a copy of this key outside this server.', 'taxmod') . '</label>'],
+                ['label' => __('Change', 'taxmod'), 'control' => '<label>' . ListPage::field(InputKind::Flag, self::CHANGE, '0') . ' ' . esc_html__('Yes, change the key now.', 'taxmod') . '</label>'],
+            ]);
     }
 
     /** D-1562: the former keys, what is still sealed with each, and from when it may be deleted by hand. */
@@ -122,7 +118,7 @@ final class DataKeyTab
         }
 
         $left = FieldSealJob::sealedWithRetired();
-        $rows = '';
+        $rows = [];
 
         foreach ($retired as $keyId => $state) {
             $from = FieldSeal::dropAllowedFrom($keyId);
@@ -139,17 +135,12 @@ final class DataKeyTab
                 $when = '<label>' . ListPage::field(InputKind::Flag, self::DROP . $keyId, '0') . ' ' . esc_html__('Delete this former key', 'taxmod') . '</label>';
             }
 
-            $rows .= '<tr><td><code>' . esc_html($keyId) . '</code></td>'
-                . '<td>' . esc_html(wp_date(get_option('date_format'), $state['retired'])) . '</td>'
-                . '<td>' . esc_html(number_format_i18n($left[$keyId] ?? 0)) . '</td>'
-                . '<td>' . $when . '</td></tr>';
+            $rows[] = ['<code>' . esc_html((string) $keyId) . '</code>', esc_html(wp_date(get_option('date_format'), $state['retired'])),
+                esc_html(number_format_i18n($left[$keyId] ?? 0)), $when];
         }
 
         return '<h3>' . esc_html__('Former keys', 'taxmod') . '</h3>'
-            . '<table class="widefat striped"><thead><tr>'
-            . '<th>' . esc_html__('Key id', 'taxmod') . '</th><th>' . esc_html__('Retired', 'taxmod') . '</th>'
-            . '<th>' . esc_html__('Values still sealed with it', 'taxmod') . '</th><th>' . esc_html__('Delete', 'taxmod') . '</th>'
-            . '</tr></thead><tbody>' . $rows . '</tbody></table>';
+            . \Taxmod\WordPress\Admin\Table::plain([[__('Key id', 'taxmod')], [__('Retired', 'taxmod')], [__('Values still sealed with it', 'taxmod'), \Taxmod\WordPress\Draw\GridMarkup::NUMBER], [__('Delete', 'taxmod')]], $rows);
     }
 
     /**

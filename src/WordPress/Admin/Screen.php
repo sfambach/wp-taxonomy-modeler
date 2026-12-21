@@ -43,8 +43,9 @@ final class Screen
      * @param list<array{kinds: string, count: int, bar: string, table: string, hint?: string, notice?: string, head?: bool}|array{title?: string, html: string}> $lists
      *        `bar`, `table`, `notice` (a message above the head) and `html` escaped HTML
      * @param list<\Taxmod\Core\Tile\Tile> $tiles below the bar at the top (D-1194)
+     * @param string $attributes escaped attributes on the page's frame (the model page's data-* words)
      */
-    public static function list(string $screen, array $lists, string $statusBar = '', string $version = Plugin::VERSION, string $plugin = 'Taxonomy Modeller', string $hint = '', array $tiles = []): string
+    public static function list(string $screen, array $lists, string $statusBar = '', string $version = Plugin::VERSION, string $plugin = 'Taxonomy Modeller', string $hint = '', array $tiles = [], string $attributes = ''): string
     {
         $sections = [];
 
@@ -58,7 +59,7 @@ final class Screen
             $sections[] = ['html' => ($list['notice'] ?? '') . $head . $list['bar'] . $list['table']];
         }
 
-        return ListPage::page($screen, $tiles, $sections, $version, $plugin, $hint, $statusBar);
+        return ListPage::page($screen, $tiles, $sections, $version, $plugin, $hint, $statusBar, $attributes);
     }
 
     /**

@@ -92,6 +92,7 @@ final class FullScreen
     }
 
     /** admin_head: the frame, on taxmod pages — and on the profile of a taxmod user, who has no other screen. */
+    /** The full-screen look as CSS ('' where it does not apply); Plugin hands it to WordPress as an inline style (G3). */
     public static function style(): string
     {
         global $pagenow;
@@ -102,9 +103,9 @@ final class FullScreen
             return '';
         }
 
-        return '<style>#wpadminbar,#adminmenumain,#adminmenuback,#adminmenuwrap,#wpfooter,#screen-meta-links{display:none}html.wp-toolbar{padding-top:0}#wpcontent,#wpfooter{margin-left:0}#wpcontent{padding-left:20px}'
+        return '#wpadminbar,#adminmenumain,#adminmenuback,#adminmenuwrap,#wpfooter,#screen-meta-links{display:none}html.wp-toolbar{padding-top:0}#wpcontent,#wpfooter{margin-left:0}#wpcontent{padding-left:20px}'
             . '.taxmod-fullscreen-bar{position:fixed;right:12px;bottom:12px;z-index:9990;display:flex;gap:12px;align-items:center;padding:6px 12px;background:#fff;border:1px solid #c3c4c7;box-shadow:0 1px 3px rgba(0,0,0,.1)}'
-            . '.taxmod-fullscreen-bar form{margin:0}</style>';
+            . '.taxmod-fullscreen-bar form{margin:0}';
     }
 
     /** in_admin_header: the taxmod bar in full screen — the only way out of it besides the switch. */

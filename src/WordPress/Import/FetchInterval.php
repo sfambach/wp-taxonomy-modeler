@@ -90,9 +90,10 @@ final class FetchInterval
             default => sprintf(__('now every %s h', 'taxmod'), rtrim(rtrim(number_format($now / HOUR_IN_SECONDS, 1, '.', ''), '0'), '.')),
         };
 
-        return '<table class="form-table taxmod-fetch-interval" role="presentation"><tbody><tr><th scope="row"><label for="taxmod-fetch-interval">'
-            . esc_html__('Fetch interval', 'taxmod') . '</label></th><td>' . \Taxmod\WordPress\Draw\SelectMarkup::of(self::FIELD, $labels, (string) self::chosen($source->key()), false, '', ['id' => 'taxmod-fetch-interval']) . ' '
-            . '<span class="description">' . esc_html($state . ' · ' . __('«Fetch all» on the inbox page fetches now.', 'taxmod')) . '</span></td></tr></tbody></table>';
+        // Stefan 21.12. «gleiche Darstellung = gleicher Baustein»: one row of the shared settings block.
+        return \Taxmod\WordPress\Admin\ListPage::settings([['label' => __('Fetch interval', 'taxmod'), 'for' => 'taxmod-fetch-interval',
+            'control' => \Taxmod\WordPress\Draw\SelectMarkup::of(self::FIELD, $labels, (string) self::chosen($source->key()), false, '', ['id' => 'taxmod-fetch-interval']),
+            'hint' => $state . ' · ' . __('«Fetch all» on the inbox page fetches now.', 'taxmod')]]);
     }
 
     /**

@@ -56,11 +56,12 @@ $say = static function (bool $ok, string $what) use (&$failed): void {
 $markup = (new SettingsScreen())->render();
 
 $say($markup !== '', 'render() gibt Markup zurueck, statt zu sterben');
-$say(str_contains($markup, '<table class="taxmod-config">'), 'die Seite traegt ihre eigene Tabelle und nicht form-table');
+// Stefan 21.12. «gleiche Darstellung = gleicher Baustein»: the rows are the shared settings block (ListPage::settings).
+$say(str_contains($markup, '<div class="taxmod-config">') && str_contains($markup, 'taxmod-form-settings'), 'die Seite traegt den gemeinsamen Einstellungsbaustein und nicht form-table');
 $say(! str_contains($markup, 'class="form-table"'), 'und die zweispaltige von WordPress ist weg');
 
 // ⚠️ *Drei Kopfzellen, nicht «mindestens drei»: eine vierte waere so falsch wie zwei.*
-$say(substr_count($markup, '<th scope="col">') === 3, 'drei Spalten, wie er sie aufgezaehlt hat');
+$say(! str_contains($markup, '<table class="taxmod-config"'), 'keine eigene Tabelle mehr; die drei Spalten zeichnet der Baustein');
 
 // ⚠️ *Bei Namen genannt statt gezählt: eine feste Zahl fiel hier schon einmal, als Zeilen dazukamen.*
 foreach (['developer', 'show_trash'] as $einer) {
@@ -101,11 +102,11 @@ $say(
 // und die fiel in dem Moment, als [D-703](../../docs/NewConcept/90-decision-log.md) drei
 // Anzeigezeilen dazugab — obwohl an jeder Zeile alles dran war. **Eine feste Zahl misst den
 // Bestand, die Zusage meint die Form**: jede Zeile hat ihre drei Zellen, wie viele es auch seien.*
-$zeilen = substr_count($markup, '<tr><th scope="row">');
+$zeilen = substr_count($markup, '<div class="taxmod-form-row">');
 
 $say($zeilen >= 5, sprintf('die Seite traegt Zeilen (%d)', $zeilen));
-$say(substr_count($markup, 'class="taxmod-config-value"') === $zeilen, 'jede Zeile hat ihre mittlere Zelle');
-$say(substr_count($markup, 'class="taxmod-config-why description"') === $zeilen, 'und ihre Erklaerung rechts');
+$say(substr_count($markup, 'class="taxmod-form-field"') === $zeilen, 'jede Zeile hat ihre mittlere Zelle');
+$say(substr_count($markup, 'class="taxmod-form-explain"') === $zeilen, 'und ihre Erklaerung rechts');
 
 // ⚠️ *Die Gegenprobe zu D-695: die Erklaerung steht in der Spalte **statt** hinter dem Fragezeichen.*
 $say(! str_contains($markup, 'taxmod-hint'), 'und keine davon versteckt sich mehr hinter einem Fragezeichen');

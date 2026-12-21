@@ -104,7 +104,7 @@ final class TaxmodUser
             return '';
         }
 
-        return '<h2>' . esc_html__('Taxonomy Modeller', 'taxmod') . '</h2><table class="form-table" role="presentation"><tbody><tr><th scope="row">'
+        return '<h2>' . esc_html__('Taxonomy Modeller', 'taxmod') . '</h2><table class="form-table" role="presentation"><tbody><tr><th scope="row">' // G24: WordPress's own profile page, its sections drawn as WordPress draws them
             . esc_html__('Only taxmod, in full screen', 'taxmod') . '</th><td><label>'
             . ListPage::field(\Taxmod\Core\Description\InputKind::Tick, self::FIELD, '1', ['checked' => $user->has_cap(Rights::APP_ONLY)])
             . ' ' . esc_html__('After login this person lands in taxmod and sees no other WordPress page', 'taxmod') . '</label></td></tr></tbody></table>';

@@ -166,7 +166,7 @@ final class SettingsScreen
         $tab    = isset($_GET['tab']) ? sanitize_key(wp_unslash((string) $_GET['tab'])) : '';
 
         if (isset($reiter[$tab])) {
-            return ListPage::page(__('Configuration', 'taxmod'), [], [['html' => self::moduleTab($tab)]], tabs: $this->tabBar($reiter, $tab));
+            return Screen::settings(__('Configuration', 'taxmod'), $this->tabBar($reiter, $tab), '', self::moduleTab($tab));
         }
 
         $html = self::notice()
@@ -183,11 +183,7 @@ final class SettingsScreen
             // gehört kein Element; der Browser holt es dort heraus und stellt es vor die Tabelle —
             // **also stellt man es gleich dorthin, statt sich auf eine Reparatur zu verlassen.***
             . (self::inDeveloperMode() ? '<input type="hidden" name="dev_details" value="1">' : '')
-            . '<table class="taxmod-config"><thead><tr>'
-            . '<th scope="col">' . esc_html__('Setting', 'taxmod') . '</th>'
-            . '<th scope="col">' . esc_html__('Value', 'taxmod') . '</th>'
-            . '<th scope="col">' . esc_html__('What it does', 'taxmod') . '</th>'
-            . '</tr></thead><tbody>'
+            . '<div class="taxmod-config">'
             . $this->developerRow()
             . $this->developerDetailRows()
             . $this->localeRow()
@@ -201,14 +197,14 @@ final class SettingsScreen
             . $this->cronClockRow()
             . $this->sizeRow(self::ICON_SIZE, __('Icon size', 'taxmod'), self::defaultIconSize(), __('Every icon of Taxmod and its modules: the tree, the buttons, the lists.', 'taxmod'))
             . $this->sizeRow(self::FONT_SIZE, __('Text size', 'taxmod'), self::defaultFontSize(), __('The names in the tree. The owner asked for these two together, because a 17px glyph beside 13px text reads as a mistake.', 'taxmod'))
-            . '</tbody></table>'
+            . '</div>'
             . '</form>'
             // ⚠️ *Ausserhalb des Formulars, weil nichts davon abgeschickt wird.
             //  Ein Anzeigeblock innerhalb eines Formulars lädt dazu ein, ihn für einstellbar zu halten.*
             . $this->facts()
             . PageTimesLog::table();
 
-        return ListPage::page(__('Configuration', 'taxmod'), [], [['html' => $html]], tabs: $this->tabBar($reiter, ''));
+        return Screen::settings(__('Configuration', 'taxmod'), $this->tabBar($reiter, ''), '', $html);
     }
 
     /**
@@ -285,8 +281,7 @@ final class SettingsScreen
                 // ⚠️ *Das Modul gibt fertiges, selbst escaptes HTML zurück (`CD-8`), auch für den Kasten.*
                 // ⚠️ *Sein Wunsch vom 2026-10-23: «schrift in der erklärbox ruhig größer aufteilung bildschirm 60% / 40%».*
                 : '<div class="taxmod-settings-beside-guide">' . $form
-                    . '<aside class="postbox taxmod-guide taxmod-settings-guide"><h2>'
-                    . esc_html__('How to connect', 'taxmod') . '</h2>' . $guide . '</aside></div>');
+                    . '<aside class="postbox taxmod-guide taxmod-settings-guide">' . Screen::title(__('How to connect', 'taxmod')) . $guide . '</aside></div>');
     }
 
     /** Whether {@see moduleTab()} drew this tab in this request — for a module's own forms printed after the page. */
@@ -470,9 +465,9 @@ final class SettingsScreen
      */
     private function row(string $label, string $control, string $why): string
     {
-        return '<tr><th scope="row">' . esc_html($label) . '</th>'
-            . '<td class="taxmod-config-value">' . $control . '</td>'
-            . '<td class="taxmod-config-why description">' . esc_html($why) . '</td></tr>';
+        // Stefan 21.12. «gleiche Darstellung = gleicher Baustein»: the configuration is the settings block every page has (D-1521) —
+        // name, field, what it does beside it — not a table of its own.
+        return ListPage::settings([['label' => $label, 'control' => $control, 'hint' => $why]]);
     }
 
     /**
@@ -660,12 +655,12 @@ final class SettingsScreen
      */
     private function facts(): string
     {
-        return '<h2>' . esc_html__('What this installation is made of', 'taxmod') . '</h2>'
-            . '<table class="taxmod-config"><tbody>'
+        return Screen::title(__('What this installation is made of', 'taxmod'))
+            . '<div class="taxmod-config">'
             . $this->schemaRow()
             . $this->scaffoldRow()
             . $this->frameworkRow()
-            . '</tbody></table>';
+            . '</div>';
     }
 
     /**
@@ -1006,7 +1001,7 @@ final class SettingsScreen
             return '';
         }
 
-        return ($heading === '' ? '' : '<h2>' . esc_html($heading) . '</h2>') . $html;
+        return ($heading === '' ? '' : Screen::title($heading)) . $html;
     }
 
     /**
@@ -1045,12 +1040,8 @@ final class SettingsScreen
             return '';
         }
 
-        $link = static fn (string $slug, string $titel, bool $an): string => '<a href="' . esc_url(add_query_arg(
-            $slug === '' ? ['page' => 'taxmod-settings'] : ['page' => 'taxmod-settings', 'tab' => $slug],
-            admin_url('admin.php')
-        )) . '" class="nav-tab' . ($an ? ' nav-tab-active' : '') . '">' . esc_html($titel) . '</a>';
-
-        $html = '<nav class="nav-tab-wrapper">' . $link('', __('General', 'taxmod'), $aktiv === '');
+        // Stefan 21.12. «gleiche Darstellung = gleicher Baustein»: the tabs are the shared views bar, not a tab row of its own.
+        $tabs = [['', __('General', 'taxmod')]];
 
         foreach ($reiter as $slug => $tab) {
             // D-1741: a tab that moved to the logistics is not offered here; its old address leads there (leadToMovedTab).
@@ -1058,10 +1049,13 @@ final class SettingsScreen
                 continue;
             }
 
-            $html .= $link($slug, $tab['title'], $aktiv === $slug);
+            $tabs[] = [(string) $slug, $tab['title']];
         }
 
-        return $html . '</nav>';
+        return StatusBar::views($tabs, $aktiv, static fn (string $slug): string => add_query_arg(
+            $slug === '' ? ['page' => 'taxmod-settings'] : ['page' => 'taxmod-settings', 'tab' => $slug],
+            admin_url('admin.php')
+        ));
     }
 
     private static function notice(): string

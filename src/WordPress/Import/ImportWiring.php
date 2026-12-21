@@ -69,7 +69,7 @@ final class ImportWiring
                 try {
                     print (new InboxScreen())->render();
                 } catch (\Throwable $failure) {
-                    print ListPage::page(__('Inbox', 'taxmod'), [], [['html' => '<div class="notice notice-error"><p>' . esc_html(sprintf('%s: %s (%s:%d)', $failure::class,
+                    print \Taxmod\WordPress\Admin\Screen::list(__('Inbox', 'taxmod'), [['html' => '<div class="notice notice-error"><p>' . esc_html(sprintf('%s: %s (%s:%d)', $failure::class,
                         $failure->getMessage(), basename($failure->getFile()), $failure->getLine())) . '</p></div>']]);
                 }
             });
