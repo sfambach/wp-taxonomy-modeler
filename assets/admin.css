@@ -4496,3 +4496,11 @@ textarea.taxmod-cart-list { width: 100%; max-width: 480px; font-family: monospac
 	opacity: 0.6;
 	pointer-events: none;
 }
+
+/* The model editor's field list (Table::list since Stefan 21.12.): «Show N inherited fields» is a prompt row the list head keeps
+   in place, but it reads as a row of the list, not as the centred «nothing here» prompt. */
+.taxmod-list > tbody > tr.taxmod-inherited-toggle.taxmod-list-prompt > td {
+	padding: 8px 10px !important;
+	text-align: left;
+	font-size: 13px;
+}

@@ -26,10 +26,12 @@ final class Table
      *                          the page without asking the server (D-1462)
      * @param string $actionsWidth CSS width of the actions column; empty: as wide as its buttons (D-1606), so the names get
      *                          the room (his screenshots 2026-11-21 17:14 «boar eh was für ne anzeige» and 2026-11-30).
+     * @param bool   $ticks     the checkbox column; off for a list whose rows have no bulk action (the model editor's field rows,
+     *                          Stefan 21.12. «gleiche Darstellung = gleicher Baustein») — its rows then start with the first column
      */
-    public static function list(array $columns, string $rows, string $filterRow = '', bool $complete = false, string $actionsWidth = ListPage::ACTIONS_WIDTH): string
+    public static function list(array $columns, string $rows, string $filterRow = '', bool $complete = false, string $actionsWidth = ListPage::ACTIONS_WIDTH, bool $ticks = true): string
     {
-        $head = '<tr><td class="manage-column column-cb check-column"><input type="checkbox" aria-label="' . esc_attr__('Select all', 'taxmod') . '"></td>';
+        $head = '<tr>' . ($ticks ? '<td class="manage-column column-cb check-column"><input type="checkbox" aria-label="' . esc_attr__('Select all', 'taxmod') . '"></td>' : '');
 
         // D-1606: a head breaks after a slash too («Bestückt/» · «Fertig»), so a narrow column is not held wide by its head.
         $words = static fn (string $label): string => str_replace('/', '/<wbr>', esc_html($label));
@@ -63,7 +65,7 @@ final class Table
         $fitHead = '';
 
         foreach (array_values($columns) as $at => $column) {
-            $cell = ':nth-child(' . ($at + 2) . ')';
+            $cell = ':nth-child(' . ($at + ($ticks ? 2 : 1)) . ')';
 
             if (($column[4] ?? false) === true) {
                 $table  = $table === '' ? 'taxmod-list-' . ++self::$ranked : $table;
@@ -105,7 +107,7 @@ final class Table
             // Nacht-Review 12.12. (D5): a list wider than its card rolls inside this frame instead of running out of the card.
             . '.taxmod-table-scroll{overflow-x:auto;max-width:100%}'
             . ListPage::detailsStyle() . $ranked . '</style>' . ListPage::detailsScript()
-            . '<div class="taxmod-table-scroll"><table' . ($table === '' ? '' : ' id="' . $table . '"') . ' class="wp-list-table widefat fixed striped table-view-list taxmod-list"' . ($complete ? ' data-taxmod-complete' : '') . '><thead>' . $head . $filterRow . '</thead><tbody>' . $rows . '</tbody>'
+            . '<div class="taxmod-table-scroll"><table' . ($table === '' ? '' : ' id="' . $table . '"') . ' class="wp-list-table widefat fixed striped table-view-list taxmod-list"' . ($complete ? ' data-taxmod-complete' : '') . ($ticks ? '' : ' data-taxmod-no-ticks') . '><thead>' . $head . $filterRow . '</thead><tbody>' . $rows . '</tbody>'
             // His screenshot 2026-11-19 05:47: on a table with no rows the foot reads as the head twice; it repeats the head only below rows.
             . (trim($rows) === '' || str_contains($rows, 'class="no-items') ? '' : '<tfoot>' . $head . '</tfoot>') . '</table></div>';
     }
