@@ -11,6 +11,7 @@ define('WP_ADMIN', true);
 define('WP_USE_THEMES', false);
 
 require (getenv('WP_ROOT') ?: 'C:/Devel/Wordpress') . '/wp-load.php';
+require __DIR__ . '/lib/no-write.php';
 require dirname(__DIR__, 2) . '/vendor/autoload.php';
 
 wp_set_current_user(1);
