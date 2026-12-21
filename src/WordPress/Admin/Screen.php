@@ -31,21 +31,34 @@ final class Screen
     }
 
     /**
-     * A list page: the bar at the top (a process from {@see StatusBar::process()} or views from {@see StatusBar::views()}), then each
-     * list with its head «What (n)» (D-1526), its one bar ({@see Bar::bulk()} or {@see Bar::list()}) and its table ({@see Table::list()}).
+     * A list page: the bar at the top (a process from {@see StatusBar::process()} or views from {@see StatusBar::views()}), the tiles
+     * if any, then each list with its head «What (n)» (D-1526), its one bar ({@see Bar::bulk()} or {@see Bar::list()}) and its table
+     * ({@see Table::list()}).
      *
-     * @param list<array{kinds: string, count: int, bar: string, table: string, hint?: string, notice?: string}> $lists `bar`, `table` and
-     *        `notice` (a message above the head) escaped HTML
+     * Stefan 21.12. («gleiche Darstellung = gleicher Baustein»): every module page is one of the page kinds, so a list page also
+     * carries what stands beside its lists — a form, a notice, a plain table — as a card of its own: an entry without `kinds` is
+     * such a section (`title` plain text, optional; `html` escaped). A list whose page heading already names it and its count
+     * (a stage of the Warenausgang, Stefan 20.11.) leaves its own head out with `head` false.
+     *
+     * @param list<array{kinds: string, count: int, bar: string, table: string, hint?: string, notice?: string, head?: bool}|array{title?: string, html: string}> $lists
+     *        `bar`, `table`, `notice` (a message above the head) and `html` escaped HTML
+     * @param list<\Taxmod\Core\Tile\Tile> $tiles below the bar at the top (D-1194)
      */
-    public static function list(string $screen, array $lists, string $statusBar = '', string $version = Plugin::VERSION, string $plugin = 'Taxonomy Modeller', string $hint = ''): string
+    public static function list(string $screen, array $lists, string $statusBar = '', string $version = Plugin::VERSION, string $plugin = 'Taxonomy Modeller', string $hint = '', array $tiles = []): string
     {
         $sections = [];
 
         foreach ($lists as $list) {
-            $sections[] = ['html' => ($list['notice'] ?? '') . ListPage::listHead($list['kinds'], $list['count'], $list['hint'] ?? '') . $list['bar'] . $list['table']];
+            if (! array_key_exists('kinds', $list)) {
+                $sections[] = ['title' => (string) ($list['title'] ?? ''), 'html' => (string) $list['html']];
+                continue;
+            }
+
+            $head       = ($list['head'] ?? true) ? ListPage::listHead($list['kinds'], $list['count'], $list['hint'] ?? '') : '';
+            $sections[] = ['html' => ($list['notice'] ?? '') . $head . $list['bar'] . $list['table']];
         }
 
-        return ListPage::page($screen, [], $sections, $version, $plugin, $hint, $statusBar);
+        return ListPage::page($screen, $tiles, $sections, $version, $plugin, $hint, $statusBar);
     }
 
     /**
