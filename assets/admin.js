@@ -2522,8 +2522,18 @@
 
 	function autosaveAn( teil ) {
 		var seite = teil.closest( '[data-taxmod-autosave]' );
+		var art   = seite ? seite.getAttribute( 'data-taxmod-autosave' ) : '';
 
-		return !! seite && seite.getAttribute( 'data-taxmod-autosave' ) === 'on';
+		return art === 'on' || art === 'act';
+	}
+
+	// *Stefan 21.12. «sofort speichern ist eine Eigenschaft des Formulars; der Schalter sendet nur das Event»: `act` speichert sofort wie
+	// `on`, aber als gewöhnlicher Akt der Seite (requestSubmit → live.js tauscht die Antwort ein) — für Logistik-Formulare, deren Rand
+	// keinen stillen Satz antwortet, sondern umleitet.*
+	function autosaveAlsAkt( teil ) {
+		var seite = teil.closest( '[data-taxmod-autosave]' );
+
+		return !! seite && seite.getAttribute( 'data-taxmod-autosave' ) === 'act';
 	}
 
 	function autosaveGruppe( feld ) {
@@ -2552,7 +2562,7 @@
 			} );
 			var knopf = knoepfe.filter( function ( el ) { return el.classList.contains( 'taxmod-save' ); } )[ 0 ] || knoepfe[ 0 ] || null;
 
-			if ( neuZeichnen || ! hintergrundSpeichern( formular, knopf ) ) {
+			if ( neuZeichnen || autosaveAlsAkt( feld ) || ! hintergrundSpeichern( formular, knopf ) ) {
 				if ( formular.requestSubmit ) {
 					formular.requestSubmit( knopf || undefined );
 				} else {
@@ -2727,8 +2737,9 @@
 			return;
 		}
 
-		// *Haken und Auswahlknöpfe warten auf das Verlassen ihrer Gruppe.*
-		if ( feld.type === 'checkbox' || feld.type === 'radio' ) {
+		// *Haken und Auswahlknöpfe warten auf das Verlassen ihrer Gruppe — ein Schalter (ToggleMarkup) ist eine Entscheidung für sich und
+		// geht sofort (Stefan 21.12.).*
+		if ( ( feld.type === 'checkbox' || feld.type === 'radio' ) && ! feld.classList.contains( 'taxmod-toggle-input' ) ) {
 			return;
 		}
 
@@ -2764,7 +2775,7 @@
 	document.addEventListener( 'focusout', function ( ereignis ) {
 		var feld = ereignis.target;
 
-		if ( ! autosaveMeint( feld ) || ( feld.type !== 'checkbox' && feld.type !== 'radio' ) ) {
+		if ( ! autosaveMeint( feld ) || ( feld.type !== 'checkbox' && feld.type !== 'radio' ) || feld.classList.contains( 'taxmod-toggle-input' ) ) {
 			return;
 		}
 
