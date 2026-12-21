@@ -1417,7 +1417,7 @@ ol.taxmod-switch-cascade .taxmod-list-remove,
 
 /* Stefan 10.12. (Bezugsquellen › Firma: «Alle Sätze durch…» abgeschnitten): a table cell that holds only one chooser asks for the
  * same standard width with «taxmod-cell-chooser»; other table rows keep the narrow field. */
-td.taxmod-cell-chooser .taxmod-record-quick {
+.taxmod-cell-chooser .taxmod-record-quick {
     width: 22em;
     max-width: 100%;
 }
