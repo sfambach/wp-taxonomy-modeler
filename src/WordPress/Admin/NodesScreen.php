@@ -5380,7 +5380,8 @@ final class NodesScreen
         }
 
         if ($geerbtZu) {
-            $body = '<tr class="taxmod-inherited-toggle"><td colspan="8">'
+            // The list head keeps this row where it stands (a prompt, not a field) when it sorts or narrows the rows.
+            $body = '<tr class="taxmod-inherited-toggle taxmod-list-prompt"><td colspan="8">'
                 . ListPage::button(
                     /* translators: %d: the number of inherited fields. */
                     sprintf(_n('Show %d inherited field', 'Show %d inherited fields', count($geerbt), 'taxmod'), count($geerbt)),
@@ -5402,24 +5403,21 @@ final class NodesScreen
 
         $html .= $body === ''
             ? '<p><em>' . esc_html__('None yet.', 'taxmod') . '</em></p>'
-            : '<table class="wp-list-table widefat striped"><thead><tr>' // G24: the model editor's field rows, each an edit form of its own
-                // ⚠️ *Sein Wort: «das override tickfeld mal an den anfang der setting zeile und als richtige spalte».*
-                . (false ? '<th class="taxmod-width-4em">' . esc_html__('override', 'taxmod') . '</th>' : '')
-                . '<th>' . esc_html__('Name', 'taxmod') . '</th>'
-                // WICHTIG: "Type", nicht "Points at" -- auf sein Wort: "points at in type
-                // umbenennen". Die Spalte zeigt das Ziel des Feldes, und das ist sein Typ.
-                . '<th>' . esc_html__('Type', 'taxmod') . '</th>'
-                . '<th class="taxmod-width-8em">' . esc_html__('Kind', 'taxmod') . '</th>'
-                . '<th class="taxmod-width-5em">' . esc_html__('From', 'taxmod') . '</th>'
-                . '<th class="taxmod-width-11em">' . esc_html__('How many', 'taxmod') . '</th>'
-                // ⚠️ *Sein Wort am 2026-09-12: «den schalter unique (eindeutig) und readonly direkt an der kante» (D-735).*
-                . '<th class="taxmod-width-4-5em">' . esc_html__('Read only', 'taxmod') . '</th>'
-                . '<th class="taxmod-width-4-5em">' . esc_html__('Unique', 'taxmod') . '</th>'
-                // ⚠️ *Die Spalte, ohne die eine Einstellung nicht einzustellen war.* Nur bei
-                // den Einstellungen -- Felder haben seit seinem Wort keine mehr.
-                . (false ? '<th>' . esc_html__('Value', 'taxmod') . '</th>' : '')
-                . '<th class="taxmod-width-3em"></th>'
-                . '</tr></thead><tbody>' . $body . '</tbody></table>';
+            // Stefan 21.12. («gleiche Darstellung = gleicher Baustein», «das lass uns gleich korrigieren»): the field rows are a list
+            // like every other — the shared head (sort, search, columns), the scroll frame, the stripes —, drawn by Table::list. No
+            // ticks: a field row has no bulk action; each row stays an edit form of its own.
+            // WICHTIG: "Type", nicht "Points at" -- auf sein Wort: "points at in type umbenennen". Die Spalte zeigt das Ziel des
+            // Feldes, und das ist sein Typ.
+            // ⚠️ *Sein Wort am 2026-09-12: «den schalter unique (eindeutig) und readonly direkt an der kante» (D-735).*
+            : Table::list([
+                [__('Name', 'taxmod')],
+                [__('Type', 'taxmod')],
+                [__('Kind', 'taxmod'), '8em'],
+                [__('From', 'taxmod'), '5em'],
+                [__('How many', 'taxmod'), '11em'],
+                [__('Read only', 'taxmod'), '4.5em'],
+                [__('Unique', 'taxmod'), '4.5em'],
+            ], $body, '', true, '', false);
 
         // ⚠️ **Das Formular «Feld anlegen» und die geparkten Felder gehören unter die Felder, nicht
         // hinter beide Blöcke.** *Der Eigentümer: «aktuell ist das Feld, um ein Field hinzuzufügen,

@@ -333,7 +333,8 @@
 		var columns = [];
 
 		Array.prototype.forEach.call( head.cells, function ( cell, index ) {
-			if ( index === 0 || index === span - 1 || cell.classList.contains( 'check-column' ) ) {
+			// A list without ticks (`Table::list(…, ticks: false)`) starts with its first column, not the checkbox.
+			if ( ( index === 0 && ! table.hasAttribute( 'data-taxmod-no-ticks' ) ) || index === span - 1 || cell.classList.contains( 'check-column' ) ) {
 				return;
 			}
 
