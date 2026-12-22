@@ -29,6 +29,9 @@ use Taxmod\WordPress\Persistence\WpdbRecordRepository;
  */
 final class ModelDoor
 {
+    /** From how many records {@see self::firstValuesOf()} keeps its answer between requests. */
+    public const KEPT_FROM = 200;
+
     /** @var (\Closure(): \Taxmod\Core\Repository\Changelog)|null the modeller's one changelog, handed in at boot (D-1419) */
     private static ?\Closure $changelog = null;
 
@@ -1089,6 +1092,46 @@ final class ModelDoor
     }
 
     /**
+     * Load time 22.12. (Slot 4: the Lager named its ~2700 materials on every list page, 80–122 ms): the first value of these
+     * fields of these records — as {@see self::valuesOf()} shows them, so a name a naming rule or a group preset computes is the
+     * computed one. A large set is kept between requests under the stamp of the model's shape ({@see Persistence\ShapeSnapshots}):
+     * any change of a record, a rule, a setting or a module option, and another language or kind of user, reads it afresh.
+     *
+     * @param list<int> $records
+     * @param list<int> $fields
+     * @return array<int, array<int, string>> record id → field id → its first value (a field without one is absent)
+     */
+    public function firstValuesOf(array $records, array $fields): array
+    {
+        $records = array_values(array_unique(array_filter(array_map('intval', $records))));
+        $fields  = array_values(array_unique(array_filter(array_map('intval', $fields))));
+        sort($records);
+
+        if ($records === [] || $fields === []) {
+            return [];
+        }
+
+        $read = function () use ($records, $fields): array {
+            $out = [];
+
+            foreach ($this->valuesOf($records) as $record => $values) {
+                foreach ($fields as $field) {
+                    if (isset($values[$field][0])) {
+                        $out[(int) $record][$field] = (string) $values[$field][0];
+                    }
+                }
+            }
+
+            return $out;
+        };
+
+        // A few records are read as before: the file is for the long lists, not for every single name.
+        return count($records) < self::KEPT_FROM
+            ? $read()
+            : Persistence\ShapeSnapshots::remember('first-values:' . md5(implode(',', $records) . '|' . implode(',', $fields)), $read);
+    }
+
+    /**
      * D-1540: which candidates carry the same key values of their category as the record — the fields the category computes
      * its name from, a quantity compared in its base unit. One call for all records (CD-7): a read for the nodes of the
      * records, one field read per category, one for the values, one for the parts and one for the conversions they name.
@@ -1515,28 +1558,38 @@ final class ModelDoor
         $missing = array_values(array_filter($parts, fn (int $part): bool => ! array_key_exists($part, $this->parts)));
 
         if ($missing !== []) {
-            [$numberField, $unitField, $prefixField] = $this->unitValueFields();
+            $read = function () use ($missing): array {
+                [$numberField, $unitField, $prefixField] = $this->unitValueFields();
+                $out = array_fill_keys($missing, null);
 
-            foreach ($missing as $part) {
-                $this->parts[$part] = null;
-            }
+                foreach ((new WpdbRecordRepository())->valuesOfMany($missing) as $part => $rows) {
+                    $held    = ['number' => '', 'prefix' => 0, 'unit' => 0];
+                    $numbers = 0;
 
-            foreach ((new WpdbRecordRepository())->valuesOfMany($missing) as $part => $rows) {
-                $held    = ['number' => '', 'prefix' => 0, 'unit' => 0];
-                $numbers = 0;
-
-                foreach ($rows as $row) {
-                    if ($row->relationId === $numberField && $row->value->decimal !== null) {
-                        $held['number'] = \Taxmod\Core\Service\KeyValues::normal($row->value->decimal);
-                        $numbers++;
-                    } elseif ($row->relationId === $unitField) {
-                        $held['unit'] = (int) $row->value->reference;
-                    } elseif ($prefixField !== 0 && $row->relationId === $prefixField) {
-                        $held['prefix'] = (int) $row->value->reference;
+                    foreach ($rows as $row) {
+                        if ($row->relationId === $numberField && $row->value->decimal !== null) {
+                            $held['number'] = \Taxmod\Core\Service\KeyValues::normal($row->value->decimal);
+                            $numbers++;
+                        } elseif ($row->relationId === $unitField) {
+                            $held['unit'] = (int) $row->value->reference;
+                        } elseif ($prefixField !== 0 && $row->relationId === $prefixField) {
+                            $held['prefix'] = (int) $row->value->reference;
+                        }
                     }
+
+                    $out[(int) $part] = $numbers === 1 ? $held : null;
                 }
 
-                $this->parts[(int) $part] = $numbers === 1 ? $held : null;
+                return $out;
+            };
+
+            // Load time 22.12. (Slot 4: the Lager folded the quantities of every lot on every page, 92–139 ms): a large set is kept
+            // between requests under the shape stamp, like {@see self::firstValuesOf()}.
+            sort($missing);
+            $read = count($missing) < self::KEPT_FROM ? $read() : Persistence\ShapeSnapshots::remember('unit-parts:' . md5(implode(',', $missing)), $read);
+
+            foreach ($read as $part => $held) {
+                $this->parts[(int) $part] = $held;
             }
         }
 
