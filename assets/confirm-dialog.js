@@ -27,6 +27,14 @@
 	 * the bulk bar (D-1693 (3)), adds what happens and the rows reached: { what: text, rows: [text], more: text }.
 	 */
 	function ask( message, onOk, preview ) {
+		return open( words.title, message, [ { label: words.ok, primary: true, run: onOk } ], preview );
+	}
+
+	/**
+	 * F36 (D-1680 L8): the same dialog with its own title and buttons, «Abbrechen» always last; each button
+	 * { label, primary, run } closes the dialog, then runs.
+	 */
+	function open( titleText, message, choices, preview ) {
 		var shell  = element( 'span', 'taxmod-chooser taxmod-confirm' );
 		var toggle = document.createElement( 'input' );
 		toggle.type = 'checkbox';
@@ -58,19 +66,23 @@
 			body.appendChild( list );
 		}
 		var foot   = element( 'span', 'taxmod-dialog-foot' );
-		var ok     = element( 'button', 'button button-primary taxmod-dialog-ok', words.ok );
+		var made   = choices.map( function ( choice ) {
+			return element( 'button', 'button' + ( choice.primary ? ' button-primary taxmod-dialog-ok' : '' ), choice.label );
+		} );
 		var cancel = element( 'button', 'button taxmod-dialog-cancel', words.cancel );
 
-		[ close, ok, cancel ].forEach( function ( button ) {
+		[ close, cancel ].concat( made ).forEach( function ( button ) {
 			button.type = 'button';
 		} );
 		close.title = words.cancel;
-		var title = element( 'span', 'taxmod-dialog-title', words.title );
+		var title = element( 'span', 'taxmod-dialog-title', titleText );
 		title.setAttribute( 'role', 'heading' );
 		title.setAttribute( 'aria-level', '2' );
 		head.appendChild( title );
 		head.appendChild( close );
-		foot.appendChild( ok );
+		made.forEach( function ( button ) {
+			foot.appendChild( button );
+		} );
 		foot.appendChild( cancel );
 		panel.appendChild( head );
 		panel.appendChild( body );
@@ -87,14 +99,17 @@
 
 		close.addEventListener( 'click', end );
 		cancel.addEventListener( 'click', end );
-		ok.addEventListener( 'click', function () {
-			end();
-			onOk();
+		made.forEach( function ( button, at ) {
+			button.addEventListener( 'click', function () {
+				end();
+				choices[ at ].run();
+			} );
 		} );
-		ok.focus();
+		( made[ 0 ] || cancel ).focus();
 	}
 
 	window.taxmodConfirm = ask;
+	window.taxmodChoose = open;
 
 	/**
 	 * D-1693 (3): the rows a bulk action reaches, read from the ticked boxes joining `formId` — the box's own

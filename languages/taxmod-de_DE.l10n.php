@@ -6,6 +6,8 @@ return [
     'language'           => 'de_DE',
     'plural-forms'       => 'nplurals=2; plural=(n != 1);',
     'messages'           => [
+        'Unsaved changes' => 'Ungespeicherte Änderungen',
+        'This page has changes that are not saved yet.' => 'Diese Seite hat Änderungen, die noch nicht gespeichert sind.',
         'Which fields the head of a record page shows beside its number, path and pictures, in this order. Set here, it counts for everything below unless set there; none: number, path and pictures only.' => 'Welche Felder der Kopf einer Datensatzseite neben Nummer, Pfad und Bildern zeigt, in dieser Reihenfolge. Hier gesetzt, gilt es für alles darunter, solange dort nichts gesetzt ist; keine: nur Nummer, Pfad und Bilder.',
         'View image large (opens in a new tab)' => 'Bild groß ansehen (öffnet in neuem Tab)',
         'View image large' => 'Bild groß ansehen',

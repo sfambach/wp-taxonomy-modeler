@@ -1061,6 +1061,13 @@ final class Plugin
             (string) (@filemtime($this->path('assets/save-state.js')) ?: self::VERSION),
             true
         );
+        // F36 (D-1680 L8): the words of the question when a page with unsaved changes is left by a link.
+        wp_add_inline_script('taxmod-save-state', 'window.taxmodLeaveWords=' . wp_json_encode([
+            'title'   => __('Unsaved changes', 'taxmod'),
+            'text'    => __('This page has changes that are not saved yet.', 'taxmod'),
+            'save'    => __('Save', 'taxmod'),
+            'discard' => __('Discard', 'taxmod'),
+        ]) . ';', 'before');
         // The live building block (D-1340): a search answers without loading the page, and what is typed stays.
         wp_enqueue_script(
             self::LIVE_SCRIPT,
