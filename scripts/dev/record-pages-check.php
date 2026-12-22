@@ -29,6 +29,7 @@ require rtrim($wordpress, '/') . '/wp-load.php';
 
 // ⚠️ **Kein Wächter schreibt in das Modell des Eigentümers** — die Klammer dreht am Ende alles zurück.
 require __DIR__ . '/lib/no-write.php';
+require __DIR__ . '/lib/english.php';
 require __DIR__ . '/../../vendor/autoload.php';
 
 use Taxmod\Core\Model\Branch;
@@ -159,7 +160,8 @@ check('Seite 2 zeigt die Sätze 6–10', gezeigt($m, $zwoelf) === array_slice($z
 
 [$m] = seite($wiese->id, '3');
 check('Seite 3 zeigt die letzten zwei', gezeigt($m, $zwoelf) === array_slice($zwoelf, 10, 2));
-check('der Link zur nächsten Seite ist auf der letzten gesperrt', str_contains($m, 'aria-disabled="true" title="Next page"'));
+// D-1661: the pager's arrows are icon buttons; where one cannot go it is a disabled button that keeps its word as title.
+check('der Link zur nächsten Seite ist auf der letzten gesperrt', str_contains($m, 'disabled title="Next page"'));
 
 [$m] = seite($wiese->id, 'last');
 check('«last» ist die letzte Seite', gezeigt($m, $zwoelf) === array_slice($zwoelf, 10, 2));

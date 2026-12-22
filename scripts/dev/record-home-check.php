@@ -25,6 +25,7 @@ define('WP_USE_THEMES', false);
 
 require (getenv('WP_ROOT') ?: 'C:/Devel/Wordpress') . '/wp-load.php';
 require __DIR__ . '/lib/no-write.php';
+require __DIR__ . '/lib/english.php';
 require dirname(__DIR__, 2) . '/vendor/autoload.php';
 require_once ABSPATH . 'wp-admin/includes/admin.php';
 
@@ -42,14 +43,18 @@ $say    = static function (bool $ok, string $what) use (&$failed): void {
 
 $p = $wpdb->prefix . 'taxmod_';
 
-// *Ein Satz, der auf einen anderen verweist, und der andere — der erste, den die Tabellen hergeben.*
+// *Ein Satz, der auf einen anderen verweist, und der andere — der erste, den die Tabellen hergeben.* Not along a composition, and
+// not from a part: a part is drawn inside its owner without a link, and «Referred to by» names the owner of a part (CI 22.12.: the first
+// reference in the copy was an order's «Positionen», and both promises were red although the screen was right).
 $suche = static fn (): ?object => $wpdb->get_row(
     "SELECT v.node_record_id AS von, a.node_id AS vonKnoten, v.value_ref AS ziel, z.node_id AS zielKnoten, k.from_node_id AS feldKnoten, k.to_node_id AS feldZiel
        FROM {$p}relation_records v
-       JOIN {$p}relations k ON k.id = v.relation_id AND k.hide = 0
+       JOIN {$p}relations k ON k.id = v.relation_id AND k.hide = 0 AND k.kind <> 'composition'
        JOIN {$p}node_records a ON a.id = v.node_record_id AND a.record_type = 'user'
        JOIN {$p}node_records z ON z.id = v.value_ref AND z.record_type = 'user'
       WHERE v.value_ref_kind = 'record'
+        AND NOT EXISTS (SELECT 1 FROM {$p}relation_records h JOIN {$p}relations hk ON hk.id = h.relation_id AND hk.kind = 'composition'
+                         WHERE h.value_ref_kind = 'record' AND h.value_ref = v.node_record_id)
       ORDER BY v.id LIMIT 1"
 );
 
@@ -61,7 +66,7 @@ if ($fund === null) {
     taxmodBeispiel([
         ['op' => 'create_node', 'ref' => 'ziel', 'name' => '__rh Ziel', 'parent' => 402],
         ['op' => 'create_node', 'ref' => 'von', 'name' => '__rh Von', 'parent' => 402],
-        ['op' => 'add_field', 'ref' => 'feld', 'node' => '@von', 'target' => '@ziel', 'name' => '__rh Verweis', 'kind' => 'association', 'multiplicity' => '0..1'],
+        ['op' => 'add_field', 'ref' => 'feld', 'node' => '@von', 'target' => '@ziel', 'name' => '__rh Verweis', 'kind' => 'aggregation', 'multiplicity' => '0..1'],
         ['op' => 'create_record', 'ref' => 'z', 'node' => '@ziel'],
         ['op' => 'create_record', 'ref' => 'v', 'node' => '@von'],
         ['op' => 'set_values', 'record' => '@v', 'values' => ['@feld' => ['record' => '@z']]],

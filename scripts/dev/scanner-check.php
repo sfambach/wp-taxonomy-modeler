@@ -17,6 +17,7 @@ define('WP_USE_THEMES', false);
 require rtrim($wordpress, '/') . '/wp-load.php';
 // ⚠️ **No check writes into the owner's model** — the bracket rolls everything back at the end.
 require __DIR__ . '/lib/no-write.php';
+require __DIR__ . '/lib/english.php';
 require_once ABSPATH . 'wp-admin/includes/template.php';
 require __DIR__ . '/../../vendor/autoload.php';
 

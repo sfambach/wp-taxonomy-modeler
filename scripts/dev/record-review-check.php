@@ -25,6 +25,7 @@ require dirname(__DIR__, 2) . '/vendor/autoload.php';
 \Taxmod\WordPress\Persistence\Schema::ensureCurrent();
 
 require __DIR__ . '/lib/no-write.php';
+require __DIR__ . '/lib/english.php';
 
 use Taxmod\Core\Model\Branch;
 use Taxmod\Core\Model\Type\TextType;
@@ -201,7 +202,10 @@ check('after one save it no longer needs a review', RecordReviews::among([$quick
 wp_get_ability('taxmod/apply')->execute(['changes' => [['op' => 'set_list', 'node' => $ref['h'], 'attribute' => 'summary_fields', 'members' => [$ref['maker']]]]]);
 $found = wp_get_ability('taxmod/query')->execute(['node' => $ref['h'], 'where' => [['field' => $ref['name'], 'op' => 'eq', 'value' => 'Quick Maker GmbH']]]);
 $word  = (string) (is_array($found) ? ($found['records'][0]['word'] ?? '') : '');
-check('empty summary fields fall back to the name', $word === 'Quick Maker GmbH', wp_json_encode($found));
+// The name it falls back to is the record's own «Bezeichnung» (the field every model node inherits), which the quick dialog
+// wrote — not this test node's own «__rv Name», which only the full form wrote. Before «Bezeichnung» stood at the model root
+// both were the same field.
+check('empty summary fields fall back to the name', $word === 'Quick Maker', wp_json_encode($found));
 
 // D-1281: also when the node asked about has no choice of its own and the choice sits at the record's node below it (query on a parent branch).
 $below = wp_get_ability('taxmod/apply')->execute(['changes' => [
