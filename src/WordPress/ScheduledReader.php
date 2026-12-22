@@ -9,7 +9,7 @@ namespace Taxmod\WordPress;
  * The right is given by code only: a module names its cron hook on the filter `taxmod_scheduled_readers` (hook → module), no
  * switch, no WordPress user. Inside {@see self::run()} the read abilities answer yes, and only while all of these hold: WordPress
  * runs cron, nobody is logged in, the hook is the one running and it is on the list. Writes stay refused — no act, no entry in
- * the change log. Each run leaves one line in the error log (hook, duration, records read) and its time in an option of numbers
+ * the change log. Each run leaves one line in the error log (hook, duration, reads and records) and its time in an option of numbers
  * only, shown on the settings page.
  *
  * ```mermaid
@@ -28,6 +28,8 @@ final class ScheduledReader
 
     /** @var array<string, string>|null hook → module, read once per request */
     private static ?array $registered = null;
+
+    private static int $reads = 0;
 
     private static int $records = 0;
 
@@ -69,22 +71,23 @@ final class ScheduledReader
         }
 
         $start  = microtime(true);
-        $before = self::$records;
+        $before = [self::$reads, self::$records];
         self::$open[] = $hook;
 
         try {
             return $work();
         } finally {
             array_pop(self::$open);
-            $read = self::$records - $before;
-            $ms   = (int) round((microtime(true) - $start) * 1000);
+            $reads   = self::$reads - $before[0];
+            $records = self::$records - $before[1];
+            $ms      = (int) round((microtime(true) - $start) * 1000);
 
             // One line per run: an inner bracket of the same run leaves its count to the outer one.
             if (self::$open === [] && self::allowsFor($hook)) {
-                error_log(sprintf('Taxmod scheduled reader %s: %d ms, %d records read without a user', $hook, $ms, $read));
+                error_log(sprintf('Taxmod scheduled reader %s: %d ms, %d reads, %d records read without a user', $hook, $ms, $reads, $records));
                 $runs        = get_option(self::RUNS, []);
                 $runs        = is_array($runs) ? $runs : [];
-                $runs[$hook] = ['at' => time(), 'ms' => $ms, 'records' => $read];
+                $runs[$hook] = ['at' => time(), 'ms' => $ms, 'reads' => $reads, 'records' => $records];
                 update_option(self::RUNS, $runs, false);
             }
         }
@@ -98,18 +101,19 @@ final class ScheduledReader
         return $hook !== '' && self::allowsFor($hook);
     }
 
-    /** Records an answer read inside a bracket, for the run's line in the log. */
+    /** Counts an answer read inside a bracket — one read, and the records it holds — for the run's line in the log. */
     public static function counted(array $answer): void
     {
         if (self::$open !== []) {
+            self::$reads++;
             self::$records += isset($answer['records']) && is_array($answer['records']) ? count($answer['records']) : 0;
         }
     }
 
     /**
-     * The last run per reader, for the settings page: hook → [at, ms, records].
+     * The last run per reader, for the settings page: hook → [at, ms, reads, records].
      *
-     * @return array<string, array{at: int, ms: int, records: int}>
+     * @return array<string, array{at: int, ms: int, reads: int, records: int}>
      */
     public static function runs(): array
     {

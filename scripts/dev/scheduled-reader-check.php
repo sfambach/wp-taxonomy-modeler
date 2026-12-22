@@ -160,8 +160,8 @@ check('after all runs no bracket is left open', ScheduledReader::allows() === fa
 
 $runs = ScheduledReader::runs();
 $run  = $runs[NIGHT] ?? [];
-check('the last run is kept per hook', isset($run['at'], $run['ms'], $run['records']), json_encode($runs));
-check('the kept run holds numbers only', $run !== [] && array_filter($run, 'is_int') === $run && array_keys($run) === ['at', 'ms', 'records']);
+check('the last run is kept per hook', isset($run['at'], $run['ms'], $run['reads'], $run['records']), json_encode($runs));
+check('the kept run holds numbers only', $run !== [] && array_filter($run, 'is_int') === $run && array_keys($run) === ['at', 'ms', 'reads', 'records']);
 check('runs that got no bracket are not kept', ! isset($runs[FOREIGN]));
 
 $cron = false;

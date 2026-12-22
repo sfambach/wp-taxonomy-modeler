@@ -677,8 +677,8 @@ final class SettingsScreen
             $run     = $runs[$hook] ?? null;
             $lines[] = esc_html($module) . ' · <code>' . esc_html($hook) . '</code> · ' . esc_html($run === null
                 ? __('not run yet', 'taxmod')
-                /* translators: 1: date and time of the last run, 2: milliseconds, 3: records read */
-                : sprintf(__('last run %1$s, %2$d ms, %3$d records', 'taxmod'), ListPage::date((int) $run['at'], true), (int) $run['ms'], (int) $run['records']));
+                /* translators: 1: date and time of the last run, 2: milliseconds, 3: reads of the model, 4: records read */
+                : sprintf(__('last run %1$s, %2$d ms, %3$d reads, %4$d records', 'taxmod'), ListPage::date((int) $run['at'], true), (int) $run['ms'], (int) ($run['reads'] ?? 0), (int) $run['records']));
         }
 
         return $this->row(
