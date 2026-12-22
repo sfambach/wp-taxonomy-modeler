@@ -3,5 +3,7 @@
     "ceilings": {"G20": 1, "G21": 0, "G22": 0, "G23": 0, "G27": 0,
         "G24": {"wp-taxonomy-modeler": 0, "wp_tax_mail": 4, "wp_tax_api_amazon": 2, "wp_tax_api_dhl": 2, "wp_tax_api_ebay": 1, "wp_tax_api_gls": 1, "wp_tax_api_jlcpcb": 1},
         "G26": {"wp-taxonomy-modeler": 0, "wp_tax_api_ebay": 4},
+        "G28": {"wp-taxonomy-modeler": 0, "wp_tax_log_sales": 2, "wp_tax_shipping": 1},
+        "G29": {"wp-taxonomy-modeler": 0, "wp_tax_log_sales": 10, "wp_tax_label": 4, "wp_tax_mail": 1},
         "G7": {"wp-taxonomy-modeler": 0, "wp_tax_stock": 0, "wp_tax_label": 0, "wp_tax_api_ebay": 0, "wp_tax_shipping": 0, "wp_tax_api_jlcpcb": 0, "wp_tax_api_dhl": 0, "wp_tax_mail": 0}}
 }

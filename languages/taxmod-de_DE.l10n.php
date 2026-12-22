@@ -113,6 +113,7 @@ return [
         'Delete the rule «%s»?'                                      => 'Regel «%s» löschen?',
         '%d rule removed.'                                           => '%d Regel gelöscht.' . "\0" . '%d Regeln gelöscht.',
         'no node – does not apply'                                   => 'ohne Knoten – greift nicht',
+        'No «%s» yet to choose from.'                                => 'Noch keine «%s» zum Auswählen.',
         'No rule yet.'                                               => 'Noch keine Regel.',
         'Unknown rule type.'                                         => 'Unbekannte Regelart.',
         'No rules are set up.'                                       => 'Es sind keine Regeln eingerichtet.',

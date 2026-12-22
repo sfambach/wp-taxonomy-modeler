@@ -152,7 +152,7 @@ final class RulesPage
         }
 
         $removed = absint($_GET['entfernt'] ?? 0);
-        $notice  = $removed === 0 ? '' : '<div class="notice notice-success inline"><p>' . esc_html(sprintf(/* translators: %d: number of rules */ _n('%d rule removed.', '%d rules removed.', $removed, 'taxmod'), $removed)) . '</p></div>';
+        $notice  = $removed === 0 ? '' : '<div class="notice notice-success"><p>' . esc_html(sprintf(/* translators: %d: number of rules */ _n('%d rule removed.', '%d rules removed.', $removed, 'taxmod'), $removed)) . '</p></div>';
 
         return Screen::list($types[$type], [[
             'kinds'  => $types[$type],

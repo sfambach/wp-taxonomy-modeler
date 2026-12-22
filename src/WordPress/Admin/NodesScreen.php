@@ -852,8 +852,17 @@ final class NodesScreen
             }
         }
 
+        $byId = [];
+
+        foreach ($felder as $relation) {
+            $byId[$relation->id] = $relation;
+        }
+
         foreach ($submitted as $relationId => $roh) {
-            $zeichen = is_array($roh) ? '' : self::typedText((string) $roh);
+            // Stefan 22.12. (offer 130083: «Sternchen und keine Umbrüche»): a module's form saved a multi-line field through the one-line
+            // filter, and every line break of the offer text was gone. Like the record editor (D-1735), each field keeps its kind of text.
+            $relation = $byId[absint($relationId)] ?? null;
+            $zeichen  = is_array($roh) ? '' : ($relation === null ? self::typedText((string) $roh) : $this->typedFor($relation, (string) $roh));
 
             if ($zeichen !== '') {
                 $typed[absint($relationId)] = $zeichen;
@@ -8104,6 +8113,8 @@ final class NodesScreen
             __('Create «%s»', 'taxmod'),
             // F26b: the «+» beside a chooser that searches (500 records or more, D-1587).
             __('Create a new record: type its name and choose its group in the tree', 'taxmod'),
+            /* translators: %s: the field's name */
+            __('No «%s» yet to choose from.', 'taxmod'),
         ];
     }
 
@@ -11021,7 +11032,7 @@ final class NodesScreen
             . '<input type="hidden" name="' . esc_attr(self::CONFLICT) . '" value="' . esc_attr($key) . '">'
             . ($returnTo === '' ? '' : '<input type="hidden" name="' . esc_attr(self::RETURN_TO) . '" value="' . esc_attr($returnTo) . '">')
             . wp_nonce_field(self::ACTION . '_' . $node, '_taxmod_nonce', true, false)
-            . ListPage::button(__('Save my input anyway', 'taxmod'), '', false, 'do', 'save_record_anyway')
+            . ListPage::button(__('Save my input anyway', 'taxmod'), '', false, 'do', 'save_record_anyway') // G28: a decision in the conflict dialog, always pressable, not a form's save
             . '</form>';
 
         return ConflictDialog::markup(

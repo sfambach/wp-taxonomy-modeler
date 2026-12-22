@@ -285,6 +285,16 @@ final class EdgeDrawer implements Drawer
 
     private function referenceList(ReferenceList $l): string
     {
+        if ($l->lines === [] && $l->noneYet !== '') {
+            // Stefan 22.12.: nothing to choose yet — say so, and the «+» leads to where one is made (a new tab, like the dialog's «+»).
+            return '<div class="taxmod-ref-field taxmod-ref-none">'
+                . '<input type="hidden" name="' . self::e($l->name) . '" value=""' . ($l->form === '' ? '' : ' form="' . self::e($l->form) . '"') . '>'
+                . '<span class="description">' . self::e($l->noneYet) . '</span>'
+                . ($l->createAt === '' ? '' : ' ' . IconMarkup::lifted('<a class="' . ControlMarkup::ICON_ONLY . ' taxmod-record-add" href="' . self::e($l->createAt) . '" target="_blank" rel="noopener" title="' . self::e($l->createWord) . '">'
+                    . IconMarkup::dashicon('plus-alt2', $l->createWord) . '</a>'))
+                . '</div>';
+        }
+
         $knopf = fn (string $art, string $tinte, string $symbol, string $wort): string => IconMarkup::lifted('<button type="button" class="button taxmod-icon-button taxmod-ref-' . $art . ' ' . $tinte . '"'
             . ($wort === '' ? '' : ' title="' . self::e($wort) . '"') . '>' . $this->draw(Icon::named($symbol, $wort)) . '</button>');
         $html  = '<table class="taxmod-ref-rows"><tbody>'

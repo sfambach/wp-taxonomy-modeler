@@ -72,6 +72,27 @@ const PRIMARY_DRAWERS = '#/src/WordPress/(Admin/ListPage|Draw/(ControlMarkup|Dia
  * `button-primary` outside the drawing blocks (comment lines aside), a text button made primary (`primary: true` on a bar or
  * form), and any primary in the bar blocks themselves.
  */
+/**
+ * G28: a «Save» that is not the renderer's save button — `ListPage::button(__('Save…'))`, the `saved` dashicon picked by hand, or a
+ * hand-written `<button>` whose words are «Save»/«Speichern». Comment lines and a line naming `// G28:` with its reason aside.
+ */
+function ownSaveButtons(string $c): int
+{
+    $count = 0;
+
+    foreach (explode("\n", $c) as $line) {
+        $code = ltrim($line);
+
+        if (str_starts_with($code, '//') || str_starts_with($code, '*') || str_starts_with($code, '/*') || str_contains($code, '// G28:')) {
+            continue;
+        }
+
+        $count += preg_match("/ListPage::(?:button|iconButton)\\(\\s*(?:esc_html)?__\\(\\s*'(?:Save|Speichern)\\b|ListPage::icon\\(\\s*'saved'|icon:\\s*'saved'|\\[\\],\\s*'saved'\\)/", $code);
+    }
+
+    return $count;
+}
+
 function ownPrimaries(string $f, string $c): int
 {
     $count = 0;
@@ -344,6 +365,13 @@ $rules = [
     'G26 own link target' => ['D-1680', static fn (string $f, string $c): int => str_ends_with($f, '/src/WordPress/Admin/Link.php') || preg_match(PAGE_DRAWERS, $f) || preg_match(PUBLIC_PAGES, $f) ? 0 : preg_match_all('/\\btarget=\\\\?["\']/', $c)],
     // D-1683: the blue main function stands only on a position (ListPage::iconButton primary), never on a bar. A ceiling that only sinks.
     'G27 main function outside a position' => ['D-1683', static fn (string $f, string $c): int => ownPrimaries($f, $c)],
+    // Stefan 22.12. (offer 130083, «Speichern» with words and a tick, awake right after saving): every «Speichern» is the renderer's one
+    // save button (Control::saving → the diskette, grey until its form changed, assets/save-state.js). Counted: a «Save» drawn as an
+    // ordinary button or with the hand-picked `saved` icon. A ceiling per repository that only sinks.
+    'G28 save button not the diskette' => ['D-1308, D-1671', static fn (string $f, string $c): int => preg_match(BUTTON_DRAWERS, $f) ? 0 : ownSaveButtons($c)],
+    // Stefan 22.12. («Angebot gespeichert.» as a bar under the bar): what an act did is said in the message field beside the heading
+    // (D-1203, assets/messages.js). An `inline` notice stays where it is drawn, so a success notice is never inline. A ceiling per repository that only sinks.
+    'G29 success message as a bar' => ['D-1203', static fn (string $f, string $c): int => preg_match_all('/notice-success[^"\'\n]*\binline\b/', $c)],
     // D-1068: how a page looks is said once, in the modeller's admin.css, by a named class. A value that comes from data (a colour
     // from the Stammdaten, a width from a number) is handed over as a CSS variable — `style="--taxmod-…:…"` — and is not counted.
     // An attribute array's `'style' => 'width:…'` is the same inline style and is counted too.
