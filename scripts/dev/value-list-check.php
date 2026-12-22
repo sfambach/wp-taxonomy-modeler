@@ -119,5 +119,25 @@ if (is_array($teil)) {
     check('two values there are refused by name', is_wp_error($a) && str_contains($a->get_error_message(), '__vl Zeilenmaterial'), is_wp_error($a) ? $a->get_error_message() : json_encode($a));
 }
 
+// 22.12. (act 3a, RXEF025): a unit alone into an empty held part is left out (D-1692) — the answer said «applied» and nothing more.
+$z = $apply([
+    ['op' => 'create_node', 'ref' => 'zb', 'name' => '__vl Bereich', 'parent' => $model->id],
+    ['op' => 'add_field', 'ref' => 'ze', 'node' => '@zb', 'target' => '4030', 'name' => '__vl einheit', 'kind' => 'aggregation', 'multiplicity' => '1..1'],
+    ['op' => 'create_node', 'ref' => 'zn', 'name' => '__vl Sicherung', 'parent' => $model->id],
+    ['op' => 'add_field', 'ref' => 'zt', 'node' => '@zn', 'target' => '@zb', 'name' => '__vl Toleranz', 'kind' => 'composition', 'multiplicity' => '1..1'],
+    ['op' => 'create_record', 'ref' => 'zr', 'node' => '@zn'],
+]);
+check('a record holding an empty part of a range', is_array($z), is_wp_error($z) ? $z->get_error_message() : '');
+
+if (is_array($z)) {
+    [$ze, $zt, $zr] = [(string) $z['refs']['ze'], (string) $z['refs']['zt'], (int) $z['refs']['zr']];
+    $held = (int) (($door->valuesOf([$zr])[$zr][(int) $zt] ?? [0])[0] ?? 0);
+    $a    = $apply([['op' => 'set_values', 'record' => (string) $zr, 'values' => [$zt => ['0' => [$ze => '4040']]]]]);
+    $nw   = is_array($a) ? ($a['not_written'] ?? []) : [];
+    check('a unit alone into the empty part is named as not written', $held > 0 && count($nw) === 1 && $nw[0]['part'] === $held && $nw[0]['field'] === (int) $zt, json_encode($a));
+    $a = $apply([['op' => 'set_values', 'record' => (string) $held, 'values' => [$ze => '4040']]]);
+    check('written at the part itself it stands', ! is_wp_error($a) && ! isset($a['not_written']) && array_map('intval', $door->valuesOf([$held])[$held][(int) $ze] ?? []) === [4040], json_encode([$a, $door->valuesOf([$held])[$held] ?? null]));
+}
+
 echo $bad === 0 ? "\nAll checks passed.\n" : "\n$bad check(s) FAILED.\n";
 exit($bad === 0 ? 0 : 1);

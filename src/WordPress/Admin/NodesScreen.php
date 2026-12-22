@@ -81,6 +81,9 @@ use Taxmod\WordPress\Plugin;
  */
 final class NodesScreen
 {
+    /** @var list<array{record: int, field: int, part: int, reason: string}> parts a save left out, for the ability's answer */
+    private array $unwritten = [];
+
     private const ACTION = 'taxmod_node';
 
     /** D-1222: the layout field that names the node of the record — what the part is. */
@@ -6563,11 +6566,15 @@ final class NodesScreen
                 $partId = $einzeln;
             } elseif ($partId === 0) {
                 if (! $this->holdsSomething($this->withoutShownWhenEmpty($this->withoutPresetUnit($inner)))) {
+                    $this->notWritten($holderId, $relationId, 0, $inner, 'only a preset unit, prefix or shown default was sent, so no new part was made');
+
                     continue;
                 }
 
                 $partId = $this->newRow($holderId, $relationId)->id;
             } elseif (! isset($gehalten[$partId])) {
+                $this->notWritten($holderId, $relationId, $partId, $inner, 'this record does not hold that part');
+
                 continue;
             }
 
@@ -6581,6 +6588,8 @@ final class NodesScreen
             // D-1692 (Earth profile 09.12.): a held part still empty, sent back with only the unit or currency the form presets beside an
             // empty number, stays as it was — the preset is no change (8 writes per empty price on every save of an order head).
             if (isset($gehalten[$partId]) && $this->holdsNothing($partId) && ! $this->holdsSomething($this->withoutShownWhenEmpty($this->withoutPresetUnit($inner)))) {
+                $this->notWritten($holderId, $relationId, $partId, $inner, 'the part is empty and only a preset unit, prefix or shown default was sent; write the part record itself');
+
                 continue;
             }
 
@@ -6780,6 +6789,29 @@ final class NodesScreen
      * @param array<int|string, mixed> $inner
      * @return array<int|string, mixed>
      */
+    /**
+     * 22.12. (act 3a, RXEF025): what a save left out on purpose (D-1692: a form's preset unit beside an empty number is no change) —
+     * an ability answered «applied» for it and wrote nothing. Only what was sent counts; an empty submission is no loss.
+     *
+     * @param array<int|string, mixed> $inner
+     */
+    private function notWritten(int $holderId, int $relationId, int $partId, array $inner, string $reason): void
+    {
+        if (array_filter($inner, static fn (mixed $v): bool => is_array($v) ? $v !== [] : trim((string) $v) !== '') === []) {
+            return;
+        }
+
+        $this->unwritten[] = ['record' => $holderId, 'field' => $relationId, 'part' => $partId, 'reason' => $reason];
+    }
+
+    /** @return list<array{record: int, field: int, part: int, reason: string}> what the saves since the last call left out, then forgotten */
+    public function takeUnwritten(): array
+    {
+        [$out, $this->unwritten] = [$this->unwritten, []];
+
+        return $out;
+    }
+
     private function withoutPresetUnit(array $inner): array
     {
         $einheiten = $this->framework->anchor(\Taxmod\Core\Model\NodeClass\Anchor::Units);

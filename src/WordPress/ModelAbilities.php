@@ -149,6 +149,9 @@ final class ModelAbilities
      */
     private array $altered = [];
 
+    /** @var list<array{record: int, field: int, part: int, reason: string}> 22.12.: what set_values left out, named in the answer */
+    private array $unwritten = [];
+
     /**
      * @param \Closure(): NodesScreen $screen Erst beim Ausführen gebaut — das Registrieren läuft in jeder Anfrage.
      * @param \Closure(): ModelEditor $editor
@@ -246,7 +249,7 @@ final class ModelAbilities
         wp_register_ability('taxmod/apply', [
             'label'               => __('Change the model', 'taxmod'),
             'description'         => __(
-                'Applies a list of changes as one act (one change number, all or nothing). The answer names its change number as "act"; undo_act {act} takes a change back. Ops: create_node, rename_node, trash_node, trash_unused_constant, move_node, add_field, rename_field, remove_field, move_field, retarget_field, convert_to_unit_value, merge_field, create_record, set_values, remove_record, make_variants, add_variant, join_variants, release_variants, merge_record, move_part, reorder_values, duplicate_record, set_kind, set_multiplicity, move_record, set_list, set_label, set_addons, set_setting, hide_field, set_confidential. Fields and rules of one op: taxmod/help {op}. Any op may carry "ref"; later ops use "@ref" in place of an id. Values are typed as on the admin screen. brief: true answers with the count and the refs only. dry_run: true writes nothing: a list of only merge_field answers what each would move (records, both, duplicates); any other list is run whole and rolled back, answering fits, not_asked (module vetoes are not asked), applied, refs, reported, altered (text values stored other than sent: record, field, sent and stored length) and the first refusal.',
+                'Applies a list of changes as one act (one change number, all or nothing). The answer names its change number as "act"; undo_act {act} takes a change back. Ops: create_node, rename_node, trash_node, trash_unused_constant, move_node, add_field, rename_field, remove_field, move_field, retarget_field, convert_to_unit_value, merge_field, create_record, set_values, remove_record, make_variants, add_variant, join_variants, release_variants, merge_record, move_part, reorder_values, duplicate_record, set_kind, set_multiplicity, move_record, set_list, set_label, set_addons, set_setting, hide_field, set_confidential. Fields and rules of one op: taxmod/help {op}. Any op may carry "ref"; later ops use "@ref" in place of an id. Values are typed as on the admin screen. brief: true answers with the count and the refs only. dry_run: true writes nothing: a list of only merge_field answers what each would move (records, both, duplicates); any other list is run whole and rolled back, answering fits, not_asked (module vetoes are not asked), applied, refs, reported, altered (text values stored other than sent: record, field, sent and stored length), not_written (parts a set_values left out, e.g. a unit alone into an empty part: record, field, part, reason; also without dry_run) and the first refusal.',
                 'taxmod'
             ),
             'category'            => self::CATEGORY,
@@ -1380,7 +1383,9 @@ final class ModelAbilities
         $stehtGanz         = false;
         // *Nothing left from a call before this one (D-1554).*
         $this->screen()->takeReported();
+        $this->screen()->takeUnwritten();
         $this->altered = [];
+        $this->unwritten = [];
         $erwartet = RecordStamp::fromList(is_array($input['expect'] ?? null) ? array_values(array_filter($input['expect'], 'is_array')) : []);
 
         try {
@@ -1459,7 +1464,7 @@ final class ModelAbilities
             'field'     => $c->address?->edgeId,
             'record'    => $c->address?->recordId,
         ], $screen->takeReported());
-        $extra    = ($gemeldet === [] ? [] : ['reported' => $gemeldet]) + ($this->altered === [] ? [] : ['altered' => $this->altered]);
+        $extra    = ($gemeldet === [] ? [] : ['reported' => $gemeldet]) + ($this->altered === [] ? [] : ['altered' => $this->altered]) + ($this->unwritten === [] ? [] : ['not_written' => $this->unwritten]);
 
         // ⚠️ *brief: the caller already holds its list; echoing every op back is tokens for nothing (D-1210).*
         return (! empty($input['brief'])
@@ -1538,7 +1543,7 @@ final class ModelAbilities
         return ['dry_run' => true, 'written' => false, 'fits' => $fits, 'not_asked' => ['module vetoes'], 'applied' => $applied, 'refs' => $refs]
             + ($refused === null ? [] : ['refused' => $refused])
             + ($gemeldet === [] ? [] : ['reported' => $gemeldet])
-            + ($this->altered === [] ? [] : ['altered' => $this->altered]);
+            + ($this->altered === [] ? [] : ['altered' => $this->altered]) + ($this->unwritten === [] ? [] : ['not_written' => $this->unwritten]);
     }
 
     /**
@@ -1756,6 +1761,7 @@ final class ModelAbilities
                 );
 
                 $this->noteAltered($recordId, $record->nodeId, $values);
+                array_push($this->unwritten, ...$screen->takeUnwritten());
 
                 return $recordId;
 
