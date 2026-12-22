@@ -311,7 +311,7 @@ final class ModelAbilities
         // His word 2026-11-19: «dass du das mal mitloggst, vielleicht für jede Seite … dann musst du nicht messen».
         wp_register_ability('taxmod/page-times', [
             'label'               => __('Read the page times', 'taxmod'),
-            'description'         => __('What the last Taxmod admin pages took: per page the calls, the middle and the longest time in ms and the middle count of database statements, slowest first; then the last calls themselves (limit, default 50, newest first) and the environment (PHP, OPcache, versions, what one empty database statement costs in microseconds). Per call also: ms until WordPress was loaded, until the page was drawn, and ms waiting for other servers. Then the pages whose median of the last seven days (ms without loading WordPress) breaks its target of D-1692: booking 500, list 1000, record page 1500 ms. Last, the heavy calls (from 1 s or 200 statements): their streamed reads by node and caller (reads, rows, ms, KB held) and their most frequent statement shapes. Measurements only, no values.', 'taxmod'),
+            'description'         => __('What the last Taxmod admin pages took: per page the calls, the middle and the longest time in ms and the middle count of database statements, slowest first; then the last calls themselves (limit, default 50, newest first) and the environment (PHP, OPcache as the newest page call had it and as this request has it, versions, what one empty database statement costs in microseconds). Per call also: ms until WordPress was loaded, until the page was drawn, and ms waiting for other servers. Then the pages whose median of the last seven days (ms without loading WordPress) breaks its target of D-1692: booking 500, list 1000, record page 1500 ms. Last, the heavy calls (from 1 s or 200 statements): their streamed reads by node and caller (reads, rows, ms, KB held) and their most frequent statement shapes. Measurements only, no values.', 'taxmod'),
             'category'            => self::CATEGORY,
             'input_schema'        => [
                 'type'       => 'object',
@@ -2160,7 +2160,8 @@ final class ModelAbilities
             'environment' => [
                 'modeller' => Plugin::VERSION,
                 'php'      => PHP_VERSION,
-                'opcache'  => Admin\PageTimesLog::opcache(),
+                'opcache'  => Admin\PageTimesLog::opcacheOfPages(),
+                'opcache_here' => Admin\PageTimesLog::opcache(),
                 'database' => (string) $wpdb->db_version(),
                 'kept'     => count($entries),
                 'db_round_trip_us' => Persistence\Query::roundTripMicroseconds(),

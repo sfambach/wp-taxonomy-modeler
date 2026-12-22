@@ -123,6 +123,15 @@ if ($ability !== null && $node !== null) {
     $say(is_array($answer) && array_keys($answer) === ['environment', 'pages', 'calls', 'slow', 'heavy'], 'sie antwortet mit Umgebung, Seiten, Aufrufen, den langsamen Seiten (D-1692) und den schweren Aufrufen (D-1644, S0)');
     $say(is_array($answer) && count($answer['calls']) === 1 && $answer['calls'][0]['page'] === 'taxmod-probe/b', 'limit und page greifen');
     $say(is_array($answer) && isset($answer['pages']['taxmod-probe/a']['median_ms'], $answer['environment']['opcache']), 'je Seite die Mitte, dazu OPcache an oder aus');
+
+    // Live 22.12.: the pages ran with OPcache, the REST request asking did not — the line speaks of the pages.
+    $kept = get_option(PageTimesLog::OPTION, []);
+    $flip = $kept;
+    $flip[array_key_last($flip)]['o'] = PageTimesLog::opcache() ? 0 : 1;
+    update_option(PageTimesLog::OPTION, $flip, false);
+    $told = $ability->execute(['limit' => 1]);
+    $say(is_array($told) && $told['environment']['opcache'] === ! PageTimesLog::opcache() && $told['environment']['opcache_here'] === PageTimesLog::opcache(), 'OPcache wie beim neuesten Seitenaufruf, daneben wie bei dieser Abfrage');
+    update_option(PageTimesLog::OPTION, $kept, false);
     $say(is_array($answer) && ($answer['environment']['db_round_trip_us'] ?? 0) > 0 && isset($answer['calls'][0]['loaded_ms'], $answer['calls'][0]['drawn_ms'], $answer['calls'][0]['http_ms'], $answer['calls'][0]['db_ms'], $answer['calls'][0]['stream_ms']), 'wohin die Zeit ging: geladen, gezeichnet, fremde Server, und was eine leere Abfrage kostet');
 
     wp_set_current_user(0);
