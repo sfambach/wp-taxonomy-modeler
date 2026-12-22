@@ -42,6 +42,7 @@ require rtrim($wordpress, '/') . '/wp-load.php';
 
 // ⚠️ **Kein Wächter schreibt in das Modell des Eigentümers** — die Klammer dreht am Ende alles zurück.
 require __DIR__ . '/lib/no-write.php';
+require __DIR__ . '/lib/english.php';
 require __DIR__ . '/../../vendor/autoload.php';
 
 use Taxmod\Core\Converter\ShippedConverters;

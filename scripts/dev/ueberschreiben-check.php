@@ -29,6 +29,7 @@ define('WP_USE_THEMES', false);
 
 require rtrim($wordpress, '/') . '/wp-load.php';
 require __DIR__ . '/lib/no-write.php';
+require __DIR__ . '/lib/english.php';
 require __DIR__ . '/../../vendor/autoload.php';
 
 use Taxmod\Core\Converter\ShippedConverters;

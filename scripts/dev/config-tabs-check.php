@@ -16,6 +16,7 @@ define('WP_USE_THEMES', false);
 require rtrim($wordpress, '/') . '/wp-load.php';
 // ⚠️ **No check writes into the owner's model** — the bracket rolls everything back at the end.
 require __DIR__ . '/lib/no-write.php';
+require __DIR__ . '/lib/english.php';
 require_once ABSPATH . 'wp-admin/includes/template.php';
 require __DIR__ . '/../../vendor/autoload.php';
 
@@ -45,7 +46,10 @@ $pruefe(array_key_first(SettingsScreen::moduleTabs()) === 'import', 'the Import 
 // ⚠️ *Seit dem 2026-11-02 meldet der Modeller auch «printing» an (D-1032, D-1096); er steht nach «import».*
 // ⚠️ *Seit D-1206 meldet der Modeller auch «scanner» an, eine eigene Seite ohne `render`/`save`; sie steht nach «printing».*
 // ⚠️ *Seit D-1514 meldet der Modeller auch «data-key» an (der Datenschlüssel der vertraulichen Felder); er steht nach «scanner».*
-$pruefe(array_keys($reiter) === ['import', 'printing', 'scanner', 'data-key', 'stock'], 'only a complete tab with its own slug is taken');
+// ⚠️ *Tabs of other active modules (Fertigung's «production») are not this check's business: it looks at the modeller's own
+// tabs, its test tab and the two broken ones. Counting every tab made the check red wherever another module is active.*
+$eigene = array_values(array_intersect(array_keys($reiter), ['import', 'printing', 'scanner', 'data-key', 'stock', 'kaputt', 'general']));
+$pruefe($eigene === ['import', 'printing', 'scanner', 'data-key', 'stock'], 'only a complete tab with its own slug is taken');
 
 $_GET['tab'] = 'stock';
 $seite = (new SettingsScreen())->render();
