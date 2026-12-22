@@ -492,6 +492,20 @@
 		} );
 	}
 
+	/**
+	 * F61, Prüftor 22.12.: did the server keep what was sent? Not when it answered with an error status, an error message
+	 * (`notice-error`, a red toast) or the conflict dialog (D-1148) — the form then stays «changed» and leaving still asks.
+	 */
+	function keptBy( answer, html ) {
+		if ( ! answer.ok ) {
+			return false;
+		}
+
+		var doc = new DOMParser().parseFromString( html, 'text/html' );
+
+		return ! doc.querySelector( '.notice-error, .taxmod-toast-bad, .taxmod-conflict' );
+	}
+
 	function act( form, submitter ) {
 		var method = ( form.getAttribute( 'method' ) || 'get' ).toLowerCase();
 		var target = new URL( ( submitter && submitter.getAttribute( 'formaction' ) ) || form.getAttribute( 'action' ) || window.location.href, window.location.href );
@@ -537,9 +551,11 @@
 			}
 
 			return answer.text().then( function ( html ) {
+				var kept = keptBy( answer, html );
+
 				place( html, answer.url );
 
-				return true;
+				return kept;
 			} );
 		} ).catch( function ( error ) {
 			// *Live-Check 69: «Reservieren» and «Reservierung aufheben» went out twice — the act had arrived, only putting its answer
@@ -702,9 +718,9 @@
 			unlock( form, true );
 
 			// *F61 (Stefan 22.12. «auch in Wareneingang speichern führt nicht dazu … dass die Seite verlassen werden kann»): a form sent
-			// here and answered with its page holds what the server keeps now — said as for any save, so save-state.js forgets its
+			// here and answered with its page, without an error, holds what the server keeps now — said as for any save, so save-state.js forgets its
 			// words and asks no more when the page is left. `live`: the page is up to date already, nothing to refresh behind a dialog.*
-			if ( post && placed !== null && form.isConnected ) {
+			if ( post && placed === true && form.isConnected ) {
 				form.dispatchEvent( new CustomEvent( 'taxmod:saved', { bubbles: true, detail: { form: form, live: true } } ) );
 			}
 		} ).catch( function ( failure ) {

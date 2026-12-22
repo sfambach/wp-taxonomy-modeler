@@ -23,6 +23,8 @@
  * drawn value.
  * F61 (Stefan 22.12., «auch in Wareneingang speichern führt nicht dazu … dass die Seite verlassen werden kann»): a form saved in
  * place (assets/live.js) says `taxmod:saved` with `live` — its words are forgotten, what the server drew back is the new snapshot.
+ * Prüftor 22.12.: not when the server answered with an error (live.js says nothing then), and not when words were typed while
+ * the save was on its way — those stay unsaved and leaving still asks.
  */
 ( function () {
 	'use strict';
@@ -33,6 +35,8 @@
 	// The same forms, to be gone through when the page is left; a WeakSet cannot be.
 	var unsaved = new Set();
 	var leaving = false;
+	// Prüftor 22.12. (F61): forms typed into while they were being saved in place — the server has not got those words.
+	var typedWhileSaving = new WeakSet();
 	var words = window.taxmodLeaveWords || { title: 'Unsaved changes', text: 'This page has changes that are not saved yet.', save: 'Save', discard: 'Discard', several: 'Several forms on this page have changes that are not saved yet. Save each with its own «Save», or discard them.' };
 
 	function buttons( root ) {
@@ -188,6 +192,10 @@
 			picked.add( field.form );
 		}
 
+		if ( field.form.getAttribute( 'aria-busy' ) === 'true' ) {
+			typedWhileSaving.add( field.form );
+		}
+
 		if ( ! changed.has( field.form ) ) {
 			changed.add( field.form );
 			unsaved.add( field.form );
@@ -247,6 +255,14 @@
 		// F61: a save in place (live.js) left nothing — the page stays and asks again for what is typed next.
 		if ( event.detail && event.detail.live ) {
 			leaving = false;
+
+			// Words typed while it was on its way stayed in their field (morph keeps the focused one) and were not sent.
+			if ( form && typedWhileSaving.has( form ) ) {
+				typedWhileSaving.delete( form );
+				showForm( form );
+
+				return;
+			}
 		}
 
 		if ( form ) {
@@ -296,6 +312,10 @@
 
 	// A submit leaves on purpose — unless a script took it (live.js saves in place), which the window hears as prevented.
 	window.addEventListener( 'submit', function ( event ) {
+		if ( event.target instanceof HTMLFormElement ) {
+			typedWhileSaving.delete( event.target );
+		}
+
 		if ( ! event.defaultPrevented ) {
 			leaving = true;
 		}
@@ -310,6 +330,8 @@
 	} );
 
 	document.addEventListener( 'taxmod:replaced', function () {
+		// A submit taken by live.js was answered in place: the page stayed, so it asks again — also after a save that failed (F61).
+		leaving = false;
 		rememberAll();
 		showAll( document );
 	} );
