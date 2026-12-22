@@ -281,7 +281,6 @@ final class LivePresetReads
     /** @param list<int> $nodes */
     private static function readPresets(array $nodes): void
     {
-
         $missing = array_values(array_filter($nodes, static fn (int $node): bool => ! isset(self::$presets[$node])));
 
         if ($missing === []) {
@@ -292,7 +291,7 @@ final class LivePresetReads
             self::$presets[$node] = [];
         }
 
-        foreach (WpdbRecordRepository::presetRowsOf($missing) as $row) {
+        foreach (self::presetRows($missing) as $row) {
             $node  = (int) $row['node_id'];
             $field = (int) $row['relation_id'];
             $value = WpdbRecordRepository::rowOf($row);
@@ -304,6 +303,20 @@ final class LivePresetReads
 
             self::$presets[$node][$field][] = $value;
         }
+    }
+
+    /**
+     * Load time 22.12.: the preset rows of these nodes, kept between requests like the model's shape ({@see ShapeSnapshots}) —
+     * the stamp moves with every write to the model, a `default` record's included, so a changed preset is read fresh.
+     *
+     * @param list<int> $nodes
+     * @return list<array<string, mixed>>
+     */
+    private static function presetRows(array $nodes): array
+    {
+        sort($nodes);
+
+        return array_values(ShapeSnapshots::remember('preset-rows:' . md5(implode(',', $nodes)), static fn (): array => WpdbRecordRepository::presetRowsOf($nodes)));
     }
 
     private static function readSwitch(): void
