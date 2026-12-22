@@ -9,7 +9,9 @@
  * - after typing, a link opens the dialog with three buttons and stays on the page;
  * - «Abbrechen» stays, «Verwerfen» goes to the link, «Speichern» posts the form;
  * - a link into a new tab, a search field and a form that saves itself ask nothing;
- * - the browser's own question (`beforeunload`) is asked only while something is unsaved, not after a submit.
+ * - the browser's own question (`beforeunload`) is asked only while something is unsaved, not after a submit;
+ * - F60 (Stefan 22.12. «keine änderung auf seite trotzdem popup»): opening a dialog, ticking a row, choosing a select's option and
+ *   back, or typing a value back to the drawn one asks nothing; a record picked (hidden field) asks.
  *
  *     php scripts/dev/leave-unsaved-check.php
  *
@@ -33,7 +35,10 @@ claim('the script asks no window.confirm', ! str_contains((string) file_get_cont
 $page = <<<'HTML'
 <!doctype html><html><head><meta charset="utf-8"><title>leave</title></head><body>
 <form id="edit" method="post" action="http://taxmod.test/saved"><input id="name" name="name" value="">
-<input type="search" id="find" name="s"><button type="submit" class="button taxmod-save" name="save" value="1">Save</button></form>
+<input type="search" id="find" name="s"><button type="submit" class="button taxmod-save" name="save" value="1">Save</button>
+<table><tr><th class="check-column"><input type="checkbox" id="tick" name="purchases[]" value="7"></th>
+<td><input type="checkbox" class="taxmod-dialog-switch" id="sw"><label for="sw">open</label><input type="number" id="qty" name="quantity[7]" value="1">
+<select id="place" name="location[7]"><option value="3">A</option><option value="4" selected>B</option></select><input type="hidden" id="thing" name="thing[7]" value=""></td></tr></table></form>
 <form id="auto" method="post" action="http://taxmod.test/saved" data-taxmod-autosave="on"><input id="count" name="count" value="1">
 <button type="submit" class="button taxmod-save">Save</button></form>
 <form id="other" method="post" action="http://taxmod.test/saved"><input id="other-name" name="other" value="">
@@ -61,7 +66,7 @@ const dir = process.argv[2];
   try {
     const page = await browser.newPage();
     page.on('pageerror', e => out.errors.push(String(e)));
-    page.on('dialog', d => { if (d.type() === 'confirm') out.confirms++; d.dismiss(); });
+    page.on('dialog', d => { if (d.type() === 'confirm') out.confirms++; return d.type() === 'beforeunload' ? d.accept() : d.dismiss(); });
     await page.route('http://taxmod.test/**', route => {
       const request = route.request();
       const name = new URL(request.url()).pathname.replace(/^\//, '');
@@ -82,6 +87,20 @@ const dir = process.argv[2];
     await page.fill('#count', '2');
     out.autoUnload = await unload();
     await page.click('#away'); await page.waitForURL('**/away'); out.autoGoes = true;
+
+    await open();
+    await page.click('label[for="sw"]');
+    await page.check('#tick');
+    await page.fill('#qty', '2'); await page.fill('#qty', '1');
+    await page.selectOption('#place', '3'); await page.selectOption('#place', '4');
+    out.f60Unload = await unload();
+    await page.click('#away'); await page.waitForTimeout(300);
+    out.f60Asked = (await asked()).length;
+    out.f60Goes = page.url().endsWith('/away');
+
+    await open();
+    await page.evaluate(() => { const t = document.getElementById('thing'); t.value = '42'; t.dispatchEvent(new CustomEvent('taxmod-record-picked', { bubbles: true })); });
+    out.pickUnload = await unload();
 
     await open();
     await page.fill('#name', 'typed');
@@ -138,6 +157,9 @@ if (is_array($answer) && ! isset($answer['error'])) {
     claim('no window.confirm is asked', $answer['confirms'] === 0, 'confirms: ' . $answer['confirms']);
     claim('an untouched page neither asks nor holds the link', $answer['cleanUnload'] === false && ($answer['cleanGoes'] ?? false));
     claim('a search field asks nothing', $answer['searchUnload'] === false);
+    claim('F60: a dialog opened, a row ticked, a value typed back and a select chosen back ask nothing', $answer['f60Unload'] === false && $answer['f60Asked'] === 0 && ($answer['f60Goes'] ?? false),
+        'unload ' . var_export($answer['f60Unload'], true) . ', dialog buttons ' . $answer['f60Asked']);
+    claim('F60: a record picked into a hidden field asks', $answer['pickUnload'] === true);
     claim('a form that saves itself asks nothing', $answer['autoUnload'] === false && ($answer['autoGoes'] ?? false));
     claim('unsaved words make the browser ask on its own arrows', $answer['dirtyUnload'] === true);
     claim('a link into a new tab asks nothing', ($answer['tabOpened'] ?? false) && $answer['tabAsked'] === 0);

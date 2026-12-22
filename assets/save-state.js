@@ -14,11 +14,17 @@
  * opens the shared page dialog «Speichern / Verwerfen / Abbrechen» (assets/confirm-dialog.js, no `window.confirm`); the
  * browser's own arrows, reload and closing the tab can only be asked by the browser's question (`beforeunload`). A link into a
  * new tab, a form that saves itself (`data-taxmod-autosave`) and a submit ask nothing.
+ *
+ * F60 (Stefan 22.12., «keine änderung auf seite trotzdem popup»): only what would be saved counts. Opening a dialog (its switch is
+ * a nameless checkbox in the form), ticking rows for a bulk act, or a field without a name changes nothing;
+ * and the question is asked only while a field's value differs from the one the page was drawn with (or a record was picked).
  */
 ( function () {
 	'use strict';
 
 	var changed = new WeakSet();
+	// Forms where a record was picked: its chooser writes a hidden field, which keeps no drawn value to compare with.
+	var picked = new WeakSet();
 	// The same forms, to be gone through when the page is left; a WeakSet cannot be.
 	var unsaved = new Set();
 	var leaving = false;
@@ -53,12 +59,50 @@
 		} );
 	}
 
+	/** F60: a field whose value is saved with its form — not a dialog's switch, a search, a filter or a row's tick for a bulk act. */
+	function counts( field ) {
+		return !! field && !! field.form && typeof field.name === 'string' && field.name !== '' && ! field.disabled
+			&& ! ( field.type === 'search' ) && [ 'button', 'submit', 'reset', 'image', 'file' ].indexOf( field.type ) === -1
+			&& ! ( field.classList && ( field.classList.contains( 'taxmod-tree-filter' ) || field.classList.contains( 'taxmod-dialog-switch' ) ) )
+			&& ! ( field.closest && field.closest( '.check-column' ) );
+	}
+
+	/** F60: does a field hold another value than the page drew? A hidden field keeps none to compare with, so it never does. */
+	function differs( field ) {
+		if ( field.type === 'checkbox' || field.type === 'radio' ) {
+			return field.checked !== field.defaultChecked;
+		}
+
+		if ( field instanceof HTMLSelectElement ) {
+			var options = Array.prototype.slice.call( field.options );
+			var drawn   = options.some( function ( option ) {
+				return option.defaultSelected;
+			} );
+
+			return options.some( function ( option, index ) {
+				return option.selected !== ( drawn ? option.defaultSelected : ( ! field.multiple && index === 0 ) );
+			} );
+		}
+
+		return field.type !== 'hidden' && 'defaultValue' in field && field.value !== field.defaultValue;
+	}
+
+	function edited( form ) {
+		return picked.has( form ) || Array.prototype.some.call( form.elements, function ( field ) {
+			return counts( field ) && differs( field );
+		} );
+	}
+
 	function touched( event ) {
 		var field = event.target;
 
-		// A search or a filter asks, it changes nothing that could be saved.
-		if ( ! field || ! field.form || field.type === 'search' || ( field.classList && field.classList.contains( 'taxmod-tree-filter' ) ) ) {
+		// A search, a filter, a dialog opened or a row ticked changes nothing that could be saved (F60).
+		if ( ! counts( field ) ) {
 			return;
+		}
+
+		if ( event.type === 'taxmod-record-picked' ) {
+			picked.add( field.form );
 		}
 
 		if ( ! changed.has( field.form ) ) {
@@ -77,7 +121,7 @@
 	/** The forms with words typed and not saved: still on the page, with a «Speichern» of their own, not saving themselves. */
 	function pending() {
 		return Array.from( unsaved ).filter( function ( form ) {
-			return form.isConnected && changed.has( form ) && saveButtonOf( form ) !== null && ! form.closest( '[data-taxmod-autosave]' );
+			return form.isConnected && changed.has( form ) && saveButtonOf( form ) !== null && ! form.closest( '[data-taxmod-autosave]' ) && edited( form );
 		} );
 	}
 
@@ -119,6 +163,7 @@
 
 		if ( form ) {
 			changed.delete( form );
+			picked.delete( form );
 			unsaved.delete( form );
 			showForm( form );
 		}
