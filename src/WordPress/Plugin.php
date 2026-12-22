@@ -257,6 +257,9 @@ final class Plugin
 
         register_activation_hook($file, $plugin->activate(...));
 
+        // Slot 4 22.12.: the shape of the model is kept between requests; every write is watched from here on (ShapeSnapshots).
+        Persistence\ShapeSnapshots::boot();
+
         // Slot 4 22.12.: the options an admin page read one by one last time, in one statement (OptionPrimer).
         Persistence\OptionPrimer::boot();
 

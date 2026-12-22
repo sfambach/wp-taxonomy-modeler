@@ -253,6 +253,20 @@ final class PageTimesLog
     }
 
     /**
+     * OPcache as the pages themselves had it: the newest kept call, else this request.
+     *
+     * ⚠️ *Live 22.12.: every page call stored OPcache on, while the ability (a REST request, served by the host with other
+     * PHP settings) said off — the environment line spoke of the request that asked, not of the pages it reports on.*
+     */
+    public static function opcacheOfPages(): bool
+    {
+        $entries = self::entries();
+        $last    = $entries === [] ? null : end($entries);
+
+        return is_array($last) && isset($last['o']) ? (int) $last['o'] === 1 : self::opcache();
+    }
+
+    /**
      * The summary per page as a table, slowest first — under the settings, while the developer mode shows the drawing times.
      */
     public static function table(): string
@@ -273,7 +287,7 @@ final class PageTimesLog
                 /* translators: 1: how many calls are kept, 2: on or off */
                 __('What the last %1$d calls of Taxmod pages took on the server, slowest page first. OPcache: %2$s.', 'taxmod'),
                 count(self::entries()),
-                self::opcache() ? __('on', 'taxmod') : __('off', 'taxmod')
+                self::opcacheOfPages() ? __('on', 'taxmod') : __('off', 'taxmod')
             )) . '</p>'
             // Stefan 21.12. «gleiche Darstellung = gleicher Baustein»: the shared plain grid.
             . Table::plain([[__('Page', 'taxmod')], [__('Calls', 'taxmod'), \Taxmod\WordPress\Draw\GridMarkup::NUMBER], [__('Middle ms', 'taxmod'), \Taxmod\WordPress\Draw\GridMarkup::NUMBER],

@@ -311,7 +311,7 @@ final class ModelAbilities
         // His word 2026-11-19: «dass du das mal mitloggst, vielleicht für jede Seite … dann musst du nicht messen».
         wp_register_ability('taxmod/page-times', [
             'label'               => __('Read the page times', 'taxmod'),
-            'description'         => __('What the last Taxmod admin pages took: per page the calls, the middle and the longest time in ms and the middle count of database statements, slowest first; then the last calls themselves (limit, default 50, newest first) and the environment (PHP, OPcache, versions, what one empty database statement costs in microseconds). Per call also: ms until WordPress was loaded, until the page was drawn, and ms waiting for other servers. Then the pages whose median of the last seven days (ms without loading WordPress) breaks its target of D-1692: booking 500, list 1000, record page 1500 ms. Last, the heavy calls (from 1 s or 200 statements): their streamed reads by node and caller (reads, rows, ms, KB held) and their most frequent statement shapes. Measurements only, no values.', 'taxmod'),
+            'description'         => __('What the last Taxmod admin pages took: per page the calls, the middle and the longest time in ms and the middle count of database statements, slowest first; then the last calls themselves (limit, default 50, newest first) and the environment (PHP, OPcache as the newest page call had it and as this request has it, versions, what one empty database statement costs in microseconds). Per call also: ms until WordPress was loaded, until the page was drawn, and ms waiting for other servers. Then the pages whose median of the last seven days (ms without loading WordPress) breaks its target of D-1692: booking 500, list 1000, record page 1500 ms. Last, the heavy calls (from 1 s or 200 statements): their streamed reads by node and caller (reads, rows, ms, KB held) and their most frequent statement shapes. Measurements only, no values.', 'taxmod'),
             'category'            => self::CATEGORY,
             'input_schema'        => [
                 'type'       => 'object',
@@ -1034,6 +1034,21 @@ final class ModelAbilities
      * @param array<string, mixed> $input `records`, `limit`, `offset`, `fields`, `compact` — each one only shortens the answer (D-1210).
      */
     private function readNode(int $id, array $input = []): array
+    {
+        if (($input['records'] ?? true) !== false) {
+            return $this->readNodeNow($id, $input);
+        }
+
+        // Slot 4 22.12. (qprof): a module's door asks this for 7–26 nodes a page, 150–250 statements; the shape is kept between
+        // requests until anything in the model is written (ShapeSnapshots). The permission check stays in front (guarded).
+        $fields = array_map('intval', is_array($input['fields'] ?? null) ? $input['fields'] : []);
+        $key    = 'read-node:' . $id . ':' . implode(',', $fields) . ':' . (($input['used_by'] ?? true) === false ? '0' : '1');
+
+        return Persistence\ShapeSnapshots::remember($key, fn (): array => $this->readNodeNow($id, $input));
+    }
+
+    /** @param array<string, mixed> $input */
+    private function readNodeNow(int $id, array $input = []): array
     {
         $node    = $this->node($id);
         $screen  = $this->screen();
@@ -2160,7 +2175,8 @@ final class ModelAbilities
             'environment' => [
                 'modeller' => Plugin::VERSION,
                 'php'      => PHP_VERSION,
-                'opcache'  => Admin\PageTimesLog::opcache(),
+                'opcache'  => Admin\PageTimesLog::opcacheOfPages(),
+                'opcache_here' => Admin\PageTimesLog::opcache(),
                 'database' => (string) $wpdb->db_version(),
                 'kept'     => count($entries),
                 'db_round_trip_us' => Persistence\Query::roundTripMicroseconds(),
