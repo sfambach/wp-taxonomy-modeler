@@ -58,9 +58,17 @@ final class ShapeSnapshots
     /** A taxmod option was written by a request that is not a plain page view (a settings save, an action). */
     private static bool $optionWritten = false;
 
-    /** Written on every page or by this cache itself: they say nothing about the shape. */
-    private const QUIET_OPTIONS = [self::GENERATION, self::SWITCH, 'taxmod_primed_options', 'taxmod_option_primer',
-        \Taxmod\WordPress\Admin\PageTimesLog::OPTION, \Taxmod\WordPress\Admin\PageTimesLog::DETAIL_OPTION, \Taxmod\WordPress\Admin\PageTimesLog::DAYS_OPTION];
+    /**
+     * Written on every page or by this cache itself: they say nothing about the shape. Load time 22.12. (Earth, Slot 4, K6): every act
+     * writes the block stamps and the tile counts' generation, and a form's once mark — counts and marks, never a field, a label or a
+     * setting; without them in this list every act moved the generation. Any option not named here still moves it.
+     */
+    public const QUIET_OPTIONS = [self::GENERATION, self::SWITCH, 'taxmod_primed_options', 'taxmod_option_primer',
+        \Taxmod\WordPress\Admin\PageTimesLog::OPTION, \Taxmod\WordPress\Admin\PageTimesLog::DETAIL_OPTION, \Taxmod\WordPress\Admin\PageTimesLog::DAYS_OPTION,
+        BlockStamps::OPTION, TileCounts::GENERATION];
+
+    /** Prefixes of options as quiet as {@see QUIET_OPTIONS}: one per form and user. */
+    public const QUIET_PREFIXES = [\Taxmod\WordPress\Admin\OnceMark::PREFIX];
 
     /** Watches the writes from the start and moves the generation after a request that wrote. */
     public static function boot(): void
@@ -86,7 +94,8 @@ final class ShapeSnapshots
     {
         $name = (string) $option;
 
-        if (! str_starts_with($name, 'taxmod') || in_array($name, self::QUIET_OPTIONS, true)) {
+        if (! str_starts_with($name, 'taxmod') || in_array($name, self::QUIET_OPTIONS, true)
+            || array_filter(self::QUIET_PREFIXES, static fn (string $prefix): bool => str_starts_with($name, $prefix)) !== []) {
             return;
         }
 

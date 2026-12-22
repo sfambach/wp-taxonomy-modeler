@@ -155,6 +155,29 @@ $next();
 $fresh('an undo of a value in A brings the old value back', $a->id, 'patched', 'full');
 $say(! is_wp_error($undo), 'the undo was taken', is_wp_error($undo) ? $undo->get_error_message() : '');
 
+echo "\n== options an act writes beside its records (Earth K6, 22.12.) ==\n";
+global $wpdb;
+$generation = static fn (): string => (string) $wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", ShapeSnapshots::GENERATION));
+$_SERVER['REQUEST_METHOD'] = 'POST';
+$read($a->id);
+$vorher = $generation();
+$write([['op' => 'set_values', 'record' => $saetze[1], 'values' => [(string) $titel->id => '__cw 1 Akt']]]);
+foreach (ShapeSnapshots::QUIET_OPTIONS as $quiet) {
+    if (str_starts_with($quiet, 'taxmod_block') || str_starts_with($quiet, 'taxmod_tile')) {
+        update_option($quiet, array_merge((array) get_option($quiet, []), ['__cw' => time()]));
+    }
+}
+add_option(ShapeSnapshots::QUIET_PREFIXES[0] . '__cw', '1', '', false);
+$next();
+$say($generation() === $vorher, 'block stamps, tile generation and a once mark leave the generation');
+$fresh('and A follows the act through the window', $a->id, 'patched');
+$write([['op' => 'set_values', 'record' => $saetze[1], 'values' => [(string) $titel->id => '__cw 1 Akt 2']]]);
+update_option('taxmod_cw_unbekannt', (string) time());
+$next();
+$say($generation() !== $vorher, 'an option not in the list moves the generation');
+$fresh('and A is read anew', $a->id, 'full');
+$_SERVER['REQUEST_METHOD'] = 'GET';
+
 echo "\n== everything else is read anew ==\n";
 $editor->addField($gruppe->id, $text, '__cw geerbt');
 $next();
