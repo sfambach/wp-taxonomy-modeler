@@ -1,0 +1,94 @@
+<?php declare(strict_types=1);
+
+/**
+ * Options read one by one, read together at the start of the next request (Slot 4 22.12., Stefan card 12:18 «Ja, vor 1.0
+ * umbauen»): a name the cache could not answer is noted and kept; the next request reads it with the others in one statement and
+ * gets the same value; an option that does not exist costs no statement of its own; the switch turns it off.
+ *
+ *     php scripts/dev/option-primer-check.php
+ *
+ * ⚠️ *One process in the bracket of `lib/no-write.php`: «the next request» is this one with the options cache emptied.*
+ */
+
+define('WP_ADMIN', true);
+define('WP_USE_THEMES', false);
+
+require (getenv('WP_ROOT') ?: 'C:/Devel/Wordpress') . '/wp-load.php';
+require __DIR__ . '/lib/no-write.php';
+require dirname(__DIR__, 2) . '/vendor/autoload.php';
+
+use Taxmod\WordPress\Persistence\OptionPrimer;
+
+wp_set_current_user(1);
+
+$failed = 0;
+
+$say = static function (bool $ok, string $what, string $detail = '') use (&$failed): void {
+    printf("  %-4s %s%s\n", $ok ? 'ok' : 'FAIL', $what, $ok || $detail === '' ? '' : ' — ' . $detail);
+
+    if (! $ok) {
+        ++$failed;
+    }
+};
+
+global $wpdb;
+
+$next = static function (): void {
+    wp_cache_flush();
+    wp_load_alloptions();
+    OptionPrimer::prime();
+};
+$statements = static function (callable $work): int {
+    global $wpdb;
+    $before = $wpdb->num_queries;
+    $work();
+
+    return $wpdb->num_queries - $before;
+};
+
+add_option('__op_wert', 'eins', '', false);
+delete_option('__op_fehlt');
+OptionPrimer::boot();
+
+echo "== noted and kept ==\n";
+wp_cache_flush();
+wp_load_alloptions();
+$say(has_filter('pre_option', [OptionPrimer::class, 'note']) !== false, 'an admin request listens');
+$one = $statements(static fn () => get_option('__op_wert'));
+get_option('__op_fehlt', 'nichts');
+$say($one === 1 && in_array('__op_wert', OptionPrimer::missed(), true) && in_array('__op_fehlt', OptionPrimer::missed(), true), 'a read the cache could not answer is noted', "statements {$one}");
+OptionPrimer::keep();
+$kept = get_option(OptionPrimer::NAMES, []);
+$say(is_array($kept) && in_array('__op_wert', $kept, true) && in_array('__op_fehlt', $kept, true), 'the names are kept');
+
+echo "== the next request ==\n";
+$next();
+$cost = $statements(static function (): void {
+    $GLOBALS['__op_a'] = get_option('__op_wert');
+    $GLOBALS['__op_b'] = get_option('__op_fehlt', 'nichts');
+});
+$say($cost === 0, 'both come without a statement of their own', "statements {$cost}");
+$say($GLOBALS['__op_a'] === 'eins' && $GLOBALS['__op_b'] === 'nichts', 'with the same value, and the default for the missing one');
+
+echo "== a change in between ==\n";
+$wpdb->update($wpdb->options, ['option_value' => 'zwei'], ['option_name' => '__op_wert']);
+$next();
+$say(get_option('__op_wert') === 'zwei', 'the next request reads the value of its own time');
+
+echo "== the list stays short ==\n";
+update_option(OptionPrimer::NAMES, array_map(static fn (int $i): string => '__op_' . $i, range(1, OptionPrimer::MAX)), true);
+(new ReflectionProperty(OptionPrimer::class, 'missed'))->setValue(null, ['__op_neu' => true]);
+OptionPrimer::keep();
+$kept = get_option(OptionPrimer::NAMES, []);
+$say(count($kept) === OptionPrimer::MAX && end($kept) === '__op_neu' && ! in_array('__op_1', $kept, true), 'at most ' . OptionPrimer::MAX . ' names, the newest kept');
+
+echo "== the switch ==\n";
+update_option(OptionPrimer::SWITCH, '0');
+(new ReflectionProperty(OptionPrimer::class, 'booted'))->setValue(null, false);
+remove_filter('pre_option', [OptionPrimer::class, 'note'], PHP_INT_MAX);
+OptionPrimer::boot();
+$say(has_filter('pre_option', [OptionPrimer::class, 'note']) === false, 'off: it does not listen');
+delete_option(OptionPrimer::SWITCH);
+
+echo $failed === 0 ? "\nall green\n" : "\n{$failed} FAILED\n";
+exit($failed === 0 ? 0 : 1);

@@ -257,6 +257,9 @@ final class Plugin
 
         register_activation_hook($file, $plugin->activate(...));
 
+        // Slot 4 22.12.: the options an admin page read one by one last time, in one statement (OptionPrimer).
+        Persistence\OptionPrimer::boot();
+
         // Every selection list alphabetical unless switched off under Configuration; the locale is known from `init` on.
         add_action('init', static fn () => \Taxmod\WordPress\Draw\SelectMarkup::sortAlphabetically(\Taxmod\WordPress\Admin\SettingsScreen::sortsChoices(), determine_locale()), 0);
 
