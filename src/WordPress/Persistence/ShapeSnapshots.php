@@ -70,6 +70,14 @@ final class ShapeSnapshots
     /** Prefixes of options as quiet as {@see QUIET_OPTIONS}: one per form and user. */
     public const QUIET_PREFIXES = [\Taxmod\WordPress\Admin\OnceMark::PREFIX];
 
+    /**
+     * `apply_filters(QUIET_FILTER, [])`: names of a module's own options that hold process state only (where a receipt is planned
+     * to go, a queue) and never feed a field, a label or a setting of the model. Live 22.12. (WE acts): «assign material» and «put
+     * away» wrote such an option on every post, so every act moved the generation and the next page read the large nodes anew.
+     * The modeller names no module's option itself; a name not listed here still moves the generation.
+     */
+    public const QUIET_FILTER = 'taxmod_quiet_options';
+
     /** Watches the writes from the start and moves the generation after a request that wrote. */
     public static function boot(): void
     {
@@ -95,7 +103,8 @@ final class ShapeSnapshots
         $name = (string) $option;
 
         if (! str_starts_with($name, 'taxmod') || in_array($name, self::QUIET_OPTIONS, true)
-            || array_filter(self::QUIET_PREFIXES, static fn (string $prefix): bool => str_starts_with($name, $prefix)) !== []) {
+            || array_filter(self::QUIET_PREFIXES, static fn (string $prefix): bool => str_starts_with($name, $prefix)) !== []
+            || self::quietByModule($name)) {
             return;
         }
 
@@ -104,6 +113,14 @@ final class ShapeSnapshots
         }
 
         self::$optionWritten = true;
+    }
+
+    /** Asked at the write (not once per request): a module adds its filter in plugins_loaded, an early write must not fix the list. */
+    private static function quietByModule(string $name): bool
+    {
+        $names = function_exists('apply_filters') ? apply_filters(self::QUIET_FILTER, []) : [];
+
+        return is_array($names) && in_array($name, $names, true);
     }
 
     /**

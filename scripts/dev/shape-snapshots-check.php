@@ -182,6 +182,33 @@ $next();
 $ask($knoten->id);
 $say(ShapeSnapshots::hits() > 0, 'an option written by a plain page view (page times, the cron clock) keeps the file');
 
+// Live 22.12. (WE acts): a module's process option, named through the filter, says nothing about the model; an unnamed one still does.
+$quiet = static fn (array $names): array => [...$names, 'taxmod_check_process_option'];
+add_filter(ShapeSnapshots::QUIET_FILTER, $quiet);
+$ask($knoten->id);
+$next();
+$ask($knoten->id);
+$warm = ShapeSnapshots::hits() > 0;
+$_SERVER['REQUEST_METHOD'] = 'POST';
+update_option('taxmod_check_process_option', (string) microtime(true));
+$_SERVER['REQUEST_METHOD'] = 'GET';
+$next();
+$ask($knoten->id);
+$say($warm && ShapeSnapshots::hits() > 0, 'a process option a module names as quiet, saved by a form, keeps the file');
+$stale('a module option not named as quiet, saved beside a quiet one', static function (): void {
+    $_SERVER['REQUEST_METHOD'] = 'POST';
+    update_option('taxmod_check_process_option', (string) microtime(true));
+    update_option('taxmod_check_shape_option', (string) microtime(true));
+    $_SERVER['REQUEST_METHOD'] = 'GET';
+});
+remove_filter(ShapeSnapshots::QUIET_FILTER, $quiet);
+$stale('the same process option once no module names it', static function (): void {
+    $_SERVER['REQUEST_METHOD'] = 'POST';
+    update_option('taxmod_check_process_option', (string) microtime(true));
+    $_SERVER['REQUEST_METHOD'] = 'GET';
+});
+delete_option('taxmod_check_process_option');
+
 echo "== another kind of user (Prüftor D-1807) ==\n";
 $ask($knoten->id);
 $next();
