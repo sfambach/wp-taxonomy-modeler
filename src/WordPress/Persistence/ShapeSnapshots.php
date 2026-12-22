@@ -19,7 +19,8 @@ namespace Taxmod\WordPress\Persistence;
  * - **Stored only when the stamp did not move while the answers were made**; at the end of the request, in one file.
  * - Switch `taxmod_shape_snapshots` = `0` turns it off; every answer is made anew as before.
  *
- * Only structure is kept, never a value of a record.
+ * Kept: the shape of nodes and, for long lists, values read the same way under the same stamp (first values, unit-value
+ * parts, live preset rows); every write to the model reads them afresh.
  */
 final class ShapeSnapshots
 {
