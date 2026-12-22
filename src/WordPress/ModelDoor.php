@@ -1558,28 +1558,38 @@ final class ModelDoor
         $missing = array_values(array_filter($parts, fn (int $part): bool => ! array_key_exists($part, $this->parts)));
 
         if ($missing !== []) {
-            [$numberField, $unitField, $prefixField] = $this->unitValueFields();
+            $read = function () use ($missing): array {
+                [$numberField, $unitField, $prefixField] = $this->unitValueFields();
+                $out = array_fill_keys($missing, null);
 
-            foreach ($missing as $part) {
-                $this->parts[$part] = null;
-            }
+                foreach ((new WpdbRecordRepository())->valuesOfMany($missing) as $part => $rows) {
+                    $held    = ['number' => '', 'prefix' => 0, 'unit' => 0];
+                    $numbers = 0;
 
-            foreach ((new WpdbRecordRepository())->valuesOfMany($missing) as $part => $rows) {
-                $held    = ['number' => '', 'prefix' => 0, 'unit' => 0];
-                $numbers = 0;
-
-                foreach ($rows as $row) {
-                    if ($row->relationId === $numberField && $row->value->decimal !== null) {
-                        $held['number'] = \Taxmod\Core\Service\KeyValues::normal($row->value->decimal);
-                        $numbers++;
-                    } elseif ($row->relationId === $unitField) {
-                        $held['unit'] = (int) $row->value->reference;
-                    } elseif ($prefixField !== 0 && $row->relationId === $prefixField) {
-                        $held['prefix'] = (int) $row->value->reference;
+                    foreach ($rows as $row) {
+                        if ($row->relationId === $numberField && $row->value->decimal !== null) {
+                            $held['number'] = \Taxmod\Core\Service\KeyValues::normal($row->value->decimal);
+                            $numbers++;
+                        } elseif ($row->relationId === $unitField) {
+                            $held['unit'] = (int) $row->value->reference;
+                        } elseif ($prefixField !== 0 && $row->relationId === $prefixField) {
+                            $held['prefix'] = (int) $row->value->reference;
+                        }
                     }
+
+                    $out[(int) $part] = $numbers === 1 ? $held : null;
                 }
 
-                $this->parts[(int) $part] = $numbers === 1 ? $held : null;
+                return $out;
+            };
+
+            // Load time 22.12. (Slot 4: the Lager folded the quantities of every lot on every page, 92–139 ms): a large set is kept
+            // between requests under the shape stamp, like {@see self::firstValuesOf()}.
+            sort($missing);
+            $read = count($missing) < self::KEPT_FROM ? $read() : Persistence\ShapeSnapshots::remember('unit-parts:' . md5(implode(',', $missing)), $read);
+
+            foreach ($read as $part => $held) {
+                $this->parts[(int) $part] = $held;
             }
         }
 

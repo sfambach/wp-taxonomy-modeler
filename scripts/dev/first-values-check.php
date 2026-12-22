@@ -148,6 +148,53 @@ $answer = $kept();
 $say(ShapeSnapshots::hits() === 0 && $answer === $fresh(), 'English takes nothing from the German file and reads the fresh names', 'hits ' . ShapeSnapshots::hits());
 restore_previous_locale();
 
+echo "== the quantities' parts (unit values) ==\n";
+[$zahl, $einheit] = (new ModelDoor())->unitValueFields();
+$units = (int) get_option(\Taxmod\WordPress\Persistence\UnitScaffold::NODE_OPTION_PREFIX . 'base_units', 0);
+$geld  = $apply->execute(['changes' => [
+    ['op' => 'create_node', 'ref' => 'eur', 'name' => '__fv Euro', 'parent' => $units, 'class' => 'Unit'],
+    ['op' => 'create_node', 'ref' => 'wert', 'name' => '__fv Wert', 'parent' => \Taxmod\WordPress\Persistence\UnitScaffold::unitValueId(), 'class' => 'UnitValue'],
+    ['op' => 'set_list', 'node' => '@wert', 'attribute' => 'erlaubte_einheiten', 'members' => ['@eur']],
+    ['op' => 'add_field', 'ref' => 'preis', 'node' => (string) $ref['m'], 'target' => '@wert', 'name' => '__fv Preis', 'kind' => 'composition'],
+]]);
+$say(is_array($geld), 'a price as unit value at the cables', $why($geld));
+$preis   = (int) ($geld['refs']['preis'] ?? 0);
+$eur     = (string) ($geld['refs']['eur'] ?? '');
+$changes = [];
+
+foreach ($records as $n => $record) {
+    $changes[] = ['op' => 'set_values', 'record' => (string) $record, 'values' => [(string) $preis => ['0' => [(string) $zahl => (string) ($n + 1) . ',5', (string) $einheit => $eur]]]];
+}
+
+$say(is_array($priced = $apply->execute(['changes' => $changes])), count($records) . ' prices', $why($priced));
+$partsOf = static function () use ($records, $preis): array {
+    $out = [];
+
+    foreach ((new ModelDoor())->valuesOf($records) as $values) {
+        $out[] = (int) ($values[$preis][0] ?? 0);
+    }
+
+    return array_values(array_filter($out));
+};
+$parts = $partsOf();
+$held  = static fn (): array => (new ModelDoor())->unitValueParts($parts);
+$next();
+$held();
+$next();
+$kept = $held();
+$say(ShapeSnapshots::hits() > 0 && count($kept) === count($records), 'the next request takes the ' . count($kept) . ' parts from the file', 'hits ' . ShapeSnapshots::hits());
+update_option(ShapeSnapshots::SWITCH, '0');
+$next();
+$anew = $held();
+update_option(ShapeSnapshots::SWITCH, '1');
+$say($kept === $anew && ($kept[$parts[0]]['number'] ?? '') === '1.5', 'and they are the ones read anew (first: ' . ($kept[$parts[0]]['number'] ?? '?') . ')');
+$next();
+$held();
+$apply->execute(['changes' => [['op' => 'set_values', 'record' => (string) $records[0], 'values' => [(string) $preis => ['0' => [(string) $zahl => '99', (string) $einheit => $eur]]]]]]);
+$next();
+$after = $held();
+$say(($after[$parts[0]]['number'] ?? '') === '99', 'a price changed: the next request reads the new number (' . ($after[$parts[0]]['number'] ?? '?') . ')');
+
 echo "== a few records are not kept ==\n";
 $next();
 ModelDoor::shared()->firstValuesOf(array_slice($records, 0, 3), $fields);
