@@ -1076,5 +1076,7 @@ return [
         'The camera could not be started.' => 'Die Kamera ließ sich nicht starten.',
         'Not a code for this field: %s' => 'Kein Code für dieses Feld: %s',
         'What a camera may scan into this field: off, a label code (M-, O-, K- …), an EAN/GTIN, or any code (tracking, part or serial number). Set at the data element, it holds for every field using it.' => 'Was die Kamera in dieses Feld scannen darf: aus, ein Etikett-Code (M-, O-, K- …), eine EAN/GTIN oder jeder Code (Sendungs-, Teile- oder Seriennummer). Am Datenelement gesetzt, gilt es für jedes Feld, das es nutzt.',
+        'Row' => 'Position',
+        'Reason' => 'Grund',
     ],
 ];

@@ -3273,6 +3273,11 @@ fieldset.taxmod-read-only {
     display: none;
 }
 
+/* Stefan 22.12.: the error log of a bulk action opens by itself; its opener is not a control of its own. */
+.taxmod-report .taxmod-report-opener {
+    display: none;
+}
+
 .taxmod-conflict .taxmod-dialog-foot form {
     display: inline;
     margin: 0;
