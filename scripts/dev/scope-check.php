@@ -125,21 +125,40 @@ $say($row($draw('999999999'), $daneben->id), 'eine Id ohne Knoten grenzt nicht e
 $say($row($draw((string) $fw->trash()->id), $daneben->id), 'der Papierkorb grenzt nicht ein');
 $say($row($draw('abc'), $daneben->id), 'keine Zahl grenzt nicht ein');
 
-echo "\n== Reiter im eingegrenzten Detail (D-1574, Prüftor C) ==\n";
-$reiter = static fn (array $tabs, int $node, int $scope): array => $node > 0 && $scope > 0
-    ? [...$tabs, ['key' => '__sc', 'label' => '__sc Materialien', 'html' => '<p id="__sc-tab">' . $node . '/' . $scope . '</p>', 'count' => 3]] : $tabs;
-add_filter(\Taxmod\WordPress\Plugin::SCOPED_TABS_FILTER, $reiter, 10, 3);
-$_GET = ['taxmod_scope' => (string) $ast->id, 'taxmod_node' => (string) $kind->id, 'taxmod_collapsed' => 'none'];
+echo "\n== Reiter im eingegrenzten Detail (D-1574, Prüftor C; O1–O5 Stefan 19.12.) ==\n";
+$gezeichnet = 0;
+$reiter = static function (array $tabs, int $node, int $scope, string $back = '', bool $lazy = false) use (&$gezeichnet): array {
+    $draw = static function () use ($node, $scope, &$gezeichnet): string {
+        $gezeichnet++;
+
+        return '<p id="__sc-tab">' . $node . '/' . $scope . '</p>';
+    };
+
+    return $node > 0 && $scope > 0 ? [...$tabs, ['key' => '__sc', 'label' => '__sc Materialien', 'html' => $lazy ? $draw : $draw(), 'count' => 3]] : $tabs;
+};
+add_filter(\Taxmod\WordPress\Plugin::SCOPED_TABS_FILTER, $reiter, 10, 5);
+$_GET = ['taxmod_scope' => (string) $ast->id, 'taxmod_node' => (string) $enkel->id, 'taxmod_collapsed' => 'none'];
 $erst = $plugin->screen()->render();
-$say(str_contains($erst, 'nav-tab nav-tab-active" href="') && str_contains($erst, '__sc Materialien') && str_contains($erst, '<p id="__sc-tab">' . $kind->id . '/' . $ast->id . '</p>'),
-    'der Reiter des Moduls steht zuerst und bekommt Knoten und Ast');
-$say(strpos($erst, '__sc Materialien') < strpos($erst, '>' . esc_html__('Properties', 'taxmod') . '<'), '«Eigenschaften» folgt als Reiter des Modellers');
+$felder = '>' . esc_html__('Fields', 'taxmod') . '<';
+$say(str_contains($erst, 'nav-tab nav-tab-active" href="') && str_contains($erst, '__sc Materialien') && strpos($erst, $felder) < strpos($erst, '>' . esc_html__('Labels', 'taxmod') . '<')
+    && strpos($erst, '>' . esc_html__('Labels', 'taxmod') . '<') < strpos($erst, '__sc Materialien'), 'O2/O3/O5: Reiter «Felder», «Beschriftungen», zuletzt der des Moduls');
+$say($gezeichnet === 0 && ! str_contains($erst, '<p id="__sc-tab">') && str_contains($erst, 'data-taxmod-tab="properties"'), 'O2: offen ist «Felder», der Reiter des Moduls wird nicht gezeichnet');
 $say(! str_contains($erst, 'taxmod-records-block'), 'die Satzliste des Modellers steht im Ast nicht da — die Materialien sind der Reiter des Moduls');
+$kopf = (string) strstr($erst, 'taxmod-record-head');
+$say(str_contains($kopf, 'taxmod_node=' . $kind2->id) && str_contains($kopf, '>__sc Kind 2</a>') && str_contains($kopf, esc_html__('Parent group', 'taxmod'))
+    && strpos($kopf, 'taxmod-record-head') < strpos($kopf, 'taxmod-head-toolbar'), 'O1/O4: der Kopf nennt die übergeordnete Gruppe als Link, die Leiste steht darunter');
+$say(! str_contains($erst, 'taxmod-head-system'), 'O1b: kein zweiter Kopf mit Id · Pfad · Version');
+$_GET['taxmod_scoped_tab'] = '__sc';
+$modul = $plugin->screen()->render();
+$say($gezeichnet === 1 && str_contains($modul, '<p id="__sc-tab">' . $enkel->id . '/' . $ast->id . '</p>'), 'O2: erst beim Öffnen läuft der Reiter des Moduls, mit Knoten und Ast');
+$_GET['taxmod_scoped_tab'] = 'labels';
+$namen = $plugin->screen()->render();
+$say(str_contains($namen, 'data-taxmod-tab="labels"') && str_contains($namen, 'name="taxmod_label[') && str_contains($namen, 'taxmod_scoped_tab=labels'), 'O5: «Beschriftungen» zeigt Name und Beschriftungen, die Links behalten den Reiter');
 $_GET['taxmod_scoped_tab'] = 'properties';
 $eigen = $plugin->screen()->render();
-$say(! str_contains($eigen, '<p id="__sc-tab">') && str_contains($eigen, 'taxmod_scoped_tab=properties'), '«Eigenschaften» zeigt die Felder statt des Modulreiters, und die Links behalten den Reiter');
+$say(! str_contains($eigen, '<p id="__sc-tab">') && str_contains($eigen, 'taxmod_scoped_tab=properties') && ! str_contains($eigen, 'name="taxmod_label['), '«Felder» zeigt nur die Felder, und die Links behalten den Reiter');
 $_GET['taxmod_scoped_tab'] = 'nonsense';
-$say(str_contains($plugin->screen()->render(), '<p id="__sc-tab">'), 'ein unbekannter Reiter fällt auf den ersten zurück');
+$say(str_contains($plugin->screen()->render(), 'data-taxmod-tab="properties"'), 'ein unbekannter Reiter fällt auf den ersten zurück');
 remove_filter(\Taxmod\WordPress\Plugin::SCOPED_TABS_FILTER, $reiter, 10);
 $_GET = [];
 

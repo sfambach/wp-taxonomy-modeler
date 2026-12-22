@@ -100,7 +100,9 @@ echo "\n== ein Baum, zwei Grössen ==\n";
 $big = $draw([]);
 $say(str_contains($big, 'taxmod-node-layout taxmod-tree-big') && ! str_contains($big, 'taxmod-detail-pane'), 'ohne gewählten Knoten steht der Baum über die ganze Breite, ohne Detailhälfte');
 $say($row($big, $kind->id) && $row($big, $enkel->id), 'derselbe Baum mit allen Zeilen');
+$GLOBALS['title'] = '__bt Seite';
 $chosen = $draw(['taxmod_node' => (string) $kind->id]);
+unset($GLOBALS['title']);
 // D-1704, Stefan 04.12. (changes this check visibly): «wenn du draufklickst, kriegst du dann die Detailansicht. Und mit zurück kannst du wieder in
 // die Mengenansicht» — the chosen node stands alone over the whole width; the narrow tree beside it is gone.
 $say(! str_contains($chosen, 'taxmod-tree-big') && ! str_contains($chosen, 'class="taxmod-tree-pane') && str_contains($chosen, 'taxmod-detail-column-full') && str_contains($chosen, 'taxmod-detail-pane'),
@@ -108,6 +110,8 @@ $say(! str_contains($chosen, 'taxmod-tree-big') && ! str_contains($chosen, 'clas
 $back = preg_match('/class="taxmod-record-bar taxmod-tree-back"><a [^>]*href="([^"]*)"/', $chosen, $hit) === 1 ? html_entity_decode($hit[1]) : '';
 $say($back !== '' && str_contains($back, 'page=' . $host) && ! str_contains($back, 'taxmod_node='),
     '«Zurück zum Baum» führt auf derselben Seite in den Baum, ohne gewählten Knoten');
+$say(strpos($chosen, 'taxmod-record-head') < strpos($chosen, 'taxmod-tree-back') && preg_match('/class="taxmod-record-bar taxmod-tree-back"><a [^>]*>.*?<div class="taxmod-head-toolbar">/s', $chosen) === 1
+    && str_contains($chosen, '__bt Seite – ' . esc_html($kind->name)), 'O1b/O4: Name groß im Seitenkopf, darunter der Kopf, dann «Zurück zum Baum» mit den Akten in einer Leiste');
 $say(preg_match('/data-taxmod-carry="[^"]*\btaxmod_collapsed\b/', $big) === 1, 'der Faltzustand reist mit jedem Link');
 
 echo "\n== Akte je Gastgeber ==\n";
@@ -150,8 +154,8 @@ $_POST = $_REQUEST = [];
 
 echo "\n== Datenansicht ==\n";
 $data = $draw(['taxmod_node' => (string) $kind2->id]);
-$say(strpos($data, '>' . esc_html__('Data', 'taxmod') . '<') !== false && strpos($data, '>' . esc_html__('Data', 'taxmod') . '<') < strpos($data, '>' . esc_html__('Properties', 'taxmod') . '<'),
-    '«Daten» ist der erste Reiter, «Eigenschaften» folgt');
+$say(strpos($data, '>' . esc_html__('Data', 'taxmod') . '<') !== false && strpos($data, '>' . esc_html__('Data', 'taxmod') . '<') < strpos($data, '>' . esc_html__('Fields', 'taxmod') . '<'),
+    '«Daten» ist der erste Reiter, «Felder» folgt (O3)');
 $say(str_contains($data, esc_html__('Used by', 'taxmod')) && str_contains($data, esc_html__('Below it', 'taxmod')), 'sie zeigt Felder, Verwendungen und was darunter liegt');
 $say(str_contains($data, 'taxmod_node=' . $enkel->id) && str_contains($data, 'page=' . $host), 'der Knoten darunter ist ein Link auf die Seite des Gastgebers');
 $say(! $toModeller($big) && ! $toModeller($data), 'kein Link führt auf die Seite des Modellers');

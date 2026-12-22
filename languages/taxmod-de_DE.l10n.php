@@ -18,6 +18,9 @@ return [
         'View image large (opens in a new tab)' => 'Bild groß ansehen (öffnet in neuem Tab)',
         'View image large' => 'Bild groß ansehen',
         'No. %d' => 'Nr. %d',
+        'Parent group' => 'Übergeordnete Gruppe',
+        'Subgroups' => 'Untergruppen',
+        '%1$d (%2$d own)' => '%1$d (%2$d eigene)',
         // D-1623: the clock of the scheduled jobs.
         // Stefan 15.12.: a list of links in a record's form, its fields in a dialog with a search of the posts.
         'Add link' => 'Link hinzufügen',
