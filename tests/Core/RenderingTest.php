@@ -2710,6 +2710,26 @@ final class RenderingTest extends TestCase
         self::assertDoesNotMatchRegularExpression('/class="taxmod-ref-check"[^>]*name=/', $html, 'Haken werden nicht geschickt');
     }
 
+    /** Stefan 22.12. («versandart + macht nix»): a list of record references whose target is still empty stays a record chooser. */
+    #[Test]
+    public function a_list_of_references_to_an_empty_node_stays_a_record_chooser(): void
+    {
+        $versandart = $this->thing('Versandart');
+        $this->editor->addField($versandart->id, $this->type('Text')->id, 'Bezeichnung');
+        $angebot    = $this->thing('Angebot');
+        $arten      = $this->editor->addField($angebot->id, $versandart->id, 'Versandarten', RelationKind::Aggregation);
+        $arten      = $this->editor->setMultiplicity($angebot->id, $arten->id, \Taxmod\Core\Model\Multiplicity::ZeroToMany);
+        $satz       = $this->records->add(new NodeRecord(0, $angebot->id, 1, '2026-12-22 11:00:00', RecordType::User));
+
+        $rendering = $this->rendering->withPartActs('Add row', 'Remove this row')->withDialogWords('OK', 'Cancel', 'Tree', search: 'Search')
+            ->withRecordCreation(static fn (int $knoten): string => 'https://example.test/create?node=' . $knoten, 'Add a new record here', 'New here …', 'Create «%s»');
+        $html      = \Taxmod\WordPress\Draw\Markup::of($rendering->nodeAsForm($angebot, [$arten], [], Purpose::Edit, 'v[' . $satz . ']', recordParts: $rendering->partsOfRecord($satz, [$arten]), recordId: $satz));
+
+        self::assertStringContainsString('taxmod-ref-rows', $html, 'the rows of a reference list, not a free text field');
+        self::assertStringNotContainsString('taxmod-value-new', $html);
+        self::assertStringContainsString('https://example.test/create?node=' . $versandart->id, $html, 'the «+» leads to where a record of the target is made');
+    }
+
     /** ⚠️ *D-966: «dann müsste man mit dem tageskurs den euro betrag errechnen».* */
     #[Test]
     public function an_amount_in_a_foreign_currency_shows_the_euro_amount_from_its_frozen_rate(): void
