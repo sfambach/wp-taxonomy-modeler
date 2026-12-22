@@ -2101,8 +2101,8 @@ final class NodesScreen
 
         if (! $big) {
             $panes[] = ['class' => $alone ? 'taxmod-detail-column-full' : 'taxmod-detail-column',
-                'html' => ($alone ? '<div class="taxmod-record-bar taxmod-tree-back">' . ListPage::button(__('Back to the tree', 'taxmod'), $this->backTo(null), icon: 'arrow-left-alt2') . '</div>' : '')
-                    . '<div class="taxmod-detail-pane taxmod-pane-clip">'
+                // O4 (Stefan 19.12.): «Zurück zum Baum» stands in the node's own bar under its head ({@see self::scopedDetail()}).
+                'html' => '<div class="taxmod-detail-pane taxmod-pane-clip">'
                     . ($nurBaum ? '' : $times->measure(__('Detail', 'taxmod'), fn (): string => $this->detail($selected, $rows, $root)))
                     . '</div>'];
         }
@@ -2119,6 +2119,8 @@ final class NodesScreen
 
         // e2e 12.12.: embedded in a module's page (Gesamtbaum, Materialgruppen, Feldkatalog) the head names that page, not «Modell».
         $title = $this->pageSlug() !== 'taxmod' && function_exists('get_admin_page_title') ? trim(wp_strip_all_tags((string) get_admin_page_title())) : '';
+        // O1b (Stefan 19.12.): a node standing alone is named large in the page head, like a material («Materialgruppen – Widerstände»).
+        $title = $alone && $title !== '' ? $title . ' – ' . $selected->name : $title;
 
         return Screen::list($title !== '' ? $title : __('Model', 'taxmod'), [['html' => $html . $times->line(strlen($html))]], attributes: $attributes);
     }
@@ -3217,40 +3219,95 @@ final class NodesScreen
     }
 
     /**
-     * Die Detailseite im eingegrenzten Baum (D-1574, Prüftor C): Kopf und Labels wie immer, darunter Reiter — zuerst die eines
-     * Moduls ({@see Plugin::SCOPED_TABS_FILTER}, im Lager «Materialien»), dann «Eigenschaften», die Feldliste des Knotens.
+     * Die Detailseite im eingegrenzten Baum (D-1574, Prüftor C), seit O1–O5 (Stefan 19.12., «vor 1.0 umbauen» 22.12.) wie die Seite
+     * eines Materials: der Kopf (Nummer, der Weg mit der übergeordneten Gruppe als Link, Kerndaten), darunter die eine Leiste mit
+     * «Zurück zum Baum» vorn und den Akten des Knotens, dann die Reiter — «Felder» (nur die Feldliste), «Beschriftungen», zuletzt die
+     * eines Moduls ({@see Plugin::SCOPED_TABS_FILTER}, im Lager «Materialien»). Gezeichnet wird nur der offene Reiter: ein Modul darf
+     * seinen Inhalt als Closure geben, die erst beim Öffnen läuft (O2: «Materialien» brauchte über 5 s, auch wenn niemand sie ansah).
      *
      * @param list<array{node: Node, depth: int, hasChildren: bool, collapsed: bool, isFirst: bool, isLast: bool}> $rows
      */
     private function scopedDetail(Node $selected, array $rows, Node $root, Node $scope): string
     {
-        $offered = (array) apply_filters(Plugin::SCOPED_TABS_FILTER, [], $selected->id, $scope->id, $this->backTo($selected->id));
+        // The fifth argument says the modeller draws a Closure only for the open tab; an older modeller passes four, and a module then
+        // hands its HTML as before.
+        $offered = (array) apply_filters(Plugin::SCOPED_TABS_FILTER, [], $selected->id, $scope->id, $this->backTo($selected->id), true);
         $tabs    = [];
 
         // D-1610, his word 2026-12-01: «eine schicke Datenansicht des Knotens und nicht diese technische Ansicht» — first, where the host asks.
         if ($this->hostOptions()['data_tab']) {
-            $tabs['data'] = ['key' => 'data', 'label' => __('Data', 'taxmod'), 'count' => null, 'html' => $this->block(__('Data', 'taxmod'), fn (): string => $this->dataView($selected, $scope))];
+            $tabs['data'] = ['key' => 'data', 'label' => __('Data', 'taxmod'), 'count' => null, 'html' => fn (): string => $this->block(__('Data', 'taxmod'), fn (): string => $this->dataView($selected, $scope))];
         }
 
+        // O3 (Stefan 19.12.): the tab says what it holds — the fields, nothing else. Its key stays `properties`, so older addresses still open it.
+        $tabs['properties'] = ['key' => 'properties', 'label' => __('Fields', 'taxmod'), 'count' => null,
+            'html' => fn (): string => $this->block(__('Fields', 'taxmod'), fn (): string => $this->attributes($selected, $rows))];
+        // O5: the labels are a tab of their own instead of a box above the tabs. Their fields name the page form, so «Save» writes them
+        // from this tab; on another tab they are not sent, and the save leaves them as they are ({@see self::saveLabels()}).
+        $tabs['labels'] = ['key' => 'labels', 'label' => __('Labels', 'taxmod'), 'count' => null,
+            'html' => fn (): string => $this->block(__('Labels', 'taxmod'), fn (): string => $this->labelsPanel($selected))];
+
+        // O2: a module's tabs stand last (rightmost), so the page opens on the modeller's own tab and loads a module's list only when asked.
         foreach ($offered as $tab) {
-            if (is_array($tab) && is_string($tab['key'] ?? null) && $tab['key'] !== 'properties' && is_string($tab['label'] ?? null) && is_string($tab['html'] ?? null)) {
+            if (is_array($tab) && is_string($tab['key'] ?? null) && ! isset($tabs[sanitize_key($tab['key'])]) && is_string($tab['label'] ?? null)
+                && (is_string($tab['html'] ?? null) || ($tab['html'] ?? null) instanceof \Closure)) {
                 $tabs[sanitize_key($tab['key'])] = $tab + ['count' => null];
             }
         }
 
-        $tabs['properties'] = ['key' => 'properties', 'label' => __('Properties', 'taxmod'), 'count' => null,
-            'html' => $this->block(__('Fields', 'taxmod'), fn (): string => $this->attributes($selected, $rows))];
         $asked  = sanitize_key((string) $this->circumstance(self::SCOPED_TAB));
         $active = isset($tabs[$asked]) ? $asked : (string) array_key_first($tabs);
+        $html   = $tabs[$active]['html'];
+        // D-1704: on a big-tree host the node stands alone, and the way back into the tree leads its bar.
+        $back   = $this->hostOptions()['big_tree']
+            ? ListPage::button(__('Back to the tree', 'taxmod'), $this->backTo(null), icon: 'arrow-left-alt2')
+            : '';
 
-        return \Taxmod\WordPress\Draw\Markup::of($this->rendering->nodeAsPage($selected, [
-                PageSlot::Acts->value    => new Section('', $this->block(__('Head', 'taxmod'), fn (): string => $this->head($selected, $root))),
-                PageSlot::Display->value => new Section('', $this->block(__('Labels', 'taxmod'), fn (): string => $this->labelsPanel($selected))),
-            ]))
+        return $this->block(__('Head', 'taxmod'), fn (): string => $this->scopedHead($selected, $scope))
+            . '<div class="taxmod-record-bar taxmod-tree-back">' . $back
+            . '<div class="taxmod-head-toolbar">' . $this->headToolbar($selected, $root) . '</div></div>'
             . '<div class="taxmod-page-block taxmod-scoped-tabs">'
             . StatusBar::views(array_map(static fn (array $tab): array => [(string) $tab['key'], (string) $tab['label'], is_int($tab['count']) ? $tab['count'] : null], array_values($tabs)), $active,
                 fn (string $key): string => $this->backTo($selected->id, [self::SCOPED_TAB => $key]))
-            . '<div class="taxmod-scoped-tab" data-taxmod-tab="' . esc_attr($active) . '">' . $tabs[$active]['html'] . '</div></div>';
+            . '<div class="taxmod-scoped-tab" data-taxmod-tab="' . esc_attr($active) . '">' . ($html instanceof \Closure ? (string) $html() : $html) . '</div></div>';
+    }
+
+    /**
+     * O1/O1b/O4 (Stefan 19.12.): the head of a node in a scoped tree, the record head every detail page has (D-1788): its number and
+     * the way down to it — each group above it a link, the last one the parent group — then the core data. The name itself stands
+     * large in the page head ({@see self::drawPage()}).
+     *
+     * ⚠️ *Two reads: the groups above it in one `findMany`, the nodes below it; the fields come from the editor's cache the tab fills too.*
+     */
+    private function scopedHead(Node $selected, Node $scope): string
+    {
+        $above  = array_values(array_filter($selected->ancestorIds(), static fn (int $id): bool => $id !== $selected->id));
+        $inside = array_slice($above, (int) array_search($scope->id, $above, true));
+        $nodes  = in_array($scope->id, $above, true) ? $this->editor->findMany($inside) : [];
+        $path   = [];
+
+        foreach ($inside as $id) {
+            if (isset($nodes[$id])) {
+                $path[] = '<a href="' . esc_url($this->backTo($id)) . '">' . esc_html($nodes[$id]->name) . '</a>';
+            }
+        }
+
+        $fields = array_values(array_filter($this->editor->fieldsOf($selected->id), static fn (Relation $r): bool => ! $r->isSetting()));
+        $own    = count(array_filter($fields, static fn (Relation $r): bool => $r->fromNodeId === $selected->id));
+        $parent = $path === [] ? '' : (string) end($path);
+
+        return $this->recordHead(
+            0,
+            [],
+            array_values(array_filter([
+                $parent === '' ? null : [__('Parent group', 'taxmod'), $parent],
+                [__('Subgroups', 'taxmod'), esc_html((string) count($this->editor->childrenOf($selected->id)))],
+                /* translators: 1: number of fields, 2: how many of them the node declares itself. */
+                [__('Fields', 'taxmod'), esc_html(sprintf(__('%1$d (%2$d own)', 'taxmod'), count($fields), $own))],
+                [__('Version', 'taxmod'), esc_html((string) $selected->version)],
+            ])),
+            esc_html(sprintf(/* translators: %d: node id */ __('No. %d', 'taxmod'), $selected->id)) . ($path === [] ? '' : ' · ' . implode(' › ', $path))
+        );
     }
 
     /**
@@ -4686,6 +4743,18 @@ final class NodesScreen
 
     private function head(Node $selected, Node $root): string
     {
+        return \Taxmod\WordPress\Draw\Markup::of($this->rendering->headFor($selected, [
+            HeadRenderer::NODE   => new Section('', '<div class="taxmod-head-toolbar">' . $this->headToolbar($selected, $root) . '</div>'),
+            HeadRenderer::SYSTEM => new Section('', $this->constants($selected)),
+        ]));
+    }
+
+    /**
+     * The node page's toolbar — its form, save, «+», copy, park, trash and move — without the head around it: the scoped detail
+     * (O1–O5, Stefan 19.12.) puts it in the bar under the record head, beside «Back to the tree».
+     */
+    private function headToolbar(Node $selected, Node $root): string
+    {
         // ⚠️ **Das Formular der Seite, mit nichts als seinen versteckten Feldern.** *Alles, was dazu
         // gehört — Name, Labels, der Speicherknopf — nennt es über `form="…"` und steht ausserhalb.
         // Das ist reines HTML und braucht kein Skript.*
@@ -4773,10 +4842,7 @@ final class NodesScreen
                 . ($this->allowsAct('trash') ? $this->trashDialog($selected) : '')
             );
 
-        return \Taxmod\WordPress\Draw\Markup::of($this->rendering->headFor($selected, [
-            HeadRenderer::NODE   => new Section('', '<div class="taxmod-head-toolbar">' . $node . '</div>'),
-            HeadRenderer::SYSTEM => new Section('', $this->constants($selected)),
-        ]));
+        return $node;
     }
 
     /**
