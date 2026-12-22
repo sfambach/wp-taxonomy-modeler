@@ -28,7 +28,7 @@ final class ShapeSnapshots
 
     public const GENERATION = 'taxmod_model_generation';
 
-    private const FORMAT = 1;
+    private const FORMAT = 2;
 
     private const GUARD = "<?php exit; ?>\n";
 
@@ -43,6 +43,15 @@ final class ShapeSnapshots
 
     /** @var array<string, array<mixed>> answers made in this request, not yet in the file */
     private static array $made = [];
+
+    /** The chronicle's stamp the kept answers are valid for. */
+    private static int $chronicle = 0;
+
+    /** When the oldest kept answer was made: past {@see KEEP_SECONDS} the file is made anew. */
+    private static int $since = 0;
+
+    /** Load time 22.12.: answers followed through the chronicle window are made anew at least this often (in doubt: fresh). */
+    public const KEEP_SECONDS = 900;
 
     private static int $hits = 0;
 
@@ -88,10 +97,13 @@ final class ShapeSnapshots
         self::$optionWritten = true;
     }
 
-    /** A request that wrote moves the generation; one that only read keeps what it made. */
+    /**
+     * A request that wrote anything but records in the chronicle moves the generation; one that wrote only records leaves it to the
+     * chronicle window ({@see ChronicleWindow}); one that only read keeps what it made.
+     */
     public static function endOfRequest(): void
     {
-        if (Query::modelWrites() > 0 || self::$optionWritten) {
+        if (self::$optionWritten || (Query::modelWrites() > 0 && ! self::wroteOnlyChronicledRecords())) {
             self::$optionWritten = false;
             self::advance();
 
@@ -99,6 +111,18 @@ final class ShapeSnapshots
         }
 
         self::flush();
+    }
+
+    /**
+     * Load time 22.12.: an act that wrote only records, each in the chronicle, leaves the kept files to the chronicle window.
+     * ⚠️ *In doubt the generation moves: a write to any other model table, a statement naming no table (a ROLLBACK), or record
+     * rows written without one record row in the chronicle.*
+     */
+    public static function wroteOnlyChronicledRecords(): bool
+    {
+        $writes = Query::recordWrites();
+
+        return $writes['beside'] === 0 && ($writes['records'] === 0 || ChronicleWindow::recordRowsWritten() > 0);
     }
 
     /**
@@ -147,6 +171,7 @@ final class ShapeSnapshots
         self::$kept  = null;
         self::$made  = [];
         self::$hits  = 0;
+        ChronicleWindow::forgetRequest();
     }
 
     /** Writes the answers made in this request (the end of a request does it by itself). */
@@ -157,14 +182,14 @@ final class ShapeSnapshots
         }
 
         // ⚠️ *A write in another request while these answers were made would have been half seen.*
-        if (self::freshStamp() !== self::$stamp) {
+        if (self::freshStamp() !== [self::$stamp, self::$chronicle]) {
             self::$made = [];
 
             return;
         }
 
         $all = self::$made + (self::$kept ?? []);
-        self::store(dirname(self::$file), self::$file, ['format' => self::FORMAT, 'stamp' => self::$stamp, 'answers' => $all]);
+        self::store(dirname(self::$file), self::$file, ['format' => self::FORMAT, 'stamp' => self::$stamp, 'chronicle' => self::$chronicle, 'since' => self::$since, 'answers' => $all]);
         self::$kept = $all;
         self::$made = [];
     }
@@ -205,8 +230,9 @@ final class ShapeSnapshots
             return;
         }
 
-        self::$stamp = self::freshStamp();
+        [self::$stamp, self::$chronicle] = self::freshStamp();
         self::$kept  = [];
+        self::$since = time();
         $dir         = self::dir();
 
         if ($dir === null) {
@@ -216,13 +242,58 @@ final class ShapeSnapshots
         }
 
         self::$file = $dir . '/shape-' . substr(md5(self::secret() . '|' . self::$stamp . '|' . self::reader()), 0, 16) . '.php';
-        self::$kept = self::load(self::$file, self::$stamp) ?? [];
+        $kept       = self::load(self::$file, self::$stamp);
+
+        if ($kept === null || $kept['since'] < time() - self::KEEP_SECONDS) {
+            return;
+        }
+
+        $window = ChronicleWindow::between($kept['chronicle'], self::$chronicle);
+
+        if ($window === null) {
+            return;
+        }
+
+        self::$since = $kept['since'];
+        self::$kept  = self::followed($kept['answers'], $window);
+
+        // What the window left is valid now; the file keeps the newer stamp at the end of the request.
+        if ($kept['chronicle'] !== self::$chronicle) {
+            self::$made += self::$kept;
+        }
     }
 
     /**
-     * Past every memory of this request: another request's write must show here.
+     * The kept answers that the records written since do not touch: the shape of a node whose records changed is made anew (it holds
+     * their number), and so is every answer read from values (first values, unit-value parts); the live preset rows stay, since a
+     * written default record leaves the window unknown.
+     *
+     * @param array<string, array<mixed>> $answers
+     * @param array{records: array<int, array<int, true>>, counted: array<int, true>} $window
+     * @return array<string, array<mixed>>
      */
-    private static function freshStamp(): string
+    private static function followed(array $answers, array $window): array
+    {
+        if ($window['records'] === []) {
+            return $answers;
+        }
+
+        return array_filter($answers, static function (string $key) use ($window): bool {
+            if (str_starts_with($key, 'preset-rows:')) {
+                return true;
+            }
+
+            return preg_match('/^read-node:(\d+):/', $key, $m) === 1 && ! isset($window['records'][(int) $m[1]]);
+        }, ARRAY_FILTER_USE_KEY);
+    }
+
+    /**
+     * Past every memory of this request: another request's write must show here. The chronicle's stamp apart: a write of records
+     * since is followed through the chronicle window.
+     *
+     * @return array{0: string, 1: int}
+     */
+    private static function freshStamp(): array
     {
         global $wpdb;
 
@@ -231,13 +302,12 @@ final class ShapeSnapshots
             self::GENERATION
         ), ARRAY_A);
 
-        return implode(':', [
+        return [implode(':', [
             \Taxmod\WordPress\Plugin::VERSION,
-            (string) ($row['c'] ?? ''),
             (string) ($row['g'] ?? '0'),
             function_exists('determine_locale') ? determine_locale() : '',
             self::code(),
-        ]);
+        ]), (int) ($row['c'] ?? 0)];
     }
 
     /**
@@ -300,7 +370,7 @@ final class ShapeSnapshots
         return function_exists('wp_salt') ? wp_salt('auth') : (defined('AUTH_KEY') ? (string) AUTH_KEY : 'taxmod');
     }
 
-    /** @return array<string, array<mixed>>|null */
+    /** @return array{chronicle: int, since: int, answers: array<string, array<mixed>>}|null */
     private static function load(string $file, string $stamp): ?array
     {
         if (! is_file($file)) {
@@ -316,7 +386,8 @@ final class ShapeSnapshots
         $kept = @unserialize(substr($text, strlen(self::GUARD)), ['allowed_classes' => false]);
 
         return is_array($kept) && ($kept['format'] ?? null) === self::FORMAT && ($kept['stamp'] ?? null) === $stamp
-            && is_array($kept['answers'] ?? null) ? $kept['answers'] : null;
+            && is_int($kept['chronicle'] ?? null) && is_int($kept['since'] ?? null) && is_array($kept['answers'] ?? null)
+            ? ['chronicle' => $kept['chronicle'], 'since' => $kept['since'], 'answers' => $kept['answers']] : null;
     }
 
     /** @param array<string, mixed> $kept */

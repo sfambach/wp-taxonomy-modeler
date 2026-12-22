@@ -83,6 +83,23 @@ final class Query
     /** Wie viele schreibende Anweisungen in eine davon gingen, oder in keine benannte Tabelle. */
     private static int $shapeWritten = 0;
 
+    /** Die Tabellen der Sätze und ihre Chronik, ohne Präfix: was ein gewöhnlicher Akt schreibt ({@see ChronicleWindow}). */
+    private const RECORD_TABLES = ['node_records', 'relation_records', 'node_records_history', 'relation_records_history', 'changelog'];
+
+    /** Schreibende Anweisungen in die Tabellen der Sätze (ohne Chronik). */
+    private static int $recordWritten = 0;
+
+    /** Schreibende Anweisungen in eine andere Tabelle des Modells, oder in keine benannte. */
+    private static int $besideRecordsWritten = 0;
+
+    /** @return array{records: int, beside: int} what this request wrote: record tables, and anything else of the model */
+    public static function recordWrites(): array
+    {
+        self::watchWrites();
+
+        return ['records' => self::$recordWritten, 'beside' => self::$besideRecordsWritten];
+    }
+
     /**
      * Ein Stand, der sich nur ändert, wenn die Gestalt des Modells geschrieben wird: Felder und Bäume, die eine Tür gelesen hat,
      * gelten bis dahin weiter, auch wenn Sätze geschrieben werden (D-1644, S1; CD-7).
@@ -535,6 +552,14 @@ final class Query
 
                 if ($table === null || self::isShape($table)) {
                     self::$shapeWritten++;
+                }
+
+                $own = $table === null || ! str_starts_with($table, Schema::table('')) ? null : substr($table, strlen(Schema::table('')));
+
+                if ($own !== null && in_array($own, self::RECORD_TABLES, true)) {
+                    self::$recordWritten += $own === 'changelog' ? 0 : 1;
+                } elseif ($table === null || $own !== null) {
+                    self::$besideRecordsWritten++;
                 }
             }
 

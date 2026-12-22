@@ -381,14 +381,41 @@ final class WpdbRecordRepository implements RecordRepository
 
     public function rawValuesOfNode(int $nodeId): array
     {
+        return $this->rawValuesOf($nodeId, null);
+    }
+
+    /**
+     * Load time 22.12. ({@see NodeSnapshots}, {@see ChronicleWindow}): the raw values of these records, as {@see rawValuesOfNode()} gives
+     * them — only those that are records of this node now; a record gone or moved elsewhere is not in the answer.
+     *
+     * @param list<int> $recordIds
+     * @return array<int, array<int, list<string>>> record id → relation id → values
+     */
+    public function rawValuesOfRecords(int $nodeId, array $recordIds): array
+    {
+        $recordIds = array_values(array_unique(array_filter(array_map('intval', $recordIds))));
+
+        return $recordIds === [] ? [] : $this->rawValuesOf($nodeId, $recordIds);
+    }
+
+    /**
+     * @param list<int>|null $only these records of the node, or all
+     * @return array<int, array<int, list<string>>>
+     */
+    private function rawValuesOf(int $nodeId, ?array $only): array
+    {
         BlockStamps::noteRead($nodeId);
         global $wpdb;
 
         $nachSatz = [];
+        $marken   = $only === null ? '' : implode(',', array_fill(0, count($only), '%d'));
+        $nur      = $only === null ? '' : ' AND id IN (' . $marken . ')';
+        $nurS     = $only === null ? '' : ' AND s.id IN (' . $marken . ')';
+        $werte    = [$nodeId, ...($only ?? [])];
 
         foreach (Query::column('Satz-Ids eines Knotens lesen', $wpdb->prepare(
-            'SELECT id FROM ' . Schema::table('node_records') . ' WHERE node_id = %d AND relation_id = 0 ORDER BY id ASC',
-            $nodeId
+            'SELECT id FROM ' . Schema::table('node_records') . ' WHERE node_id = %d AND relation_id = 0' . $nur . ' ORDER BY id ASC',
+            $werte
         )) as $id) {
             $nachSatz[(int) $id] = [];
         }
@@ -419,9 +446,9 @@ final class WpdbRecordRepository implements RecordRepository
             'SELECT w.node_record_id, w.relation_id, w.position, w.id, w.value_int, w.value_decimal, w.value_text, w.value_date, w.value_ref, w.value_precision
              FROM ' . Schema::table('node_records') . ' s
              JOIN ' . Schema::table('relation_records') . ' w ON w.node_record_id = s.id
-             WHERE s.node_id = %d AND s.relation_id = 0
+             WHERE s.node_id = %d AND s.relation_id = 0' . $nurS . '
              ORDER BY s.id ASC',
-            $nodeId
+            $werte
         ), static function (array $r) use (&$satz, &$zeilen, $ablegen): void {
             if ((int) $r['node_record_id'] !== $satz) {
                 $ablegen();

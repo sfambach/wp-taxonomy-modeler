@@ -144,7 +144,11 @@ final class ModelDoor
 
         // D-1744, Stefan 12.12. (card «Tabellen-Cache je Knoten»): a large node's rows from its snapshot while nothing was written.
         return $this->read[$node] ??= $this->shown(
-            Persistence\NodeSnapshots::remember($node, static fn (): array => (new WpdbRecordRepository())->rawValuesOfNode($node)),
+            Persistence\NodeSnapshots::remember(
+                $node,
+                static fn (): array => (new WpdbRecordRepository())->rawValuesOfNode($node),
+                static fn (array $records): array => (new WpdbRecordRepository())->rawValuesOfRecords($node, $records),
+            ),
             $this->addonsAt($node)
         );
     }
