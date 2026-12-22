@@ -1728,6 +1728,17 @@ final class ModelAbilities
                     if (($typ !== null || $feld->kind === RelationKind::Aggregation) && $feld->kind !== RelationKind::Setting && is_array($teile) && ! isset($teile['values'])) {
                         $values[$feld->id] = $this->asValueList($feld, $typ, $teile, $recordId);
                     }
+
+                    // 22.12. (act 890385, a set's content row): the material of a part sent as ["141472"] at a field taking one went
+                    // to the parts path inside the part and was dropped — no «altered», no refusal, though the field is 1..1. A part's
+                    // own fields take the same forms as the record's (CD-10).
+                    if ($typ === null && $feld->kind === RelationKind::Composition && is_array($teile) && ! isset($teile['values'])) {
+                        foreach ($teile as $schluessel => $innen) {
+                            if (is_array($innen)) {
+                                $values[$feld->id][$schluessel] = $this->partValueLists($feld->toNodeId, $innen, $recordId);
+                            }
+                        }
+                    }
                 }
 
                 $values   = $this->intoHeldParts($recordId, $record->nodeId, $values);
@@ -2122,6 +2133,25 @@ final class ModelAbilities
         }
 
         return $zeilen[0] ?? '';
+    }
+
+    /**
+     * The inner values of one part, each list at a field holding values made its rows or its one entry, as at the record itself.
+     *
+     * @param  array<array-key, mixed> $innen
+     * @return array<array-key, mixed>
+     */
+    private function partValueLists(int $partNode, array $innen, int $recordId): array
+    {
+        foreach ($this->screen()->fieldsWithTypes($partNode) as ['relation' => $feld, 'type' => $typ]) {
+            $wert = $innen[$feld->id] ?? null;
+
+            if (($typ !== null || $feld->kind === RelationKind::Aggregation) && $feld->kind !== RelationKind::Setting && is_array($wert) && ! isset($wert['values'])) {
+                $innen[$feld->id] = $this->asValueList($feld, $typ, $wert, $recordId);
+            }
+        }
+
+        return $innen;
     }
 
     private function resolveValues(mixed $wert, array $refs): mixed
