@@ -1410,15 +1410,19 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
     /** F26b: the tooltip of the «+» beside a chooser that searches — a record is created in its tree dialog. */
     private string $createTitle = '';
 
+    /** Stefan 22.12.: what a record list says while its target holds no record yet, `%s` the field's name. */
+    private string $noneYetWord = '';
+
     /**
      * Dieselbe Zeichnung, aber mit einem Weg zum Anlegen im Satzdialog ([D-792](../../../docs/NewConcept/90-decision-log.md), Zeile 154) —
      * *sein Wort: «if the part does not exists he needs to enter a new one».*
      *
      * @param \Closure(int): string $url Knoten ⇒ Adresse seiner Seite
      */
-    public function withRecordCreation(\Closure $url, string $word, string $newName = '', string $create = '', string $createTitle = ''): static
+    public function withRecordCreation(\Closure $url, string $word, string $newName = '', string $create = '', string $createTitle = '', string $noneYet = ''): static
     {
         $kopie                = $this->kopie();
+        $kopie->noneYetWord   = $noneYet;
         $kopie->newRecordUrl  = $url;
         $kopie->newRecordWord = $word;
         $kopie->newNameWord   = $newName;
@@ -9753,6 +9757,29 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                     unset($angebot[$satz]);
                 }
             }
+        }
+
+        // Stefan 22.12. («Ich kann keine Versandart wählen», «Plus legt nur eine neue Zeile an»): with no record to choose and none held,
+        // the field says so and leads to where one is made — no grey empty line whose «+» only adds another one.
+        if ($angebot === [] && $werte === [] && $this->noneYetWord !== '') {
+            return [
+                'renderer' => SummaryRenderer::NAME,
+                'rows'     => [],
+                'rowActs'  => [],
+                'after'    => null,
+                'result'   => RenderResult::described(new \Taxmod\Core\Description\ReferenceList(
+                    $name,
+                    $formId,
+                    [],
+                    '',
+                    '',
+                    null,
+                    $relation->name,
+                    noneYet: sprintf($this->noneYetWord, $relation->name),
+                    createAt: $this->newRecordUrl === null ? '' : ($this->newRecordUrl)($relation->toNodeId),
+                    createWord: $this->newRecordWord,
+                )),
+            ];
         }
 
         $zeilen = [];

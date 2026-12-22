@@ -24,6 +24,15 @@ final class ReferenceList implements Describes
         public readonly string $searchWord = '',
         public readonly string $okWord = '',
         public readonly string $cancelWord = '',
+        /**
+         * Stefan 22.12. («Ich kann keine Versandart wählen», «Plus legt nur eine neue Zeile an»): the target holds no record yet, so there
+         * is nothing to choose. Instead of a grey, empty line whose «+» only adds another empty line, the field says so (no silent lock)
+         * and leads to where one is made. Empty: the lines as usual.
+         */
+        public readonly string $noneYet = '',
+        /** Where a record of the target is made (the module's page, RECORD_CREATE_FILTER); empty: no way from here. */
+        public readonly string $createAt = '',
+        public readonly string $createWord = '',
     ) {
     }
 
@@ -40,6 +49,9 @@ final class ReferenceList implements Describes
             'search_word'    => $this->searchWord,
             'ok_word'        => $this->okWord,
             'cancel_word'    => $this->cancelWord,
+            'none_yet'       => $this->noneYet,
+            'create_at'      => $this->createAt,
+            'create_word'    => $this->createWord,
         ];
     }
 }

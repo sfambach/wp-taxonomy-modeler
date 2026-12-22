@@ -122,6 +122,30 @@ check('a unit value set compact at one field stands in one line, without the par
 $wroteDeep = $abm === 0 ? null : wp_get_ability('taxmod/apply')->execute(['changes' => [['op' => 'set_values', 'record' => $ref['r'], 'values' => $deep]]]);
 check('write-data takes the deeper form as it comes', is_array($wroteDeep), is_wp_error($wroteDeep) ? $wroteDeep->get_error_message() : wp_json_encode($wroteDeep));
 
+// Stefan 22.12. (offer 130083): a multi-line field keeps its line breaks when a module's form sends it; a one-line field does not.
+$lines = wp_get_ability('taxmod/apply')->execute(['changes' => [
+    ['op' => 'add_field', 'ref' => 'note', 'node' => $ref['k'], 'target' => $types[TextType::class]?->id ?? 0, 'name' => '__fc Notiz'],
+    // A use site's setting lives at its target node, tied to the field (as the compact unit value below).
+    ['op' => 'set_setting', 'node' => $types[TextType::class]?->id ?? 0, 'field' => '@note', 'attribute' => 'renderer', 'value' => 'textarea'],
+]]);
+$note  = is_array($lines) ? (int) $lines['refs']['note'] : 0;
+$two   = $note === 0 ? [] : $door->typed($ref['k'], [$note => "first line\r\n\r\nsecond **line**", $ref['name'] => "one\nline"]);
+check('the multi-line field is drawn as a text area', $note !== 0 && str_contains($door->controls($ref['k'], [$note], 'buy')[$note] ?? '', '<textarea'));
+check('a multi-line field keeps its line breaks (offer text)', ($two[$note] ?? null) === "first line\n\nsecond **line**", wp_json_encode($two));
+check('a one-line field stays one line', ($two[$ref['name']] ?? null) === 'one line', wp_json_encode($two));
+
+// Stefan 22.12. («Ich kann keine Versandart wählen», «Plus legt nur eine neue Zeile an»): a record list whose target holds no record
+// says so instead of a grey empty line whose «+» only adds another.
+$empty = wp_get_ability('taxmod/apply')->execute(['changes' => [
+    ['op' => 'create_node', 'ref' => 'leer', 'name' => '__fc Versandarten', 'parent' => wp_get_ability('taxmod/read-tree')->execute(['depth' => 1])['root']],
+    ['op' => 'add_field', 'ref' => 'lname', 'node' => '@leer', 'target' => $types[TextType::class]?->id ?? 0, 'name' => '__fc Bezeichnung'],
+    ['op' => 'add_field', 'ref' => 'ways', 'node' => $ref['k'], 'target' => '@leer', 'name' => '__fc Wege', 'kind' => 'aggregation', 'multiplicity' => '0..*'],
+]]);
+$ways = is_array($empty) ? (int) $empty['refs']['ways'] : 0;
+$none = $ways === 0 ? '' : ($door->controls($ref['k'], [$ways], 'buy', 'f1', $ref['r'])[$ways] ?? '');
+check('an empty record list says there is nothing to choose yet', str_contains($none, 'taxmod-ref-none') && str_contains($none, '__fc Wege') && ! str_contains($none, 'taxmod-ref-row'), $none);
+check('it still sends the field, empty', str_contains($none, 'name="buy[' . $ways . '][values][]"'), $none);
+
 wp_set_current_user(0);
 check('without the capability no control is drawn', $door->controls($ref['k'], [$ref['count']], 'buy') === []);
 

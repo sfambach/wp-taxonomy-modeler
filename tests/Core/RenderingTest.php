@@ -2730,6 +2730,28 @@ final class RenderingTest extends TestCase
         self::assertStringContainsString('https://example.test/create?node=' . $versandart->id, $html, 'the «+» leads to where a record of the target is made');
     }
 
+    /** Stefan 22.12. («Ich kann keine Versandart wählen», «Plus legt nur eine neue Zeile an»): nothing to choose → say so, «+» creates. */
+    #[Test]
+    public function a_list_of_references_to_an_empty_node_says_there_is_nothing_yet(): void
+    {
+        $versandart = $this->thing('Versandart');
+        $this->editor->addField($versandart->id, $this->type('Text')->id, 'Bezeichnung');
+        $angebot    = $this->thing('Angebot');
+        $arten      = $this->editor->addField($angebot->id, $versandart->id, 'Versandarten', RelationKind::Aggregation);
+        $arten      = $this->editor->setMultiplicity($angebot->id, $arten->id, \Taxmod\Core\Model\Multiplicity::ZeroToMany);
+        $satz       = $this->records->add(new NodeRecord(0, $angebot->id, 1, '2026-12-22 11:00:00', RecordType::User));
+
+        $rendering = $this->rendering->withPartActs('Add row', 'Remove this row')->withDialogWords('OK', 'Cancel', 'Tree', search: 'Search')
+            ->withRecordCreation(static fn (int $knoten): string => 'https://example.test/create?node=' . $knoten, 'Add a new record here', 'New here …', 'Create «%s»', '', 'No «%s» yet to choose from.');
+        $html      = \Taxmod\WordPress\Draw\Markup::of($rendering->nodeAsForm($angebot, [$arten], [], Purpose::Edit, 'v[' . $satz . ']', recordParts: $rendering->partsOfRecord($satz, [$arten]), recordId: $satz));
+
+        self::assertStringContainsString('No «Versandarten» yet to choose from.', $html);
+        self::assertStringContainsString('taxmod-ref-none', $html);
+        self::assertStringNotContainsString('taxmod-ref-row"', $html, 'no grey empty line whose «+» only adds another');
+        self::assertStringContainsString('href="https://example.test/create?node=' . $versandart->id . '"', $html, 'the «+» leads to where one is made');
+        self::assertStringContainsString('name="v[' . $satz . '][' . $arten->id . '][values][]" value=""', $html, 'the field is still sent, empty');
+    }
+
     /** ⚠️ *D-966: «dann müsste man mit dem tageskurs den euro betrag errechnen».* */
     #[Test]
     public function an_amount_in_a_foreign_currency_shows_the_euro_amount_from_its_frozen_rate(): void
