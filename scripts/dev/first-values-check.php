@@ -196,11 +196,18 @@ $after = $held();
 $say(($after[$parts[0]]['number'] ?? '') === '99', 'a price changed: the next request reads the new number (' . ($after[$parts[0]]['number'] ?? '?') . ')');
 
 echo "== a few records are not kept ==\n";
+// The presets under those records are kept on their own (LivePresetReads): the plain read of the same three is the measure.
+$next();
+ModelDoor::shared()->valuesOf(array_slice($records, 0, 3));
+$next();
+ModelDoor::shared()->valuesOf(array_slice($records, 0, 3));
+$plain = ShapeSnapshots::hits();
+$say($plain > 0, 'the live presets under them come from the file (preset rows kept)');
 $next();
 ModelDoor::shared()->firstValuesOf(array_slice($records, 0, 3), $fields);
 $next();
 ModelDoor::shared()->firstValuesOf(array_slice($records, 0, 3), $fields);
-$say(ShapeSnapshots::hits() === 0, 'three records are read as before, nothing kept for them');
+$say(ShapeSnapshots::hits() === $plain, 'three records are read as before, nothing kept for them');
 
 echo $failed === 0 ? "first-values-check: all green\n" : "first-values-check: {$failed} FAILED\n";
 exit($failed === 0 ? 0 : 1);
