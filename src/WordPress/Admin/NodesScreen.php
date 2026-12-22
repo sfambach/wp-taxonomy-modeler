@@ -10514,7 +10514,8 @@ final class NodesScreen
         if (! $this->rendering->holdsMarkup($relation)) {
             // D-1735: a multi-line field (textarea, code) keeps its line breaks; every other text stays one line.
             return $this->rendering->isMultiline($relation)
-                ? trim(str_replace('&lt;', '<', self::keepingOctets(wp_unslash($raw), 'sanitize_textarea_field')))
+                // A browser sends a text area's breaks as \r\n; stored is one kind of break, \n.
+                ? trim(str_replace(["\r\n", "\r", '&lt;'], ["\n", "\n", '<'], self::keepingOctets(wp_unslash($raw), 'sanitize_textarea_field')))
                 : self::typedText($raw);
         }
 
