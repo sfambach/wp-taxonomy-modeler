@@ -492,6 +492,20 @@
 		} );
 	}
 
+	/**
+	 * F61, Prüftor 22.12.: did the server keep what was sent? Not when it answered with an error status, an error message
+	 * (`notice-error`, a red toast) or the conflict dialog (D-1148) — the form then stays «changed» and leaving still asks.
+	 */
+	function keptBy( answer, html ) {
+		if ( ! answer.ok ) {
+			return false;
+		}
+
+		var doc = new DOMParser().parseFromString( html, 'text/html' );
+
+		return ! doc.querySelector( '.notice-error, .taxmod-toast-bad, .taxmod-conflict' );
+	}
+
 	function act( form, submitter ) {
 		var method = ( form.getAttribute( 'method' ) || 'get' ).toLowerCase();
 		var target = new URL( ( submitter && submitter.getAttribute( 'formaction' ) ) || form.getAttribute( 'action' ) || window.location.href, window.location.href );
@@ -524,7 +538,9 @@
 			var type = answer.headers.get( 'Content-Type' ) || '';
 
 			if ( type.indexOf( 'text/html' ) === -1 ) {
-				return download( answer );
+				return download( answer ).then( function () {
+					return null;
+				} );
 			}
 
 			// *Another page is another view with its own scripts: go there, as a link would (a GET, nothing is sent twice).*
@@ -535,7 +551,11 @@
 			}
 
 			return answer.text().then( function ( html ) {
+				var kept = keptBy( answer, html );
+
 				place( html, answer.url );
+
+				return kept;
 			} );
 		} ).catch( function ( error ) {
 			// *Live-Check 69: «Reservieren» and «Reservierung aufheben» went out twice — the act had arrived, only putting its answer
@@ -694,8 +714,15 @@
 			lock( form, submitter );
 		}
 
-		act( form, submitter ).then( function () {
+		act( form, submitter ).then( function ( placed ) {
 			unlock( form, true );
+
+			// *F61 (Stefan 22.12. «auch in Wareneingang speichern führt nicht dazu … dass die Seite verlassen werden kann»): a form sent
+			// here and answered with its page, without an error, holds what the server keeps now — said as for any save, so save-state.js forgets its
+			// words and asks no more when the page is left. `live`: the page is up to date already, nothing to refresh behind a dialog.*
+			if ( post && placed === true && form.isConnected ) {
+				form.dispatchEvent( new CustomEvent( 'taxmod:saved', { bubbles: true, detail: { form: form, live: true } } ) );
+			}
 		} ).catch( function ( failure ) {
 			unlock( form, false );
 
@@ -789,8 +816,9 @@
 	document.addEventListener( 'taxmod:saved', function ( event ) {
 		var inDialog = event.detail && event.detail.form && event.detail.form.closest && event.detail.form.closest( '.taxmod-dialog' );
 
-		// *A save on the page itself shows its own value already; refreshing there could overwrite what is still being typed.*
-		if ( inDialog ) {
+		// *A save on the page itself shows its own value already; refreshing there could overwrite what is still being typed.
+		// A live act (F61) has put the whole page in place already.*
+		if ( inDialog && ! event.detail.live ) {
 			stale = true;
 		}
 	} );
