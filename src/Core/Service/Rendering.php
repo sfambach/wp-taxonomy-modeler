@@ -5784,6 +5784,15 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         $satzIds = array_values(array_unique($satzIds));
 
         if ($satzIds === []) {
+            // Stefan 22.12. («versandart + macht nix»): with no record to offer yet, the dialog still shows the branch where one is made.
+            if ($purpose === Purpose::Edit && $this->newRecordUrl !== null) {
+                foreach ($betroffen as $relation) {
+                    if (! isset($leer['fern'][$relation->id]) && isset($ziele[$relation->toNodeId])) {
+                        $leer['baum'][$relation->id] = $this->recordTreeOf($ziele[$relation->toNodeId], [], []);
+                    }
+                }
+            }
+
             return $leer;
         }
 
@@ -9556,7 +9565,10 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
             }
         }
 
-        $verweise = $woerter !== [] || $context->surroundings->options !== [] || array_filter($werte, static fn (TypedValue $w): bool => $w->referenceSpace === ReferenceSpace::Record) !== [];
+        // Stefan 22.12. («versandart + macht nix»): a record chooser whose target holds no record yet still has its record tree (the
+        // branch where one is created); without it the list fell back to a free text field whose «+» added nothing.
+        $verweise = $woerter !== [] || $context->surroundings->options !== [] || $context->surroundings->recordTree !== []
+            || array_filter($werte, static fn (TypedValue $w): bool => $w->referenceSpace === ReferenceSpace::Record) !== [];
 
         // ⚠️ **Angezeigt stehen alle Werte** ([D-859](../../../docs/NewConcept/90-decision-log.md)) — sein Befund: beim IV 386 stand nur eine
         // CPU, obwohl zwei eingetragen sind. *Ein Satzverweis ist ein Link auf seinen Satz (D-852).*
