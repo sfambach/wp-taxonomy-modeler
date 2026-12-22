@@ -2068,6 +2068,8 @@ final class ListPage
             . 'if(show){d.querySelectorAll(".taxmod-list-lazy").forEach(load)}};'
             // A folded section (<details>, ListPage::record) loads what it holds on its first opening; load() marks it, so once only.
             . 'document.addEventListener("toggle",function(e){var t=e.target;if(t instanceof HTMLDetailsElement&&t.open){t.querySelectorAll(".taxmod-list-lazy").forEach(load)}},true);'
+            // Load time 22.12.: a dialog loads what it holds when it opens (a print dialog per lot in «Eingebucht»), once only.
+            . 'document.addEventListener("change",function(e){var t=e.target;if(t instanceof HTMLInputElement&&t.checked&&t.classList.contains("taxmod-dialog-switch")){var c=t.closest(".taxmod-chooser");c&&c.querySelectorAll(".taxmod-list-lazy").forEach(load)}},true);'
             . 'function start(){document.querySelectorAll(".taxmod-list-toggle[aria-expanded=true]").forEach(function(b){taxmodListShow(b,true)});'
             . 'document.querySelectorAll("details[open] .taxmod-list-lazy").forEach(load)}'
             . 'document.readyState==="loading"?document.addEventListener("DOMContentLoaded",start):setTimeout(start)})();</script>';
