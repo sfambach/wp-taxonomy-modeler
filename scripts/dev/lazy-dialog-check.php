@@ -17,6 +17,7 @@
 define('WP_ADMIN', true);
 define('WP_USE_THEMES', false);
 require (getenv('WP_ROOT') ?: 'C:/Devel/Wordpress') . '/wp-load.php';
+require __DIR__ . '/lib/no-write.php';
 
 use Taxmod\WordPress\Admin\ListPage;
 use Taxmod\WordPress\Draw\DialogMarkup;
