@@ -263,6 +263,22 @@ if (is_array($verweis)) {
     [$undo, $fehler] = run('taxmod/apply', [['op' => 'undo_act', 'act' => (int) ($beide['act'] ?? 0)]]);
     check('a record and its referrer from one act are taken back together', is_array($beide) && $undo > 0, $fehler);
 
+    // *Lager #673 (22.12.): an act creates a record and re-points an existing pointer at it — the undo writes the old value back,
+    // so that pointer is no referrer.*
+    $alt    = wp_get_ability('taxmod/apply')->execute(['changes' => [['op' => 'create_record', 'ref' => 'a', 'node' => $r['b'], 'values' => [(string) $r['f'] => 'Alt']]]]);
+    $halter = wp_get_ability('taxmod/apply')->execute(['changes' => [['op' => 'create_record', 'ref' => 'h', 'node' => $r['c'], 'values' => [(string) $feld => (int) ($alt['refs']['a'] ?? 0)]]]]);
+    $um     = wp_get_ability('taxmod/apply')->execute(['changes' => [
+        ['op' => 'create_record', 'ref' => 'n', 'node' => $r['b'], 'values' => [(string) $r['f'] => 'Neu']],
+        ['op' => 'set_values', 'record' => (string) (int) ($halter['refs']['h'] ?? 0), 'values' => [(string) $feld => '@n']],
+    ]]);
+    [$undo, $fehler] = run('taxmod/apply', [['op' => 'undo_act', 'act' => (int) ($um['act'] ?? 0)]]);
+    $zeigt = (int) $wpdb->get_var($wpdb->prepare(
+        'SELECT value_ref FROM ' . Schema::table('relation_records') . " WHERE value_ref_kind = 'record' AND node_record_id = %d",
+        (int) ($halter['refs']['h'] ?? 0)
+    ));
+    check('a pointer the act re-pointed at its new record does not block the undo; it points at the old one again',
+        is_array($um) && $undo > 0 && $zeigt === (int) ($alt['refs']['a'] ?? 0), $fehler);
+
     // *A module's veto (D-1701): the owner of the records refuses with its reason, and nothing is written.*
     $eigen = wp_get_ability('taxmod/apply')->execute(['changes' => [['op' => 'create_record', 'node' => $r['b'], 'values' => [(string) $r['f'] => 'Buchung']]]]);
     $gefragt = [];

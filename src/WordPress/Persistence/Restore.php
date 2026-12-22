@@ -337,7 +337,7 @@ final class Restore
         }
 
         // D-1701: a record the act created and a later record points at is not removed — the pointer would point nowhere.
-        $verweiser = self::referrersOf($plan['node_records']['remove'], $plan['relation_records']['remove']);
+        $verweiser = self::referrersOf($plan['node_records']['remove'], $plan['relation_records']['remove'], array_map('intval', array_keys($plan['relation_records']['restore'])));
 
         if ($verweiser !== []) {
             throw CannotUndoAct::referencedSince($act, $verweiser);
@@ -398,9 +398,11 @@ final class Restore
      *
      * @param list<int> $saetze  node_records, die das Undo entfernen würde
      * @param list<int> $werte   relation_records, die das Undo entfernen würde
+     * @param list<int> $zurueck relation_records, die das Undo auf ihren Stand von vorher zurückschreibt — Lager #673 (22.12.):
+     *                           ein Verweis, den der Akt auf einen neuen Satz umgebogen hat, zeigt danach wieder auf den alten
      * @return list<array{record: int, refers_to: int, act: int}>
      */
-    private static function referrersOf(array $saetze, array $werte): array
+    private static function referrersOf(array $saetze, array $werte, array $zurueck = []): array
     {
         global $wpdb;
 
@@ -420,7 +422,7 @@ final class Restore
             $satz = (int) $zeile['node_record_id'];
 
             // *Was das Undo ohnehin mitnimmt, zeigt hinterher auf nichts mehr: ein Verweis des Akts selbst, oder einer aus einem Satz, den es entfernt.*
-            if (in_array((int) $zeile['id'], $werte, true) || in_array($satz, $saetze, true)) {
+            if (in_array((int) $zeile['id'], $werte, true) || in_array((int) $zeile['id'], $zurueck, true) || in_array($satz, $saetze, true)) {
                 continue;
             }
 
