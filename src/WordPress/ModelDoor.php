@@ -2229,29 +2229,7 @@ final class ModelDoor
      */
     public static function createdInAct(array $records): array
     {
-        global $wpdb;
-
-        $records = array_values(array_unique(array_filter(array_map('intval', $records), static fn (int $id): bool => $id > 0)));
-
-        if ($records === []) {
-            return [];
-        }
-
-        $table = Persistence\Schema::table('changelog');
-        $rows  = Persistence\Query::rows('Anlege-Akt von Saetzen lesen', $wpdb->prepare(
-            "SELECT owner_id, MAX(change_group_id) AS act FROM {$table}
-             WHERE owner_kind = 'record' AND what = 'record created' AND change_group_id IS NOT NULL
-               AND owner_id IN (" . implode(',', array_fill(0, count($records), '%d')) . ')
-             GROUP BY owner_id',
-            ...$records
-        ));
-        $out = [];
-
-        foreach ($rows ?: [] as $row) {
-            $out[(int) $row['owner_id']] = (int) $row['act'];
-        }
-
-        return $out;
+        return Persistence\WpdbChangelog::createdInActs($records);
     }
 
     /** D-1629: the number of the act running now inside {@see inAct()}, once something in it was written; null outside or before. */

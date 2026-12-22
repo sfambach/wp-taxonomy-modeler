@@ -38,6 +38,49 @@ const SUBMIT_PENDING = [
     'wp_tax_manufacturing/assets/assign.js' => 2,
 ];
 
+/**
+ * Kept on purpose (2026-12-22), each with its reason — not «pending»: `taxmod:chosen` speaks once a choice is made, and inside an
+ * open dialog only on «OK». These places must react before that, or are not a choice at all. Raised only with a reason here.
+ */
+const CHANGE_KEPT = [
+    // A field that follows another field in the same open dialog or form row, at once:
+    'wp-taxonomy-modeler/assets/admin.js'       => 3, // the prefix choice follows the unit (F55), and two older followers counted since 0.2.407
+    'wp_tax_label/assets/editor.js'             => 2, // the label editor: the preview follows every field, typed ones too (G20 exception)
+    'wp_tax_label/assets/label-dialog.js'       => 1, // print dialog: printers follow the template, the preview follows every field
+    'wp_tax_label/assets/workplace-preselect.js' => 1, // a workplace row: the function follows the chosen place (D-1613)
+    'wp_tax_stock/assets/label-rule.js'         => 1, // «Neues Material»: the name row hides as soon as a group with a name rule is chosen (F37)
+    'wp_tax_stock/assets/place-name.js'         => 1, // «Neuer Lagerplatz»: an empty name takes the chosen project's (D-1808)
+    'wp_tax_shipping/assets/parcel-template.js' => 1, // the parcel's measures follow the chosen template
+    'wp_tax_ebay/assets/loss-lots.js'           => 1, // «Send again»: the lots load when its tick is set
+    'wp_tax_api_ebay/assets/loss-lots.js'       => 1, // the same repository under its new name
+    'wp_tax_manufacturing/assets/manufacturing.js' => 1, // «Allow other projects»: a GET switch that loads the order at once
+    // Not a choice: every change counts.
+    'wp-taxonomy-modeler/assets/save-state.js'  => 1, // «Speichern» wakes on any change, typing included (G28)
+];
+
+/** Forms a script sends on purpose, each with its reason. */
+const SUBMIT_KEPT = [
+    'wp-taxonomy-modeler/assets/save-state.js'     => 3, // the diskette and Ctrl+S send the form (G28); the native submit is wrapped to tell leaving apart
+    'wp-taxonomy-modeler/assets/scan.js'           => 2, // a code read by the camera sends its form like Enter after a hand scanner
+    'wp_tax_manufacturing/assets/assign.js'        => 2, // «Bestand hinzufügen»: a picked material sends the form (E45)
+    'wp_tax_manufacturing/assets/manufacturing.js' => 2, // «Allow other projects» loads the order (GET)
+    'wp_tax_shipping/assets/stamp-upload.js'       => 1, // after the stamp is kept the form goes on
+];
+
+/** @param array<string, int> ...$lists */
+function ceilingsOf(array ...$lists): array
+{
+    $sum = [];
+
+    foreach ($lists as $list) {
+        foreach ($list as $key => $n) {
+            $sum[$key] = ($sum[$key] ?? 0) + $n;
+        }
+    }
+
+    return $sum;
+}
+
 const BLOCK_LISTENER = "document.addEventListener( 'change', chosenFromChange, true );";
 
 $self   = dirname(__DIR__, 2);
@@ -224,7 +267,7 @@ foreach ($repos as $name => $repo) {
     }
 }
 
-foreach (['raw change listeners' => [$change, CHANGE_PENDING], 'forms sent by a script' => [$submit, SUBMIT_PENDING]] as $what => [$counts, $ceilings]) {
+foreach (['raw change listeners' => [$change, ceilingsOf(CHANGE_PENDING, CHANGE_KEPT)], 'forms sent by a script' => [$submit, ceilingsOf(SUBMIT_PENDING, SUBMIT_KEPT)]] as $what => [$counts, $ceilings]) {
     $over = [];
 
     foreach ($counts as $key => $count) {

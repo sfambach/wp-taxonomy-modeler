@@ -19,7 +19,6 @@ const PAGING_PENDING = [
     'wp_tax_ebay/src/WordPress/ShippingScreen.php',
     'wp_tax_label/src/WordPress/Admin/LabelsPage.php',
     'wp_tax_label/src/WordPress/Admin/PrintersPage.php',
-    'wp_tax_label/src/WordPress/Admin/RulesPage.php',
     'wp_tax_label/src/WordPress/Admin/WorkplacesPage.php',
     'wp_tax_log_sales/src/WordPress/Admin/SalesPage.php',
     'wp_tax_log_sales/src/WordPress/Admin/StagePage.php',
@@ -28,7 +27,6 @@ const PAGING_PENDING = [
     'wp_tax_stock/src/WordPress/Admin/ContactsPage.php',
     'wp_tax_stock/src/WordPress/Admin/PurchasePage.php',
     'wp_tax_stock/src/WordPress/Admin/StockPage.php',
-    'wp_tax_stock/src/WordPress/Admin/TestRulesPage.php',
 ];
 
 const BOUNDED = [
@@ -37,6 +35,8 @@ const BOUNDED = [
     'wp-taxonomy-modeler/src/WordPress/Admin/Bar.php'           => 'names Table::list in its docblock only, draws no list (D-1665)',
     'wp-taxonomy-modeler/src/WordPress/Admin/Screen.php'        => 'the page building block; the caller brings the paged table (D-1665)',
     'wp-taxonomy-modeler/src/WordPress/Plugin.php'              => 'names the script handle only, draws no list',
+    'wp-taxonomy-modeler/src/WordPress/Admin/NodesScreen.php'   => 'the fields, the uses and the nodes below of one node — as many as the node has (field rows on Table::list, Stefan 21.12.)',
+    'wp-taxonomy-modeler/src/WordPress/Admin/RulesPage.php'     => 'the rules of one type in their order, and the order decides (first fit wins, D-1541); a page cut would hide the ranking',
 ];
 
 $root  = dirname(__DIR__, 3);

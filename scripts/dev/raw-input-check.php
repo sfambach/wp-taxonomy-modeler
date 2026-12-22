@@ -26,16 +26,17 @@ const CEILINGS = [
     'wp-taxonomy-modeler/src/WordPress/Printing/ScannerTab.php' => 1,
     'wp_tax_api_ebay/src/WordPress/ShippingScreen.php' => 1,
     'wp_tax_ebay/src/WordPress/ShippingScreen.php' => 1,
-    'wp_tax_label/src/WordPress/LabelButton.php' => 2,
+    'wp_tax_label/src/WordPress/LabelButton.php' => 0,
+    'wp_tax_manufacturing/src/WordPress/Admin/StagingSection.php' => 1, // «Allow other projects»: a GET switch that must send nothing when off (Fertigung 0.0.259, Earth 22.12.); ToggleMarkup's hidden «0» would go along
     'wp_tax_shipping/src/WordPress/SettingsPage.php' => 0,
-    'wp_tax_shipping/src/WordPress/ShippingPage.php' => 1,
-    'wp_tax_stock/src/WordPress/Admin/ChoiceListsPage.php' => 1,
-    'wp_tax_stock/src/WordPress/Admin/MaterialPicker.php' => 2,
-    'wp_tax_stock/src/WordPress/Admin/PurchasePage.php' => 3,
-    'wp_tax_stock/src/WordPress/Admin/SettingsPage.php' => 1,
-    'wp_tax_stock/src/WordPress/Admin/SettingsTab.php' => 1,
-    'wp_tax_stock/src/WordPress/Admin/StockPage.php' => 6,
-    'wp_tax_stock/src/WordPress/StockService.php' => 2,
+    'wp_tax_shipping/src/WordPress/ShippingPage.php' => 0,
+    'wp_tax_stock/src/WordPress/Admin/ChoiceListsPage.php' => 0,
+    'wp_tax_stock/src/WordPress/Admin/MaterialPicker.php' => 1,
+    'wp_tax_stock/src/WordPress/Admin/PurchasePage.php' => 1,
+    'wp_tax_stock/src/WordPress/Admin/SettingsPage.php' => 0,
+    'wp_tax_stock/src/WordPress/Admin/SettingsTab.php' => 0,
+    'wp_tax_stock/src/WordPress/Admin/StockPage.php' => 3,
+    'wp_tax_stock/src/WordPress/StockService.php' => 0,
 ];
 
 /**
@@ -57,9 +58,6 @@ const TICKS = [
     ],
     'wp-taxonomy-modeler/src/WordPress/Import/MailReading.php' => [
         'self::FIELD . \'[on]\', \'1\'',
-    ],
-    'wp_tax_label/src/WordPress/Admin/PrintersPage.php' => [
-        'LabelButton::PREVIEW_OPTION, \'1\'',
     ],
     'wp_tax_log_sales/src/WordPress/Admin/SalesPage.php' => [
         '\'same_article\', \'1\'',
@@ -89,7 +87,6 @@ const TICKS = [
         '\'quelle[\' . $i . \'][remove]\', \'1\'',
         '\'single\', \'1\'',
         '\'source_empty\', \'1\'',
-        '\'\', \'\'',
         '\'movable\', \'1\'',
         '\'reserved\', \'1\'',
         '\'selected[]\', $lot . \':\' . $where . \':\' . $thing',
@@ -151,6 +148,25 @@ foreach ($repos as $name => $dir) {
     }
 
     printf("%s %s: %d raw inputs\n", $failed === $before ? 'ok  ' : 'FAIL', $name, $total);
+}
+
+// ⚠️ *Moved on to the switch (Stefan 21.12. «gleiche Darstellung = gleicher Baustein»): `ToggleMarkup::input` sends a hidden «0» and
+// the ticked «1» under the same name, so the page reads the same '1'/'0'. Struck from TICKS 2026-12-22: Etiketten PrintersPage
+// (preview switch, 0.0.80). Lager StockPage lost its «Select all» tick (empty name, sent nothing) to the shared table head (0.64.452).*
+const TOGGLES = [
+    'wp_tax_label/src/WordPress/Admin/PrintersPage.php' => ['LabelButton::PREVIEW_OPTION'],
+];
+
+foreach (TOGGLES as $file => $names) {
+    [$name, $relative] = explode('/', $file, 2);
+    $code = isset($repos[$name]) && is_file($repos[$name] . '/' . $relative) ? (string) file_get_contents($repos[$name] . '/' . $relative) : null;
+
+    foreach ($code === null ? [] : $names as $toggle) {
+        if (! str_contains($code, 'ToggleMarkup::input(' . $toggle)) {
+            $failed++;
+            printf("FAIL %s: the switch «%s» is no longer the shared switch\n", $file, $toggle);
+        }
+    }
 }
 
 // D-1504: each converted checkbox still sends the name and value it sent as hand-written markup.
