@@ -660,7 +660,32 @@ final class SettingsScreen
             . $this->schemaRow()
             . $this->scaffoldRow()
             . $this->frameworkRow()
+            . $this->scheduledReadersRow()
             . '</div>';
+    }
+
+    /**
+     * D-1805: who reads the model at night without a user — module, hook and last run; given by code only, nothing to switch.
+     */
+    private function scheduledReadersRow(): string
+    {
+        $readers = \Taxmod\WordPress\ScheduledReader::registered();
+        $runs    = \Taxmod\WordPress\ScheduledReader::runs();
+        $lines   = [];
+
+        foreach ($readers as $hook => $module) {
+            $run     = $runs[$hook] ?? null;
+            $lines[] = esc_html($module) . ' · <code>' . esc_html($hook) . '</code> · ' . esc_html($run === null
+                ? __('not run yet', 'taxmod')
+                /* translators: 1: date and time of the last run, 2: milliseconds, 3: records read */
+                : sprintf(__('last run %1$s, %2$d ms, %3$d records', 'taxmod'), ListPage::date((int) $run['at'], true), (int) $run['ms'], (int) $run['records']));
+        }
+
+        return $this->row(
+            __('Scheduled readers', 'taxmod'),
+            $lines === [] ? esc_html__('none', 'taxmod') : implode('<br>', $lines),
+            __('Scheduled runs of the modules that read the model without a user, read only (the night\'s consistency check). Given by the modules\' code, not by a switch; writes stay refused.', 'taxmod')
+        );
     }
 
     /**
