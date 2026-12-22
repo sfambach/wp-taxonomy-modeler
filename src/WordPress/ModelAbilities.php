@@ -932,7 +932,8 @@ final class ModelAbilities
     /** Wer Sätze schreiben darf, muss sie finden können — darum trägt der Datenschreiber auch das Sehen ({@see Rights::roles()}). */
     public function allowedToRead(mixed $input = null): bool
     {
-        return current_user_can(Rights::VIEW);
+        // D-1805: a scheduled run of a module reads without a user, only inside its bracket ({@see ScheduledReader}).
+        return current_user_can(Rights::VIEW) || ScheduledReader::allows();
     }
 
     /**

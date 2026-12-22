@@ -6,6 +6,11 @@ return [
     'language'           => 'de_DE',
     'plural-forms'       => 'nplurals=2; plural=(n != 1);',
     'messages'           => [
+        'Scheduled readers' => 'Geplante Leser',
+        'Print service' => 'Druckdienst',
+        'not run yet' => 'noch nicht gelaufen',
+        'last run %1$s, %2$d ms, %3$d reads, %4$d records' => 'zuletzt %1$s, %2$d ms, %3$d Lesezugriffe, %4$d Sätze',
+        'Scheduled runs of the modules that read the model without a user, read only (the night\'s consistency check). Given by the modules\' code, not by a switch; writes stay refused.' => 'Geplante Läufe der Module, die das Modell ohne Benutzer lesen, nur lesend (die nächtliche Konsistenzprüfung). Vergeben durch den Code der Module, nicht per Schalter; Schreiben bleibt gesperrt.',
         'Unsaved changes' => 'Ungespeicherte Änderungen',
         'This page has changes that are not saved yet.' => 'Diese Seite hat Änderungen, die noch nicht gespeichert sind.',
         'Which fields the head of a record page shows beside its number, path and pictures, in this order. Set here, it counts for everything below unless set there; none: number, path and pictures only.' => 'Welche Felder der Kopf einer Datensatzseite neben Nummer, Pfad und Bildern zeigt, in dieser Reihenfolge. Hier gesetzt, gilt es für alles darunter, solange dort nichts gesetzt ist; keine: nur Nummer, Pfad und Bilder.',
