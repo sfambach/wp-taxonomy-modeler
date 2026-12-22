@@ -131,7 +131,8 @@ run_check() { # <check> <log>
 fails_of() { # <log>
     local log=$1
     [ -f "$log.retry" ] && log=$log.retry
-    grep -E '^ *FAIL' "$log" 2>/dev/null | sed -E 's/[0-9]+/#/g; s/^ +//' | sort -u
+    # Only the claim itself: the detail a check appends (« — got …», «(…)» at the end) may list things in another order per run.
+    grep -E '^ *FAIL' "$log" 2>/dev/null | sed -E 's/ — .*$//; s/ \([^()]*\)$//; s/[0-9]+/#/g; s/^ +//' | sort -u
 }
 
 cmd_run() {
