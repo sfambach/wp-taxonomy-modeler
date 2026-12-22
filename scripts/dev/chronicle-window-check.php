@@ -207,6 +207,18 @@ $next();
 $fresh('and A is read anew with that value', $a->id, 'full');
 $write([['op' => 'set_values', 'record' => $saetze[4], 'values' => [(string) $titel->id => '__cw 4 neu']]]);
 $say(ShapeSnapshots::wroteOnlyChronicledRecords(), 'an act through the door wrote only chronicled records');
+// Prüftor Modeller 22.12.: a migration logs a value row under the value's own id — read as a record id, it would patch another
+// record and leave A stale. A verb the door's data entry does not write makes the window unknown.
+$next();
+$read($a->id);
+$read($b->id);
+$next();
+$wert = (int) $wpdb->get_var($wpdb->prepare('SELECT id FROM ' . Schema::table('relation_records') . ' WHERE node_record_id = %d AND relation_id = %d', $saetze[4], $titel->id));
+$wpdb->delete(Schema::table('relation_records'), ['id' => $wert], ['%d']);
+(new \Taxmod\WordPress\Persistence\WpdbChangelog(new \Taxmod\WordPress\SystemClock()))->record((int) $bSatz, 'record_value', 'limit moved into the bound node', '__cw', 'B', 1);
+$say(ShapeSnapshots::wroteOnlyChronicledRecords(), 'a migration\'s delete and its row count as record writes (the generation stays)');
+$next();
+$fresh('a value removed by a migration, logged under another id: A is read anew', $a->id, 'full');
 
 echo "\n== the window ==\n";
 $say(ChronicleWindow::between(10, 10) === ['records' => [], 'counted' => []] && ChronicleWindow::between(11, 10) === null, 'an empty window, and one backwards (unknown)');

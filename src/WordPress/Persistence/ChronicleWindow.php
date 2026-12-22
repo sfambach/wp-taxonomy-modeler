@@ -18,6 +18,8 @@ use Taxmod\Core\Model\FrozenState;
  * - Only user records with `relation_id = 0`: a default record feeds the live presets of other nodes (D-1794), a settings or
  *   example record and a part are read elsewhere.
  * - Every record must be placed: by the node in its chronicle state (created, removed, moved: both nodes), else by its row now.
+ * - Only the verbs the door's data entry writes ({@see KNOWN}): there `owner_id` of a `record_value` row is the record. A migration
+ *   or repair logs the value's own id under its own verb (Prüftor Modeller 22.12., Schema «limit moved into the bound node»).
  * - At most {@see MAX_ROWS} rows.
  *
  * Writes beside the chronicle are not seen here: they move the generation ({@see ShapeSnapshots::endOfRequest()}).
@@ -25,6 +27,16 @@ use Taxmod\Core\Model\FrozenState;
 final class ChronicleWindow
 {
     public const MAX_ROWS = 2000;
+
+    /**
+     * The verbs of {@see \Taxmod\Core\Service\DataEntry} (an undo repeats them), by kind; any other verb makes the window unknown.
+     *
+     * @var array<string, list<string>>
+     */
+    public const KNOWN = [
+        'record'       => ['record created', 'record moved', 'record retyped', 'record removed'],
+        'record_value' => ['value set', 'own value set', 'value appended', 'setting chosen', 'part linked', 'part moved', 'value cleared', 'value reordered', 'value copied'],
+    ];
 
     /** @var array<string, array{records: array<int, array<int, true>>, counted: array<int, true>}|null> from:to → answer */
     private static array $memo = [];
@@ -97,7 +109,7 @@ final class ChronicleWindow
         foreach ($rows as $row) {
             $owner = (int) $row['owner_id'];
 
-            if ($owner <= 0) {
+            if ($owner <= 0 || ! in_array((string) $row['what'], self::KNOWN[(string) $row['owner_kind']] ?? [], true)) {
                 return null;
             }
 
