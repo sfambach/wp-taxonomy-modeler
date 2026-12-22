@@ -14,9 +14,9 @@ $wordpress = $argv[1] ?? (getenv('WP_ROOT') ?: 'C:/Devel/Wordpress');
 define('WP_USE_THEMES', false);
 
 require rtrim($wordpress, '/') . '/wp-load.php';
-require __DIR__ . '/lib/english.php';
 // ⚠️ **No check writes into the owner's model** — the bracket rolls everything back at the end.
 require __DIR__ . '/lib/no-write.php';
+require __DIR__ . '/lib/english.php';
 require_once ABSPATH . 'wp-admin/includes/template.php';
 require __DIR__ . '/../../vendor/autoload.php';
 

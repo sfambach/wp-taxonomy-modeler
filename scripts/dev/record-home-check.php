@@ -63,16 +63,22 @@ $fund = $suche();
 if ($fund === null) {
     require_once __DIR__ . '/lib/beispiel.php';
 
-    taxmodBeispiel([
+    $refs = taxmodBeispiel([
         ['op' => 'create_node', 'ref' => 'ziel', 'name' => '__rh Ziel', 'parent' => 402],
         ['op' => 'create_node', 'ref' => 'von', 'name' => '__rh Von', 'parent' => 402],
         ['op' => 'add_field', 'ref' => 'feld', 'node' => '@von', 'target' => '@ziel', 'name' => '__rh Verweis', 'kind' => 'aggregation', 'multiplicity' => '0..1'],
         ['op' => 'create_record', 'ref' => 'z', 'node' => '@ziel'],
         ['op' => 'create_record', 'ref' => 'v', 'node' => '@von'],
-        ['op' => 'set_values', 'record' => '@v', 'values' => ['@feld' => ['record' => '@z']]],
+        ['op' => 'set_values', 'record' => '@v', 'values' => ['@feld' => '@z']],
     ]);
 
-    $fund = $suche();
+    // ⚠️ *Taken from the refs the example answers and not searched again: the search takes the oldest reference, which on a
+    // filled database is not the example. A reference value is `@ref` itself (`set_values`), not `{record: @ref}`.*
+    $fund = (object) [
+        'von' => $refs['v'] ?? 0, 'vonKnoten' => $refs['von'] ?? 0, 'ziel' => $refs['z'] ?? 0, 'zielKnoten' => $refs['ziel'] ?? 0,
+        'feldKnoten' => $refs['von'] ?? 0, 'feldZiel' => $refs['ziel'] ?? 0,
+    ];
+    $fund = in_array(0, (array) $fund, true) ? null : $fund;
 }
 
 if ($fund === null) {

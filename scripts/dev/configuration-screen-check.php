@@ -29,11 +29,11 @@ define('WP_ADMIN', true);
 define('WP_USE_THEMES', false);
 
 require (getenv('WP_ROOT') ?: 'C:/Devel/Wordpress') . '/wp-load.php';
-require __DIR__ . '/lib/english.php';
 
 // ⚠️ **Kein Wächter schreibt in das Modell des Eigentümers** — die Klammer dreht am Ende
 // alles zurück, auch nach einem Abbruch. Siehe `lib/no-write.php` und `tests/README.md`.
 require __DIR__ . '/lib/no-write.php';
+require __DIR__ . '/lib/english.php';
 require dirname(__DIR__, 2) . '/vendor/autoload.php';
 
 wp_set_current_user(1);
