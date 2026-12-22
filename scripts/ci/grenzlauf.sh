@@ -118,7 +118,21 @@ run_check() { # <check> <log>
         [ $again -eq 0 ] && { echo "flaky"; return; }
     fi
     if grep -q -e "establishing a database" -e "Datenbankfehler" "$log" 2>/dev/null; then echo "db"; return; fi
+    # A check that stops halfway is no ordinary red (stock-check 20.–22.12.: a fatal hid ~500 lines, and «red on main too» let
+    # every PR through). An exit 255, an uncaught error or a timeout is its own state, new against a main that ran to its end.
+    local last=$log
+    [ -f "$log.retry" ] && last=$log.retry
+    if [ $rc -eq 124 ]; then echo "timeout"; return; fi
+    if [ $rc -eq 255 ] || grep -q -e "PHP Fatal error" -e "Uncaught " "$last" 2>/dev/null; then echo "aborted"; return; fi
     echo "$rc"
+}
+
+# The FAIL lines of a red check, numbers taken out (ids differ between runs): a check red on main hides no new red behind it.
+fails_of() { # <log>
+    local log=$1
+    [ -f "$log.retry" ] && log=$log.retry
+    # Only the claim itself: the detail a check appends (« — got …», «(…)» at the end) may list things in another order per run.
+    grep -E '^ *FAIL' "$log" 2>/dev/null | sed -E 's/ — .*$//; s/ \([^()]*\)$//; s/[0-9]+/#/g; s/^ +//' | sort -u
 }
 
 cmd_run() {
@@ -134,6 +148,8 @@ cmd_run() {
                 local start=$SECONDS
                 local rc
                 rc=$(run_check "$check" "$out/logs/${name//\//__}.log")
+                mkdir -p "$out/fails"
+                [ "$rc" = 0 ] || [ "$rc" = flaky ] || fails_of "$out/logs/${name//\//__}.log" > "$out/fails/${name//\//__}.txt"
                 echo "$name $rc $((SECONDS - start))s" | tee -a "$out/results.txt"
             fi
             i=$((i + 1))
@@ -198,8 +214,17 @@ cmd_compare() {
             was=$(awk -v n="$name" '$1 == n {print $2}' /tmp/base.txt)
             was=${was:-none}
             if [ "$rc" != 0 ] && [ "$rc" != flaky ]; then
+                local file=${name//\//__}.txt added
+                # The FAIL lines the PR has and main had not; a check that stopped where main ran through is new as a whole.
+                added=$(comm -13 <(cat "$base"/*/fails/"$file" 2>/dev/null | sort -u) <(cat "$head"/*/fails/"$file" 2>/dev/null | sort -u) | wc -l)
                 if [ "$was" = 0 ] || [ "$was" = flaky ] || [ "$was" = none ]; then
                     echo "| **$name** | $was | **$rc (NEW RED)** |"
+                    new=$((new + 1))
+                elif { [ "$rc" = aborted ] || [ "$rc" = timeout ]; } && [ "$was" != "$rc" ]; then
+                    echo "| **$name** | $was | **$rc (NEW: stopped halfway)** |"
+                    new=$((new + 1))
+                elif [ "$added" -gt 0 ]; then
+                    echo "| **$name** | $was | **$rc (NEW RED: $added more FAIL line(s) than main)** |"
                     new=$((new + 1))
                 else
                     echo "| $name | $was | $rc (red on main too) |"
