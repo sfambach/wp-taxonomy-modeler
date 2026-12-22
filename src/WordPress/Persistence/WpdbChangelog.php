@@ -434,4 +434,38 @@ final class WpdbChangelog implements Changelog
 
         return array_map(static fn (array $a): array => $a + ['undone_by' => $durch[(int) $a['act']] ?? null], $acts);
     }
+
+    /**
+     * The act each record was created in (D-1611, D-1701), read for {@see \Taxmod\WordPress\ModelDoor::createdInAct()}: the latest
+     * act with a «record created» entry for it. A record without one is left out.
+     *
+     * @param list<int> $records
+     * @return array<int, int> record → act
+     */
+    public static function createdInActs(array $records): array
+    {
+        global $wpdb;
+
+        $records = array_values(array_unique(array_filter(array_map('intval', $records), static fn (int $id): bool => $id > 0)));
+
+        if ($records === []) {
+            return [];
+        }
+
+        $table = Schema::table('changelog');
+        $rows  = Query::rows('Anlege-Akt von Saetzen lesen', $wpdb->prepare(
+            "SELECT owner_id, MAX(change_group_id) AS act FROM {$table}
+             WHERE owner_kind = 'record' AND what = 'record created' AND change_group_id IS NOT NULL
+               AND owner_id IN (" . implode(',', array_fill(0, count($records), '%d')) . ')
+             GROUP BY owner_id',
+            ...$records
+        ));
+        $out = [];
+
+        foreach ($rows ?: [] as $row) {
+            $out[(int) $row['owner_id']] = (int) $row['act'];
+        }
+
+        return $out;
+    }
 }

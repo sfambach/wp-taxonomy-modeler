@@ -107,7 +107,11 @@ if ($apply === null || $model === 0 || $text === 0) {
 echo "\nKein Modul baut sich eine eigene Tür (Auflage 1)\n";
 
 // Gezählt je Datei: `new ModelDoor` und eigene Gateway-Klassen. Seit D-1644 S1 keine — jede neue ist ein Fund.
-$erlaubt = [];
+$erlaubt = [
+    // Not a door (Design-Nachtcheck 20.12., Lager 0.64.442): the one place the stock asks a modeller ability by name (G6); every
+    // read and write goes through ModelDoor::shared(). Counted only because of its class name.
+    'wp_tax_stock/src/WordPress/ModelGateway.php' => 1,
+];
 $wurzel  = dirname(__DIR__, 3);
 $gefunden = [];
 

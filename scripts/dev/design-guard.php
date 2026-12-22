@@ -192,7 +192,7 @@ const PROCESS_KNOWN = '#/src/(Core|WordPress)/Import/#'; // D-952 Eingang — th
 
 function processWords(string $c): int
 {
-    preg_match_all("/^(?!\\s*(?:\\*|\\/\\/|\\/\\*)).*__\\(\\s*'[^']*\\b(?:stock|shipping|shipped|purchas\\w*|goods|sales|manufactur\\w*|lager\\w*|bestell\\w*|nachbestell\\w*|wareneingang|versand\\w*|fertigung)\\b/im", $c, $hits);
+    preg_match_all("/^(?!\\s*(?:\\*|\\/\\/|\\/\\*)).*__\\(\\s*'[^']*\\b(?:stock|shipping|shipped|purchas\\w*|goods|sales|manufactur(?!er)\\w*|lager\\w*|bestell\\w*|nachbestell\\w*|wareneingang|versand\\w*|fertigung)\\b/im", $c, $hits);
 
     return count($hits[0]);
 }
