@@ -9,11 +9,20 @@
  * The button is the one the renderer marks `taxmod-save` (ControlMarkup::SAVE); it may stand outside its form (`form="…"`).
  * What changed is remembered per form in this script, not in the markup, so a page brought up to date in place
  * (`taxmod:replaced`, assets/live.js) does not put a form with typed, unsaved words back to «nothing changed».
+ *
+ * F36 (D-1680 L8, Stefan 03.12.): who leaves such a form in the same tab is asked first. A link (menu, process bar, «zur Liste»)
+ * opens the shared page dialog «Speichern / Verwerfen / Abbrechen» (assets/confirm-dialog.js, no `window.confirm`); the
+ * browser's own arrows, reload and closing the tab can only be asked by the browser's question (`beforeunload`). A link into a
+ * new tab, a form that saves itself (`data-taxmod-autosave`) and a submit ask nothing.
  */
 ( function () {
 	'use strict';
 
 	var changed = new WeakSet();
+	// The same forms, to be gone through when the page is left; a WeakSet cannot be.
+	var unsaved = new Set();
+	var leaving = false;
+	var words = window.taxmodLeaveWords || { title: 'Unsaved changes', text: 'This page has changes that are not saved yet.', save: 'Save', discard: 'Discard' };
 
 	function buttons( root ) {
 		return Array.prototype.slice.call( ( root || document ).querySelectorAll( '.taxmod-save' ) );
@@ -54,7 +63,31 @@
 
 		if ( ! changed.has( field.form ) ) {
 			changed.add( field.form );
+			unsaved.add( field.form );
 			showForm( field.form );
+		}
+	}
+
+	function saveButtonOf( form ) {
+		return Array.prototype.find.call( form.elements, function ( element ) {
+			return element.classList && element.classList.contains( 'taxmod-save' );
+		} ) || null;
+	}
+
+	/** The forms with words typed and not saved: still on the page, with a «Speichern» of their own, not saving themselves. */
+	function pending() {
+		return Array.from( unsaved ).filter( function ( form ) {
+			return form.isConnected && changed.has( form ) && saveButtonOf( form ) !== null && ! form.closest( '[data-taxmod-autosave]' );
+		} );
+	}
+
+	function save( form ) {
+		var button = saveButtonOf( form );
+
+		if ( typeof form.requestSubmit === 'function' ) {
+			form.requestSubmit( button && button.type === 'submit' ? button : undefined );
+		} else {
+			form.submit();
 		}
 	}
 
@@ -79,7 +112,56 @@
 
 		if ( form ) {
 			changed.delete( form );
+			unsaved.delete( form );
 			showForm( form );
+		}
+	} );
+
+	// A link in the same tab asks; it runs after the page's own click handlers, so a link they took (a dialog opener) is left alone.
+	document.addEventListener( 'click', function ( event ) {
+		var link = event.target instanceof Element ? event.target.closest( 'a[href]' ) : null;
+
+		if ( ! link || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey
+			|| ( link.target && link.target !== '_self' ) || link.hasAttribute( 'download' ) ) {
+			return;
+		}
+
+		var to = new URL( link.href, window.location.href );
+
+		if ( to.protocol === 'javascript:' || ( to.href.split( '#' )[ 0 ] === window.location.href.split( '#' )[ 0 ] && to.hash !== '' ) ) {
+			return;
+		}
+
+		var forms = pending();
+
+		if ( forms.length === 0 || typeof window.taxmodChoose !== 'function' ) {
+			return;
+		}
+
+		event.preventDefault();
+		window.taxmodChoose( words.title, words.text, [
+			{ label: words.save, primary: true, run: function () {
+				save( forms[ 0 ] );
+			} },
+			{ label: words.discard, run: function () {
+				leaving = true;
+				window.location.href = to.href;
+			} },
+		] );
+	} );
+
+	// A submit leaves on purpose — unless a script took it (live.js saves in place), which the window hears as prevented.
+	window.addEventListener( 'submit', function ( event ) {
+		if ( ! event.defaultPrevented ) {
+			leaving = true;
+		}
+	} );
+
+	// The browser's arrows, reload, closing: only the browser itself may ask.
+	window.addEventListener( 'beforeunload', function ( event ) {
+		if ( ! leaving && pending().length > 0 ) {
+			event.preventDefault();
+			event.returnValue = '';
 		}
 	} );
 
