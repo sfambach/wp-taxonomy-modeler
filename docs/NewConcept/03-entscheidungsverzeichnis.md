@@ -225,6 +225,8 @@ Bewacht von `scripts/dev/decision-index-check.php`.
 | Wie sieht eine Einfachauswahl aus? | [D-1163](90-decision-log.md) — ausgegrautes Feld mit der Wahl, rechts das Baumsymbol; beide öffnen den Dialog | ~~D-792~~ *(nur der Satzdialog)* |
 | Wo stehen Meldungen? | [D-1203](90-decision-log.md) — im Meldungsfeld oben neben der Überschrift, ein Klick zeigt die letzten | ~~D-1196~~ *(nur der Toast als Ort)* |
 | Was bringt ein Modeller-Formular auf einer Modulseite mit? | [D-1271](90-decision-log.md) — die Adresse für «Create»; [D-1274](90-decision-log.md) — den vollständigen Satzdialog | ~~D-1171~~ *(für Module)* ~~D-1250~~ *(Satzdialog)* |
+| Wie sieht der Prozessbalken aus? | [D-1670](90-decision-log.md) — «Projekte» ist die Basis, gerader Strich zum ersten Schritt | ~~D-1668~~ *(Punkt 6)* |
+| Wie zeigt sich der große Baum? | [D-1704](90-decision-log.md) — Mengenansicht über die volle Breite, Klick öffnet den Knoten | ~~D-1610~~ *(Aufbau)* |
 
 ## Module (Lager, Fertigung, Etiketten)
 
@@ -240,7 +242,14 @@ Bewacht von `scripts/dev/decision-index-check.php`.
 | Wie hält eine Platzart ihre Masse? | [D-1136](90-decision-log.md) — Feld «Abmessung» auf «Dimension» | ~~D-1123~~ *(drei Zahlenfelder)* |
 | Was geschieht beim Löschen eines Lagerorts? | [D-1272](90-decision-log.md) — alles wird in den übergeordneten Ort umgebucht, rückgängig machbar | ~~D-1267~~ |
 | Was steht unter einem eingebuchten Kauf? | [D-1283](90-decision-log.md) — die Bestellnummer, verlinkt zur Plattform | ~~D-1263~~ |
-| Wie läuft ein Fertigungsauftrag? | [D-1300](90-decision-log.md) — Angelegt → Bereitstellung → In Fertigung → Fertiggestellt; [D-1146](90-decision-log.md) — bestückt je Position | ~~D-1142~~ ~~D-1145~~ *(Teile)* |
+| Wie läuft ein Fertigungsauftrag? | [D-1300](90-decision-log.md) — Angelegt → Bereitstellung → In Fertigung → Fertiggestellt; [D-1763](90-decision-log.md) — bestückt je Position, gespeichert in Teilen | ~~D-1142~~ ~~D-1145~~ *(Teile)* ~~D-1146~~ *(ganze Platinen)* |
+| Wie wird beim Bereitstellen ein Bestand gewählt? | [D-1602](90-decision-log.md) — «Aus Bestand wählen» wählt Material + Ort + Menge; die Zeile reserviert oder bucht um | ~~D-1601~~ *(Teil Verteilung)* |
+| Worauf zeigt eine Stiftleisten-Position im Bauplan? | [D-1603](90-decision-log.md) — auf das Material ihrer Länge, je Länge eine Zeile | — |
+| Wie wird Bauzeit erfasst? | [D-1612](90-decision-log.md) — Zeitdauer-Feld mit Stoppuhr im Modeller; [D-1629](90-decision-log.md) — Zeiteinträge als Sätze am Objekt | ~~D-1475~~ *(Stoppuhr am Auftrag)* |
+| Wo steht Ausschuss in der Fertigung? | [D-1615](90-decision-log.md) — an der Position, Knopf in «Funktionen» | ~~D-1302~~ *(Kopffeld)* |
+| Wie sind Farben gespeichert? | [D-1635](90-decision-log.md) — Nachschlageliste «Farben», ein Farbfeld ist 0..n Verweise | — |
+| Wie wird der Versand bei eBay bestimmt? | [D-1729](90-decision-log.md) — Versandarten als Stammdaten, Versandregeln im einen Regelwerk | ~~D-984~~ *(feste 2,90 €)* |
+| Wie wird die Bestück-Reihenfolge festgelegt? | [D-1762](90-decision-log.md) — über das eine Regelwerk | ~~D-1761~~ *(eigene Einstellungsliste)* |
 | Wann ist eine fertige Platine frei? | [D-1342](90-decision-log.md) — QK-Status, abgeleitet; der feste Platz «Wareneingang Produktion» bleibt | ~~D-1176~~ *(Zugang ins Gebinde)* ~~D-1303~~ *(nur die Stufen)* |
 | Was ist ein Test einer Platine? | [D-1304](90-decision-log.md) — ein eigener Satz (Prüfprotokoll), mehrere je Posten | ~~D-1177~~ *(Prüfung als Zahl)* |
 

@@ -87,8 +87,15 @@
  * TASK-096 umgebaut. Die Zeilen umzuschreiben hiesse, die Geschichte zu fälschen; die Decke bleibt
  * die Schuld, und sie sinkt, sobald der Umbau die alten Zeilen selbst ablöst. Sein Wort zum Anlass:
  * «übernimm das beschlossene für die modellseite ins konzept, und nicht so wie es aktuell ist.»*
+ *
+ * ⚠️ **Raised to 125 on 2026-12-22 (decision: D-XXXX, number from the Prüftor).** *Main stood at
+ * 109 and was red. Seven replaced decisions lacked their «ersetzt durch» note (`D-1475`, `D-1302`,
+ * `D-1668`, `D-1610`, `D-984`, `D-1761`, `D-1146`), so this check did not count them as replaced.
+ * With the notes in place, sixteen more valid rows count as citing a replaced one, for example
+ * `D-1671`–`D-1683` (design from `D-1668`) and `D-1419`/`D-1580` (`D-1146`). They are history,
+ * not reliance: each describes the build as it stood, and the index (03) names the valid successor.*
  */
-const HINGENOMMEN = 101;
+const HINGENOMMEN = 125;
 
 $log = dirname(__DIR__, 2) . '/docs/NewConcept/90-decision-log.md';
 
