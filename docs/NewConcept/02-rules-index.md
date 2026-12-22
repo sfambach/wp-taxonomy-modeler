@@ -50,7 +50,7 @@ vermutlich im Fliesstext und sollte eine eigene Zeile bekommen.
 | **PR6** | Documentation style per 98-documentation-style.md: one small mermaid diagram per Sachverhalt, explanation beneath, code only where detail demands i… | [CLAUDE.md:34](../../CLAUDE.md) | 1 |
 | **PR7** | Report faithfully. If something is unverified, say so. If a step was skipped, say so. Never present a plausible reconstruction as a finding. | [CLAUDE.md:35](../../CLAUDE.md) | 5 |
 | **PR8** | Rule hygiene applies to this file — see the last section. | [CLAUDE.md:36](../../CLAUDE.md) | **nie** |
-| **PR9** | What works keeps working: both test runs are green before anything is committed (D-564) — the core run under PHPUnit, which loads no WordPress, and… | [CLAUDE.md:37](../../CLAUDE.md) | 25 |
+| **PR9** | What works keeps working: both test runs are green before anything is committed (D-564) — the core run under PHPUnit, which loads no WordPress, and… | [CLAUDE.md:37](../../CLAUDE.md) | 27 |
 | **PR10** | Look it up before you say it. No claim about the concept without a quotation from it. Whenever an answer turns on what was decided — a mechanism, a… | [CLAUDE.md:39](../../CLAUDE.md) | 26 |
 | **PR13** | The yardstick for a specification is whether a person can check it, not whether the AI can build from it (D-566). If the only reader who can hold t… | [CLAUDE.md:38](../../CLAUDE.md) | 3 |
 
@@ -64,10 +64,10 @@ vermutlich im Fliesstext und sollte eine eigene Zeile bekommen.
 | **CD4** | Type everything that can be typed: properties, parameters, returns. mixed needs a reason in a comment. | [CLAUDE.md:65](../../CLAUDE.md) | 1 |
 | **CD5** | At the boundary, in this order, every time: capability check → nonce → validate → sanitize → act → escape on output. No exceptions, not even for ad… | [CLAUDE.md:66](../../CLAUDE.md) | 41 |
 | **CD6** | Custom tables: $wpdb->prefix . 'taxmod_<name>', created via dbDelta() on activation, guarded by a stored schema version option so upgrades are dete… | [CLAUDE.md:67](../../CLAUDE.md) | 22 |
-| **CD7** | No N+1. No SQL inside a loop, no recursive function that queries per level. Tree traversal is solved once, in one place, and every caller uses it. | [CLAUDE.md:68](../../CLAUDE.md) | 280 |
+| **CD7** | No N+1. No SQL inside a loop, no recursive function that queries per level. Tree traversal is solved once, in one place, and every caller uses it. | [CLAUDE.md:68](../../CLAUDE.md) | 302 |
 | **CD8** | Presentation code returns strings. No echo inside renderers, loops, shortcodes or hooks. Use ob_start() / ob_get_clean() only when a third-party AP… | [CLAUDE.md:69](../../CLAUDE.md) | 17 |
-| **CD9** | Names say what the thing is. Rename when the word lies. No abbreviations that need a lookup, and no data / info / manager / helper as a whole name. | [CLAUDE.md:70](../../CLAUDE.md) | 30 |
-| **CD10** | Errors: exceptions inside the core, translated to WP_Error at the boundary. Never a bare false to signal failure. Never silence an exception withou… | [CLAUDE.md:71](../../CLAUDE.md) | 10 |
+| **CD9** | Names say what the thing is. Rename when the word lies. No abbreviations that need a lookup, and no data / info / manager / helper as a whole name. | [CLAUDE.md:70](../../CLAUDE.md) | 31 |
+| **CD10** | Errors: exceptions inside the core, translated to WP_Error at the boundary. Never a bare false to signal failure. Never silence an exception withou… | [CLAUDE.md:71](../../CLAUDE.md) | 13 |
 | **CD11** | Versioning: semantic MAJOR.MINOR.PATCH, starting at 0.0.1. MAJOR moves only for an official release. Plugin header, PHP version constant, package.j… | [CLAUDE.md:72](../../CLAUDE.md) | 5 |
 | **CD12** | Gutenberg blocks live in the taxmod/ namespace — taxmod/<slug>, keyword taxmod (D-337). The human-readable block title is not a token: it is a tran… | [CLAUDE.md:73](../../CLAUDE.md) | 7 |
 
@@ -75,8 +75,8 @@ vermutlich im Fliesstext und sollte eine eigene Zeile bekommen.
 
 | Regel | Was sie sagt | Steht in | Zitiert |
 |---|---|---|---|
-| **AR1** | The model is stored in tables owned by this plugin, not in WordPress posts, postmeta, terms or CPTs. Measured 2026-09-01: wp_insert_post, get_post_… | [CLAUDE.md:94](../../CLAUDE.md) | 23 |
-| **AR2** | Nothing user-visible is hard-coded. Software strings go through the WordPress text domain; the names of user-created nodes are labels stored in the… | [CLAUDE.md:95](../../CLAUDE.md) | 108 |
+| **AR1** | The model is stored in tables owned by this plugin, not in WordPress posts, postmeta, terms or CPTs. Measured 2026-09-01: wp_insert_post, get_post_… | [CLAUDE.md:94](../../CLAUDE.md) | 24 |
+| **AR2** | Nothing user-visible is hard-coded. Software strings go through the WordPress text domain; the names of user-created nodes are labels stored in the… | [CLAUDE.md:95](../../CLAUDE.md) | 110 |
 
 ## DC — Dokumentation im Code
 
@@ -92,11 +92,11 @@ vermutlich im Fliesstext und sollte eine eigene Zeile bekommen.
 
 | Regel | Was sie sagt | Steht in | Zitiert |
 |---|---|---|---|
-| **V1** | The model consists of nodes and edges. | [00-vision-and-scope.md:26](00-vision-and-scope.md) | 17 |
-| **V2** | The nodes sit in a tree. | [00-vision-and-scope.md:27](00-vision-and-scope.md) | 2 |
+| **V1** | The model consists of nodes and edges. | [00-vision-and-scope.md:26](00-vision-and-scope.md) | 18 |
+| **V2** | The nodes sit in a tree. | [00-vision-and-scope.md:27](00-vision-and-scope.md) | 3 |
 | **V3** | The tree represents the inheritance hierarchy only — nothing else. | [00-vision-and-scope.md:28](00-vision-and-scope.md) | 8 |
 | **V4** | The root node has no parent. Every other node inherits from its ancestors. | [00-vision-and-scope.md:29](00-vision-and-scope.md) | 1 |
-| **V5** | Fundamentally all nodes are the same. Confirmed 2026-08-23 with a nuance from the owner: there are specialisations, but that statement was about th… | [00-vision-and-scope.md:30](00-vision-and-scope.md) | 24 |
+| **V5** | Fundamentally all nodes are the same. Confirmed 2026-08-23 with a nuance from the owner: there are specialisations, but that statement was about th… | [00-vision-and-scope.md:30](00-vision-and-scope.md) | 25 |
 | **V6** | There are a few special nodes, for data types and for calculations. | [00-vision-and-scope.md:31](00-vision-and-scope.md) | 6 |
 | **V7** | Those special nodes are created in the configuration. | [00-vision-and-scope.md:32](00-vision-and-scope.md) | 15 |
 | **V8** | Essentially every node has: one renderer (responsible for display), one converter (may manipulate the output), and one or more validators (check wh… | [00-vision-and-scope.md:33](00-vision-and-scope.md) | 20 |
@@ -222,9 +222,9 @@ vermutlich im Fliesstext und sollte eine eigene Zeile bekommen.
 
 | Regel | Was sie sagt | Steht in | Zitiert |
 |---|---|---|---|
-| **P1** | The nodes are to be stored relationally. | [50-wordpress-persistence.md:26](50-wordpress-persistence.md) | 9 |
-| **P2** | In addition, settings per node, stored generically in a settings table — a node may have settings. | [50-wordpress-persistence.md:27](50-wordpress-persistence.md) | 5 |
-| **P3** | Likewise a table for the relations. | [50-wordpress-persistence.md:28](50-wordpress-persistence.md) | 3 |
+| **P1** | The nodes are to be stored relationally. | [50-wordpress-persistence.md:26](50-wordpress-persistence.md) | 10 |
+| **P2** | In addition, settings per node, stored generically in a settings table — a node may have settings. | [50-wordpress-persistence.md:27](50-wordpress-persistence.md) | 6 |
+| **P3** | Likewise a table for the relations. | [50-wordpress-persistence.md:28](50-wordpress-persistence.md) | 4 |
 | **P4** | These are the base tables for storing the model data later: nodes, settings, relations. → amended to nodes, settings, labels, relations by D-019. | [50-wordpress-persistence.md:29](50-wordpress-persistence.md) | 17 |
 | **P5** | There will not be a database table per model. The data have to be stored some other way. | [50-wordpress-persistence.md:109](50-wordpress-persistence.md) | 9 |
 | **P6** | How exactly is not yet defined. | [50-wordpress-persistence.md:110](50-wordpress-persistence.md) | 1 |
@@ -348,34 +348,34 @@ vermutlich im Fliesstext und sollte eine eigene Zeile bekommen.
 | Regel | Was sie sagt | Steht in | Zitiert |
 |---|---|---|---|
 | **K1** | Switching a prefix — gram to kilogram — has to change the value with it. An internal conversion, handled differently again in the interface. | [60-calculation.md:28](60-calculation.md) | 7 |
-| **K2** | There are computed values assembled from other fields. Hidden fields may be added up and the result shown in another field. | [60-calculation.md:29](60-calculation.md) | 8 |
-| **K3** | A parts list has a total price, which comes from the prices of its positions, each of which comes from quantity × unit price. | [60-calculation.md:30](60-calculation.md) | 17 |
+| **K2** | There are computed values assembled from other fields. Hidden fields may be added up and the result shown in another field. | [60-calculation.md:29](60-calculation.md) | 9 |
+| **K3** | A parts list has a total price, which comes from the prices of its positions, each of which comes from quantity × unit price. | [60-calculation.md:30](60-calculation.md) | 18 |
 | **K4** | Elsewhere, averages or sums are wanted. | [60-calculation.md:31](60-calculation.md) | 2 |
 | **K5** | In the old concept a calculation could also be a transformation — a text transformation, say. The owner asks for this to be questioned. | [60-calculation.md:32](60-calculation.md) | 4 |
-| **K6** | There is a difference between calculations in the model and calculations for display. A parts list may get a frontend footer that sums quantity and… | [60-calculation.md:33](60-calculation.md) | 6 |
+| **K6** | There is a difference between calculations in the model and calculations for display. A parts list may get a frontend footer that sums quantity and… | [60-calculation.md:33](60-calculation.md) | 7 |
 | **K7** | If a parts list should always show the average price, it is recalculated each time rather than snapshotted — and the calculation feeds from another… | [60-calculation.md:440](60-calculation.md) | 1 |
 | **K8** | A backward-read value is computed at read time, not materialised. It is not a stored value; it is worked out afresh on every display. | [60-calculation.md:441](60-calculation.md) | 1 |
 | **K9** | A value could be frozen, and regenerated on request when it has drifted too far — noticed while editing the parts list anyway. | [60-calculation.md:504](60-calculation.md) | **nie** |
 | **K10** | In principle it is only an approximation. | [60-calculation.md:505](60-calculation.md) | 1 |
 | **K11** | Parts get dearer and cheaper year on year, so the average may simply not be the right thing — perhaps the value of stock on hand, falling back to w… | [60-calculation.md:506](60-calculation.md) | 1 |
-| **K12** | Every time a parts list is saved, the values could be recalculated: it has been touched anyway, and then the figures are current. | [60-calculation.md:507](60-calculation.md) | 2 |
+| **K12** | Every time a parts list is saved, the values could be recalculated: it has been touched anyway, and then the figures are current. | [60-calculation.md:507](60-calculation.md) | 4 |
 
 ## M — Migration
 
 | Regel | Was sie sagt | Steht in | Zitiert |
 |---|---|---|---|
-| **M1** | Changing a unit or a description changes only the output. The node is the same one that was used; the data stay the same. | [70-migration.md:31](70-migration.md) | 4 |
-| **M2** | Therefore the data must hold a reference to the node id, never to the name. Rename the node and every output changes — the data do not. | [70-migration.md:32](70-migration.md) | 1 |
-| **M3** | Documents are not part of this concept. An exported PDF is detached from the model; regenerating it later would simply look different. There is no … | [70-migration.md:33](70-migration.md) | 2 |
-| **M4** | Replacing a node with a different one is another matter. That changes the model version and produces a conflict in existing data, which the user ha… | [70-migration.md:34](70-migration.md) | 8 |
-| **M5** | Data made of id references are not human-readable. One cannot look into the database the way one can with a relational one. That is already true of… | [70-migration.md:35](70-migration.md) | 3 |
+| **M1** | Changing a unit or a description changes only the output. The node is the same one that was used; the data stay the same. | [70-migration.md:31](70-migration.md) | 5 |
+| **M2** | Therefore the data must hold a reference to the node id, never to the name. Rename the node and every output changes — the data do not. | [70-migration.md:32](70-migration.md) | 2 |
+| **M3** | Documents are not part of this concept. An exported PDF is detached from the model; regenerating it later would simply look different. There is no … | [70-migration.md:33](70-migration.md) | 3 |
+| **M4** | Replacing a node with a different one is another matter. That changes the model version and produces a conflict in existing data, which the user ha… | [70-migration.md:34](70-migration.md) | 9 |
+| **M5** | Data made of id references are not human-readable. One cannot look into the database the way one can with a relational one. That is already true of… | [70-migration.md:35](70-migration.md) | 4 |
 | **M6** | Two surfaces follow: data entry in the admin — choose a model, see its data — and the conflict resolver. | [70-migration.md:36](70-migration.md) | 13 |
 | **M7** | The conflict resolver shows which models have conflicts with their data and lets the user resolve them. Afterwards the model has no conflicts and t… | [70-migration.md:37](70-migration.md) | 1 |
 | **M8** | Resolution can run in several stages. If the model changed repeatedly and structural problems accumulated, they are resolved one after another unti… | [70-migration.md:38](70-migration.md) | 8 |
 | **M9** | All data must be exportable and re-importable — and that includes the tree. With the tree present, the assignment is present too. | [70-migration.md:134](70-migration.md) | 7 |
 | **M10** | Alternatively, or in addition, the data may be written in plain text: store Stück as the word as well, so that it can be resolved back afterwards. | [70-migration.md:135](70-migration.md) | 1 |
 | **M11** | The one problem: if Stück no longer exists as a unit value, the import has to resolve it — either map it to another node, or create a node and bind… | [70-migration.md:136](70-migration.md) | 5 |
-| **M12** | CSV, PDF, an interactive parts list — those are views of the data, a different thing from backup. | [70-migration.md:137](70-migration.md) | 7 |
+| **M12** | CSV, PDF, an interactive parts list — those are views of the data, a different thing from backup. | [70-migration.md:137](70-migration.md) | 8 |
 | **M13** | Every record belongs to a model version. Resolving carries data from one version to the next, so the version on the record advances and the record … | [70-migration.md:138](70-migration.md) | 4 |
 | **M14** | Until everything is resolved, records of different versions coexist. When all is resolved, only records of the current version remain. | [70-migration.md:139](70-migration.md) | 4 |
 | **M15** | The resolver offers mapping from one field to another — and not only one to one, but with a transformation: move everything from the old Stück colu… | [70-migration.md:140](70-migration.md) | 1 |
@@ -391,11 +391,11 @@ vermutlich im Fliesstext und sollte eine eigene Zeile bekommen.
 
 | Regel | Was sie sagt | Steht in | Zitiert |
 |---|---|---|---|
-| **A1** | Complex Datatypes › Unit type is composed of Menge + Base unit + Praefix. | [01-standard-tree.md:43](01-standard-tree.md) | 14 |
-| **A2** | Complex Datatypes › quantity › Preis is composed of Wert + Währung. | [01-standard-tree.md:44](01-standard-tree.md) | 4 |
+| **A1** | Complex Datatypes › Unit type is composed of Menge + Base unit + Praefix. | [01-standard-tree.md:43](01-standard-tree.md) | 16 |
+| **A2** | Complex Datatypes › quantity › Preis is composed of Wert + Währung. | [01-standard-tree.md:44](01-standard-tree.md) | 5 |
 | **A3** | Basiseinheiten splits into With prefix and Without prefix; Kelvin, Celsius and Stück sit under the latter. Children inherit Praefix and Kuerzel fro… | [01-standard-tree.md:45](01-standard-tree.md) | 5 |
-| **A4** | Attributes appear as children of their owning node (Bauteilliste › Name, Bauart, Position). | [01-standard-tree.md:46](01-standard-tree.md) | 9 |
-| **A5** | Eigene Datentypen exists as a branch beside Simple/Complex. | [01-standard-tree.md:47](01-standard-tree.md) | 2 |
+| **A4** | Attributes appear as children of their owning node (Bauteilliste › Name, Bauart, Position). | [01-standard-tree.md:46](01-standard-tree.md) | 10 |
+| **A5** | Eigene Datentypen exists as a branch beside Simple/Complex. | [01-standard-tree.md:47](01-standard-tree.md) | 3 |
 | **A14** | (same gate, 18.11.) — the renderer classes keep their names and place in the core, because the model stores them (settings_value.klasse, nodes.klas… | [90-decision-log.md:1716](90-decision-log.md) | 5 |
 
 ## B — Standardbaum — Inhalt
@@ -415,7 +415,7 @@ vermutlich im Fliesstext und sollte eine eigene Zeile bekommen.
 
 | Regel | Was sie sagt | Steht in | Zitiert |
 |---|---|---|---|
-| **S6** | with rows 5 and 8, which were blocked on OQ-092's column until D-413 delivered it. | [90-decision-log.md:661](90-decision-log.md) | 7 |
+| **S6** | with rows 5 and 8, which were blocked on OQ-092's column until D-413 delivered it. | [90-decision-log.md:661](90-decision-log.md) | 9 |
 
 ## Q — Aus der Altlast übernommene Frage
 
@@ -427,7 +427,7 @@ vermutlich im Fliesstext und sollte eine eigene Zeile bekommen.
 
 | Regel | Was sie sagt | Steht in | Zitiert |
 |---|---|---|---|
-| **O1** | the ratchet counts HTML only outside comments; a mermaid <br/> in a docblock is documentation (DC-4), not markup, so the ceiling falls with it (a l… | [90-decision-log.md:1716](90-decision-log.md) | 1 |
-| **O2** | the escapes in the core go to 0 as well: plan.md «Escape im Kern … fällt mit dem HTML weg» and «87 Escape-Aufrufe fallen weg»; otherwise double or … | [90-decision-log.md:1716](90-decision-log.md) | **nie** |
-| **O3** | the tiles (Tile/) move with the pages: D-638 «alle Seiten, alle Renderer». A14 (same gate, 18.11.) — the renderer classes keep their names and plac… | [90-decision-log.md:1716](90-decision-log.md) | 4 |
+| **O1** | the ratchet counts HTML only outside comments; a mermaid <br/> in a docblock is documentation (DC-4), not markup, so the ceiling falls with it (a l… | [90-decision-log.md:1716](90-decision-log.md) | 4 |
+| **O2** | the escapes in the core go to 0 as well: plan.md «Escape im Kern … fällt mit dem HTML weg» and «87 Escape-Aufrufe fallen weg»; otherwise double or … | [90-decision-log.md:1716](90-decision-log.md) | 2 |
+| **O3** | the tiles (Tile/) move with the pages: D-638 «alle Seiten, alle Renderer». A14 (same gate, 18.11.) — the renderer classes keep their names and plac… | [90-decision-log.md:1716](90-decision-log.md) | 5 |
 
