@@ -25,6 +25,8 @@
  * Wiederholung   ein Wort, das der Zeichner ein zweites Mal zeigt (Ast im Baum und als Gruppe), ist kein neues Wissen
  * Markup-Wert    ein Feldwert, der wie Markup aussieht, steht als Ganzes da
  * Vorlagenrahmen ListPage::page — Überschrift, Version, Meldungen, Abschnitte; er ist kein Stück, geprüft wird nur: genau einer
+ * Rahmenwort     was der Rand an jeden Link und Dialog selbst setzt: «Opens in a new tab» (D-1680), Create/Cancel des Dialogs
+ * Leere Zeile    eine Formularzeile mit drop_empty, deren Feld nichts zeigt, fällt mit Name und Hinweis weg
  * ```
  *
  * ⚠️ *Gegenprobe am 18.11. (drei Eingriffe in den Rand-Zeichner, danach zurückgesetzt): ein selbst gewusstes Wort im Tabellenkopf,
@@ -249,6 +251,11 @@ function switchedOff(Said $said, string $drawnBlob, array $described): bool
         }
     }
 
+    // A read form drops a line whose field shows nothing — its name and hint go with it.
+    if (preg_match('#/form//name(\.hint)?$#', $path) === 1 && ($map('form')['drop_empty'] ?? false) === true) {
+        return ! showsAnything([$own['field'] ?? null]);
+    }
+
     return match (true) {
         str_ends_with($path, 'setting.undrawn')    => ($own['control'] ?? null) !== null,
         str_ends_with($path, '.inherited_word')    => ($own['inherited'] ?? []) === [],
@@ -258,6 +265,12 @@ function switchedOff(Said $said, string $drawnBlob, array $described): bool
         str_ends_with($path, 'compact.gathered/hint') => ($map('compact')['empty'] ?? false) === true && ! showsAnything(array_column($map('compact')['compact'] ?? [], 'field')),
         default                                     => false,
     };
+}
+
+/** A word the edge sets itself at every link and dialog, not knowledge of the page (CONTRACT «Rahmenwort»). */
+function isFrameWord(string $text): bool
+{
+    return in_array($text, [__('Opens in a new tab', 'taxmod'), __('Create', 'taxmod'), __('Cancel', 'taxmod')], true);
 }
 
 /** Whether any word stands in these parts — a code is a fact, not a shown word. @param array<array-key, mixed> $parts */
@@ -334,7 +347,7 @@ function parityOf(Describes $piece, string $html, string $page): array
 
     foreach ($texts as $i => $text) {
         // Ein Wort, das der Zeichner wiederholt (ein Ast im Baum und noch einmal als Gruppe), ist kein neues Wissen.
-        if (isset($inOrder[$i]) || isset($shown[words($text)])) {
+        if (isset($inOrder[$i]) || isset($shown[words($text)]) || isFrameWord($text)) {
             continue;
         }
 

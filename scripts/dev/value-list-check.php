@@ -92,5 +92,32 @@ check('a several-value field takes a list as its rows', ! is_wp_error($a) && $we
 $a = $setze([$m => ['values' => ['gruen']]]);
 check('the documented {values: [...]} still works', ! is_wp_error($a) && $werte($m) === ['gruen'], is_wp_error($a) ? $a->get_error_message() : json_encode($werte($m)));
 
+// 22.12. (act 890385, a set's content row): inside a part, a list of one at a field taking one was dropped without a word.
+$teil = $apply([
+    ['op' => 'create_node', 'ref' => 'mn', 'name' => '__vl Material', 'parent' => $model->id],
+    ['op' => 'create_record', 'ref' => 'mr', 'node' => '@mn'],
+    ['op' => 'create_node', 'ref' => 'pn', 'name' => '__vl Inhaltszeile', 'parent' => $model->id],
+    ['op' => 'add_field', 'ref' => 'pm', 'node' => '@pn', 'target' => '@mn', 'name' => '__vl Zeilenmaterial', 'kind' => 'aggregation', 'multiplicity' => '1..1'],
+    ['op' => 'add_field', 'ref' => 'in', 'node' => (string) $r['n'], 'target' => '@pn', 'name' => '__vl Inhalt', 'kind' => 'composition', 'multiplicity' => '0..*'],
+]);
+check('a part node with a material field taking one', is_array($teil), is_wp_error($teil) ? $teil->get_error_message() : '');
+
+if (is_array($teil)) {
+    [$in, $pm, $mr] = [(string) $teil['refs']['in'], (string) $teil['refs']['pm'], (string) $teil['refs']['mr']];
+    $teile = static fn (): array => array_map('intval', $door->valuesOf([$record])[$record][(int) $in] ?? []);
+    $a     = $setze([$in => ['neu' => [$pm => [$mr]]]]);
+    $neu   = $teile()[0] ?? 0;
+    check('a part takes a list of one at its field taking one', ! is_wp_error($a) && $neu > 0 && array_map('strval', $door->valuesOf([$neu])[$neu][(int) $pm] ?? []) === [$mr],
+        is_wp_error($a) ? $a->get_error_message() : json_encode([$neu, $door->valuesOf([$neu])[$neu] ?? null]));
+
+    $a = $setze([$in => ['noch' => [$pm => [$mr, $mr]]]]);
+    // 22.12. (1.0.1): duplicate_record on an order item made a record without its order.
+    $d = $apply([['op' => 'duplicate_record', 'ref' => 'k', 'record' => (string) $neu]]);
+    $k = is_array($d) ? (int) ($d['refs']['k'] ?? 0) : 0;
+    check('a duplicated part hangs at the same holder', $k > 0 && $teile() === [$neu, $k], is_wp_error($d) ? $d->get_error_message() : json_encode([$k, $teile()]));
+
+    check('two values there are refused by name', is_wp_error($a) && str_contains($a->get_error_message(), '__vl Zeilenmaterial'), is_wp_error($a) ? $a->get_error_message() : json_encode($a));
+}
+
 echo $bad === 0 ? "\nAll checks passed.\n" : "\n$bad check(s) FAILED.\n";
 exit($bad === 0 ? 0 : 1);
