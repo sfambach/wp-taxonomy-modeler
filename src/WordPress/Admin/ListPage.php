@@ -824,6 +824,23 @@ final class ListPage
     }
 
     /**
+     * The error log of a bulk action (Stefan 22.12.2026 «popup mit fehlerprotokoll bei massenaktion»): open when the page
+     * arrives, what was done, then per row left behind its link and the reason; closed only by «Close» or ✕. One place for every
+     * module's bulk actions (D-1186); without a row left behind it draws nothing and the notice says it as before.
+     *
+     * @param list<array{label: string, url: string, reason: string}> $rows url empty: the label stands unlinked
+     */
+    public static function reportDialog(string $title, string $summary, array $rows): string
+    {
+        $cells = array_map(static fn (array $row): array => [
+            $row['url'] === '' ? esc_html($row['label']) : Link::to($row['url'], $row['label']),
+            $row['reason'],
+        ], $rows);
+
+        return \Taxmod\WordPress\Draw\ReportDialog::markup($title, $summary, $cells, [__('Row', 'taxmod'), __('Reason', 'taxmod')], __('Close', 'taxmod'));
+    }
+
+    /**
      * A form a page draws itself — an act such as «Verbrauch buchen», not a record — in the layout of the modeller's form
      * renderer (`FormRenderer`): label column, field column, the hint as the «?» beside the field, the button below. A record
      * is still edited with `taxmod_record_editor` (D-1025); this is for everything else, so every form looks the same.
