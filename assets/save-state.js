@@ -22,7 +22,7 @@
 	// The same forms, to be gone through when the page is left; a WeakSet cannot be.
 	var unsaved = new Set();
 	var leaving = false;
-	var words = window.taxmodLeaveWords || { title: 'Unsaved changes', text: 'This page has changes that are not saved yet.', save: 'Save', discard: 'Discard' };
+	var words = window.taxmodLeaveWords || { title: 'Unsaved changes', text: 'This page has changes that are not saved yet.', save: 'Save', discard: 'Discard', several: 'Several forms on this page have changes that are not saved yet. Save each with its own «Save», or discard them.' };
 
 	function buttons( root ) {
 		return Array.prototype.slice.call( ( root || document ).querySelectorAll( '.taxmod-save' ) );
@@ -91,6 +91,13 @@
 		}
 	}
 
+	// A script's form.submit() fires no «submit» event, but leaves on purpose all the same (confirm-dialog.js, admin.js).
+	var nativeSubmit = HTMLFormElement.prototype.submit;
+	HTMLFormElement.prototype.submit = function () {
+		leaving = true;
+		return nativeSubmit.call( this );
+	};
+
 	document.addEventListener( 'input', touched, true );
 	document.addEventListener( 'change', touched, true );
 	// F25 (Stefan 17.12.2026 22:22): a hit taken from a chooser's quick search (e.g. «Neues Material in «Gruppe»» in the goods in)
@@ -138,15 +145,18 @@
 			return;
 		}
 
+		var discard = { label: words.discard, run: function () {
+			leaving = true;
+			window.location.href = to.href;
+		} };
+
 		event.preventDefault();
-		window.taxmodChoose( words.title, words.text, [
+		// One page load saves one form: with several unsaved, «Speichern» would keep the others' words only by chance.
+		window.taxmodChoose( words.title, forms.length > 1 ? words.several : words.text, forms.length > 1 ? [ discard ] : [
 			{ label: words.save, primary: true, run: function () {
 				save( forms[ 0 ] );
 			} },
-			{ label: words.discard, run: function () {
-				leaving = true;
-				window.location.href = to.href;
-			} },
+			discard,
 		] );
 	} );
 

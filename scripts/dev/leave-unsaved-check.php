@@ -36,6 +36,8 @@ $page = <<<'HTML'
 <input type="search" id="find" name="s"><button type="submit" class="button taxmod-save" name="save" value="1">Save</button></form>
 <form id="auto" method="post" action="http://taxmod.test/saved" data-taxmod-autosave="on"><input id="count" name="count" value="1">
 <button type="submit" class="button taxmod-save">Save</button></form>
+<form id="other" method="post" action="http://taxmod.test/saved"><input id="other-name" name="other" value="">
+<button type="submit" class="button taxmod-save">Save</button></form><iframe name="sink"></iframe>
 <a id="away" href="http://taxmod.test/away">away</a> <a id="tab" href="http://taxmod.test/away" target="_blank">tab</a>
 <script>window.taxmodLeaveWords={title:'Unsaved changes',text:'Not saved yet.',save:'Save',discard:'Discard'};</script>
 <script src="confirm-dialog.js"></script><script src="save-state.js"></script></body></html>
@@ -66,7 +68,7 @@ const dir = process.argv[2];
       if (request.method() === 'POST') out.posts.push(name + '?' + (request.postData() || ''));
       return route.fulfill({ contentType: name.endsWith('.js') ? 'application/javascript' : 'text/html', body: fs.readFileSync(dir + '/' + name) });
     });
-    const open = async () => { await page.goto('http://taxmod.test/page.html'); };
+    const open = async () => { out.step = (out.step || 0) + 1; await page.goto('http://taxmod.test/page.html'); };
     const asked = () => page.$$eval('.taxmod-confirm .taxmod-dialog-foot button', b => b.map(x => x.textContent));
     const unload = () => page.evaluate(() => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; });
 
@@ -102,8 +104,22 @@ const dir = process.argv[2];
     await page.click('#away'); await page.waitForTimeout(200);
     await page.click('.taxmod-confirm .taxmod-dialog-ok');
     await page.waitForURL('**/saved'); out.saveGoes = true;
+
+    await open();
+    await page.fill('#name', 'two');
+    await page.fill('#other-name', 'forms');
+    await page.click('#away'); await page.waitForTimeout(200);
+    out.severalButtons = await asked();
+    await page.click('.taxmod-confirm .taxmod-dialog-foot button:nth-child(1)');
+    await page.waitForURL('**/away');
+
+    await open();
+    await page.fill('#name', 'scripted');
+    await page.evaluate(() => { const f = document.getElementById('edit'); f.target = 'sink'; f.submit(); });
+    await page.waitForTimeout(200);
+    out.scriptedUnload = await unload();
   } catch (e) {
-    out.error = String(e);
+    out.error = "step " + out.step + ": " + String(e);
   }
   await browser.close();
   console.log(JSON.stringify(out));
@@ -128,7 +144,9 @@ if (is_array($answer) && ! isset($answer['error'])) {
     claim('a link opens «Speichern / Verwerfen / Abbrechen» and stays', $answer['buttons'] === ['Save', 'Discard', 'Cancel'] && $answer['stayed'], json_encode($answer['buttons']));
     claim('«Abbrechen» stays on the page', $answer['cancelStays'] ?? false);
     claim('«Verwerfen» goes to the link', $answer['discardGoes'] ?? false);
-    claim('«Speichern» posts the form with its save button', ($answer['saveGoes'] ?? false) && str_contains((string) end($answer['posts']), 'name=kept') && str_contains((string) end($answer['posts']), 'save=1'), (string) end($answer['posts']));
+    claim('several unsaved forms: only «Verwerfen / Abbrechen», no «Speichern» that saves one of them', ($answer['severalButtons'] ?? null) === ['Discard', 'Cancel'], json_encode($answer['severalButtons'] ?? null));
+    claim('a script\'s form.submit() leaves on purpose: the browser does not ask', ($answer['scriptedUnload'] ?? true) === false);
+    claim('«Speichern» posts the form with its save button', ($answer['saveGoes'] ?? false) && array_filter($answer['posts'], static fn (string $post): bool => str_contains($post, 'name=kept') && str_contains($post, 'save=1')) !== [], implode(' | ', $answer['posts']));
 }
 
 echo $failed === 0 ? "\nall green\n" : "\n{$failed} failed\n";
