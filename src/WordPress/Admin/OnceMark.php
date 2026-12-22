@@ -28,7 +28,7 @@ final class OnceMark
 {
     public const FIELD = '_taxmod_once';
 
-    private const PREFIX = 'taxmod_once_';
+    public const PREFIX = 'taxmod_once_';
 
     private const RUNNING = '';
 

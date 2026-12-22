@@ -137,6 +137,7 @@ final class WpdbChangelog implements Changelog
 
         // D-919: the block drawings that read this record's node are drawn again.
         BlockStamps::noteWrite((int) $wpdb->insert_id, $ownerId, $ownerKind, $what);
+        ChronicleWindow::noteWritten($ownerKind);
 
         if ($changeGroupId !== null) {
             ActStamp::settle($changeGroupId, $this->depth > 0);
@@ -240,6 +241,7 @@ final class WpdbChangelog implements Changelog
         // D-919: one number for the batch is enough — it lies above every stamp before it.
         foreach ($rows as $row) {
             BlockStamps::noteWrite((int) $wpdb->insert_id, (int) $row['ownerId'], (string) $row['ownerKind'], (string) $row['what']);
+            ChronicleWindow::noteWritten((string) $row['ownerKind']);
         }
 
         if ($changeGroupId !== null) {
