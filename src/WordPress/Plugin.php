@@ -1067,6 +1067,7 @@ final class Plugin
             'text'    => __('This page has changes that are not saved yet.', 'taxmod'),
             'save'    => __('Save', 'taxmod'),
             'discard' => __('Discard', 'taxmod'),
+            'several' => __('Several forms on this page have changes that are not saved yet. Save each with its own «Save», or discard them.', 'taxmod'),
         ]) . ';', 'before');
         // The live building block (D-1340): a search answers without loading the page, and what is typed stays.
         wp_enqueue_script(
