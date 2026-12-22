@@ -45,6 +45,13 @@ final class ShapeSnapshots
 
     private static int $hits = 0;
 
+    /** A taxmod option was written by a request that is not a plain page view (a settings save, an action). */
+    private static bool $optionWritten = false;
+
+    /** Written on every page or by this cache itself: they say nothing about the shape. */
+    private const QUIET_OPTIONS = [self::GENERATION, self::SWITCH, 'taxmod_primed_options', 'taxmod_option_primer',
+        \Taxmod\WordPress\Admin\PageTimesLog::OPTION, \Taxmod\WordPress\Admin\PageTimesLog::DETAIL_OPTION, \Taxmod\WordPress\Admin\PageTimesLog::DAYS_OPTION];
+
     /** Watches the writes from the start and moves the generation after a request that wrote. */
     public static function boot(): void
     {
@@ -56,12 +63,35 @@ final class ShapeSnapshots
         Query::modelWrites();
 
         add_action('shutdown', [self::class, 'endOfRequest'], 1);
+
+        // Prüftor D-1807: a module's setting kept as an option, outside the chronicle, may feed what a field shows (an add-on,
+        // a filter). A page view writes options too (page times, the cron clock): those say nothing and do not count.
+        foreach (['added_option', 'updated_option', 'deleted_option'] as $hook) {
+            add_action($hook, [self::class, 'optionWritten'], 10, 1);
+        }
+    }
+
+    /** @param mixed $option the name of the option written */
+    public static function optionWritten(mixed $option): void
+    {
+        $name = (string) $option;
+
+        if (! str_starts_with($name, 'taxmod') || in_array($name, self::QUIET_OPTIONS, true)) {
+            return;
+        }
+
+        if ((function_exists('wp_doing_cron') && wp_doing_cron()) || strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'GET') {
+            return;
+        }
+
+        self::$optionWritten = true;
     }
 
     /** A request that wrote moves the generation; one that only read keeps what it made. */
     public static function endOfRequest(): void
     {
-        if (Query::modelWrites() > 0) {
+        if (Query::modelWrites() > 0 || self::$optionWritten) {
+            self::$optionWritten = false;
             self::advance();
 
             return;
@@ -110,6 +140,7 @@ final class ShapeSnapshots
     /** Forgets what this request knows, as a new request would — for the checks. */
     public static function forgetRequest(): void
     {
+        self::$optionWritten = false;
         self::$stamp = null;
         self::$file  = null;
         self::$kept  = null;
@@ -163,7 +194,8 @@ final class ShapeSnapshots
     {
         return function_exists('wp_upload_dir')
             && get_option(self::SWITCH, '1') !== '0'
-            && Query::modelWrites() === 0;
+            && Query::modelWrites() === 0
+            && ! self::$optionWritten;
     }
 
     private static function open(): void
@@ -182,7 +214,7 @@ final class ShapeSnapshots
             return;
         }
 
-        self::$file = $dir . '/shape-' . substr(md5(self::secret() . '|' . self::$stamp), 0, 16) . '.php';
+        self::$file = $dir . '/shape-' . substr(md5(self::secret() . '|' . self::$stamp . '|' . self::reader()), 0, 16) . '.php';
         self::$kept = self::load(self::$file, self::$stamp) ?? [];
     }
 
@@ -205,6 +237,25 @@ final class ShapeSnapshots
             function_exists('determine_locale') ? determine_locale() : '',
             self::code(),
         ]);
+    }
+
+    /**
+     * Prüftor D-1807: who asks — roles, the taxmod rights and the user's locale. Users alike share a file; another kind of user
+     * gets one of its own, so nothing one may see reaches another.
+     */
+    private static function reader(): string
+    {
+        if (! function_exists('wp_get_current_user')) {
+            return '';
+        }
+
+        $user  = wp_get_current_user();
+        $roles = array_map('strval', (array) $user->roles);
+        sort($roles);
+        $caps  = array_keys(array_filter((array) $user->allcaps, static fn (mixed $on, string $cap): bool => $on && str_starts_with($cap, 'taxmod'), ARRAY_FILTER_USE_BOTH));
+        sort($caps);
+
+        return implode(',', $roles) . '|' . implode(',', $caps) . '|' . (function_exists('get_user_locale') ? get_user_locale() : '');
     }
 
     /** The active plugins and when their files changed: an update of a module changes its add-ons and its fields. */

@@ -141,6 +141,66 @@ $gen1 = (string) $wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb-
 $say($gen1 !== $gen0, 'the generation moved', "{$gen0} → {$gen1}");
 $say(in_array('__ss Titel beiseite', $names($ask($knoten->id)), true), 'the next request reads the label anew');
 
+echo "== every kind of write makes it stale (Prüftor D-1807) ==\n";
+$apply = static function (array $change) use ($say): void {
+    $done = wp_get_ability('taxmod/apply')?->execute(['changes' => [$change]]);
+    $say(is_array($done) && isset($done['act']), '  the act ' . $change['op'] . ' ran', is_wp_error($done) ? $done->get_error_message() : '');
+};
+$anew = static function () use ($ask, $knoten, $next): mixed {
+    update_option(ShapeSnapshots::SWITCH, '0');
+    $next();
+    $answer = $ask($knoten->id);
+    update_option(ShapeSnapshots::SWITCH, '1');
+
+    return $answer;
+};
+$stale = static function (string $what, callable $write) use ($ask, $knoten, $next, $anew, $say): void {
+    $ask($knoten->id);
+    $next();
+    $ask($knoten->id);
+    $warm = ShapeSnapshots::hits() > 0;
+    $write();
+    $next();
+    $kept = $ask($knoten->id);
+    $hits = ShapeSnapshots::hits();
+    $say($warm && $hits === 0 && $kept === $anew(), $what . ': the next request makes the answer anew, and it is the fresh one', "warm {$warm}, hits {$hits}");
+};
+$stale('a field hidden (hide/order)', static fn () => $apply(['op' => 'hide_field', 'node' => (string) $knoten->id, 'field' => (string) $feld->id, 'hidden' => true]));
+$stale('a settings row written beside the chronicle', static function (): void {
+    Query::run('check', 'UPDATE ' . \Taxmod\WordPress\Persistence\Schema::table('settings_value') . ' SET aktiv = aktiv WHERE id = (SELECT id FROM (SELECT MIN(id) AS id FROM ' . \Taxmod\WordPress\Persistence\Schema::table('settings_value') . ') s)');
+});
+$stale('a record created (total_records)', static fn () => $apply(['op' => 'create_record', 'node' => (string) $knoten->id, 'ref' => 'neu']));
+$stale('a module option saved by a form (an add-on fed outside the chronicle)', static function (): void {
+    $_SERVER['REQUEST_METHOD'] = 'POST';
+    update_option('taxmod_check_shape_option', (string) microtime(true));
+    $_SERVER['REQUEST_METHOD'] = 'GET';
+});
+$ask($knoten->id);
+$next();
+update_option('taxmod_check_shape_option', (string) microtime(true));
+$next();
+$ask($knoten->id);
+$say(ShapeSnapshots::hits() > 0, 'an option written by a plain page view (page times, the cron clock) keeps the file');
+
+echo "== another kind of user (Prüftor D-1807) ==\n";
+$ask($knoten->id);
+$next();
+$viewer = wp_insert_user(['user_login' => '__ss_view', 'user_pass' => wp_generate_password(), 'role' => 'subscriber']);
+$say(is_int($viewer), 'a user with only the view right');
+if (is_int($viewer)) {
+    (new WP_User($viewer))->add_cap(\Taxmod\WordPress\Rights::VIEW);
+    wp_set_current_user($viewer);
+    (new ReflectionProperty(Query::class, 'modelWritten'))->setValue(null, 0);
+    ShapeSnapshots::forgetRequest();
+    $theirs = $ask($knoten->id);
+    $say(ShapeSnapshots::hits() === 0, 'takes nothing from the administrator\'s file');
+    $next();
+    $ask($knoten->id);
+    $say(ShapeSnapshots::hits() > 0 && is_array($theirs), 'and gets a file of its own');
+    wp_set_current_user(1);
+    (new ReflectionProperty(Query::class, 'modelWritten'))->setValue(null, 0);
+}
+
 echo "== the switch ==\n";
 update_option(ShapeSnapshots::SWITCH, '0');
 $next();
