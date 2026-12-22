@@ -1035,6 +1035,21 @@ final class ModelAbilities
      */
     private function readNode(int $id, array $input = []): array
     {
+        if (($input['records'] ?? true) !== false) {
+            return $this->readNodeNow($id, $input);
+        }
+
+        // Slot 4 22.12. (qprof): a module's door asks this for 7–26 nodes a page, 150–250 statements; the shape is kept between
+        // requests until anything in the model is written (ShapeSnapshots). The permission check stays in front (guarded).
+        $fields = array_map('intval', is_array($input['fields'] ?? null) ? $input['fields'] : []);
+        $key    = 'read-node:' . $id . ':' . implode(',', $fields) . ':' . (($input['used_by'] ?? true) === false ? '0' : '1');
+
+        return Persistence\ShapeSnapshots::remember($key, fn (): array => $this->readNodeNow($id, $input));
+    }
+
+    /** @param array<string, mixed> $input */
+    private function readNodeNow(int $id, array $input = []): array
+    {
         $node    = $this->node($id);
         $screen  = $this->screen();
         $entries = $screen->entries();
