@@ -12,7 +12,9 @@
  * - the browser's own question (`beforeunload`) is asked only while something is unsaved, not after a submit;
  * - F60 (Stefan 22.12. «keine änderung auf seite trotzdem popup»): opening a dialog, ticking a row, choosing a select's option and
  *   back, or typing a value back to the drawn one asks nothing; a record picked (hidden field) asks;
- * - Prüftor 22.12.: a value row removed and a hidden field written by a script ask; a row drawn later (lazy) asks nothing.
+ * - Prüftor 22.12.: a value row removed and a hidden field written by a script ask; a row drawn later (lazy) asks nothing;
+ * - F61 (Stefan 22.12. «auch in Wareneingang speichern führt nicht dazu … dass die Seite verlassen werden kann»): a form saved in
+ *   place (live.js sends it and morphs the answer in) holds what it saved — leaving asks nothing, «Speichern» is grey again.
  *
  *     php scripts/dev/leave-unsaved-check.php
  *
@@ -55,6 +57,19 @@ $dir = sys_get_temp_dir() . '/taxmod-leave-unsaved-' . getmypid();
 copy($self . '/assets/save-state.js', $dir . '/save-state.js');
 copy($self . '/assets/confirm-dialog.js', $dir . '/confirm-dialog.js');
 file_put_contents($dir . '/page.html', $page);
+
+// F61: the goods in's «Speichern» is a live act (assets/live.js): sent in the background, the answer morphed into `.wrap`.
+$live = static fn (string $quantity): string => '<!doctype html><html><head><meta charset="utf-8"><title>live</title></head><body><div class="wrap">'
+    . '<form id="we" method="post" action="http://taxmod.test/wp-admin/admin-post.php"><input type="hidden" name="action" value="taxmod_stock">'
+    . '<input type="number" id="menge" name="quantity[7]" value="' . $quantity . '">'
+    . '<button type="submit" class="button taxmod-save" name="booking" value="zuordnen">Save</button></form>'
+    . '<a id="away" href="http://taxmod.test/away">away</a></div>'
+    . '<script>window.taxmodLeaveWords={title:\'Unsaved changes\',text:\'Not saved yet.\',save:\'Save\',discard:\'Discard\'};</script>'
+    . '<script src="/confirm-dialog.js"></script><script src="/save-state.js"></script><script src="/live.js"></script></body></html>';
+@mkdir($dir . '/wp-admin');
+copy($self . '/assets/live.js', $dir . '/live.js');
+file_put_contents($dir . '/wp-admin/live.html', $live('1'));
+file_put_contents($dir . '/wp-admin/admin-post.php', $live('2'));
 file_put_contents($dir . '/away', 'away');
 file_put_contents($dir . '/saved', 'saved');
 
@@ -151,6 +166,24 @@ const dir = process.argv[2];
     await page.evaluate(() => { const f = document.getElementById('edit'); f.target = 'sink'; f.submit(); });
     await page.waitForTimeout(200);
     out.scriptedUnload = await unload();
+
+    out.step = 'F61';
+    await page.goto('http://taxmod.test/wp-admin/live.html');
+    await page.fill('#menge', '2');
+    out.liveBefore = await unload();
+    const placed = page.evaluate(() => new Promise(done => document.addEventListener('taxmod:replaced', () => done(true), { once: true })));
+    await page.click('#we .taxmod-save');
+    out.livePlaced = await Promise.race([placed, page.waitForTimeout(3000).then(() => false)]);
+    await page.waitForTimeout(100);
+    out.liveUrl = page.url();
+    out.liveIdle = await page.$eval('#we .taxmod-save', b => b.classList.contains('taxmod-save-idle'));
+    out.liveUnload = await unload();
+    await page.fill('#menge', '5');
+    out.liveAgain = await unload();
+    await page.fill('#menge', '2');
+    await page.click('#away'); await page.waitForTimeout(300);
+    out.liveAsked = (await asked()).length;
+    out.liveGoes = page.url().endsWith('/away');
   } catch (e) {
     out.error = "step " + out.step + ": " + String(e);
   }
@@ -161,7 +194,8 @@ JS);
 
 $raw    = (string) shell_exec('cd ' . escapeshellarg($dir) . ' && node measure.js ' . escapeshellarg($dir) . ' 2>&1');
 $answer = json_decode($raw, true);
-array_map('unlink', glob($dir . '/*') ?: []);
+array_map('unlink', array_filter(array_merge(glob($dir . '/*') ?: [], glob($dir . '/wp-admin/*') ?: []), 'is_file'));
+@rmdir($dir . '/wp-admin');
 @rmdir($dir);
 
 claim('the browser measured', is_array($answer) && ! isset($answer['error']), is_array($answer) ? (string) ($answer['error'] ?? '') : 'no answer from node/playwright: ' . substr($raw, 0, 300));
@@ -185,6 +219,12 @@ if (is_array($answer) && ! isset($answer['error'])) {
     claim('«Verwerfen» goes to the link', $answer['discardGoes'] ?? false);
     claim('several unsaved forms: only «Verwerfen / Abbrechen», no «Speichern» that saves one of them', ($answer['severalButtons'] ?? null) === ['Discard', 'Cancel'], json_encode($answer['severalButtons'] ?? null));
     claim('a script\'s form.submit() leaves on purpose: the browser does not ask', ($answer['scriptedUnload'] ?? true) === false);
+    claim('F61: before saving in place, unsaved words make the browser ask', ($answer['liveBefore'] ?? null) === true);
+    claim('F61: «Speichern» saved in place (live act, the answer morphed in)', ($answer['livePlaced'] ?? false) === true && str_ends_with((string) ($answer['liveUrl'] ?? ''), '/admin-post.php'), (string) ($answer['liveUrl'] ?? ''));
+    claim('F61: after saving in place leaving asks nothing — no browser question, no dialog, the link goes', ($answer['liveUnload'] ?? null) === false && ($answer['liveAsked'] ?? 1) === 0 && ($answer['liveGoes'] ?? false),
+        'unload ' . var_export($answer['liveUnload'] ?? null, true) . ', dialog buttons ' . var_export($answer['liveAsked'] ?? null, true));
+    claim('F61: after saving in place, words typed again make the browser ask again', ($answer['liveAgain'] ?? null) === true);
+    claim('F61: after saving in place «Speichern» is grey again', ($answer['liveIdle'] ?? false) === true);
     claim('«Speichern» posts the form with its save button', ($answer['saveGoes'] ?? false) && array_filter($answer['posts'], static fn (string $post): bool => str_contains($post, 'name=kept') && str_contains($post, 'save=1')) !== [], implode(' | ', $answer['posts']));
 }
 

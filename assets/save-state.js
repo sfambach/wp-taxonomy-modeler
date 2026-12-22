@@ -21,6 +21,8 @@
  * Prüftor 22.12.: «what it would send» is a snapshot per field name, hidden fields included — a row removed, a value taken away
  * by a script or a hidden field written count; a field that arrives later (lazy rows) joins the snapshot as long as it holds its
  * drawn value.
+ * F61 (Stefan 22.12., «auch in Wareneingang speichern führt nicht dazu … dass die Seite verlassen werden kann»): a form saved in
+ * place (assets/live.js) says `taxmod:saved` with `live` — its words are forgotten, what the server drew back is the new snapshot.
  */
 ( function () {
 	'use strict';
@@ -241,6 +243,11 @@
 
 	document.addEventListener( 'taxmod:saved', function ( event ) {
 		var form = event.detail && event.detail.form ? event.detail.form : ( event.target instanceof HTMLFormElement ? event.target : null );
+
+		// F61: a save in place (live.js) left nothing — the page stays and asks again for what is typed next.
+		if ( event.detail && event.detail.live ) {
+			leaving = false;
+		}
 
 		if ( form ) {
 			changed.delete( form );
