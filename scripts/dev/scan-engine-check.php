@@ -78,6 +78,20 @@ $lcsc = '{pbn:PICK1,on:SO1,pc:C2040,pm:' . $teil . ',qty:10}';
 $pruefe(ScanLookup::read($lcsc)->format === 'lcsc' && $finde($lcsc) === [$satz], 'an LCSC QR finds the record by its manufacturer part');
 $pruefe($finde('__se-nothing') === [], 'a code no scannable field holds finds nothing');
 
+// Abnahme L3.2 (22.12.): a part is lifted to the record that holds it through a composition, never along a field that only points
+// at it — an order line choosing the material is no owner of it.
+$kante = static fn (string $kind): int => (int) $wpdb->get_var($wpdb->prepare("SELECT id FROM {$p}relations WHERE kind = %s ORDER BY id LIMIT 1", $kind));
+$anderer = (int) $wpdb->get_var($wpdb->prepare("SELECT id FROM {$p}node_records WHERE id <> %d ORDER BY id LIMIT 1", $satz));
+$zeigt   = static function (int $relation, int $from) use ($wpdb, $p, $satz): void {
+    $wpdb->insert("{$p}relation_records", ['node_record_id' => $from, 'relation_id' => $relation, 'locale' => '', 'position' => 0, 'value_ref' => $satz, 'value_ref_kind' => 'record']);
+};
+$pruefe($kante('aggregation') > 0 && $kante('composition') > 0 && $anderer > 0, 'there are an aggregation, a composition and a second record');
+$zeigt($kante('aggregation'), $anderer);
+$pruefe($finde($lcsc) === [$satz], 'a record another one only points at (aggregation) stays the record found');
+$zeigt($kante('composition'), $anderer);
+$pruefe($finde($lcsc) === [$anderer], 'a part is lifted to the record that holds it through a composition');
+$wpdb->query($wpdb->prepare("DELETE FROM {$p}relation_records WHERE value_ref = %d AND value_ref_kind = 'record' AND node_record_id = %d", $satz, $anderer));
+
 $eigener = new class () implements ScanReader {
     public function read(string $raw): ?ScanReading
     {

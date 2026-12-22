@@ -718,6 +718,44 @@ final class WpdbRecordRepository implements RecordRepository
     }
 
     /**
+     * The record each part belongs to: the holder that keeps it through a composition field — never one that only points at it
+     * (an order line choosing a material, a post naming its place).
+     *
+     * ⚠️ *Abnahme L3.2 (Slot 4, 22.12.): a distributor's number scanned led to an order line, not to its material — the material
+     * part was lifted on along the order line's «Material» field, the first holder {@see holdersOf()} found.*
+     *
+     * @param list<int> $recordIds
+     * @return array<int, int> part → owner
+     */
+    public function ownersOfParts(array $recordIds): array
+    {
+        global $wpdb;
+
+        $ids = array_values(array_unique(array_filter(array_map('intval', $recordIds))));
+
+        if ($ids === []) {
+            return [];
+        }
+
+        $rows = Query::rows('Eigentuemer der Teile lesen', $wpdb->prepare(
+            'SELECT v.value_ref AS part, MIN(v.node_record_id) AS owner
+             FROM ' . Schema::table('relation_records') . ' v
+             JOIN ' . Schema::table('relations') . " r ON r.id = v.relation_id AND r.kind = 'composition'
+             WHERE v.value_ref_kind = 'record' AND v.value_ref IN (" . implode(',', array_fill(0, count($ids), '%d')) . ')
+             GROUP BY v.value_ref',
+            ...$ids
+        ));
+
+        $owners = [];
+
+        foreach ($rows as $r) {
+            $owners[(int) $r['part']] = (int) $r['owner'];
+        }
+
+        return $owners;
+    }
+
+    /**
      * Einen Wert schreiben — **einfügen, wenn er keine Id hat, sonst genau diese Zeile ändern**.
      *
      * ⚠️ **Hier stand `$wpdb->replace()` auf dem Schlüssel `(node_record_id, path, locale)`, und das war
