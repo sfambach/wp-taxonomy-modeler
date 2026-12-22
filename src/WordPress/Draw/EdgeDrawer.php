@@ -1052,7 +1052,7 @@ final class EdgeDrawer implements Drawer
             ]), $scanId, $in->scan),
             InputKind::Number   => self::tag('input', [
                 'type' => 'number', 'id' => $in->id, 'aria-label' => $in->ariaLabel, 'placeholder' => $in->placeholder, 'name' => $in->name, 'form' => $in->form, 'aria-required' => $required, 'value' => $in->value,
-                'min' => $in->min, 'max' => $in->max, 'step' => $in->step,
+                'min' => $in->min, 'max' => $in->max, 'step' => $in->step, 'list' => $in->suggestions,
             ]),
             InputKind::Decimal  => self::tag('input', [
                 'type' => 'text', 'id' => $in->id, 'aria-label' => $in->ariaLabel, 'placeholder' => $in->placeholder, 'inputmode' => 'decimal', 'name' => $in->name, 'form' => $in->form, 'aria-required' => $required,

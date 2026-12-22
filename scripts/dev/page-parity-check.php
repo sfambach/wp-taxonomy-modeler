@@ -39,6 +39,10 @@ define('WP_ADMIN', true);
 define('WP_USE_THEMES', false);
 
 require (getenv('WP_ROOT') ?: 'C:/Devel/Wordpress') . '/wp-load.php';
+require __DIR__ . '/lib/english.php';
+// ⚠️ *D-1658 sorts every choice list alphabetically at the edge, a setting of the page and not of the description. The parity
+// asks whether the drawer follows the description, so it compares in the description's order (the switch Stefan asked for).*
+\Taxmod\WordPress\Draw\SelectMarkup::sortAlphabetically(false);
 require __DIR__ . '/lib/no-write.php';
 require dirname(__DIR__, 2) . '/vendor/autoload.php';
 require_once ABSPATH . 'wp-admin/includes/admin.php';

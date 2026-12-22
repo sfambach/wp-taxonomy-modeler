@@ -29,6 +29,7 @@ define('WP_ADMIN', true);
 define('WP_USE_THEMES', false);
 
 require (getenv('WP_ROOT') ?: 'C:/Devel/Wordpress') . '/wp-load.php';
+require __DIR__ . '/lib/english.php';
 
 // ⚠️ **Kein Wächter schreibt in das Modell des Eigentümers** — die Klammer dreht am Ende
 // alles zurück, auch nach einem Abbruch. Siehe `lib/no-write.php` und `tests/README.md`.
@@ -145,9 +146,24 @@ $rahmen = (int) $wpdb->get_var(
     "SELECT COUNT(*) FROM {$wpdb->options} WHERE option_name LIKE 'taxmod\_%\_id'"
 );
 
+// ⚠️ *Counted inside the «Framework ids» row only. Other rows name `taxmod_` options too, such as
+// the scheduled jobs an active module lists (`taxmod_stock_consistency_night`), and those are not ids.*
+function taxmodFrameworkRow(string $markup): string
+{
+    $start = strpos($markup, '>Framework ids<');
+
+    if ($start === false) {
+        return '';
+    }
+
+    $end = strpos($markup, 'The nodes everything else is bound to', $start);
+
+    return substr($markup, $start, $end === false ? null : $end - $start);
+}
+
 $say(str_contains($markup, '>Framework ids<'), 'die Rahmen-Ids stehen da');
 $say(
-    substr_count($markup, '<code>taxmod_') === $rahmen,
+    substr_count(taxmodFrameworkRow($markup), '<code>taxmod_') === $rahmen,
     sprintf('und es sind alle, die es gibt (%d)', $rahmen)
 );
 
