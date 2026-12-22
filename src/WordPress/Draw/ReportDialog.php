@@ -36,8 +36,10 @@ final class ReportDialog
             Html::escape($title),
             '<span class="taxmod-dialog-body"><p>' . Html::escape($summary) . '</p>'
                 . '<span class="taxmod-table-scroll">' . GridMarkup::table([[$heads[0]], [$heads[1]]], $cells, '', 'taxmod-report-rows') . '</span></span>',
-            '<label class="button button-primary taxmod-dialog-ok" for="' . self::SWITCH . '">' . Html::escape($close) . '</label>',
+            '',
             'taxmod-report-opener',
+            // The dialog block draws «Close» as its OK button (D-804), which closes without a script.
+            ok: $close,
             open: true,
             wide: true,
         ) . '</div>';
