@@ -15,7 +15,8 @@ use Taxmod\WordPress\Persistence\WpdbSettingsRepository;
  * The scan engine's lookup (Stefan 2026-12-18: «die entscheidet, was für ein Barcode ist, und dann entsprechend sucht»): a
  * reading of {@see ScanEngine} becomes records. A label code names its record; an EAN, a manufacturer's or a distributor's part
  * number is looked up exactly in the fields marked `scan` in the field catalogue — in one read for all of them — and a part
- * record (a source of supply) is lifted to the record that owns it (the material).
+ * record (a source of supply) is lifted to the record that owns it through a composition (the material), never along a field that
+ * only points at it.
  *
  * ```mermaid
  * flowchart LR
@@ -152,12 +153,13 @@ final class ScanLookup
         $out   = [];
 
         for ($level = 0; $found !== [] && $level < self::LEVELS; $level++) {
-            $holders = $records->holdersOf($found);
-            $next    = [];
+            // Only along a composition: a record that merely points at the material (an order line) is not its owner.
+            $owners = $records->ownersOfParts($found);
+            $next   = [];
 
             foreach ($found as $id) {
-                if (isset($holders[$id])) {
-                    $next[] = $holders[$id]->recordId;
+                if (isset($owners[$id])) {
+                    $next[] = $owners[$id];
                 } else {
                     $out[] = $id;
                 }
