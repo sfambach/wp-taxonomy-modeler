@@ -11,7 +11,8 @@
  * - a link into a new tab, a search field and a form that saves itself ask nothing;
  * - the browser's own question (`beforeunload`) is asked only while something is unsaved, not after a submit;
  * - F60 (Stefan 22.12. «keine änderung auf seite trotzdem popup»): opening a dialog, ticking a row, choosing a select's option and
- *   back, or typing a value back to the drawn one asks nothing; a record picked (hidden field) asks.
+ *   back, or typing a value back to the drawn one asks nothing; a record picked (hidden field) asks;
+ * - Prüftor 22.12.: a value row removed and a hidden field written by a script ask; a row drawn later (lazy) asks nothing.
  *
  *     php scripts/dev/leave-unsaved-check.php
  *
@@ -38,6 +39,7 @@ $page = <<<'HTML'
 <input type="search" id="find" name="s"><button type="submit" class="button taxmod-save" name="save" value="1">Save</button>
 <table><tr><th class="check-column"><input type="checkbox" id="tick" name="purchases[]" value="7"></th>
 <td><input type="checkbox" class="taxmod-dialog-switch" id="sw"><label for="sw">open</label><input type="number" id="qty" name="quantity[7]" value="1">
+<ul><li id="v1"><input name="vals[]" value="a"></li><li><input id="v2" name="vals[]" value="b"></li></ul>
 <select id="place" name="location[7]"><option value="3">A</option><option value="4" selected>B</option></select><input type="hidden" id="thing" name="thing[7]" value=""></td></tr></table></form>
 <form id="auto" method="post" action="http://taxmod.test/saved" data-taxmod-autosave="on"><input id="count" name="count" value="1">
 <button type="submit" class="button taxmod-save">Save</button></form>
@@ -97,6 +99,18 @@ const dir = process.argv[2];
     await page.click('#away'); await page.waitForTimeout(300);
     out.f60Asked = (await asked()).length;
     out.f60Goes = page.url().endsWith('/away');
+
+    await open();
+    await page.evaluate(() => { document.getElementById('v1').remove(); document.getElementById('v2').dispatchEvent(new Event('change', { bubbles: true })); });
+    out.rowRemoved = await unload();
+
+    await open();
+    await page.evaluate(() => { const t = document.getElementById('thing'); t.value = '0'; t.dispatchEvent(new Event('change', { bubbles: true })); });
+    out.hiddenWritten = await unload();
+
+    await open();
+    await page.evaluate(() => { const li = document.createElement('li'); li.innerHTML = '<input name="lazy[8]" value="3">'; document.querySelector('#edit ul').appendChild(li); li.firstChild.dispatchEvent(new Event('change', { bubbles: true })); });
+    out.lazyRow = await unload();
 
     await open();
     await page.evaluate(() => { const t = document.getElementById('thing'); t.value = '42'; t.dispatchEvent(new CustomEvent('taxmod-record-picked', { bubbles: true })); });
@@ -160,6 +174,9 @@ if (is_array($answer) && ! isset($answer['error'])) {
     claim('F60: a dialog opened, a row ticked, a value typed back and a select chosen back ask nothing', $answer['f60Unload'] === false && $answer['f60Asked'] === 0 && ($answer['f60Goes'] ?? false),
         'unload ' . var_export($answer['f60Unload'], true) . ', dialog buttons ' . $answer['f60Asked']);
     claim('F60: a record picked into a hidden field asks', $answer['pickUnload'] === true);
+    claim('Prüftor 22.12.: a value row removed asks', $answer['rowRemoved'] === true);
+    claim('Prüftor 22.12.: a hidden field written by a script asks', $answer['hiddenWritten'] === true);
+    claim('Prüftor 22.12.: a row drawn later, untouched, asks nothing', $answer['lazyRow'] === false);
     claim('a form that saves itself asks nothing', $answer['autoUnload'] === false && ($answer['autoGoes'] ?? false));
     claim('unsaved words make the browser ask on its own arrows', $answer['dirtyUnload'] === true);
     claim('a link into a new tab asks nothing', ($answer['tabOpened'] ?? false) && $answer['tabAsked'] === 0);

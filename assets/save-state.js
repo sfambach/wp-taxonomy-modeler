@@ -17,7 +17,10 @@
  *
  * F60 (Stefan 22.12., «keine änderung auf seite trotzdem popup»): only what would be saved counts. Opening a dialog (its switch is
  * a nameless checkbox in the form), ticking rows for a bulk act, or a field without a name changes nothing;
- * and the question is asked only while a field's value differs from the one the page was drawn with (or a record was picked).
+ * and the question is asked only while what the form would send differs from what it held when drawn (or a record was picked).
+ * Prüftor 22.12.: «what it would send» is a snapshot per field name, hidden fields included — a row removed, a value taken away
+ * by a script or a hidden field written count; a field that arrives later (lazy rows) joins the snapshot as long as it holds its
+ * drawn value.
  */
 ( function () {
 	'use strict';
@@ -87,10 +90,88 @@
 		return field.type !== 'hidden' && 'defaultValue' in field && field.value !== field.defaultValue;
 	}
 
-	function edited( form ) {
-		return picked.has( form ) || Array.prototype.some.call( form.elements, function ( field ) {
-			return counts( field ) && differs( field );
+	// The form's values when drawn, by field name (Prüftor 22.12.).
+	var drawn = new WeakMap();
+
+	function snapshot( form ) {
+		var values = new Map();
+
+		Array.prototype.forEach.call( form.elements, function ( field ) {
+			if ( ! counts( field ) ) {
+				return;
+			}
+
+			var list = values.get( field.name ) || [];
+
+			if ( field.type === 'checkbox' || field.type === 'radio' ) {
+				if ( field.checked ) {
+					list.push( field.value );
+				}
+			} else if ( field instanceof HTMLSelectElement ) {
+				Array.prototype.forEach.call( field.selectedOptions, function ( option ) {
+					list.push( option.value );
+				} );
+			} else {
+				list.push( field.value );
+			}
+
+			values.set( field.name, list );
 		} );
+
+		return values;
+	}
+
+	function remember( form ) {
+		drawn.set( form, snapshot( form ) );
+	}
+
+	function rememberAll() {
+		Array.prototype.forEach.call( document.forms, function ( form ) {
+			// A page brought up to date in place keeps the words typed and not saved.
+			if ( ! changed.has( form ) ) {
+				remember( form );
+			}
+		} );
+	}
+
+	function edited( form ) {
+		if ( picked.has( form ) ) {
+			return true;
+		}
+
+		var before = drawn.get( form );
+
+		if ( ! before ) {
+			return Array.prototype.some.call( form.elements, function ( field ) {
+				return counts( field ) && differs( field );
+			} );
+		}
+
+		var now    = snapshot( form );
+		var change = false;
+
+		before.forEach( function ( values, name ) {
+			change = change || ! now.has( name ) || JSON.stringify( now.get( name ) ) !== JSON.stringify( values );
+		} );
+
+		now.forEach( function ( values, name ) {
+			if ( change || before.has( name ) ) {
+				return;
+			}
+
+			// A field drawn after the page (a lazy row) joins as drawn; one already typed into is a change.
+			var typed = Array.prototype.some.call( form.elements, function ( field ) {
+				return field.name === name && counts( field ) && differs( field );
+			} );
+
+			if ( typed ) {
+				change = true;
+			} else {
+				before.set( name, values );
+			}
+		} );
+
+		return change;
 	}
 
 	function touched( event ) {
@@ -165,6 +246,7 @@
 			changed.delete( form );
 			picked.delete( form );
 			unsaved.delete( form );
+			remember( form );
 			showForm( form );
 		}
 	} );
@@ -221,14 +303,26 @@
 	} );
 
 	document.addEventListener( 'taxmod:replaced', function () {
+		rememberAll();
 		showAll( document );
 	} );
 
+	// A form drawn later than the page is remembered before its first input (focus comes first).
+	document.addEventListener( 'focusin', function ( event ) {
+		var form = event.target && event.target.form;
+
+		if ( form && ! drawn.has( form ) && ! changed.has( form ) ) {
+			remember( form );
+		}
+	}, true );
+
 	if ( document.readyState === 'loading' ) {
 		document.addEventListener( 'DOMContentLoaded', function () {
+			rememberAll();
 			showAll( document );
 		} );
 	} else {
+		rememberAll();
 		showAll( document );
 	}
 }() );
