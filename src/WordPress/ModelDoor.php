@@ -2240,6 +2240,22 @@ final class ModelDoor
             throw ModelDoorRefused::because($result->get_error_message());
         }
 
-        return is_array($result) ? $result : [];
+        $result = is_array($result) ? $result : [];
+        ScheduledReader::counted($result);
+
+        return $result;
+    }
+
+    /**
+     * D-1805: `$work` reads as the scheduled reader of the cron hook `$hook` — without a user, read only, while that hook runs
+     * and is registered on `taxmod_scheduled_readers` ({@see ScheduledReader}).
+     *
+     * @template T
+     * @param \Closure(): T $work
+     * @return T
+     */
+    public static function asScheduledReader(string $hook, \Closure $work): mixed
+    {
+        return ScheduledReader::run($hook, $work);
     }
 }
