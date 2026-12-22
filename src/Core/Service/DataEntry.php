@@ -2327,6 +2327,20 @@ final class DataEntry
 
         try {
             $kopie = $this->satzKopieren($satz);
+
+            // 22.12. (1.0.1): an order item copied stood alone without its order — a part copied «next to itself» hangs at the same
+            // holder, as its sibling (D-498: a part belongs to exactly one holder, so the copy gets its own place there).
+            $halter = $this->records->holdersOf([$satz->id])[$satz->id] ?? null;
+
+            if ($halter !== null && ($besitzer = $this->records->find($halter->recordId)) !== null) {
+                $kante = $this->relationOf($besitzer, $halter->relationId);
+
+                // A field taking one keeps its one part; the copy then stands alone as before.
+                if ($kante->multiplicity->allowsMany() && $this->ownsItsRecord($kante, $this->nodes->byId($kante->toNodeId))) {
+                    $this->attachPart($besitzer->id, $kante->id, $kopie->id);
+                    $this->angefasst($besitzer->id);
+                }
+            }
         } finally {
             $this->changelog?->endAct();
         }

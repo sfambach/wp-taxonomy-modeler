@@ -111,6 +111,11 @@ if (is_array($teil)) {
         is_wp_error($a) ? $a->get_error_message() : json_encode([$neu, $door->valuesOf([$neu])[$neu] ?? null]));
 
     $a = $setze([$in => ['noch' => [$pm => [$mr, $mr]]]]);
+    // 22.12. (1.0.1): duplicate_record on an order item made a record without its order.
+    $d = $apply([['op' => 'duplicate_record', 'ref' => 'k', 'record' => (string) $neu]]);
+    $k = is_array($d) ? (int) ($d['refs']['k'] ?? 0) : 0;
+    check('a duplicated part hangs at the same holder', $k > 0 && $teile() === [$neu, $k], is_wp_error($d) ? $d->get_error_message() : json_encode([$k, $teile()]));
+
     check('two values there are refused by name', is_wp_error($a) && str_contains($a->get_error_message(), '__vl Zeilenmaterial'), is_wp_error($a) ? $a->get_error_message() : json_encode($a));
 }
 

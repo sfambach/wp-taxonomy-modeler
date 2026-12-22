@@ -327,6 +327,25 @@ final class DataEntryTest extends TestCase
         self::assertSame('0,6 W', $this->records->valuesOf((int) $werte[$kante->id]->reference)[0]->value->text, 'mit dessen Werten');
     }
 
+    /** 22.12. (1.0.1): an order item copied stood alone, without its order — a copied part hangs at the same holder. */
+    #[Test]
+    public function a_duplicated_part_hangs_at_the_same_holder(): void
+    {
+        $stueck = $this->editor->createNode('Position', $this->branchRoot['compositions']->id);
+        $menge  = $this->editor->addField($stueck->id, $this->text->id, 'menge');
+        $kante  = $this->editor->setMultiplicity($this->part->id, $this->editor->addField($this->part->id, $stueck->id, 'positionen')->id, \Taxmod\Core\Model\Multiplicity::ZeroToMany);
+        $satz   = $this->data->create($this->part->id);
+        $teil   = $this->data->createPart($satz->id, $kante->id);
+        $this->data->put($teil->id, $menge->id, TypedValue::ofText('3'));
+
+        $kopie = $this->data->duplicate($teil->id);
+
+        $teile = array_map(static fn ($z): ?int => $z->value->reference, array_values(array_filter($this->records->valuesOf($satz->id), static fn ($z): bool => $z->relationId === $kante->id)));
+
+        self::assertSame([$teil->id, $kopie->id], $teile, 'the copy is the next part of the same holder');
+        self::assertSame('3', $this->records->valuesOf($kopie->id)[0]->value->text);
+    }
+
     #[Test]
     public function a_record_is_entered_against_a_model_node(): void
     {
