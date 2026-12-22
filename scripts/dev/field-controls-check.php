@@ -125,10 +125,12 @@ check('write-data takes the deeper form as it comes', is_array($wroteDeep), is_w
 // Stefan 22.12. (offer 130083): a multi-line field keeps its line breaks when a module's form sends it; a one-line field does not.
 $lines = wp_get_ability('taxmod/apply')->execute(['changes' => [
     ['op' => 'add_field', 'ref' => 'note', 'node' => $ref['k'], 'target' => $types[TextType::class]?->id ?? 0, 'name' => '__fc Notiz'],
-    ['op' => 'set_setting', 'node' => $ref['k'], 'field' => '@note', 'attribute' => 'renderer', 'value' => 'textarea'],
+    // A use site's setting lives at its target node, tied to the field (as the compact unit value below).
+    ['op' => 'set_setting', 'node' => $types[TextType::class]?->id ?? 0, 'field' => '@note', 'attribute' => 'renderer', 'value' => 'textarea'],
 ]]);
 $note  = is_array($lines) ? (int) $lines['refs']['note'] : 0;
 $two   = $note === 0 ? [] : $door->typed($ref['k'], [$note => "first line\r\n\r\nsecond **line**", $ref['name'] => "one\nline"]);
+check('the multi-line field is drawn as a text area', $note !== 0 && str_contains($door->controls($ref['k'], [$note], 'buy')[$note] ?? '', '<textarea'));
 check('a multi-line field keeps its line breaks (offer text)', ($two[$note] ?? null) === "first line\n\nsecond **line**", wp_json_encode($two));
 check('a one-line field stays one line', ($two[$ref['name']] ?? null) === 'one line', wp_json_encode($two));
 
