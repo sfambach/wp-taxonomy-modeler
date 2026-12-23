@@ -115,16 +115,16 @@ if (count($drei) < 3) {
 $mitte = ['display' => RecordBlock::COMPARISON, 'record' => $c, 'records' => "{$a}, {$b}", 'position' => 'middle'];
 $html  = $block->render($mitte);
 
-preg_match_all('#<th class="taxmod-comparison-value taxmod-comparison-(main|other)"#', $html, $koepfe);
+preg_match_all('#<th(?: scope="col")? class="taxmod-comparison-value taxmod-comparison-(main|other)"#', $html, $koepfe);
 $pruefe((array_count_values($koepfe[1])["main"] ?? 0) === 1, "genau eine Spalte ist der Hauptsatz #{$c}");
 $pruefe($koepfe[1] === ['other', 'main', 'other'], 'in der Mitte: Vergleich, Hauptsatz, Vergleich');
 
 $vorn = $block->render(['position' => 'front'] + $mitte);
-preg_match_all('#<th class="taxmod-comparison-value taxmod-comparison-(main|other)"#', $vorn, $koepfe);
+preg_match_all('#<th(?: scope="col")? class="taxmod-comparison-value taxmod-comparison-(main|other)"#', $vorn, $koepfe);
 $pruefe($koepfe[1] === ['main', 'other', 'other'], 'vorn: der Hauptsatz zuerst');
 
 $liste = $block->render(['display' => RecordBlock::COMPARISON, 'record' => $b, 'records' => "{$c}, {$b}, {$a}"]);
-preg_match_all('#<th class="taxmod-comparison-value taxmod-comparison-(main|other)"#', $liste, $koepfe);
+preg_match_all('#<th(?: scope="col")? class="taxmod-comparison-value taxmod-comparison-(main|other)"#', $liste, $koepfe);
 $pruefe($koepfe[1] === ['other', 'main', 'other'], 'ohne Position: die Reihenfolge der Liste, der Hauptsatz an seinem Platz (D-924)');
 
 // *Die eigenen Felder, gewählt: genau die Zeilen der gewählten Felder mit einem Wert, und keine Nummer eines Teils in einer Zelle (D-925).*
