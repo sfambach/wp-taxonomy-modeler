@@ -27,7 +27,14 @@ final class AttentionTile
             return $tiles;
         }
 
-        $waiting = (new InboxTable())->openAttention();
+        // One line per order and kind: JLC's mail and its API status ask the same question.
+        $waiting = [];
+
+        foreach ((new InboxTable())->openAttention() as $item) {
+            $waiting[mb_strtolower($item['platform'] . '|' . $item['number'] . '|' . $item['kind'])] ??= $item;
+        }
+
+        $waiting = array_values($waiting);
 
         if ($waiting === []) {
             return $tiles;
