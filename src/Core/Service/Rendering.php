@@ -5990,6 +5990,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         $alleFelder         = [];
         $erstesTextfeld     = [];
         $feldwahlJeKnoten   = [];
+        $trennerJeKnoten  = [];
         $rasterJeKnoten     = [];
         $massJeKnoten       = [];
         $kantenWahl         = [];
@@ -6037,6 +6038,13 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
 
                     if ($gewaehlt !== []) {
                         $feldwahlJeKnoten[$knoten->id] = $gewaehlt;
+                        // N27 (2.0): the separators come from the node that gives the rule.
+                        $trenner = SummaryRenderer::separators((string) (($this->resolver->ownOf($besitzer)[SummaryRenderer::SEPARATORS] ?? null)?->value->text ?? ''));
+
+                        if ($trenner !== []) {
+                            $trennerJeKnoten[$knoten->id] = $trenner;
+                        }
+
                         break;
                     }
                 }
@@ -6201,8 +6209,9 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         }
 
         $bezugsWaehrung = $this->referenceCurrency;
-        $eigenesWort = static function (int $satzId, array $feldIds, int $stufe = 0, bool $ohneWahl = false) use (&$wort, &$eigenesWort, $werte, $saetze, $erstesTextfeld, $feldwahlJeKnoten, $textfelderJeKnoten, $knotenNamen, $zeichen, $istPraefix, $istEinheit, $artNamen, $bezugsWaehrung, $ohneAbstand, $dezimal, $verbinder, $rasterJeKnoten, $massJeKnoten, $kantenWahl, $wandler, $wandlerJeTeil, $umrechnungen, $praefixWahl): string {
+        $eigenesWort = static function (int $satzId, array $feldIds, int $stufe = 0, bool $ohneWahl = false) use (&$wort, &$eigenesWort, $werte, $saetze, $erstesTextfeld, $feldwahlJeKnoten, $textfelderJeKnoten, $knotenNamen, $zeichen, $istPraefix, $istEinheit, $artNamen, $bezugsWaehrung, $ohneAbstand, $dezimal, $verbinder, $rasterJeKnoten, $massJeKnoten, $kantenWahl, $wandler, $wandlerJeTeil, $umrechnungen, $praefixWahl, $trennerJeKnoten): string {
             $teile    = [];
+            $beginn   = [];
             $knotenId = ($saetze[$satzId] ?? null)?->nodeId;
             $ausWahl  = false;
 
@@ -6379,7 +6388,10 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                 : [];
             $massDa = false;
 
-            foreach ($feldIds as $feldId) {
+            foreach ($feldIds as $feldIndex => $feldId) {
+                // N27: where the parts of each rule field begin, for its separator.
+                $beginn[$feldIndex] = count($teile);
+
                 if ($feldId === $reihenFeld) {
                     continue;
                 }
@@ -6502,7 +6514,8 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                 return $eigenesWort($satzId, [], $stufe, true);
             }
 
-            return $teile === [] ? '#' . $satzId : implode(SummaryRenderer::SEPARATOR, $teile);
+            return $teile === [] ? '#' . $satzId
+                : SummaryRenderer::joinParts($teile, $beginn, $ausWahl && $knotenId !== null ? ($trennerJeKnoten[$knotenId] ?? []) : []);
         };
 
         // ⚠️ **Eine Revision heisst mit ihrem Halter** ([D-903](../../../docs/NewConcept/90-decision-log.md)) — *sein «ok» auf den Vorschlag
