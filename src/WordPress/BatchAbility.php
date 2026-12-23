@@ -21,7 +21,7 @@ final class BatchAbility
     {
         wp_register_ability(self::NAME, [
             'label'               => __('Run several read abilities at once', 'taxmod'),
-            'description'         => __('Runs up to 20 read-only abilities (of any plugin, e.g. taxmod/query, taxmod/read-node, taxmod/referrers, or a module's own) one after another in this one request and answers per call: index, ability, ok, result or error. Each call keeps its own input check and permission. Abilities that write are refused (call them alone). Calls that would start after about 40 s are listed in not_run, to be sent again. stop_on_error leaves the rest not run after the first error.', 'taxmod'),
+            'description'         => __('Runs up to 20 read-only abilities (of any plugin, e.g. taxmod/query, taxmod/read-node, taxmod/referrers, or one of a module) one after another in this one request and answers per call: index, ability, ok, result or error. Each call keeps its own input check and permission. Abilities that write are refused (call them alone). Calls that would start after about 40 s are listed in not_run, to be sent again. stop_on_error leaves the rest not run after the first error.', 'taxmod'),
             'category'            => ModelAbilities::CATEGORY,
             'input_schema'        => [
                 'type'       => 'object',
