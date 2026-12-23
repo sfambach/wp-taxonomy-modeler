@@ -67,6 +67,25 @@ final class LooseMatch
         return $orderEuro === null || $paid <= 0.0 || abs($orderEuro - $paid) <= $paid * self::PAID_SPREAD;
     }
 
+    /** How far back a later payment may reach for its order: JLC asks while the boards are made, within weeks. */
+    private const SURCHARGE_DAYS = 60;
+
+    /**
+     * ⚠️ *A payment no order of its days matches (see {@see self::paymentMatches()}) is a later payment for an order of the same
+     * shop placed more than {@see self::PAID_DAYS} and at most {@see self::SURCHARGE_DAYS} days before it — the caller takes the
+     * newest. Stefan, 2026-12-23: «da war eine Nachfrage und da musste was nachträglich bezahlt werden».*
+     */
+    public static function surchargeMatches(OrderProposal $payment, ExistingOrder $order): bool
+    {
+        if (! in_array($payment->kind, [ProposalKind::Paid, ProposalKind::Surcharge], true) || $payment->orderDate === null || $order->orderDate === null || $order->orderDate === '') {
+            return false;
+        }
+
+        $days = (int) round((strtotime(substr($payment->orderDate, 0, 10)) - strtotime(substr($order->orderDate, 0, 10))) / 86400);
+
+        return $days > self::PAID_DAYS && $days <= self::SURCHARGE_DAYS;
+    }
+
     public static function matchesOrder(OrderProposal $loose, ExistingOrder $order): bool
     {
         return self::sharesTracking($loose->trackingNumbers, $order->trackingNumbers)

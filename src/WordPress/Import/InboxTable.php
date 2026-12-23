@@ -109,6 +109,44 @@ final class InboxTable
         $wpdb->update(InboxSchema::table(), ['proposal' => (string) wp_json_encode($proposal->toArray())], ['id' => $id]);
     }
 
+    /** The row now says something else about the order (a payment found to be a later one): kind, number and proposal anew. */
+    public function rewrite(int $id, OrderProposal $proposal): void
+    {
+        global $wpdb;
+
+        $wpdb->update(InboxSchema::table(), [
+            'kind'         => $proposal->kind->value,
+            'order_number' => $proposal->orderNumber,
+            'proposal'     => (string) wp_json_encode($proposal->toArray()),
+        ], ['id' => $id]);
+    }
+
+    /**
+     * What waits for him in the inbox about an order he has (Stefan 2026-12-23, «auf der Startseite highlighten»): a shop's
+     * question (kind «other» with an order number, F32) and a later payment (kind «surcharge»), oldest first.
+     *
+     * @return list<array{id: int, kind: string, platform: string, number: string, received: string, total: string, currency: string}>
+     */
+    public function openAttention(): array
+    {
+        global $wpdb;
+        $out = [];
+
+        foreach ($wpdb->get_results($wpdb->prepare(
+            'SELECT id, kind, platform, order_number, received_at, proposal FROM ' . InboxSchema::table()
+                . " WHERE status = %s AND ((kind = %s AND order_number <> '') OR kind = %s) ORDER BY id ASC",
+            InboxStatus::Open->value,
+            \Taxmod\Core\Import\ProposalKind::Other->value,
+            \Taxmod\Core\Import\ProposalKind::Surcharge->value
+        ), ARRAY_A) ?: [] as $row) {
+            $proposal = (array) json_decode((string) $row['proposal'], true);
+            $out[] = ['id' => (int) $row['id'], 'kind' => (string) $row['kind'], 'platform' => (string) $row['platform'], 'number' => (string) $row['order_number'],
+                'received' => substr((string) ($row['received_at'] ?? ''), 0, 10), 'total' => (string) ($proposal['total'] ?? ''), 'currency' => (string) ($proposal['currency'] ?? '')];
+        }
+
+        return $out;
+    }
+
     /**
      * Open rows grouped by order (InboxGrouping), so the review page shows one order once.
      *

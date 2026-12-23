@@ -46,6 +46,11 @@ final class Intake
                 : IntakeVerdict::Nothing;
         }
 
+        // A later payment adds to the order it names; it, too, never starts one.
+        if ($proposal->kind === ProposalKind::Surcharge) {
+            return $existing !== null && $this->accepts($source, $proposal) ? IntakeVerdict::Update : IntakeVerdict::Nothing;
+        }
+
         if ($existing !== null) {
             $status = $this->bringsNews($proposal, $existing);
             // ⚠️ *D-964: the order fields come from the source that is responsible for new orders of the platform — the

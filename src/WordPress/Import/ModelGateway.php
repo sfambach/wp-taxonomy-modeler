@@ -28,6 +28,11 @@ final class ModelGateway
     /** @var array<string, string> platform|number => platform as written */
     private array $platforms = [];
 
+    /** @var array<string, string> platform|number => order number as written */
+    private array $numbers = [];
+
+    private string $surchargeNumber = '';
+
     private ?self $sales = null;
 
     /** The firms «platform» points at once it is a reference (D-1487); `null` while it is text. Read with the orders. */
@@ -199,6 +204,54 @@ final class ModelGateway
         return count($found) === 1 ? $found[0] : null;
     }
 
+    /**
+     * The order a later payment belongs to (Stefan 2026-12-23): the newest order of its shop placed more than a few days and at
+     * most weeks before it ({@see LooseMatch::surchargeMatches()}); null while any order of its days matches it as its payment,
+     * or none is near.
+     */
+    public function surchargeOrder(OrderProposal $payment): ExistingOrder|WP_Error|null
+    {
+        if ($this->orders === null) {
+            $loaded = $this->loadOrders();
+
+            if ($loaded instanceof WP_Error) {
+                return $loaded;
+            }
+
+            $this->orders = $loaded;
+        }
+
+        $rates = new EcbRates();
+        $newest = null;
+        $newestNumber = '';
+
+        foreach ($this->orders as $key => $order) {
+            if (mb_strtolower($this->platforms[$key] ?? '') !== mb_strtolower($this->canonical($payment->platform))) {
+                continue;
+            }
+
+            // A payment of its own days is the order's payment, not a later one (D-1717).
+            if (LooseMatch::paymentMatches($payment, $order, self::inEuro($order, $rates))) {
+                return null;
+            }
+
+            if (LooseMatch::surchargeMatches($payment, $order) && ($newest === null || (string) $order->orderDate > (string) $newest->orderDate)) {
+                $newest = $order;
+                $newestNumber = $this->numbers[$key] ?? '';
+            }
+        }
+
+        $this->surchargeNumber = $newestNumber;
+
+        return $newest;
+    }
+
+    /** The order number of the order {@see self::surchargeOrder()} found last. */
+    public function surchargeNumber(): string
+    {
+        return $this->surchargeNumber;
+    }
+
     private static function inEuro(ExistingOrder $order, EcbRates $rates): ?float
     {
         if (preg_match('/^(-?[\d.]+)\s+([A-Z]{3})$/', (string) ($order->values['total'] ?? ''), $match) !== 1) {
@@ -250,6 +303,7 @@ final class ModelGateway
         $found = [];
         $partIds = [];
         $this->platforms = [];
+        $this->numbers = [];
 
         foreach ((array) ($node['records'] ?? []) as $record) {
             $platform = '';
@@ -295,6 +349,7 @@ final class ModelGateway
             if ($number !== '') {
                 $found[self::key($platform, $number)] = [(int) $record['id'], $tracking, $received, $merchant, $ordered, trim($title), $parts, $lines, $shipper, $shipped];
                 $this->platforms[self::key($platform, $number)] = trim($platform);
+                $this->numbers[self::key($platform, $number)] = trim($number);
             }
         }
 
