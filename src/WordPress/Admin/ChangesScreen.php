@@ -29,6 +29,9 @@ final class ChangesScreen
 
     private const ACTOR_PARAM = 'actor';
 
+    /** Abhakliste 24 (2.0): the record or node whose acts the list shows. */
+    private const OBJECT_PARAM = 'object';
+
     public static function boot(): void
     {
         add_action('admin_menu', static function (): void {
@@ -47,9 +50,10 @@ final class ChangesScreen
     public function render(): string
     {
         $rows  = '';
-        $actor = self::actorAsked();
+        $actor  = self::actorAsked();
+        $object = absint(wp_unslash((string) ($_GET[self::OBJECT_PARAM] ?? '')));
 
-        foreach ($this->latest($actor) as $act) {
+        foreach ($this->latest($actor, $object) as $act) {
             $rows .= $this->row($act);
         }
 
@@ -62,7 +66,10 @@ final class ChangesScreen
             . '<form method="get" id="' . esc_attr(self::FILTER_FORM) . '" action="' . esc_url(admin_url('admin.php')) . '">'
             . '<input type="hidden" name="page" value="' . esc_attr(self::PAGE) . '"></form>'
             . Bar::bulk(self::FORM, self::ACTION, [self::ACTION => __('Undo', 'taxmod')], sprintf(/* translators: %d: number of changes */ _n('the latest %d change', 'the latest %d changes', self::LIMIT, 'taxmod'), self::LIMIT),
-                ListPage::filters(self::FILTER_FORM, [[self::ACTOR_PARAM, self::actorChoices(), $actor, __('Actor', 'taxmod')]]), false)
+                ListPage::filters(self::FILTER_FORM, [[self::ACTOR_PARAM, self::actorChoices(), $actor, __('Actor', 'taxmod')]])
+                . '<div class="alignleft actions"><label class="screen-reader-text" for="' . esc_attr(self::FILTER_FORM . '-object') . '">' . esc_html__('Record or node number', 'taxmod') . '</label>'
+                . '<input type="number" min="1" name="' . esc_attr(self::OBJECT_PARAM) . '" id="' . esc_attr(self::FILTER_FORM . '-object') . '" form="' . esc_attr(self::FILTER_FORM) . '" value="' . esc_attr($object > 0 ? (string) $object : '') . '" placeholder="' . esc_attr__('Record or node no.', 'taxmod') . '"> '
+                . '<button type="submit" class="button" form="' . esc_attr(self::FILTER_FORM) . '">' . esc_html__('Show its changes', 'taxmod') . '</button></div>', false)
             . Table::list([
                 [__('No.', 'taxmod'), '6em'],
                 [__('When', 'taxmod'), '11em'],
@@ -108,9 +115,9 @@ final class ChangesScreen
     }
 
     /** @return list<array<string, string|null>> */
-    private function latest(string $actor): array
+    private function latest(string $actor, int $object): array
     {
-        return WpdbChangelog::latestActs(self::LIMIT, $actor);
+        return WpdbChangelog::latestActs(self::LIMIT, $actor, $object);
     }
 
     /** The actor filter's value from the address, only one the list knows. */
