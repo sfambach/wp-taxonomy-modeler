@@ -42,6 +42,61 @@ final class SummaryRenderer extends TypedFieldRenderer
 
     public const SEPARATOR = ' · ';
 
+    /**
+     * N27 (2.0): the setting at a node with a name rule that says what stands between its parts — one entry per gap, «|» between
+     * entries, «_» for a space (a setting is trimmed). Empty entry: the parts touch («74HCT125»); a missing one: « · ».
+     */
+    public const SEPARATORS = 'namens_trenner';
+
+    /**
+     * N27: what stands before each part of a name rule — gap `i` lies before the rule's field `i + 1`.
+     *
+     * @return list<string> the separators by gap; an unnamed gap is absent
+     */
+    public static function separators(string $setting): array
+    {
+        $setting = trim($setting);
+
+        return $setting === '' ? [] : array_map(static fn (string $entry): string => str_replace('_', ' ', trim($entry)), explode('|', $setting));
+    }
+
+    /**
+     * N27: the parts of a name joined, each with the separator before the rule field it came from; a part of the same field as
+     * the one before it (a list) and a field without a named gap take « · ».
+     *
+     * @param list<string>    $parts
+     * @param array<int, int> $starts rule field index → the index of its first part (fields in rule order)
+     * @param list<string>    $gaps   {@see separators()}
+     */
+    public static function joinParts(array $parts, array $starts, array $gaps): string
+    {
+        if ($gaps === []) {
+            return implode(self::SEPARATOR, $parts);
+        }
+
+        $out = '';
+
+        foreach ($parts as $k => $part) {
+            if ($k === 0) {
+                $out = $part;
+                continue;
+            }
+
+            $field = 0;
+
+            foreach ($starts as $index => $start) {
+                if ($start <= $k) {
+                    $field = $index;
+                }
+            }
+
+            $first = ($starts[$field] ?? -1) === $k;
+            $out  .= ($first && $field > 0 && isset($gaps[$field - 1]) ? $gaps[$field - 1] : self::SEPARATOR) . $part;
+        }
+
+        return $out;
+    }
+
     /** Kein einfacher Typ: gezeichnet wird ein Verweis auf einen Satz, und den gibt es nur an einer Aggregation. */
     public function handles(): array
     {
