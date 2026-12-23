@@ -506,15 +506,22 @@
 		return ! doc.querySelector( '.notice-error, .taxmod-toast-bad, .taxmod-conflict' );
 	}
 
-	function act( form, submitter ) {
-		var method = ( form.getAttribute( 'method' ) || 'get' ).toLowerCase();
-		var target = new URL( ( submitter && submitter.getAttribute( 'formaction' ) ) || form.getAttribute( 'action' ) || window.location.href, window.location.href );
-		var body   = new FormData( form );
-		var init   = { credentials: 'same-origin', method: method === 'post' ? 'POST' : 'GET' };
+	// *What one act sends, read from the form as it stands at the click: a later answer may redraw the fields before it goes.*
+	function requestOf( form, submitter ) {
+		var body = new FormData( form );
 
 		if ( submitter && submitter.name ) {
 			body.append( submitter.name, submitter.value );
 		}
+
+		return { key: actKey( form, submitter ), body: body, target: new URL( ( submitter && submitter.getAttribute( 'formaction' ) ) || form.getAttribute( 'action' ) || window.location.href, window.location.href ) };
+	}
+
+	function act( form, request ) {
+		var method = ( form.getAttribute( 'method' ) || 'get' ).toLowerCase();
+		var target = request.target;
+		var body   = request.body;
+		var init   = { credentials: 'same-origin', method: method === 'post' ? 'POST' : 'GET' };
 
 		if ( method === 'post' ) {
 			init.body = body;
@@ -617,6 +624,76 @@
 		return field;
 	}
 
+	/*
+	 * Stefan 23.12. «mehrfach hintereinander reservieren während gespeichert wird scheint nicht zu funktionieren»: a second act
+	 * of a form still on its way was dropped without a word (the lock above). Another button of the same live form now waits its
+	 * turn: what the form held at that click is kept, sent once the act before it is answered, with a fresh mark of its own. The
+	 * same button again stays one act (a double click); a form that asks first or loads the page the usual way keeps the lock.
+	 *
+	 * ```mermaid
+	 * flowchart LR
+	 *   C[click while busy] --> K{same act or asks?}
+	 *   K -- yes --> X[dropped, D-1434]
+	 *   K -- no --> Q[queued, button marked] --> A[answer of the act before] --> S[sent with a fresh mark]
+	 * ```
+	 */
+	function actKey( form, submitter ) {
+		var to = ( submitter && submitter.getAttribute( 'formaction' ) ) || form.getAttribute( 'action' ) || '';
+
+		return to + '|' + ( submitter && submitter.name ? submitter.name + '=' + submitter.value : '' );
+	}
+
+	function queueOf( form ) {
+		if ( ! form.taxmodQueue ) {
+			form.taxmodQueue = [];
+		}
+
+		return form.taxmodQueue;
+	}
+
+	// *Redrawn by every answer: the buttons still waiting are marked again, as the server's page knows nothing of them.*
+	function showQueue( form ) {
+		var waiting = queueOf( form ).map( function ( one ) {
+			return one.key;
+		} );
+
+		Array.prototype.forEach.call( form.elements, function ( button ) {
+			if ( button.tagName !== 'BUTTON' && button.type !== 'submit' ) {
+				return;
+			}
+
+			if ( waiting.indexOf( actKey( form, button ) ) !== -1 ) {
+				button.setAttribute( 'data-taxmod-queued', '' );
+				button.setAttribute( 'aria-busy', 'true' );
+				button.disabled = true;
+			} else if ( button.hasAttribute( 'data-taxmod-queued' ) ) {
+				button.removeAttribute( 'data-taxmod-queued' );
+				button.removeAttribute( 'aria-busy' );
+				button.disabled = button.hasAttribute( 'data-taxmod-locked' );
+			}
+		} );
+	}
+
+	function wait( form, submitter ) {
+		if ( ! form.taxmodSending || ! submitter || form.hasAttribute( 'data-taxmod-confirm' ) ) {
+			return;
+		}
+
+		var key = actKey( form, submitter );
+
+		if ( key === form.taxmodSending || queueOf( form ).some( function ( one ) {
+			return one.key === key;
+		} ) ) {
+			return;
+		}
+
+		var request = requestOf( form, submitter );
+
+		request.queued = true;
+		queueOf( form ).push( request );
+		showQueue( form );
+	}
+
 	function lock( form, submitter ) {
 		form.setAttribute( 'aria-busy', 'true' );
 
@@ -654,6 +731,7 @@
 		if ( form.getAttribute( 'aria-busy' ) === 'true' ) {
 			event.preventDefault();
 			event.stopImmediatePropagation();
+			wait( form, event.submitter || null );
 
 			return;
 		}
@@ -709,13 +787,21 @@
 		}
 
 		event.preventDefault();
+		send( form, submitter, requestOf( form, submitter ), false );
+	} );
+
+	// *One act of a live form; when it is answered, the next one waiting for this form goes (see `wait`).*
+	function send( form, submitter, request, reload ) {
+		var post = ( form.getAttribute( 'method' ) || 'get' ).toLowerCase() === 'post';
 
 		if ( post ) {
+			form.taxmodSending = request.key;
 			lock( form, submitter );
 		}
 
-		act( form, submitter ).then( function ( placed ) {
+		act( form, request ).then( function ( placed ) {
 			unlock( form, true );
+			next( form, reload );
 
 			// *F61 (Stefan 22.12. «auch in Wareneingang speichern führt nicht dazu … dass die Seite verlassen werden kann»): a form sent
 			// here and answered with its page, without an error, holds what the server keeps now — said as for any save, so save-state.js forgets its
@@ -726,8 +812,21 @@
 		} ).catch( function ( failure ) {
 			unlock( form, false );
 
-			// *D-1434: one click acts once. The server has acted — showing its result is a page load, never the same form again.*
+			// *D-1434: one click acts once. The server has acted — showing its result is a page load, never the same form again.
+			// Acts still waiting go first; the page is loaded after the last of them.*
 			if ( failure && failure.answered ) {
+				next( form, true );
+
+				return;
+			}
+
+			// *Not sent at all: the waiting acts are given up with it, their buttons free again — the page loads anew.*
+			form.taxmodSending = '';
+			form.taxmodQueue   = [];
+			showQueue( form );
+
+			// *A waiting act has no button to send again with: the page is loaded, and shows what is booked.*
+			if ( request.queued ) {
 				window.location.reload();
 
 				return;
@@ -741,7 +840,33 @@
 				form.submit();
 			}
 		} );
-	} );
+	}
+
+	// *The next act waiting for this form, sent with a fresh mark and the page's present address. False when none waits.*
+	function next( form, reload ) {
+		var request = queueOf( form ).shift();
+
+		form.taxmodSending = '';
+
+		if ( ! request ) {
+			if ( reload ) {
+				window.location.reload();
+			}
+
+			return false;
+		}
+
+		request.body.set( '_taxmod_once', freshMark() );
+
+		if ( request.body.has( '_wp_http_referer' ) ) {
+			request.body.set( '_wp_http_referer', window.location.pathname + window.location.search );
+		}
+
+		send( form, null, request, reload );
+		showQueue( form );
+
+		return true;
+	}
 
 	/**
 	 * D-1560: the page says that it is working. His words 2026-11-21: «dann ist mir nicht ganz klar, wann er da was lädt …
