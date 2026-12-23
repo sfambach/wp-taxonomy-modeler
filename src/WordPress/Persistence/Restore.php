@@ -344,7 +344,8 @@ final class Restore
         }
 
         // Gesamttest 2.0 Lauf 8: a node the undo would remove still holds records it leaves — they would stand without a node.
-        $bewohnt = self::recordsLeftIn(array_map('intval', $plan['nodes']['remove']), array_map('intval', $plan['node_records']['remove']));
+        // A record the act moved into the node goes back where it was with the undo (restore) and counts as taken along.
+        $bewohnt = self::recordsLeftIn(array_map('intval', $plan['nodes']['remove']), [...array_map('intval', $plan['node_records']['remove']), ...array_map('intval', array_keys($plan['node_records']['restore']))]);
 
         if ($bewohnt !== []) {
             throw CannotUndoAct::nodeHoldsRecords($act, $bewohnt);
@@ -394,7 +395,7 @@ final class Restore
      * the changes that wrote them, which are taken back first.
      *
      * @param list<int> $knoten nodes the undo would remove
-     * @param list<int> $saetze node_records the undo removes itself
+     * @param list<int> $saetze node_records the undo removes itself or puts back where they were
      * @return list<array{node: int, records: int, acts: list<int>}>
      */
     private static function recordsLeftIn(array $knoten, array $saetze): array
