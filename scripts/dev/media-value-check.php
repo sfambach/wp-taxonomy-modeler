@@ -55,6 +55,7 @@ $geruest = $apply->execute(['changes' => [
     ['op' => 'add_field', 'ref' => 'w', 'node' => '@n', 'target' => $media->id, 'name' => '__mv Webseite', 'multiplicity' => '0..1'],
     ['op' => 'add_field', 'ref' => 'b', 'node' => '@n', 'target' => $media->id, 'name' => '__mv Bilder', 'multiplicity' => '0..*'],
     ['op' => 'add_field', 'ref' => 't', 'node' => '@n', 'target' => $text->id, 'name' => '__mv Text', 'multiplicity' => '0..1'],
+    ['op' => 'add_field', 'ref' => 'tt', 'node' => '@n', 'target' => $text->id, 'name' => '__mv Texte', 'multiplicity' => '0..*'],
     ['op' => 'create_record', 'ref' => 'r', 'node' => '@n'],
 ]]);
 
@@ -86,10 +87,18 @@ $leer = $apply->execute(['changes' => [['op' => 'set_values', 'record' => $ref['
 $pruefe(is_array($leer) && $liste((int) $ref['w']) === ['https://example.org/a b.pdf'], 'a real space stays as before');
 $pruefe($liste((int) $ref['t']) === ['fett x'], 'tags and tabs still go — ' . wp_json_encode($liste((int) $ref['t'])));
 
+// Stage 2.0 item B16: a field of several texts names the one the store took otherwise, by its place.
+$viele = $apply->execute(['dry_run' => true, 'changes' => [['op' => 'set_values', 'record' => $ref['r'], 'values' => [$ref['tt'] => ['values' => ['gut', '<b>fett</b> y']]]]]]);
+$pruefe(is_array($viele) && array_map(static fn (array $a): int => (int) ($a['index'] ?? -1), (array) ($viele['altered'] ?? [])) === [1], 'a list of texts names the altered one by its place — ' . wp_json_encode($viele['altered'] ?? null));
 $zahlen = $apply->execute(['changes' => [['op' => 'set_values', 'record' => $ref['r'], 'values' => [$ref['b'] => ['values' => ['12042', '12041', 'media:7']], $ref['w'] => '12040']]]]);
 $pruefe(is_array($zahlen), 'bare numbers go through — ' . (is_wp_error($zahlen) ? $zahlen->get_error_message() : 'ok'));
 $pruefe($liste((int) $ref['b']) === ['media:12042', 'media:12041', 'media:7'], 'a list of bare numbers is stored as media:<id> — ' . wp_json_encode($liste((int) $ref['b'])));
 $pruefe($liste((int) $ref['w']) === ['media:12040'], 'a single bare number too — ' . wp_json_encode($liste((int) $ref['w'])));
-$pruefe(is_array($zahlen) && array_column($zahlen['altered'] ?? [], 'field') === [(int) $ref['w']], 'the single field is named under altered — ' . wp_json_encode($zahlen));
+// Stage 2.0 item B16: the multi-valued field is named too, each bare number by its place (media:7 stood as sent).
+$benannt = array_map(static fn (array $a): string => $a['field'] . ':' . ($a['index'] ?? '-'), $zahlen['altered'] ?? []);
+sort($benannt);
+$erwartet = [$ref['b'] . ':0', $ref['b'] . ':1', $ref['w'] . ':-'];
+sort($erwartet);
+$pruefe(is_array($zahlen) && $benannt === $erwartet, 'the single field and each bare number of the list are named under altered — ' . wp_json_encode($zahlen['altered'] ?? null));
 
 exit($fehler === 0 ? 0 : 1);

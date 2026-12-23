@@ -1482,9 +1482,17 @@ final class ModelAbilities
     {
         $text = [];
 
+        // Stage 2.0 item B16: a field of several values (0..*) sends a list — each text of it is compared by its place.
         foreach ($this->screen()->fieldsWithTypes($nodeId) as ['relation' => $feld, 'type' => $typ]) {
-            if (in_array($typ, [\Taxmod\Core\Model\SimpleType::Text, \Taxmod\Core\Model\SimpleType::Media], true) && isset($values[$feld->id]) && is_string($values[$feld->id]) && trim($values[$feld->id]) !== '') {
-                $text[$feld->id] = trim($values[$feld->id]);
+            if (! in_array($typ, [\Taxmod\Core\Model\SimpleType::Text, \Taxmod\Core\Model\SimpleType::Media], true) || ! isset($values[$feld->id])) {
+                continue;
+            }
+
+            $liste = is_array($values[$feld->id]) ? array_values(is_array($values[$feld->id]['values'] ?? null) ? $values[$feld->id]['values'] : $values[$feld->id]) : [$values[$feld->id]];
+            $liste = array_values(array_map(static fn (string $one): string => trim($one), array_filter($liste, static fn (mixed $one): bool => is_string($one) && trim($one) !== '')));
+
+            if ($liste !== []) {
+                $text[$feld->id] = ['many' => is_array($values[$feld->id]), 'sent' => $liste];
             }
         }
 
@@ -1495,16 +1503,18 @@ final class ModelAbilities
         $gespeichert = [];
 
         foreach ($this->screen()->entries()->valuesOf($recordId) as $zeile) {
-            if (isset($text[$zeile->relationId]) && ! isset($gespeichert[$zeile->relationId])) {
-                $gespeichert[$zeile->relationId] = (string) $zeile->value->rawValue();
+            if (isset($text[$zeile->relationId]) && $zeile->locale === '') {
+                $gespeichert[$zeile->relationId][] = (string) $zeile->value->rawValue();
             }
         }
 
-        foreach ($text as $feld => $gesendet) {
-            $da = $gespeichert[$feld] ?? '';
+        foreach ($text as $feld => ['many' => $many, 'sent' => $liste]) {
+            foreach ($liste as $i => $gesendet) {
+                $da = $gespeichert[$feld][$i] ?? '';
 
-            if ($da !== $gesendet) {
-                $this->altered[] = ['record' => $recordId, 'field' => $feld, 'sent' => strlen($gesendet), 'stored' => strlen($da)];
+                if ($da !== $gesendet) {
+                    $this->altered[] = ['record' => $recordId, 'field' => $feld, 'sent' => strlen($gesendet), 'stored' => strlen($da)] + ($many ? ['index' => $i] : []);
+                }
             }
         }
     }
