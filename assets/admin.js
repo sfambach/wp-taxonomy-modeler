@@ -1888,6 +1888,16 @@
 					treffer.textContent = eintrag.node ? eintrag.word + ' · ' + eintrag.node : eintrag.word;
 					treffer.setAttribute( 'data-taxmod-value', String( eintrag.id ) );
 					treffer.setAttribute( 'data-taxmod-word', eintrag.word );
+
+					// *N26 (Plan 2.0): the same function in another logic family — shown, marked, never taken on its own.*
+					if ( eintrag.other && worte.getAttribute( 'data-other-family' ) ) {
+						var familie = document.createElement( 'span' );
+
+						familie.className = 'taxmod-record-other';
+						familie.textContent = worte.getAttribute( 'data-other-family' );
+						treffer.appendChild( familie );
+					}
+
 					liste.appendChild( treffer );
 				} );
 

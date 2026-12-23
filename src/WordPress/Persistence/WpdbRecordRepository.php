@@ -1579,7 +1579,14 @@ final class WpdbRecordRepository implements RecordRepository
             $patterns = array_slice($weiter, 0, 48);
         }
 
-        return $patterns;
+        // N26 (Plan 2.0): a logic IC type also as the same function in every other family; Wildcard::matches() reads it the same way.
+        if (! str_contains($term, '*')) {
+            foreach (\Taxmod\Core\Listing\LogicPart::alike($term) as $alike) {
+                $patterns[] = '%' . $wpdb->esc_like($alike) . '%';
+            }
+        }
+
+        return array_values(array_unique($patterns));
     }
 
     /** D-1378: «column LIKE one of the spellings» with its placeholders, for prepare(). */
