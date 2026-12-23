@@ -42,7 +42,18 @@
 		return node;
 	}
 
+	/**
+	 * Stefan 23.12. («stellt es einmal ein und dann bleibt es so»): a list's head — hidden columns, sort, grouping — is kept per user
+	 * on the server (`ListPage::saveListHead()`), so it is the same on every device; this browser's copy only bridges until the page
+	 * comes again.
+	 */
 	function load( key ) {
+		var kept = ( window.taxmodListHeadWords || {} ).heads || {};
+
+		if ( kept[ key ] && typeof kept[ key ] === 'object' ) {
+			return kept[ key ];
+		}
+
 		try {
 			return JSON.parse( window.localStorage.getItem( key ) || '{}' ) || {};
 		} catch ( e ) {
@@ -50,10 +61,30 @@
 		}
 	}
 
+	var sending = {};
+
 	function save( key, state ) {
+		var words = window.taxmodListHeadWords || {};
+
 		try {
 			window.localStorage.setItem( key, JSON.stringify( state ) );
 		} catch ( e ) {}
+
+		if ( ! words.ajax || ! words.nonce ) {
+			return;
+		}
+
+		( words.heads = words.heads || {} )[ key ] = state;
+		window.clearTimeout( sending[ key ] );
+		sending[ key ] = window.setTimeout( function () {
+			var body = new URLSearchParams();
+
+			body.set( 'action', 'taxmod_list_head' );
+			body.set( '_ajax_nonce', words.nonce );
+			body.set( 'key', key );
+			body.set( 'state', JSON.stringify( state ) );
+			window.fetch( words.ajax, { method: 'POST', credentials: 'same-origin', body: body } ).catch( function () {} );
+		}, 400 );
 	}
 
 	/**
