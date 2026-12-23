@@ -1396,6 +1396,36 @@ final class ListPage
     }
 
     /**
+     * B14 (Plan 2.0, ideen-nach-1.0: «Stückpreise mit 2–4 Nachkommastellen als Baustein … heute je Seite von Hand»): a price of
+     * one piece — at least two places, up to four where the cents do not tell it («0,0123 €» for a resistor, «1,80 €» for a
+     * board), in the site's language like {@see self::money()}.
+     */
+    public static function unitPrice(float|int|string $amount, string $currency = 'EUR'): string
+    {
+        $value  = (float) str_replace(',', '.', (string) $amount);
+        $places = 2;
+
+        while ($places < 4 && abs(round($value, $places) - round($value, 4)) > 0.000001) {
+            $places++;
+        }
+
+        $currency = strtoupper(trim($currency)) ?: 'EUR';
+
+        if (class_exists(\NumberFormatter::class)) {
+            $format = new \NumberFormatter((string) get_locale(), \NumberFormatter::CURRENCY);
+            $format->setAttribute(\NumberFormatter::MIN_FRACTION_DIGITS, 2);
+            $format->setAttribute(\NumberFormatter::MAX_FRACTION_DIGITS, $places);
+            $shown = $format->formatCurrency(round($value, $places), $currency);
+
+            if (is_string($shown) && $shown !== '') {
+                return $shown;
+            }
+        }
+
+        return number_format_i18n($value, $places) . "\u{00A0}" . $currency;
+    }
+
+    /**
      * D-1500: an amount of money in the site's language — «1.234,50 €» on a German site. `$currency` is the ISO 4217 code
      * (EUR, USD, CNY …); where PHP's intl is missing, the number in the site's decimal sign and the code follow.
      */
