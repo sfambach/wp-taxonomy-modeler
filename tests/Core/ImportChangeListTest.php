@@ -532,6 +532,22 @@ final class ImportChangeListTest extends TestCase
         self::assertSame([], (new ChangeListBuilder(self::target(4240)))->surcharge($order, new OrderProposal('JLCPCB', 'W1', ProposalKind::Paid, total: '10')), 'only a later payment');
     }
 
+    public function testALaterPaymentIsSpreadOverTheFeesSharesOfThePurchases(): void
+    {
+        $later = new OrderProposal('JLCPCB', 'W1', ProposalKind::Surcharge, '2026-12-23', 'EUR', total: '10');
+        $order = new ExistingOrder(500, values: ['total' => '300 EUR'], lines: [
+            new ExistingLine(501, 'PCB', [], [], ['total_price' => '30 EUR', 'fees_share' => '1 EUR']),
+            new ExistingLine(502, 'SMT', [], [], ['total_price' => '10 EUR']),
+            new ExistingLine(503, 'Ohne Preis', [], [], []),
+        ]);
+
+        $changes = (new ChangeListBuilder(self::target(4240)))->surcharge($order, $later);
+
+        self::assertCount(3, $changes, 'the order and the two purchases with a price');
+        self::assertSame(['op' => 'set_values', 'record' => '501', 'values' => ['210' => ['0' => ['4234' => '8.5', '4236' => '8571']]]], $changes[1]);
+        self::assertSame(['0' => ['4234' => '2.5', '4236' => '8571']], $changes[2]['values']['210']);
+    }
+
     private static function target(?int $rateField = null, int $sharesAt = 209): TargetModel
     {
         return new TargetModel(10, 20, 99, 4234, 4236, [
