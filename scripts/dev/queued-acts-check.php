@@ -8,6 +8,8 @@
  *
  * - two different row buttons clicked one after the other give two posts, in click order, the second after the first answer;
  * - each carries its own row, its own one-time mark, and the quantity typed before the first answer redrew the row;
+ * - fields the person did not change are read again when the waiting act goes, so it does not send back what the act
+ *   before it changed (Prüftor review of #971);
  * - the same button twice is still one act (D-1434);
  * - the waiting button is marked as waiting until it is sent.
  *
@@ -28,14 +30,16 @@ function claim(string $what, bool $holds, string $detail = ''): void
 
 $row  = static fn (string $key): string => '<tr id="r-' . $key . '"><td><input name="quantity[' . $key . ']" form="pick" value="1" id="q-' . $key . '"></td>'
     . '<td><button type="submit" id="b-' . $key . '" form="pick" name="action" value="reserve" formaction="http://taxmod.test/wp-admin/admin-post.php?row=' . $key . '">Reserve</button></td></tr>';
-$page = '<!doctype html><html><head><meta charset="utf-8"><title>queue</title></head><body><div id="wpbody-content"><div class="wrap">'
+$page = static fn (string $note): string => '<!doctype html><html><head><meta charset="utf-8"><title>queue</title></head><body><div id="wpbody-content"><div class="wrap">'
     . '<form id="pick" method="post" action="http://taxmod.test/wp-admin/admin-post.php"><input type="hidden" name="_wp_http_referer" value="/x"></form>'
+    . '<input name="note" form="pick" value="' . $note . '">'
     . '<table>' . $row('a') . $row('b') . $row('c') . '</table></div></div><script src="live.js"></script></body></html>';
 
 $dir = sys_get_temp_dir() . '/taxmod-queued-acts-' . getmypid();
 @mkdir($dir);
 copy($self . '/assets/live.js', $dir . '/live.js');
-file_put_contents($dir . '/page.html', $page);
+file_put_contents($dir . '/page.html', $page('first'));
+file_put_contents($dir . '/answer.html', $page('changed by the first act'));
 
 file_put_contents($dir . '/measure.js', <<<'JS'
 const { chromium } = require('playwright');
@@ -54,19 +58,19 @@ const dir = process.argv[2];
       if (request.method() === 'POST') {
         const body = request.postData() || '';
         const field = name => { const m = body.match(new RegExp('name="' + name.replace(/[\[\]]/g, '\\$&') + '"\\r\\n\\r\\n([^\\r]*)')); return m ? m[1] : ''; };
-        out.posts.push({ row: url.searchParams.get('row'), once: field('_taxmod_once'), qb: field('quantity[b]'), action: field('action'), overlap: open > 0 });
+        out.posts.push({ row: url.searchParams.get('row'), once: field('_taxmod_once'), qb: field('quantity[b]'), note: field('note'), action: field('action'), overlap: open > 0 });
         open++;
         await new Promise(r => setTimeout(r, 600));
         open--;
-        return route.fulfill({ contentType: 'text/html', body: fs.readFileSync(dir + '/page.html') });
+        return route.fulfill({ contentType: 'text/html', body: fs.readFileSync(dir + '/answer.html') });
       }
       const name = url.pathname.replace(/^\//, '');
       return route.fulfill({ contentType: name.endsWith('.js') ? 'application/javascript' : 'text/html', body: fs.readFileSync(dir + '/' + name) });
     });
     await page.goto('http://taxmod.test/page.html');
+    await page.fill('#q-b', '7');
     await page.click('#b-a');
     await page.waitForTimeout(100);
-    await page.fill('#q-b', '7');
     await page.click('#b-b');
     await page.waitForTimeout(50);
     out.waitingMarked = await page.evaluate(() => document.getElementById('b-b').hasAttribute('data-taxmod-queued') && document.getElementById('b-b').disabled);
@@ -99,6 +103,7 @@ if (is_array($answer) && ! isset($answer['error'])) {
     claim('each carries the button and its own one-time mark', count($posts) === 2 && $posts[0]['action'] === 'reserve' && $posts[1]['action'] === 'reserve'
         && $posts[0]['once'] !== '' && $posts[1]['once'] !== '' && $posts[0]['once'] !== $posts[1]['once'], json_encode($posts));
     claim('the waiting act sends what was typed before the first answer redrew the row', ($posts[1]['qb'] ?? '') === '7', json_encode($posts));
+    claim('a field nobody changed goes as the first answer left it, not as it was at the click', ($posts[0]['note'] ?? '') === 'first' && ($posts[1]['note'] ?? '') === 'changed by the first act', json_encode($posts));
     claim('the waiting button is marked while it waits', $answer['waitingMarked'] === true);
     claim('afterwards the buttons and the form are free', $answer['freedAfter'] === true && $answer['formFree'] === true);
 }
