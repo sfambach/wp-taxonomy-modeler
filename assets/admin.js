@@ -3414,6 +3414,12 @@
 			return;
 		}
 
+		// *Ein Einsatz ohne Trefferliste (nur der Knopf, z. B. der Block «Datensatz» im Editor) erfährt den Satz als Ereignis.*
+		fuer.dispatchEvent( new CustomEvent( 'taxmod-record-chosen', { bubbles: true, detail: {
+			id: parseInt( satz.getAttribute( 'data-taxmod-value' ), 10 ),
+			word: satz.getAttribute( 'data-taxmod-word' ) || ''
+		} } ) );
+
 		var liste = fuer.querySelector( '.taxmod-record-hits' );
 		var hit   = satz.cloneNode( true );
 

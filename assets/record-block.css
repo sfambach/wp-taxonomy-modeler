@@ -115,6 +115,16 @@
 	font-weight: 600;
 }
 
+/* Stefan 23.12.: «+» under the list and «Choose record» open the one tree dialog (D-1747). */
+.taxmod-block-tree-pick {
+	display: block;
+	margin: 0 0 1.4em;
+}
+
+.taxmod-block-record-single > p {
+	margin: 0 0 0.5em;
+}
+
 .taxmod-block-fields {
 	margin-bottom: 1em;
 }

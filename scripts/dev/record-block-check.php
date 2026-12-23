@@ -191,6 +191,20 @@ wp_set_current_user($admin);
 $knoten = (int) ($frage('/taxmod/v1/block-record-node/' . $a)->get_data()['node'] ?? 0);
 $antwort = $knoten === 0 ? [] : $frage('/taxmod/v1/block-node/' . $knoten)->get_data();
 $pruefe(in_array($a, array_column($antwort['records'] ?? [], 'id'), true), "der Knoten #{$knoten} nennt seine Sätze mit Namen");
+
+// Stefan 23.12.: im Block-Editor wählt der Block seine Sätze im einen Baumdialog (D-1747) — dessen Skript und der Träger seiner
+// Adressen (Knoten, Suche) müssen dort sein, sonst tut «+» nichts.
+do_action('enqueue_block_editor_assets');
+ob_start();
+do_action('admin_footer');
+$fuss = (string) ob_get_clean();
+$pruefe(wp_script_is('taxmod-admin', 'enqueued') && str_contains($fuss, 'taxmod-pick-words') && str_contains($fuss, 'data-record-nodes='),
+    'Block-Editor: Baumdialog-Skript geladen, Träger mit Knoten- und Suchadresse in der Seite');
+$skript = (string) file_get_contents(dirname(__DIR__, 2) . '/assets/record-block.js');
+$dialog = (string) file_get_contents(dirname(__DIR__, 2) . '/assets/admin.js');
+$pruefe(str_contains($skript, "'taxmod-record-chosen'") && str_contains($skript, "'data-under'") && ! str_contains($skript, "label: __( 'Record', 'taxmod' )")
+    && str_contains($dialog, "new CustomEvent( 'taxmod-record-chosen'"),
+    'Block: «+» und «Satz wählen» öffnen den Baumdialog am Knoten des Blocks; der Dialog meldet den Satz (kein Combobox-Wähler mehr)');
 wp_set_current_user(0);
 
 [, $zweiter] = $abfragen(static fn (): string => $block->render($mitte));
