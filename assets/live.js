@@ -674,6 +674,65 @@
 		} );
 	}
 
+	/*
+	 * Prüftor review of #971: a waiting act must not send back what the act before it changed. Only what the person changed on
+	 * the page — a field whose value differs from the one the server drew (`defaultValue`, `defaultChecked`, `defaultSelected`) —
+	 * is kept from the click; every other field is read again when the act goes, as the answer before it left the form.
+	 */
+	function changed( field ) {
+		if ( field.disabled || ! field.name || field.type === 'submit' || field.type === 'button' || field.type === 'file' ) {
+			return false;
+		}
+
+		if ( field.type === 'checkbox' || field.type === 'radio' ) {
+			return field.checked !== field.defaultChecked;
+		}
+
+		if ( field.tagName === 'SELECT' ) {
+			return Array.prototype.some.call( field.options, function ( option ) {
+				return option.selected !== option.defaultSelected;
+			} );
+		}
+
+		return field.type !== 'hidden' && 'defaultValue' in field && field.value !== field.defaultValue;
+	}
+
+	function typedOf( form ) {
+		var names = [];
+		var data  = new FormData( form );
+		var typed = {};
+
+		Array.prototype.forEach.call( form.elements, function ( field ) {
+			if ( changed( field ) && names.indexOf( field.name ) === -1 ) {
+				names.push( field.name );
+			}
+		} );
+
+		names.forEach( function ( name ) {
+			typed[ name ] = data.getAll( name );
+		} );
+
+		return typed;
+	}
+
+	// *The form as the last answer left it, with what the person had changed at the click laid over it.*
+	function freshBody( form, request ) {
+		var body = new FormData( form );
+
+		Object.keys( request.typed ).forEach( function ( name ) {
+			body.delete( name );
+			request.typed[ name ].forEach( function ( value ) {
+				body.append( name, value );
+			} );
+		} );
+
+		if ( request.button ) {
+			body.append( request.button[ 0 ], request.button[ 1 ] );
+		}
+
+		return body;
+	}
+
 	function wait( form, submitter ) {
 		if ( ! form.taxmodSending || ! submitter || form.hasAttribute( 'data-taxmod-confirm' ) ) {
 			return;
@@ -690,6 +749,8 @@
 		var request = requestOf( form, submitter );
 
 		request.queued = true;
+		request.typed  = typedOf( form );
+		request.button = submitter && submitter.name ? [ submitter.name, submitter.value ] : null;
 		queueOf( form ).push( request );
 		showQueue( form );
 	}
@@ -854,6 +915,10 @@
 			}
 
 			return false;
+		}
+
+		if ( form.isConnected ) {
+			request.body = freshBody( form, request );
 		}
 
 		request.body.set( '_taxmod_once', freshMark() );
