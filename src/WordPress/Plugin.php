@@ -551,6 +551,10 @@ final class Plugin
         add_action('wp_abilities_api_init', static fn () => $plugin->abilities()->register());
         // D-1235: the print jobs as abilities — the print thread reads what CUPS did and prints again.
         add_action('wp_abilities_api_init', static fn () => (new \Taxmod\WordPress\Printing\PrintAbilities())->register());
+        // Several read abilities in one request: the connector's host limits requests, not work per request.
+        add_action('wp_abilities_api_init', static fn () => (new BatchAbility())->register());
+        // One call after an upload: versions, new fatal errors, the start page.
+        add_action('wp_abilities_api_init', static fn () => (new SiteCheckAbility())->register());
 
         // D-1476: what every Taxmod page took, written down after the page is sent.
         Admin\PageTimesLog::register();
