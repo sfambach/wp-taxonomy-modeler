@@ -2223,6 +2223,7 @@ final class NodesScreen
             . ' data-browse-filter="' . esc_attr__('Search the tree …', 'taxmod') . '"'
             . ' data-node-filter="' . esc_attr__('Search the tree …', 'taxmod') . '"'
             . ' data-no-hits="' . esc_attr__('Nothing found.', 'taxmod') . '"'
+            . ' data-other-family="' . esc_attr__('other logic family', 'taxmod') . '"'
             . ' data-searching="' . esc_attr__('Searching …', 'taxmod') . '"'
             . ' data-ok="' . esc_attr__('OK', 'taxmod') . '"'
             . ' data-take="' . esc_attr__('Take', 'taxmod') . '"'
@@ -2465,7 +2466,7 @@ final class NodesScreen
         $aus = [];
 
         foreach ($ids as $id) {
-            $aus[] = ['id' => $id, 'word' => (string) ($worte[$id] ?? '#' . $id), 'node' => $orte[$id] ?? '', 'match' => isset($passend[$id])];
+            $aus[] = ['id' => $id, 'word' => (string) ($worte[$id] ?? '#' . $id), 'node' => $orte[$id] ?? '', 'match' => isset($passend[$id]), 'other' => self::otherFamily((string) ($worte[$id] ?? ''), $woerter)];
         }
 
         wp_send_json_success($aus);
@@ -2537,10 +2538,27 @@ final class NodesScreen
         $aus = [];
 
         foreach (array_slice(\Taxmod\Core\Listing\SearchRank::ordered($ids, $worte, $woerter, $orte), 0, self::SUCHTREFFER) as $id) {
-            $aus[] = ['id' => $id, 'word' => (string) ($worte[$id] ?? '#' . $id), 'node' => $orte[$id] ?? '', 'match' => $id === $richt];
+            $aus[] = ['id' => $id, 'word' => (string) ($worte[$id] ?? '#' . $id), 'node' => $orte[$id] ?? '', 'match' => $id === $richt, 'other' => self::otherFamily((string) ($worte[$id] ?? ''), $woerter)];
         }
 
         wp_send_json_success($aus);
+    }
+
+    /**
+     * N26 (Plan 2.0): a hit found only as the same function in another logic family — level and supply may differ, so the
+     * chooser marks it; nothing is replaced on its own.
+     *
+     * @param list<string> $terms
+     */
+    private static function otherFamily(string $word, array $terms): bool
+    {
+        foreach ($terms as $term) {
+            if (\Taxmod\Core\Listing\LogicPart::otherFamily($word, $term)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
