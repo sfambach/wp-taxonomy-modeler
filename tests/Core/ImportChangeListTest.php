@@ -499,8 +499,8 @@ final class ImportChangeListTest extends TestCase
 
     public function testALaterPaymentComesOnTopOfTheFeesAndTheTotal(): void
     {
-        // JLC W2026120602164027: 300.95 EUR paid, then a later payment after JLC's question (Stefan 2026-12-23).
-        $later = new OrderProposal('JLCPCB', 'W2026120602164027', ProposalKind::Surcharge, '2026-12-23', 'EUR', total: '12.5');
+        // A JLC order paid in euro, then a later payment after JLC's question (Stefan 2026-12-23).
+        $later = new OrderProposal('JLCPCB', 'W2026010100000001', ProposalKind::Surcharge, '2026-12-23', 'EUR', total: '12.5');
         $changes = (new ChangeListBuilder(self::target(4240)))->surcharge(new ExistingOrder(500, values: ['total' => '300.95 EUR', 'fees' => '3 EUR']), $later);
 
         self::assertSame([['op' => 'set_values', 'record' => '500', 'values' => [

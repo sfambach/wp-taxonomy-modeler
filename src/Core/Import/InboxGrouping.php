@@ -23,7 +23,12 @@ final class InboxGrouping
             $number = trim($proposal->orderNumber);
             // A later payment stands alone, like a payment: in the order's group its amount would be lost. A shop's question
             // too: taken with the order's other steps it would close unread (F32).
-            $key = $number === '' || self::standsAlone($proposal) ? 'row:' . $id : mb_strtolower(trim($proposal->platform)) . '|' . mb_strtolower($number);
+            $key = match (true) {
+                $number === '' || $proposal->kind === ProposalKind::Surcharge => 'row:' . $id,
+                // The questions about one order are one: JLC's mail and its API status say the same (D-1815).
+                self::standsAlone($proposal) => 'question:' . mb_strtolower(trim($proposal->platform)) . '|' . mb_strtolower($number),
+                default => mb_strtolower(trim($proposal->platform)) . '|' . mb_strtolower($number),
+            };
             $groups[$key][] = $id;
         }
 
