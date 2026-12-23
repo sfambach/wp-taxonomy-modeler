@@ -6,6 +6,9 @@ return [
     'language'           => 'de_DE',
     'plural-forms'       => 'nplurals=2; plural=(n != 1);',
     'messages'           => [
+        'Record or node number' => 'Satz- oder Knotennummer',
+        'Record or node no.' => 'Satz-/Knoten-Nr.',
+        'Show its changes' => 'Seine Änderungen zeigen',
         'Several forms on this page have changes that are not saved yet. Save each with its own «Save», or discard them.' => 'Mehrere Formulare auf dieser Seite haben ungespeicherte Änderungen. Speichere jedes mit seinem eigenen «Speichern» oder verwirf sie.',
         'Scheduled readers' => 'Geplante Leser',
         'Print service' => 'Druckdienst',
