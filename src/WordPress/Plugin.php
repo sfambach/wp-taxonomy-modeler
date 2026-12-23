@@ -592,6 +592,7 @@ final class Plugin
         add_action('admin_post_' . ListPage::COLUMNS_ACTION, [ListPage::class, 'saveColumns']);
         add_action('wp_ajax_' . ListPage::DETAILS_ACTION, [ListPage::class, 'details']);
         add_action('wp_ajax_' . ListPage::TREE_STATE_ACTION, [ListPage::class, 'saveTreeState']);
+        add_action('wp_ajax_' . ListPage::LIST_HEAD_ACTION, [ListPage::class, 'saveListHead']);
         // D-1545 F1: the size chosen on a list is kept for that list and user.
         add_action('wp_ajax_' . ListPage::PER_PAGE_ACTION, [ListPage::class, 'saveChosenSize']);
         // D-1550: a field choice asks for the fields of the node just chosen.
@@ -1256,6 +1257,15 @@ final class Plugin
             'filterColumn' => __('Filter %s', 'taxmod'),
             /* translators: 1: rows shown, 2: rows in the list */
             'count'        => __('%1$d of %2$d', 'taxmod'),
+            // Plan 2.0: the column chooser of every list, its choice kept per user.
+            'columns'      => __('Columns', 'taxmod'),
+            'startingSet'  => __('Starting set', 'taxmod'),
+            'csv'          => __('Export CSV', 'taxmod'),
+            'user'         => (string) get_current_user_id(),
+            // Stefan 23.12.: the heads this user left, kept on the server, the same on every device.
+            'heads'        => (object) ListPage::listHeads(),
+            'ajax'         => admin_url('admin-ajax.php'),
+            'nonce'        => wp_create_nonce(ListPage::LIST_HEAD_ACTION),
         ]) . ';', 'before');
     }
 
