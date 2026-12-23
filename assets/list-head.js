@@ -350,7 +350,7 @@
 			return;
 		}
 
-		var key = 'taxmod-list:' + location.pathname + ':' + ( new URLSearchParams( location.search ).get( 'page' ) || '' ) + ':'
+		var key = 'taxmod-list:' + word( 'user', '' ) + ':' + location.pathname + ':' + ( new URLSearchParams( location.search ).get( 'page' ) || '' ) + ':'
 			+ ( new URLSearchParams( location.search ).get( 'tab' ) || '' ) + ':' + position;
 		var state = load( key );
 		var all = unitsOf( body );
@@ -427,7 +427,7 @@
 		groupLabel.append( word( 'group', 'Group by' ) + ' ', group );
 
 		var bar = null;
-		var menu = nav ? nav.querySelector( '.taxmod-columns form' ) : null;
+		var menu = nav ? nav.querySelector( '.taxmod-columns .taxmod-columns-panel' ) : null;
 		var actions = nav ? null : element( 'div', 'alignleft actions' );
 
 		if ( menu ) {
@@ -449,6 +449,78 @@
 			bar.appendChild( actions );
 			actions.appendChild( groupLabel );
 		}
+
+		// Plan 2.0 (Stefan 23.12.: «Einblenden und Ausblenden von Spalten, das ist 'n gutes Ding»): a list whose server draws no
+		// menu «Columns» gets one here — every column can be hidden and shown, the choice stays per user and list, «Starting set»
+		// shows all again. Provisional: kept in this browser.
+		var hidden = Array.isArray( state.hidden ) ? state.hidden.slice() : [];
+		var applyHidden = function () {
+			Array.prototype.forEach.call( table.rows, function ( row ) {
+				if ( row.cells.length !== span ) {
+					return;
+				}
+
+				columns.forEach( function ( column ) {
+					var cell = row.cells[ column.index ];
+
+					if ( cell ) {
+						cell.classList.toggle( 'taxmod-column-off', hidden.indexOf( column.label ) !== -1 );
+					}
+				} );
+			} );
+		};
+		var keep = function () {
+			save( key, { sort: state.fromServer ? undefined : state.sort, desc: state.desc, group: state.group, hidden: hidden } );
+		};
+
+		if ( ! menu && columns.length > 1 ) {
+			var chooser = element( 'details', 'taxmod-columns alignleft actions' );
+			var panel = element( 'div', 'taxmod-columns-panel' );
+			chooser.appendChild( element( 'summary', 'button', word( 'columns', 'Columns' ) ) );
+			columns.forEach( function ( column ) {
+				var box = element( 'input' );
+				var line = element( 'label', 'taxmod-block taxmod-nowrap' );
+				box.type = 'checkbox';
+				box.checked = hidden.indexOf( column.label ) === -1;
+				box.addEventListener( 'change', function () {
+					hidden = hidden.filter( function ( label ) {
+						return label !== column.label;
+					} );
+
+					if ( ! box.checked ) {
+						hidden.push( column.label );
+					}
+
+					keep();
+					applyHidden();
+				} );
+				line.append( box, ' ' + column.label );
+				panel.appendChild( line );
+			} );
+			var acts = element( 'p', 'taxmod-columns-acts' );
+			var reset = element( 'button', 'button button-small', word( 'startingSet', 'Starting set' ) );
+			reset.type = 'button';
+			reset.addEventListener( 'click', function () {
+				hidden = [];
+				panel.querySelectorAll( 'input[type=checkbox]' ).forEach( function ( box ) {
+					box.checked = true;
+				} );
+				keep();
+				applyHidden();
+			} );
+			acts.appendChild( reset );
+			panel.appendChild( acts );
+			chooser.appendChild( panel );
+
+			if ( ! actions ) {
+				actions = element( 'div', 'alignleft actions' );
+				( nav.querySelector( '.tablenav-pages' ) || nav.lastElementChild ).before( actions );
+			}
+
+			actions.appendChild( chooser );
+		}
+
+		applyHidden();
 
 		if ( ! serverFilter ) {
 			if ( ! actions ) {
@@ -543,7 +615,7 @@
 			state.fromServer = false;
 
 			if ( ! column.server ) {
-				save( key, { sort: state.sort, desc: state.desc, group: state.group } );
+				save( key, { sort: state.sort, desc: state.desc, group: state.group, hidden: hidden } );
 			}
 
 			draw();
@@ -555,7 +627,7 @@
 		} ) ? String( state.group ) : '';
 		group.addEventListener( 'change', function () {
 			state.group = group.value === '' ? undefined : +group.value;
-			save( key, { sort: state.fromServer ? undefined : state.sort, desc: state.desc, group: state.group } );
+			keep();
 			draw();
 		} );
 
@@ -817,6 +889,42 @@
 		if ( form && form.taxmodHead && ( field.name === 's' || /^f\[/.test( field.name || '' ) ) ) {
 			form.taxmodHead( false );
 		}
+	} );
+
+	// Plan 2.0 (found 23.12.): a list page may draw the menu «Columns» inside its own form (the Lager's bulk form), where the
+	// browser drops the inner form — «Apply» then sent the outer form and the choice was lost. The panel's fields go out in a
+	// form of their own instead.
+	document.addEventListener( 'click', function ( event ) {
+		var button = event.target && event.target.closest ? event.target.closest( '.taxmod-columns-panel input[type=submit]' ) : null;
+		var panel = button ? button.closest( '.taxmod-columns-panel' ) : null;
+
+		if ( ! panel ) {
+			return;
+		}
+
+		event.preventDefault();
+		var own = document.createElement( 'form' );
+		own.method = 'post';
+		own.action = panel.getAttribute( 'data-action' ) || '';
+		own.hidden = true;
+		panel.querySelectorAll( 'input' ).forEach( function ( input ) {
+			if ( ( input.type === 'checkbox' && ! input.checked ) || input.type === 'submit' ) {
+				return;
+			}
+
+			var copy = document.createElement( 'input' );
+			copy.type = 'hidden';
+			copy.name = input.name;
+			copy.value = input.value;
+			own.appendChild( copy );
+		} );
+		var pressed = document.createElement( 'input' );
+		pressed.type = 'hidden';
+		pressed.name = button.name;
+		pressed.value = button.value;
+		own.appendChild( pressed );
+		document.body.appendChild( own );
+		own.submit();
 	} );
 
 	document.addEventListener( 'submit', function ( event ) {

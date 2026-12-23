@@ -1256,6 +1256,10 @@ final class Plugin
             'filterColumn' => __('Filter %s', 'taxmod'),
             /* translators: 1: rows shown, 2: rows in the list */
             'count'        => __('%1$d of %2$d', 'taxmod'),
+            // Plan 2.0: the column chooser of every list, its choice kept per user.
+            'columns'      => __('Columns', 'taxmod'),
+            'startingSet'  => __('Starting set', 'taxmod'),
+            'user'         => (string) get_current_user_id(),
         ]) . ';', 'before');
     }
 

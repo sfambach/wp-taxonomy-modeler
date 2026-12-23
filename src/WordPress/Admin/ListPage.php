@@ -148,12 +148,14 @@ final class ListPage
         }
 
         return '<details class="taxmod-columns alignleft actions"><summary class="button">' . esc_html__('Columns', 'taxmod') . '</summary>'
-            . '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" class="taxmod-columns-panel">'
+            // Plan 2.0: the fields stand in a panel of their own — a page may draw this inside its own form, where the browser drops
+            // the inner one; list-head.js then sends the panel's fields alone.
+            . '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '"><div class="taxmod-columns-panel" data-action="' . esc_url(admin_url('admin-post.php')) . '">'
             . wp_nonce_field(self::COLUMNS_ACTION, '_wpnonce', true, false)
             . '<input type="hidden" name="action" value="' . esc_attr(self::COLUMNS_ACTION) . '"><input type="hidden" name="list" value="' . esc_attr($listId) . '">'
             . '<input type="hidden" name="return" value="' . esc_attr($returnUrl) . '">' . $boxes
             . '<p class="taxmod-columns-acts">' . get_submit_button(__('Apply', 'taxmod'), 'primary small', 'apply', false) . ' '
-            . get_submit_button(__('Starting set', 'taxmod'), 'small', 'reset', false) . '</p></form></details>';
+            . get_submit_button(__('Starting set', 'taxmod'), 'small', 'reset', false) . '</p></div></form></details>';
     }
 
     /** Whether the request asks a list waiting for a search to show all of it (D-1147). */
