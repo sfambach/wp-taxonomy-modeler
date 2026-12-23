@@ -21,6 +21,32 @@ final class DurationTest extends TestCase
         }
     }
 
+    /** Stefan 2026-12-23: «02 00 00 sollte 2 Stunden ergeben» — ISO 8601 basic format and the dictated clock. */
+    public function testTheClockWithoutColonsIsHoursMinutesSeconds(): void
+    {
+        foreach (['020000', '0200', '02 00 00', '02, 00, 00', '02.00.00', '2,00,00', '2 00', '02:00', '02:00:00'] as $typed) {
+            self::assertSame(7200.0, $this->duration()->parse($typed), $typed);
+        }
+
+        self::assertSame(45296.0, $this->duration()->parse('123456'));
+        self::assertSame(5400.0, $this->duration()->parse('0130'));
+        self::assertSame(72000.0, $this->duration()->parse('1200'), 'four digits without a leading zero stay minutes');
+        self::assertSame(5400.0, $this->duration()->parse('90'));
+        self::assertSame(90.0, $this->duration()->parse('1,5'), 'one comma is a decimal: minutes');
+    }
+
+    public function testAClockWithoutColonsAndAnImpossibleMinuteIsRefused(): void
+    {
+        foreach (['029900', '0275', '02 75 00', '02.00.75'] as $typed) {
+            try {
+                $this->duration()->parse($typed);
+                self::fail($typed . ' was read');
+            } catch (NotADuration) {
+                self::assertTrue(true);
+            }
+        }
+    }
+
     public function testNothingTypedIsNothing(): void
     {
         self::assertNull($this->duration()->parse('  '));
