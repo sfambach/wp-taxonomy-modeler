@@ -1532,7 +1532,7 @@ final class ListPage
     }
 
     /**
-     * D-1612: the one field for a duration — a box a person types a time into («1:30:00», «90 min», «1,5 h»), shown as a clock
+     * D-1612: the one field for a duration — a box a person types a time into («1:30:00», «020000», «90 min», «1,5 h»), shown as a clock
      * «h:mm:ss», and where the field has a stopwatch its ▶/⏸ beside it. ▶/⏸ are an event to the server ({@see
      * \Taxmod\WordPress\StopwatchRest}, Stefan 2026-12-01 «sollte das nicht einfach ein Event sein»): it saves a time typed in
      * the box, takes the moment and answers the new state, and the page shows it without loading again. The server counts, the
@@ -1553,11 +1553,12 @@ final class ListPage
             'size' => 8, 'placeholder' => __('1:30:00 or 90 min', 'taxmod'),
         ]);
 
+        // The script also shows what a typed time is read as (Stefan 2026-12-23, «020000»), with or without a stopwatch.
+        wp_enqueue_script(\Taxmod\WordPress\Plugin::STOPWATCH_SCRIPT);
+
         if ($stopwatch === null) {
             return '<span class="taxmod-duration">' . $box . '</span>';
         }
-
-        wp_enqueue_script(\Taxmod\WordPress\Plugin::STOPWATCH_SCRIPT);
 
         $form   = (string) ($stopwatch['form'] ?? $options['form'] ?? '');
         $button = \Taxmod\WordPress\Draw\ControlMarkup::button($running
