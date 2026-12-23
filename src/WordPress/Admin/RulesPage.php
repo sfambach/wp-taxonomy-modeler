@@ -40,7 +40,7 @@ final class RulesPage
     private const BULK_FORM = 'taxmod-rules-bulk';
 
     /**
-     * @param array<int, array{position?: int, roots?: array<int, list<int>>, hint?: string, one?: string, secondary?: list<int>}> $types type node → what its module says of it
+     * @param array<int, array{position?: int, roots?: array<int, list<int>>, hint?: string, one?: string, secondary?: list<int>, field_values?: list<int>}> $types type node → what its module says of it
      * @param array{kind: int, field: int, operator: int, value: int} $filterFields the filter's fields, «Art · Feld · Operator · Wert»
      */
     public function __construct(
@@ -142,6 +142,7 @@ final class RulesPage
         // ⚠️ *Live check 21.11. B2: eleven own columns ran the table off the page, most of them «—» in every row. A column no rule
         // fills stays out; the rule's own form still shows every field.*
         $own     = $rules === [] ? $own : array_filter($own, static fn (int $relation): bool => array_filter($words[$relation] ?? [], static fn (mixed $w): bool => (string) $w !== '') !== [], ARRAY_FILTER_USE_KEY);
+        $words   = $this->fieldValueWords($type, $words);
         $columns = [[__('No.', 'taxmod'), '4em'], [__('Rule', 'taxmod'), ''], [__('Node', 'taxmod'), ''], [__('Filters', 'taxmod'), '']];
 
         // Live-Check 7: a type names the fields of its own that give way first where the list is narrow.
@@ -274,6 +275,39 @@ final class RulesPage
         }
 
         return $out;
+    }
+
+    /**
+     * B15 (2.0, «Wert ist ein Feld»): a type names its fields whose value is a field (e.g. «Etikett aus Feld»); their column shows
+     * that field by its name, as the filters do, not its number.
+     *
+     * @param array<int, array<int, string>> $words field → rule → word
+     * @return array<int, array<int, string>>
+     */
+    private function fieldValueWords(int $type, array $words): array
+    {
+        $asked = [];
+
+        foreach (array_map('intval', (array) ($this->types[$type]['field_values'] ?? [])) as $relation) {
+            foreach ($words[$relation] ?? [] as $rule => $word) {
+                if (ctype_digit(trim((string) $word)) && (int) $word > 0) {
+                    $asked[] = [$relation, $rule, (int) $word];
+                }
+            }
+        }
+
+        if ($asked === []) {
+            return $words;
+        }
+
+        $names = $this->model->filterWords(array_map(static fn (array $one): array => ['field' => $one[2], 'value' => ''], $asked));
+
+        foreach ($asked as $i => [$relation, $rule, $field]) {
+            $name = trim((string) ($names[$i][0] ?? ''));
+            $words[$relation][$rule] = $name !== '' ? $name : '#' . $field;
+        }
+
+        return $words;
     }
 
     /**
