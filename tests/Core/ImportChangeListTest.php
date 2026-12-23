@@ -497,6 +497,57 @@ final class ImportChangeListTest extends TestCase
         self::assertSame([], (new ChangeListBuilder(self::target()))->paid(new ExistingOrder(1, values: ['total' => '347.2 USD']), $payment));
     }
 
+    public function testALaterPaymentComesOnTopOfTheFeesAndTheTotal(): void
+    {
+        // JLC W2026120602164027: 300.95 EUR paid, then a later payment after JLC's question (Stefan 2026-12-23).
+        $later = new OrderProposal('JLCPCB', 'W2026120602164027', ProposalKind::Surcharge, '2026-12-23', 'EUR', total: '12.5');
+        $changes = (new ChangeListBuilder(self::target(4240)))->surcharge(new ExistingOrder(500, values: ['total' => '300.95 EUR', 'fees' => '3 EUR']), $later);
+
+        self::assertSame([['op' => 'set_values', 'record' => '500', 'values' => [
+            '110' => ['0' => ['4234' => '15.5', '4236' => '8571']],
+            '111' => ['0' => ['4234' => '313.45', '4236' => '8571']],
+        ]]], $changes);
+
+        $empty = (new ChangeListBuilder(self::target(4240)))->surcharge(new ExistingOrder(500, values: ['total' => '300.95 EUR']), $later);
+        self::assertSame(['0' => ['4234' => '12.5', '4236' => '8571']], $empty[0]['values']['110'], 'no fees yet: the payment is the fees');
+    }
+
+    public function testALaterPaymentOnADollarOrderTakesTheEcbRateOrLeavesTheTotal(): void
+    {
+        $later = new OrderProposal('JLCPCB', 'W1', ProposalKind::Surcharge, '2026-12-23', 'EUR', total: '10');
+        $order = new ExistingOrder(500, values: ['total' => '88.49 USD']);
+        $rates = new class implements \Taxmod\Core\Port\ExchangeRates {
+            public function quoteOn(string $isoCode, string $date): ?string
+            {
+                return $isoCode === 'USD' ? '1.2' : null;
+            }
+        };
+
+        $changes = (new ChangeListBuilder(self::target(4240), $rates))->surcharge($order, $later);
+        self::assertSame(['0' => ['4234' => '10', '4236' => '8571']], $changes[0]['values']['110']);
+        self::assertSame(['0' => ['4234' => '100.49', '4236' => '8573', '4240' => '1.2']], $changes[0]['values']['111']);
+
+        $without = (new ChangeListBuilder(self::target(4240)))->surcharge($order, $later);
+        self::assertArrayNotHasKey('111', $without[0]['values'], 'no rate: the dollar total stays');
+        self::assertSame([], (new ChangeListBuilder(self::target(4240)))->surcharge($order, new OrderProposal('JLCPCB', 'W1', ProposalKind::Paid, total: '10')), 'only a later payment');
+    }
+
+    public function testALaterPaymentIsSpreadOverTheFeesSharesOfThePurchases(): void
+    {
+        $later = new OrderProposal('JLCPCB', 'W1', ProposalKind::Surcharge, '2026-12-23', 'EUR', total: '10');
+        $order = new ExistingOrder(500, values: ['total' => '300 EUR'], lines: [
+            new ExistingLine(501, 'PCB', [], [], ['total_price' => '30 EUR', 'fees_share' => '1 EUR']),
+            new ExistingLine(502, 'SMT', [], [], ['total_price' => '10 EUR']),
+            new ExistingLine(503, 'Ohne Preis', [], [], []),
+        ]);
+
+        $changes = (new ChangeListBuilder(self::target(4240)))->surcharge($order, $later);
+
+        self::assertCount(3, $changes, 'the order and the two purchases with a price');
+        self::assertSame(['op' => 'set_values', 'record' => '501', 'values' => ['210' => ['0' => ['4234' => '8.5', '4236' => '8571']]]], $changes[1]);
+        self::assertSame(['0' => ['4234' => '2.5', '4236' => '8571']], $changes[2]['values']['210']);
+    }
+
     private static function target(?int $rateField = null, int $sharesAt = 209): TargetModel
     {
         return new TargetModel(10, 20, 99, 4234, 4236, [

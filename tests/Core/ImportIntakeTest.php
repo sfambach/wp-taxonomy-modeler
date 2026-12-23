@@ -182,4 +182,36 @@ final class ImportIntakeTest extends TestCase
         self::assertFalse(LooseMatch::paymentMatches($payment, $order('2026-11-28'), 300.95), 'too far from the day');
         self::assertFalse(LooseMatch::paymentMatches(self::order('JLCPCB'), $order('2026-12-05'), 300.95), 'only a payment');
     }
+
+    #[Test]
+    public function a_later_payment_belongs_to_an_order_weeks_before_and_adds_to_it(): void
+    {
+        $payment = new OrderProposal('JLCPCB', 'X', ProposalKind::Paid, '2026-12-23', 'EUR', total: '12.5', numberMissing: true);
+        $order = static fn (string $day): ExistingOrder => new ExistingOrder(7, orderDate: $day);
+
+        self::assertTrue(LooseMatch::surchargeMatches($payment, $order('2026-12-05')), 'JLC W2026120602164027, Stefan 2026-12-23');
+        self::assertFalse(LooseMatch::surchargeMatches($payment, $order('2026-12-21')), 'its own days: the order\'s payment');
+        self::assertFalse(LooseMatch::surchargeMatches($payment, $order('2026-09-01')), 'too long ago');
+        self::assertFalse(LooseMatch::surchargeMatches(self::order('JLCPCB'), $order('2026-12-05')), 'only a payment');
+
+        $intake = new Intake(DutyTable::initial(), ['jlcpcb', 'mail']);
+        $later = new OrderProposal('JLCPCB', 'W2026120602164027', ProposalKind::Surcharge, '2026-12-23', 'EUR', total: '12.5');
+        self::assertSame(IntakeVerdict::Update, $intake->decide('mail', $later, new ExistingOrder(7, values: ['total' => '300.95 EUR'])), 'also on an order in euro');
+        self::assertSame(IntakeVerdict::Nothing, $intake->decide('mail', $later, null), 'never starts one');
+    }
+
+    #[Test]
+    public function a_question_and_a_later_payment_stand_alone_in_the_inbox(): void
+    {
+        $groups = \Taxmod\Core\Import\InboxGrouping::group([
+            1 => new OrderProposal('JLCPCB', 'W1', ProposalKind::Shipped, trackingNumbers: ['T1']),
+            2 => new OrderProposal('JLCPCB', 'W1', ProposalKind::Other),
+            3 => new OrderProposal('JLCPCB', 'W1', ProposalKind::Surcharge, total: '5'),
+            4 => new OrderProposal('JLCPCB', 'W1', ProposalKind::Other, lines: [new ProposalLine('PCB', 5.0)]),
+        ]);
+
+        self::assertContains([1, 4], $groups, 'a mail with items still joins its order');
+        self::assertContains([2], $groups, 'F32: the question stays until he discards it');
+        self::assertContains([3], $groups);
+    }
 }

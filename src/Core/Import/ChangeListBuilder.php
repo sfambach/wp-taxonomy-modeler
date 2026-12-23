@@ -329,6 +329,106 @@ final class ChangeListBuilder
     }
 
     /** @return array{0: ?string, 1: string} «22.29 USD» → ['22.29', 'USD'] */
+    /**
+     * A later payment (JLC asked and charged again) comes on top of the order: its amount is added to the fees and the total, and
+     * spread over the purchases' fees shares, from which the landed prices are calculated (D-933, D-1022). The fees keep their own currency where they have one, else take the payment's;
+     * a total in another currency gets the payment at the ECB rate of its day, or stays as it is without one. Stefan,
+     * 2026-12-23: «kommt on top auf den preis».
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function surcharge(ExistingOrder $order, OrderProposal $payment): array
+    {
+        $paid = Money::toUnits($payment->total);
+
+        if ($paid === null || $paid <= 0 || $payment->kind !== ProposalKind::Surcharge) {
+            return [];
+        }
+
+        $code = strtoupper($payment->currency);
+        $values = [];
+
+        foreach (['fees', 'total'] as $role) {
+            if (! $this->target->hasOrderField($role)) {
+                continue;
+            }
+
+            [$amount, $unit] = self::splitAmount($order->values[$role] ?? null);
+            $unit = $amount === null ? $code : $unit;
+            $added = $unit === $code ? $paid : $this->converted($paid, $code, $unit, (string) $payment->orderDate);
+
+            if ($added === null) {
+                continue;
+            }
+
+            $sum = Money::format((Money::toUnits($amount) ?? 0) + $added);
+            $rate = $unit === TargetModel::REFERENCE_CURRENCY ? null : $this->frozenRate(new OrderProposal('', '', ProposalKind::Surcharge, $payment->orderDate, $unit));
+            $values[(string) $this->target->orderField($role)] = $this->amount($role, $sum, $this->target->currency($unit), $rate, true);
+        }
+
+        $values = $this->withoutEmpty($values);
+        $changes = $values === [] ? [] : [['op' => 'set_values', 'record' => (string) $order->recordId, 'values' => $values]];
+
+        return [...$changes, ...$this->surchargeShares($order, $paid, $code, (string) $payment->orderDate)];
+    }
+
+    /**
+     * The later payment spread over the order's purchases by their total price, added to each one's fees share, so the landed
+     * price the model calculates from it (D-1022) carries it. Purchases without a total price get none.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function surchargeShares(ExistingOrder $order, int $paid, string $code, string $day): array
+    {
+        if (! $this->target->hasPurchaseField('fees_share')) {
+            return [];
+        }
+
+        $weights = [];
+
+        foreach ($order->lines as $line) {
+            [$amount, $unit] = self::splitAmount($line->amounts['total_price'] ?? null);
+            $units = Money::toUnits($amount);
+
+            if ($units !== null && $units > 0) {
+                $weights[$line->recordId] = [$units, $unit, $line];
+            }
+        }
+
+        $sum = array_sum(array_map(static fn (array $w): int => $w[0], $weights));
+        $changes = [];
+
+        foreach ($weights as $recordId => [$units, $unit, $line]) {
+            $added = $unit === $code ? $paid : $this->converted($paid, $code, $unit, $day);
+            [$held, $heldUnit] = self::splitAmount($line->amounts['fees_share'] ?? null);
+
+            if ($added === null || ($held !== null && $heldUnit !== $unit)) {
+                continue;
+            }
+
+            $share = (int) round($added * $units / $sum);
+            $rate = $unit === TargetModel::REFERENCE_CURRENCY ? null : $this->frozenRate(new OrderProposal('', '', ProposalKind::Surcharge, $day, $unit));
+            $value = $this->amount('fees_share', Money::format((Money::toUnits($held) ?? 0) + $share), $this->target->currency($unit), $rate);
+
+            if ($value !== null) {
+                $changes[] = ['op' => 'set_values', 'record' => (string) $recordId, 'values' => [(string) $this->target->purchaseField('fees_share') => $value]];
+            }
+        }
+
+        return $changes;
+    }
+
+    /** Units of one currency in another at the ECB quotes of the day (foreign units per euro); null without a quote. */
+    private function converted(int $units, string $from, string $to, string $day): ?int
+    {
+        $quote = fn (string $code): ?float => $code === TargetModel::REFERENCE_CURRENCY ? 1.0
+            : (($q = $this->rates?->quoteOn($code, substr($day, 0, 10))) === null || (float) $q <= 0.0 ? null : (float) $q);
+        $fromQuote = $quote($from);
+        $toQuote = $quote($to);
+
+        return $fromQuote === null || $toQuote === null || $day === '' ? null : (int) round($units / $fromQuote * $toQuote);
+    }
+
     private static function splitAmount(?string $held): array
     {
         if ($held === null || preg_match('/^\s*(-?[\d.]+)\s+([A-Za-z]{3})\s*$/', $held, $match) !== 1) {

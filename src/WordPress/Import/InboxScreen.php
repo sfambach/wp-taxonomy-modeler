@@ -383,7 +383,7 @@ final class InboxScreen
             $html .= '<p>' . esc_html(self::verdictLabel($verdict, $proposal->kind)) . '</p>';
 
             // A payment compares no fields: its euro total beside the order's dollars would read as a conflict (D-1717).
-            if ($verdict === IntakeVerdict::Update && $existing instanceof ExistingOrder && $proposal->kind !== ProposalKind::Paid) {
+            if ($verdict === IntakeVerdict::Update && $existing instanceof ExistingOrder && ! in_array($proposal->kind, [ProposalKind::Paid, ProposalKind::Surcharge], true)) {
                 $html .= $this->differences($proposal, $existing, $canTake);
             }
         }
@@ -869,6 +869,21 @@ final class InboxScreen
 
                 $written = $created;
                 $existing = new ExistingOrder((int) ($created['o'] ?? 0));
+            } elseif ($verdict === IntakeVerdict::Update && $existing instanceof ExistingOrder && $proposal->kind === ProposalKind::Surcharge) {
+                // Stefan 2026-12-23 «kommt on top auf den preis»: the later payment adds to the order's fees and total.
+                $added = $builder->surcharge($existing, $proposal);
+                $result = $added === [] ? [] : $model->write($added);
+
+                if ($result instanceof WP_Error) {
+                    return $result->get_error_message();
+                }
+
+                foreach ($rows as $row) {
+                    $this->table->close((int) $row['id'], InboxStatus::Imported, []);
+                    self::tellSource($row, InboxStatus::Imported);
+                }
+
+                return true;
             } elseif ($verdict === IntakeVerdict::Update && $existing instanceof ExistingOrder && $proposal->kind === ProposalKind::Paid) {
                 // D-1717: the payment only sets the rate; its rows close as taken, nothing else of them is written.
                 $paid = $builder->paid($existing, $proposal);
@@ -1029,6 +1044,12 @@ final class InboxScreen
         }
 
         $proposal = self::merged($rows);
+
+        // ⚠️ *A later payment is found by shop and weeks alone, so it waits for his click (Stefan 2026-12-23), the cockpit shows it.*
+        if ($proposal->kind === ProposalKind::Surcharge) {
+            return false;
+        }
+
         $root = new ModelGateway(Targets::load());
         $model = $root->side($proposal);
         $existing = $model === null ? null : self::existing($root, $proposal);
@@ -1139,6 +1160,16 @@ final class InboxScreen
         $proposal = self::merged($rows);
         $existing = self::existing($model, $proposal);
 
+        // ⚠️ *A shop's question writes nothing, yet it must stay until he discards it — closing it as «nothing new» took the «!»
+        // and the mail with it (F32; JLC's question of 2026-12, Stefan 2026-12-23 «ist gar nicht in unser Tax reingekommen»).*
+        if ($proposal->kind === ProposalKind::Other && ! $proposal->numberMissing && $existing instanceof ExistingOrder) {
+            return false;
+        }
+
+        if ($existing === null && $this->laterPayment($rows, $model, $proposal)) {
+            return true;
+        }
+
         if ($existing === null && self::orphanedNotices($rows)) {
             foreach ($rows as $row) {
                 $this->table->close((int) $row['id'], InboxStatus::Discarded);
@@ -1156,6 +1187,35 @@ final class InboxScreen
             $this->table->close((int) $row['id'], InboxStatus::Imported, []);
             self::tellSource($row, InboxStatus::Imported);
         }
+
+        return true;
+    }
+
+    /** How long a payment waits for its order before it counts as a later payment for an older one: an API brings orders every few hours. */
+    private const LATER_PAYMENT_HOURS = 24;
+
+    /**
+     * A payment no order of its days matches, once it waited {@see self::LATER_PAYMENT_HOURS} hours, becomes a later payment
+     * for the newest order of its shop placed weeks before (JLC asked and charged again, Stefan 2026-12-23): the row is
+     * rewritten to kind «surcharge» with that order's number, stays open for his click and shows in the cockpit.
+     *
+     * @param non-empty-list<array<string, mixed>> $rows
+     */
+    private function laterPayment(array $rows, ModelGateway $model, OrderProposal $proposal): bool
+    {
+        if (count($rows) !== 1 || $proposal->kind !== ProposalKind::Paid
+            || self::when($rows[0]) > wp_date('Y-m-d H:i:s', time() - self::LATER_PAYMENT_HOURS * HOUR_IN_SECONDS)) {
+            return false;
+        }
+
+        $order = $model->surchargeOrder($proposal);
+        $number = $model->surchargeNumber();
+
+        if (! $order instanceof ExistingOrder || $number === '') {
+            return false;
+        }
+
+        $this->table->rewrite((int) $rows[0]['id'], OrderProposal::fromArray(['kind' => ProposalKind::Surcharge->value, 'order_number' => $number, 'number_missing' => false] + $proposal->toArray()));
 
         return true;
     }
@@ -1211,6 +1271,10 @@ final class InboxScreen
 
     private static function verdictLabel(IntakeVerdict $verdict, ?ProposalKind $kind = null): string
     {
+        if ($verdict === IntakeVerdict::Update && $kind === ProposalKind::Surcharge) {
+            return __('A later payment: its amount is added on top of the order\'s fees and total.', 'taxmod');
+        }
+
         if ($verdict === IntakeVerdict::Update && $kind === ProposalKind::Paid) {
             return __('Sets the exchange rate of the order from the amount paid; the amounts stay as they are.', 'taxmod');
         }
@@ -1234,6 +1298,7 @@ final class InboxScreen
             ProposalKind::Invoice   => __('invoice', 'taxmod'),
             ProposalKind::Sold      => __('sold', 'taxmod'),
             ProposalKind::Paid      => __('paid', 'taxmod'),
+            ProposalKind::Surcharge => __('later payment', 'taxmod'),
             ProposalKind::NoReceipt => __('no receipt', 'taxmod'),
             ProposalKind::Other     => __('other', 'taxmod'),
         };

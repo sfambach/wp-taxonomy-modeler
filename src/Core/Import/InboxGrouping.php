@@ -21,7 +21,9 @@ final class InboxGrouping
 
         foreach ($proposals as $id => $proposal) {
             $number = trim($proposal->orderNumber);
-            $key = $number === '' ? 'row:' . $id : mb_strtolower(trim($proposal->platform)) . '|' . mb_strtolower($number);
+            // A later payment stands alone, like a payment: in the order's group its amount would be lost. A shop's question
+            // too: taken with the order's other steps it would close unread (F32).
+            $key = $number === '' || self::standsAlone($proposal) ? 'row:' . $id : mb_strtolower(trim($proposal->platform)) . '|' . mb_strtolower($number);
             $groups[$key][] = $id;
         }
 
@@ -45,6 +47,10 @@ final class InboxGrouping
 
                 $other = $first($otherKey);
 
+                if (self::standsAlone($other) && ! $other->numberMissing) {
+                    continue;
+                }
+
                 // A shared tracking number joins across shops: a carrier's mail does not know the shop (D-1020).
                 $sameParcel = LooseMatch::sharesTracking($loose->trackingNumbers, $other->trackingNumbers);
 
@@ -64,5 +70,11 @@ final class InboxGrouping
         }
 
         return array_values($groups);
+    }
+
+    /** A later payment, or a shop's question that names no items. */
+    private static function standsAlone(OrderProposal $proposal): bool
+    {
+        return $proposal->kind === ProposalKind::Surcharge || ($proposal->kind === ProposalKind::Other && $proposal->lines === []);
     }
 }
