@@ -6,6 +6,7 @@ return [
     'language'           => 'de_DE',
     'plural-forms'       => 'nplurals=2; plural=(n != 1);',
     'messages'           => [
+        'What stands between the parts of the name rule, gap by gap: entries separated by |, _ for a space, an empty entry joins two parts. «||_·_» turns Series · Family · Number · Package into 74HCT125 · DIP-14. Empty: « · » everywhere.' => 'Was zwischen den Teilen der Namensregel steht, Lücke für Lücke: Einträge durch | getrennt, _ für ein Leerzeichen, ein leerer Eintrag fügt zwei Teile zusammen. «||_·_» macht aus Serie · Familie · Nummer · Bauform 74HCT125 · DIP-14. Leer: « · » überall.',
         'Several forms on this page have changes that are not saved yet. Save each with its own «Save», or discard them.' => 'Mehrere Formulare auf dieser Seite haben ungespeicherte Änderungen. Speichere jedes mit seinem eigenen «Speichern» oder verwirf sie.',
         'Scheduled readers' => 'Geplante Leser',
         'Print service' => 'Druckdienst',

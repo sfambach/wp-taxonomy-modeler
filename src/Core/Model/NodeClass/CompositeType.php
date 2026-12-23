@@ -23,6 +23,13 @@ final class CompositeType implements NodeClass
     #[Attribut(listOf: 'relation')]
     public array $summary_fields = [];
 
+    /**
+     * N27 (2.0): what stands between the parts of the name rule above, gap by gap — «|» between entries, «_» for a space, an empty
+     * entry joins the parts («74HCT125»). Empty: « · » everywhere. Read where the rule comes from.
+     */
+    #[Attribut]
+    public string $namens_trenner = '';
+
     /** @var list<int> Kanten-Ids, die der Name als ein Maß schreibt ([D-1399](../../../../docs/NewConcept/90-decision-log.md)) */
     #[Attribut(listOf: 'relation')]
     public array $mass_felder = [];
