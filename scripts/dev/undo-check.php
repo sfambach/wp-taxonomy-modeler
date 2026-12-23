@@ -227,6 +227,23 @@ check('an act already taken back is refused the second time', $undo === 0, $fehl
 [$undo, $fehler] = run('taxmod/apply', [['op' => 'undo_act', 'act' => 999999999]]);
 check('an unknown number is refused', $undo === 0 && $fehler !== '', $fehler);
 
+echo "\n== 3a. No record left without its node (Gesamttest 2.0 Lauf 8) ==\n";
+
+// *An act that created a node, a later act that put a record into it: taking the first back would leave the record without a node.*
+$gebautK     = wp_get_ability('taxmod/apply')->execute(['changes' => [['op' => 'create_node', 'ref' => 'k', 'name' => '__un Knoten mit Sätzen', 'parent' => $r['a']]]]);
+$knotenAkt   = is_array($gebautK) ? (int) ($gebautK['act'] ?? 0) : 0;
+$knoten      = is_array($gebautK) ? (int) ($gebautK['refs']['k'] ?? 0) : 0;
+[$satzAkt, $f] = run('taxmod/apply', [['op' => 'create_record', 'node' => $knoten]]);
+check('a node act and a record in its node are built', $knotenAkt > 0 && $knoten > 0 && $satzAkt > 0, is_wp_error($gebautK) ? $gebautK->get_error_message() : $f);
+$vorher      = fingerprint();
+[$undo, $fehler] = run('taxmod/apply', [['op' => 'undo_act', 'act' => $knotenAkt]]);
+check('undo of a node act whose node still holds records is refused', $undo === 0 && str_contains($fehler, 'still holds records') && str_contains($fehler, 'node ' . $knoten), $fehler === '' ? 'accepted' : $fehler);
+check('and the refusal names the act that wrote them', str_contains($fehler, (string) $satzAkt), $fehler);
+check('and nothing was written', fingerprint() === $vorher);
+[$undo] = run('taxmod/apply', [['op' => 'undo_act', 'act' => $satzAkt]]);
+[$undo2, $fehler] = run('taxmod/apply', [['op' => 'undo_act', 'act' => $knotenAkt]]);
+check('records taken back first, then the node act goes', $undo > 0 && $undo2 > 0, $fehler);
+
 echo "\n== 3b. No reference left pointing nowhere (D-1701) ==\n";
 
 // *An act that created a record, and a later act whose record points at it: removing the first would leave the pointer on nothing.*
