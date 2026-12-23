@@ -27,15 +27,6 @@
    "Remove": [
     "Entfernen"
    ],
-   "Filter records by any value": [
-    "Sätze nach beliebigem Wert filtern"
-   ],
-   "records match": [
-    "Sätze passen"
-   ],
-   "e.g. 386 or Intel": [
-    "z. B. 386 oder Intel"
-   ],
    "Add record": [
     "Satz hinzufügen"
    ],
@@ -131,6 +122,18 @@
    ],
    "Choose a node and its records in the block settings.": [
     "Knoten und seine Sätze in den Block-Einstellungen wählen."
+   ],
+   "Add": [
+    "Hinzufügen"
+   ],
+   "Choose": [
+    "Wählen"
+   ],
+   "Choose record": [
+    "Satz wählen"
+   ],
+   "Choose another record": [
+    "Anderen Satz wählen"
    ]
   }
  }
