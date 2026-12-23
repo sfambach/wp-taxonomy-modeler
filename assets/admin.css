@@ -4259,6 +4259,8 @@ span.description.taxmod-error,
 details.taxmod-columns { position: relative; }
 .taxmod-columns-panel { position: absolute; z-index: 20; background: #fff; border: 1px solid #c3c4c7; padding: 8px 12px; margin-top: 4px; max-height: 60vh; overflow: auto; box-shadow: 0 2px 6px rgba(0, 0, 0, .15); }
 .taxmod-columns-acts { margin: 8px 0 0; white-space: nowrap; }
+/* Plan 2.0: a column hidden through «Columns» of a list drawn by list-head.js. */
+.taxmod-column-off { display: none; }
 /* «Group by» in the menu «Columns» (D-1462): its own line — WordPress floats `.tablenav .actions select`, and the boxes after it slid up beside it and out of the panel. */
 .taxmod-columns-panel .taxmod-list-head-group { display: block; margin-bottom: 8px; white-space: nowrap; }
 .tablenav .actions .taxmod-columns-panel select { float: none; }
@@ -4509,3 +4511,12 @@ textarea.taxmod-cart-list { width: 100%; max-width: 480px; font-family: monospac
 	text-align: left;
 	font-size: 13px;
 }
+
+/* Plan 2.0 (Stefan 23.12., Material-Liste): a list name keeps one line — the whole of it on pointing — and a key value
+   («100 nF») stands with its number right under the numbers above and its unit after it. */
+.taxmod-list-name { display: inline-block; max-width: 12em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+.taxmod-key-value { white-space: nowrap; }
+.taxmod-key-number { display: inline-block; min-width: 4ch; text-align: right; font-variant-numeric: tabular-nums; }
+.taxmod-key-unit { display: inline-block; min-width: 2.5em; }
+/* Plan 2.0: «Columns» opens below its button towards the left, so it never runs past the card or over the actions. */
+details.taxmod-columns .taxmod-columns-panel { right: 0; }

@@ -1354,6 +1354,17 @@ final class ModelDoor
     }
 
     /**
+     * Plan 2.0 (Stefan 23.12., Material-Liste): the parts of a category's naming rule in their order — a module lists them as
+     * columns of their own beside the name, so the main values line up and compare. Empty where the category names none.
+     *
+     * @return list<int> relation ids
+     */
+    public function nameParts(int $node): array
+    {
+        return $this->keyFieldsOf($node);
+    }
+
+    /**
      * The fields a category computes its name from (`composed_of` of its name field), without the name field itself.
      *
      * @return list<int>
