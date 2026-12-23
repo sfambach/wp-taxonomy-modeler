@@ -68,8 +68,8 @@ final class ChangesScreen
             . Bar::bulk(self::FORM, self::ACTION, [self::ACTION => __('Undo', 'taxmod')], sprintf(/* translators: %d: number of changes */ _n('the latest %d change', 'the latest %d changes', self::LIMIT, 'taxmod'), self::LIMIT),
                 ListPage::filters(self::FILTER_FORM, [[self::ACTOR_PARAM, self::actorChoices(), $actor, __('Actor', 'taxmod')]])
                 . '<div class="alignleft actions"><label class="screen-reader-text" for="' . esc_attr(self::FILTER_FORM . '-object') . '">' . esc_html__('Record or node number', 'taxmod') . '</label>'
-                . '<input type="number" min="1" name="' . esc_attr(self::OBJECT_PARAM) . '" id="' . esc_attr(self::FILTER_FORM . '-object') . '" form="' . esc_attr(self::FILTER_FORM) . '" value="' . esc_attr($object > 0 ? (string) $object : '') . '" placeholder="' . esc_attr__('Record or node no.', 'taxmod') . '"> '
-                . '<button type="submit" class="button" form="' . esc_attr(self::FILTER_FORM) . '">' . esc_html__('Show its changes', 'taxmod') . '</button></div>', false)
+                . ListPage::field(\Taxmod\Core\Description\InputKind::Number, self::OBJECT_PARAM, $object > 0 ? (string) $object : '', ['form' => self::FILTER_FORM, 'id' => self::FILTER_FORM . '-object', 'min' => '1', 'placeholder' => __('Record or node no.', 'taxmod')]) . ' '
+                . ListPage::button(__('Show its changes', 'taxmod'), '', false, '', '', self::FILTER_FORM) . '</div>', false)
             . Table::list([
                 [__('No.', 'taxmod'), '6em'],
                 [__('When', 'taxmod'), '11em'],
