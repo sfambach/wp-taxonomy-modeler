@@ -37,7 +37,7 @@ final class SiteCheckAbility
                 'additionalProperties' => false,
             ],
             'execute_callback'    => fn (mixed $input = null): array => $this->check(is_array($input) ? $input : []),
-            'permission_callback' => static fn (mixed $input = null): bool => current_user_can('manage_options'),
+            'permission_callback' => static fn (mixed $input = null): bool => current_user_can(Rights::CONFIGURE),
             'meta'                => ['show_in_rest' => true, 'public' => true, 'annotations' => ['readonly' => true, 'destructive' => false, 'idempotent' => true]],
         ]);
     }
