@@ -33,6 +33,8 @@ final class MailReading
         // Late, so a switched-off reader is gone whatever registered it, and the choice of truth wins over a module's row.
         add_filter('taxmail_parsers', self::withoutSwitchedOff(...), 1000);
         add_filter(Duties::FILTER, self::withTruth(...), 1000);
+        // 2.0 item 50a: the logistics modules show an order's later payments without reaching into the inbox table.
+        add_filter('taxmod_order_later_payments', static fn (mixed $rows, string $number = ''): array => (new InboxTable())->laterPayments($number), 10, 2);
     }
 
     /**

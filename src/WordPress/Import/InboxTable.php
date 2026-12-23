@@ -148,6 +148,41 @@ final class InboxTable
     }
 
     /**
+     * The later payments taken onto an order (2.0 item 50a): rows of kind «surcharge» he took, with the day paid, the amount and
+     * the payment's own code (PayPal's transaction code). Display only; the amount itself already sits in the order's fees.
+     *
+     * @return list<array{day: string, total: string, currency: string, code: string}>
+     */
+    public function laterPayments(string $orderNumber): array
+    {
+        global $wpdb;
+
+        if (trim($orderNumber) === '') {
+            return [];
+        }
+
+        $out = [];
+
+        foreach ($wpdb->get_results($wpdb->prepare(
+            'SELECT external_id, received_at, proposal FROM ' . InboxSchema::table() . ' WHERE status = %s AND kind = %s AND order_number = %s ORDER BY id ASC',
+            InboxStatus::Imported->value,
+            \Taxmod\Core\Import\ProposalKind::Surcharge->value,
+            trim($orderNumber)
+        ), ARRAY_A) ?: [] as $row) {
+            $proposal = (array) json_decode((string) $row['proposal'], true);
+            $day = (string) ($proposal['order_date'] ?? '');
+            $out[] = [
+                'day'      => substr($day !== '' ? $day : (string) ($row['received_at'] ?? ''), 0, 10),
+                'total'    => (string) ($proposal['total'] ?? ''),
+                'currency' => (string) ($proposal['currency'] ?? ''),
+                'code'     => (string) ($proposal['external_id'] ?? $row['external_id'] ?? ''),
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
      * Open rows grouped by order (InboxGrouping), so the review page shows one order once.
      *
      * @return list<non-empty-list<array<string, mixed>>> `mixed` because these are database rows
