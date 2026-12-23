@@ -127,18 +127,22 @@ final class Rights
 
     /**
      * `user_has_cap`: the administrator holds every right of the table and the modules, but not «only taxmod».
+     * Stage 2.0 item N28: only the asked `taxmod_` rights are granted, by their key — the labels of {@see self::all()} are
+     * translated, and this filter runs before `after_setup_theme`, which loaded every module's texts too early. A role's
+     * slug is no right (WordPress reads it as a capability).
      *
      * @param array<string, bool> $allcaps
+     * @param list<string>        $caps the rights asked
      * @return array<string, bool>
      */
-    public static function grant(array $allcaps): array
+    public static function grant(array $allcaps, array $caps = []): array
     {
         if (empty($allcaps[self::ADMINISTRATOR])) {
             return $allcaps;
         }
 
-        foreach (array_keys(self::all()) as $right) {
-            if ($right !== self::APP_ONLY) {
+        foreach ($caps as $right) {
+            if (is_string($right) && str_starts_with($right, 'taxmod_') && $right !== self::APP_ONLY && get_role($right) === null) {
                 $allcaps[$right] = true;
             }
         }

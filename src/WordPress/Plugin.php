@@ -505,7 +505,7 @@ final class Plugin
         // two renders made the second one miss its buffer). After the text domain (priority 1), before the blocks draw.*
         add_action('init', $plugin->ensureUpToDate(...), 5);
         // D-1585: the administrator holds every taxmod right; a filter and not stored capabilities, so a new right needs no migration.
-        add_filter('user_has_cap', [Rights::class, 'grant']);
+        add_filter('user_has_cap', [Rights::class, 'grant'], 10, 2);
         // D-1632: the roles follow the modeller and the modules; a module's role needs no modeller release. One stored option when nothing changed.
         add_action('admin_init', [Rights::class, 'ensureRoles']);
         // D-1693 (2): a bulk action that changes records needs the right to change many — one check for every module's handler.
