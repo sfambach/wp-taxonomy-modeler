@@ -4514,7 +4514,9 @@ textarea.taxmod-cart-list { width: 100%; max-width: 480px; font-family: monospac
 
 /* Plan 2.0 (Stefan 23.12., Material-Liste): a list name keeps one line — the whole of it on pointing — and a key value
    («100 nF») stands with its number right under the numbers above and its unit after it. */
-.taxmod-list-name { display: inline-block; max-width: 28em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+.taxmod-list-name { display: inline-block; max-width: 16em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
 .taxmod-key-value { white-space: nowrap; }
 .taxmod-key-number { display: inline-block; min-width: 4ch; text-align: right; font-variant-numeric: tabular-nums; }
 .taxmod-key-unit { display: inline-block; min-width: 2.5em; }
+/* Plan 2.0: «Columns» opens below its button towards the left, so it never runs past the card or over the actions. */
+details.taxmod-columns .taxmod-columns-panel { right: 0; }
