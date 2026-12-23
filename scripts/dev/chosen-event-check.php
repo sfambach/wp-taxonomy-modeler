@@ -56,12 +56,14 @@ const CHANGE_KEPT = [
     'wp_tax_manufacturing/assets/manufacturing.js' => 1, // «Allow other projects»: a GET switch that loads the order at once
     // Not a choice: every change counts.
     'wp-taxonomy-modeler/assets/save-state.js'  => 1, // «Speichern» wakes on any change, typing included (G28)
+    'wp-taxonomy-modeler/assets/list-head.js'   => 1, // Plan 2.0 «Columns»: a tick shows or hides its column at once, not a choice
 ];
 
 /** Forms a script sends on purpose, each with its reason. */
 const SUBMIT_KEPT = [
     'wp-taxonomy-modeler/assets/save-state.js'     => 3, // the diskette and Ctrl+S send the form (G28); the native submit is wrapped to tell leaving apart
     'wp-taxonomy-modeler/assets/scan.js'           => 2, // a code read by the camera sends its form like Enter after a hand scanner
+    'wp-taxonomy-modeler/assets/list-head.js'      => 1, // Plan 2.0 «Columns» of a server list: its panel stands inside the list's bulk form, so its own fields go in a form of their own
     'wp_tax_manufacturing/assets/assign.js'        => 2, // «Bestand hinzufügen»: a picked material sends the form (E45)
     'wp_tax_manufacturing/assets/manufacturing.js' => 2, // «Allow other projects» loads the order (GET)
     'wp_tax_shipping/assets/stamp-upload.js'       => 1, // after the stamp is kept the form goes on
