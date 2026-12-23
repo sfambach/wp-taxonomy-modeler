@@ -6152,20 +6152,17 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
 
             // ⚠️ **Wo eine Namensregel den Namen bildet, ist er das Wort des Satzes** (Live-Befund 23.12.2026: CPUs nannten den Hersteller
             // doppelt, Boards ohne Version — die eigene Wortliste des Knotens folgte der Regel nicht). *Gespeicherter und gezeigter Name
-            // kommen so aus einer Regel: das erste Textfeld in Erbfolge, das an diesem Knoten zusammengesetzt wird ({@see self::zusammengesetztHier()},
-            // derselbe Weg wie {@see SummaryWriter}), schlägt die Liste am Knoten. Eine Feldwahl an der Kante gilt weiter.*
+            // kommen so aus einer Regel: wird das Namensfeld (das erste Textfeld in Erbfolge, «Bezeichnung») an diesem Knoten zusammengesetzt ({@see self::zusammengesetztHier()},
+            // derselbe Weg wie {@see SummaryWriter}), schlägt es die Liste am Knoten. Ein anderes zusammengesetztes Feld ist kein Name. Eine Feldwahl an der Kante gilt weiter.*
             $feldNachId = [];
 
             foreach ($alleFelder as $feld) {
                 $feldNachId[$feld->id] = $feld;
             }
 
-            foreach ($textfelderJeKnoten as $knotenId => $textfelder) {
-                foreach ($textfelder as $textfeld) {
-                    if (isset($feldNachId[$textfeld]) && $this->zusammengesetztHier($feldNachId[$textfeld], $knotenId)) {
-                        $feldwahlJeKnoten[$knotenId] = [$textfeld];
-                        break;
-                    }
+            foreach ($erstesTextfeld as $knotenId => $textfeld) {
+                if (isset($feldNachId[$textfeld]) && $this->zusammengesetztHier($feldNachId[$textfeld], $knotenId)) {
+                    $feldwahlJeKnoten[$knotenId] = [$textfeld];
                 }
             }
         }
