@@ -72,11 +72,11 @@
 
 	/** N26: the families `src/Core/Listing/LogicPart.php` knows; change both or neither. */
 	var FAMILIES = [ '', 'l', 'h', 's', 'ls', 'as', 'als', 'f', 'c', 'hc', 'hct', 'hcu', 'ac', 'act', 'acq', 'ahc', 'ahct', 'lv', 'lvc',
-		'lvx', 'lvq', 'alvc', 'avc', 'auc', 'aup', 'abt', 'bct', 'fct', 'vhc', 'vhct', 'lcx', 'g', '1g', '2g' ];
+		'lvx', 'lvq', 'alvc', 'avc', 'auc', 'aup', 'abt', 'bct', 'fct', 'vhc', 'vhct', 'lcx' ];
 
 	/** N26: series and function number of a 74/54 logic IC type, as `LogicPart::of()`, or null. */
 	function logicPart( word ) {
-		var teile = /^[a-z]{0,3}(74|54)([a-z0-9]{0,4}?)(\d{2,5})[a-z]{0,3}\d{0,3}$/.exec( word.trim().toLowerCase() );
+		var teile = /^[a-z]{0,3}(74|54)([a-z]{0,4}?)((?:[123]g)?\d{2,5})[a-z]{0,3}\d{0,3}$/.exec( word.trim().toLowerCase() );
 
 		return teile && FAMILIES.indexOf( teile[ 2 ] ) !== -1 ? { series: teile[ 1 ], number: teile[ 3 ] } : null;
 	}

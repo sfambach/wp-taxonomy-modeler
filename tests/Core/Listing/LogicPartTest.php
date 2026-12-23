@@ -18,6 +18,9 @@ final class LogicPartTest extends TestCase
         self::assertNull(LogicPart::of('LM7805'));
         self::assertNull(LogicPart::of('CD4011'));
         self::assertNull(LogicPart::of('74xyz125'));
+        self::assertSame(['series' => '74', 'family' => 'ahct', 'number' => '1g125'], LogicPart::of('74AHCT1G125'));
+        self::assertSame(['series' => '74', 'family' => 'hc', 'number' => '4051'], LogicPart::of('74HC4051'));
+        self::assertSame(['series' => '74', 'family' => 'lvc', 'number' => '245'], LogicPart::of('74LVC245AN'));
     }
 
     public function testFindsTheSameFunctionInAnotherFamily(): void
@@ -27,6 +30,7 @@ final class LogicPartTest extends TestCase
         self::assertFalse(Wildcard::matches('74HCT126', '74HCT125'));
         self::assertFalse(Wildcard::matches('74LS1250', '74HCT125'));
         self::assertTrue(Wildcard::matches('74LS125', '74125'));
+        self::assertFalse(Wildcard::matches('74AHCT1G125', '74HCT125'));
     }
 
     public function testMarksOnlyAnotherFamily(): void

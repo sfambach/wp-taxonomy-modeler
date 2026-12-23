@@ -9,6 +9,8 @@ namespace Taxmod\Core\Listing;
  * holds the searched word, {@see SearchRank}), the others are marked as another family, since level and supply may differ.
  * Nothing is ever replaced on its own.
  *
+ * A single-gate type keeps its gate count in the number (74AHCT1G125 is «1g125», not «125»); CD4000 types are no 74/54 type.
+ *
  * The family is read from the type only (the model's «Logikfamilie» may be empty); no field of its own (thread «Materialnamen»,
  * 23.12.: the type holds the full order number).
  */
@@ -16,14 +18,14 @@ final class LogicPart
 {
     /** The logic families a type may name between series and number, «» for the original TTL. */
     private const FAMILIES = ['', 'l', 'h', 's', 'ls', 'as', 'als', 'f', 'c', 'hc', 'hct', 'hcu', 'ac', 'act', 'acq', 'ahc', 'ahct',
-        'lv', 'lvc', 'lvx', 'lvq', 'alvc', 'avc', 'auc', 'aup', 'abt', 'bct', 'fct', 'vhc', 'vhct', 'lcx', 'g', '1g', '2g'];
+        'lv', 'lvc', 'lvx', 'lvq', 'alvc', 'avc', 'auc', 'aup', 'abt', 'bct', 'fct', 'vhc', 'vhct', 'lcx'];
 
     /** @return array{series: string, family: string, number: string}|null */
     public static function of(string $word): ?array
     {
         $word = mb_strtolower(trim($word));
 
-        if (preg_match('/^[a-z]{0,3}(74|54)([a-z0-9]{0,4}?)(\d{2,5})[a-z]{0,3}\d{0,3}$/', $word, $teile) !== 1
+        if (preg_match('/^[a-z]{0,3}(74|54)([a-z]{0,4}?)((?:[123]g)?\d{2,5})[a-z]{0,3}\d{0,3}$/', $word, $teile) !== 1
             || ! in_array($teile[2], self::FAMILIES, true)) {
             return null;
         }
