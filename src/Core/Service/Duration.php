@@ -10,11 +10,16 @@ use Taxmod\Core\Exception\NotADuration;
  *
  * ```mermaid
  * flowchart LR
- *   T["«1:30» · «90 min» · «1,5 h» · «45»"] -->|"unit factors of the field"| S["seconds (base unit)"]
+ *   T["«1:30» · «020000» · «90 min» · «1,5 h» · «45»"] -->|"unit factors of the field"| S["seconds (base unit)"]
  *   S --> C["«1:30 h»"]
  * ```
  *
  * ⚠️ *A bare number is minutes, as the completion of a build order already reads it («Minuten, z. B. 12 oder 7,5»).*
+ *
+ * ⚠️ *Except the clock without its colons, as ISO 8601 writes it in its basic format (Stefan 2026-12-23: «02 00 00 sollte 2 Stunden
+ * ergeben», typed «020000» on the tablet and read as 20000 minutes): six digits are hhmmss, four digits with a leading zero are
+ * hhmm, and three groups split by spaces, dots or commas («02, 00, 00» dictated) are h:mm:ss. Four digits without a leading zero
+ * («1200») stay minutes; the box shows what it read before it is saved.*
  *
  * ⚠️ *The clock «1:30:05» is a notation of seconds, not a unit (Stefan 2026-12-01 14:53: «wie ne Uhr … stunden minuten sekunden,
  * … schwer für den Benutzer, das immer in Sekunden umrechnen zu müssen»): it is read and shown wherever the base unit is the second,
@@ -44,6 +49,12 @@ final class Duration
 
         if ($text === '') {
             return null;
+        }
+
+        $iso = self::iso(trim($typed));
+
+        if ($iso !== null) {
+            return $iso === false ? throw NotADuration::typed($typed) : $iso * $this->second($typed);
         }
 
         if (preg_match('/^(\d+):([0-5]?\d)(?::([0-5]?\d))?(?:\s*h)?$/u', $text, $clock) === 1) {
@@ -78,6 +89,25 @@ final class Duration
         $seconds = (int) floor(max(0.0, $base));
 
         return sprintf('%d:%02d:%02d', intdiv($seconds, (int) self::HOUR), intdiv($seconds % (int) self::HOUR, (int) self::MINUTE), $seconds % (int) self::MINUTE);
+    }
+
+    /**
+     * The clock without colons (ISO 8601 basic format) and the clock split by spaces, dots or commas.
+     *
+     * @return float|false|null seconds; false: it has the shape but no valid minute or second; null: not this notation
+     */
+    private static function iso(string $text): float|false|null
+    {
+        if (preg_match('/^(\d{1,3})\s*[.,\s]\s*(\d{2})\s*[.,\s]\s*(\d{2})(?:\s*h)?$/u', $text, $part) === 1
+            || preg_match('/^(\d{2})(\d{2})(\d{2})$/', $text, $part) === 1
+            || preg_match('/^(\d{1,3})\s+(\d{2})()$/u', $text, $part) === 1
+            || preg_match('/^(0\d)(\d{2})()$/', $text, $part) === 1) {
+            return (int) $part[2] > 59 || (int) ($part[3] ?: 0) > 59
+                ? false
+                : (float) $part[1] * self::HOUR + (float) $part[2] * self::MINUTE + (float) ($part[3] ?: 0);
+        }
+
+        return null;
     }
 
     private static function bare(string $text): string

@@ -92,7 +92,7 @@ final class TimeLogRest
             };
         } catch (NotADuration) {
             /* translators: %s: what was typed */
-            return new \WP_Error('taxmod_not_a_duration', sprintf(__('«%s» is not a time this field understands. Examples: 1:30:00, 90 min, 1,5 h.', 'taxmod'), $typed), ['status' => 400]);
+            return new \WP_Error('taxmod_not_a_duration', sprintf(__('«%s» is not a time this field understands. Examples: 1:30:00, 013000, 90 min, 1,5 h.', 'taxmod'), $typed), ['status' => 400]);
         } catch (DomainError $refused) {
             return new \WP_Error('taxmod_timelog_refused', $refused->getMessage(), ['status' => 409]);
         }

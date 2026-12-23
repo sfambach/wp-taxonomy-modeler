@@ -58,7 +58,7 @@ return [
         'The time may not run here now.' => 'Die Zeit darf hier gerade nicht laufen.',
         'This field has no stopwatch.' => 'Dieses Feld hat keine Stoppuhr.',
         'The stopwatch may not run here now.' => 'Die Stoppuhr darf hier gerade nicht laufen.',
-        '«%s» is not a time this field understands. Examples: 1:30:00, 90 min, 1,5 h.' => '«%s» ist keine Zeit, die das Feld versteht. Beispiele: 1:30:00, 90 min, 1,5 h.',
+        '«%s» is not a time this field understands. Examples: 1:30:00, 013000, 90 min, 1,5 h.' => '«%s» ist keine Zeit, die das Feld versteht. Beispiele: 1:30:00, 013000 (hhmmss), 90 min, 1,5 h.',
         'Start the time' => 'Zeit starten',
         'Stop the time' => 'Zeit anhalten',
         // Stefan 2026-12-18: time per process step — entries under each step, an info, 🗑 per entry.
