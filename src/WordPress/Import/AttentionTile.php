@@ -36,8 +36,11 @@ final class AttentionTile
         $lines = array_map(static fn (array $item): string => $item['kind'] === ProposalKind::Surcharge->value
             /* translators: 1: shop, 2: order number, 3: amount, 4: currency */
             ? sprintf(__('%1$s %2$s · later payment %3$s %4$s', 'taxmod'), $item['platform'], $item['number'], $item['total'], $item['currency'])
-            /* translators: 1: shop, 2: order number, 3: day the mail came in */
-            : sprintf(__('%1$s %2$s · question of %3$s', 'taxmod'), $item['platform'], $item['number'], $item['received']), array_slice($waiting, 0, self::NAMED));
+            : ($item['total'] !== ''
+                /* translators: 1: shop, 2: order number, 3: day the mail came in, 4: amount asked, 5: currency */
+                ? sprintf(__('%1$s %2$s · question of %3$s, asks %4$s %5$s', 'taxmod'), $item['platform'], $item['number'], $item['received'], $item['total'], $item['currency'])
+                /* translators: 1: shop, 2: order number, 3: day the mail came in */
+                : sprintf(__('%1$s %2$s · question of %3$s', 'taxmod'), $item['platform'], $item['number'], $item['received'])), array_slice($waiting, 0, self::NAMED));
 
         $tiles[] = [__('Question / later payment open', 'taxmod'), count($waiting), admin_url('admin.php?page=' . Plugin::INBOX_PAGE), $lines, true];
 
