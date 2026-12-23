@@ -27,7 +27,7 @@ final class AttentionTile
             return $tiles;
         }
 
-        // One line per order and kind: JLC's mail and its API status ask the same question (D-1815).
+        // One line per order and kind: JLC's mail and its API status ask the same question.
         $waiting = [];
 
         foreach ((new InboxTable())->openAttention() as $item) {

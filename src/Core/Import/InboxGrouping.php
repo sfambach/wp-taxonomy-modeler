@@ -25,7 +25,7 @@ final class InboxGrouping
             // too: taken with the order's other steps it would close unread (F32).
             $key = match (true) {
                 $number === '' || $proposal->kind === ProposalKind::Surcharge => 'row:' . $id,
-                // The questions about one order are one: JLC's mail and its API status say the same (D-1815).
+                // The questions about one order are one: JLC's mail and its API status say the same.
                 self::standsAlone($proposal) => 'question:' . mb_strtolower(trim($proposal->platform)) . '|' . mb_strtolower($number),
                 default => mb_strtolower(trim($proposal->platform)) . '|' . mb_strtolower($number),
             };

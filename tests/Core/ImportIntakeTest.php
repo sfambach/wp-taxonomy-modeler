@@ -212,7 +212,7 @@ final class ImportIntakeTest extends TestCase
         ]);
 
         self::assertContains([1, 4], $groups, 'a mail with items still joins its order');
-        self::assertContains([2, 5], $groups, 'F32: the question stays until he discards it; mail and API status are one (D-1815)');
+        self::assertContains([2, 5], $groups, 'F32: the question stays until he discards it; mail and API status are one');
         self::assertContains([3], $groups);
     }
 }
