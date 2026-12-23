@@ -1260,6 +1260,7 @@ final class Plugin
             // Plan 2.0: the column chooser of every list, its choice kept per user.
             'columns'      => __('Columns', 'taxmod'),
             'startingSet'  => __('Starting set', 'taxmod'),
+            'csv'          => __('Export CSV', 'taxmod'),
             'user'         => (string) get_current_user_id(),
             // Stefan 23.12.: the heads this user left, kept on the server, the same on every device.
             'heads'        => (object) ListPage::listHeads(),

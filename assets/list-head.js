@@ -553,6 +553,60 @@
 
 		applyHidden();
 
+		// N9 (Plan 2.0): «Export CSV» in the menu «Columns» of every list — the rows as they stand (search, filter, sort) and the
+		// columns shown, without ticks and actions; «;» and a byte order mark, so a German spreadsheet opens it as it is.
+		var columnsPanel = nav ? nav.querySelector( '.taxmod-columns .taxmod-columns-panel' ) : null;
+
+		if ( columnsPanel && ! columnsPanel.querySelector( '.taxmod-columns-csv' ) ) {
+			var csv = element( 'button', 'button button-small taxmod-columns-csv', word( 'csv', 'Export CSV' ) );
+			csv.type = 'button';
+			csv.addEventListener( 'click', function () {
+				var shown = columns.filter( function ( column ) {
+					return hidden.indexOf( column.label ) === -1 && ! column.cell.classList.contains( 'taxmod-column-off' );
+				} );
+				var quote = function ( text ) {
+					text = String( text ).replace( /\s+/g, ' ' ).trim();
+
+					return /[";\n]/.test( text ) ? '"' + text.replace( /"/g, '""' ) + '"' : text;
+				};
+				var lines = [ shown.map( function ( column ) {
+					return quote( column.label );
+				} ).join( ';' ) ];
+
+				Array.prototype.forEach.call( body.rows, function ( row ) {
+					if ( row.hidden || row.classList.contains( 'no-items' ) || row.classList.contains( 'taxmod-list-details' ) || row.classList.contains( 'taxmod-list-more' ) || ! row.cells[ shown.length ? shown[ 0 ].index : 0 ] ) {
+						return;
+					}
+
+					lines.push( shown.map( function ( column ) {
+						var cell = row.cells[ column.index ];
+
+						var copy = cell ? cell.cloneNode( true ) : null;
+
+						// *What only a screen reader hears («Öffnet in neuem Tab») is no value.*
+						if ( copy ) {
+							copy.querySelectorAll( '.screen-reader-text' ).forEach( function ( hint ) {
+								hint.remove();
+							} );
+						}
+
+						return quote( copy ? copy.textContent || '' : '' );
+					} ).join( ';' ) );
+				} );
+
+				var link = element( 'a' );
+				link.href = URL.createObjectURL( new Blob( [ '\ufeff' + lines.join( '\r\n' ) ], { type: 'text/csv;charset=utf-8' } ) );
+				link.download = ( ( document.querySelector( '.taxmod-masthead-screen' ) || {} ).textContent || 'liste' ).trim().replace( /[^\w\u00C0-\u017F-]+/g, '-' ) + '-' + new Date().toISOString().slice( 0, 10 ) + '.csv';
+				document.body.appendChild( link );
+				link.click();
+				link.remove();
+				window.setTimeout( function () {
+					URL.revokeObjectURL( link.href );
+				}, 1000 );
+			} );
+			( columnsPanel.querySelector( '.taxmod-columns-acts' ) || columnsPanel ).appendChild( csv );
+		}
+
 		if ( ! serverFilter ) {
 			if ( ! actions ) {
 				actions = element( 'div', 'alignleft actions' );
