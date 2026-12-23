@@ -2415,6 +2415,40 @@ final class RenderingTest extends TestCase
         self::assertSame('SSD1306', $name($einfach), 'a variant without own words carries the parent name');
     }
 
+    /**
+     * Live 23.12.2026: a node whose name rule composes «Bezeichnung» is named by it in every picker — its own word list does not
+     * name the maker twice or drop the version.
+     */
+    #[Test]
+    public function a_composed_name_is_the_word_of_its_records(): void
+    {
+        $cpu         = $this->thing('CPU');
+        $text        = $this->type('Text');
+        $bezeichnung = $this->editor->addField($cpu->id, $text->id, 'Bezeichnung');
+        $hersteller  = $this->editor->addField($cpu->id, $text->id, 'Hersteller');
+        $typ         = $this->editor->addField($cpu->id, $text->id, 'Typ');
+        $version     = $this->editor->addField($cpu->id, $text->id, 'Version');
+
+        $satz = $this->records->add(new NodeRecord(0, $cpu->id, 1, '2026-12-23 15:00:00', RecordType::User));
+        $this->records->putValue(RelationRecord::direct($satz, $bezeichnung->id, TypedValue::ofText('Intel 80386 · V1.3')));
+        $this->records->putValue(RelationRecord::direct($satz, $hersteller->id, TypedValue::ofText('Intel')));
+        $this->records->putValue(RelationRecord::direct($satz, $typ->id, TypedValue::ofText('80386')));
+        $this->records->putValue(RelationRecord::direct($satz, $version->id, TypedValue::ofText('V1.3')));
+
+        $editor = new SettingsEditor($this->settings, $this->nodes, $this->resolver, ShippedRenderers::registry(), ShippedConverters::registry());
+        $editor->setMembers($cpu, SummaryRenderer::FIELDS, [$hersteller->id, $typ->id, $version->id], $bezeichnung);
+        $editor->setMembers($cpu, SummaryRenderer::FIELDS, [$hersteller->id, $bezeichnung->id]);
+        $this->neuZeichnen();
+
+        $feld  = \Taxmod\Core\Model\Relation::attribute(99, $cpu->id, $cpu->id, RelationKind::Aggregation, 'search', 0);
+        $texte = $this->rendering->summaryTextsOf([['relation' => $feld, 'records' => [$satz]]])[99] ?? [];
+
+        self::assertSame('Intel 80386 · V1.3', $texte[$satz] ?? null, 'the stored name, not maker twice or without its version');
+
+        $gewaehlt = $this->rendering->summaryTextsOf([['relation' => $feld, 'records' => [$satz], 'fields' => [$typ->id]]])[99] ?? [];
+        self::assertSame('80386', $gewaehlt[$satz] ?? null, 'a choice of fields at the edge still holds');
+    }
+
     /** D-1478: «Als Varianten zusammenfassen» — a new parent takes the shared values, a difference outside «Je Variante» refuses. */
     #[Test]
     public function records_become_variants_of_a_new_parent_with_their_shared_values(): void

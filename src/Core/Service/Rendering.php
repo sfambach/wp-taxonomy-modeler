@@ -6149,6 +6149,22 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                     }
                 }
             }
+
+            // ⚠️ **Wo eine Namensregel den Namen bildet, ist er das Wort des Satzes** (Live-Befund 23.12.2026: CPUs nannten den Hersteller
+            // doppelt, Boards ohne Version — die eigene Wortliste des Knotens folgte der Regel nicht). *Gespeicherter und gezeigter Name
+            // kommen so aus einer Regel: wird das Namensfeld (das erste Textfeld in Erbfolge, «Bezeichnung») an diesem Knoten zusammengesetzt ({@see self::zusammengesetztHier()},
+            // derselbe Weg wie {@see SummaryWriter}), schlägt es die Liste am Knoten. Ein anderes zusammengesetztes Feld ist kein Name. Eine Feldwahl an der Kante gilt weiter.*
+            $feldNachId = [];
+
+            foreach ($alleFelder as $feld) {
+                $feldNachId[$feld->id] = $feld;
+            }
+
+            foreach ($erstesTextfeld as $knotenId => $textfeld) {
+                if (isset($feldNachId[$textfeld]) && $this->zusammengesetztHier($feldNachId[$textfeld], $knotenId)) {
+                    $feldwahlJeKnoten[$knotenId] = [$textfeld];
+                }
+            }
         }
 
         // ⚠️ *Zwei Zahlen eines Teils verbindet sein Knoten selbst, wenn er es sagt (`zahlen_verbinder`, [D-1189](../../../docs/NewConcept/90-decision-log.md)):
