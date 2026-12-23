@@ -4795,6 +4795,30 @@ final class RenderingTest extends TestCase
         self::assertSame(['units' => 60000, 'shape' => 902], $rechner->rechnen([[$plus, 1], [$mal, 2]], [1 => TypedValue::ofInt(2), 2 => $wert(902)], $teile), 'ohne Summanden-Einheit die des Faktors');
     }
 
+    /** Stage 2.0 item B17 (D-1770): summands in units of one quantity meet over its reference unit; other quantities stay apart. */
+    #[Test]
+    public function summands_of_one_quantity_meet_over_its_reference_unit(): void
+    {
+        [, $daten] = $this->rechenwerk();
+        $umrechnung = static fn (array $ids): array => array_intersect_key([
+            8571 => ['factor' => '0.001', 'offset' => '0', 'quantity' => 77],
+            4038 => ['factor' => '1', 'offset' => '0', 'quantity' => 77, 'reference' => true],
+            4062 => ['factor' => '1', 'offset' => '273.15', 'quantity' => 78],
+        ], array_flip($ids));
+        $rechner = new \Taxmod\Core\Service\CalculationWriter($this->records, $this->relations, $this->nodes, $this->framework, $this->typeNodes, $this->resolver, $daten, conversions: $umrechnung);
+        $plus  = \Taxmod\Core\Addon\CalculationOperation::Plus;
+        $teil  = static fn (int $id, string $zahl, int $einheit): array => [
+            new \Taxmod\Core\Model\RelationRecord($id, 4234, '', TypedValue::ofDecimal($zahl)),
+            new \Taxmod\Core\Model\RelationRecord($id, 4236, '', TypedValue::ofReference($einheit)),
+        ];
+        $teile = [901 => $teil(901, '6', 8571), 904 => $teil(904, '2', 4038), 905 => $teil(905, '20', 4062)];
+        $wert  = static fn (int $teilId): TypedValue => TypedValue::ofRecordReference($teilId);
+
+        self::assertSame(['units' => 20060000, 'shape' => 901], $rechner->rechnen([[$plus, 1], [$plus, 4]], [1 => $wert(901), 4 => $wert(904)], $teile), '6 mm + 2 m = 2006 mm');
+        self::assertSame(['units' => 20060, 'shape' => 904], $rechner->rechnen([[$plus, 4], [$plus, 1]], [1 => $wert(901), 4 => $wert(904)], $teile), '2 m + 6 mm = 2,006 m');
+        self::assertNull($rechner->rechnen([[$plus, 1], [$plus, 5]], [1 => $wert(901), 5 => $wert(905)], $teile), 'Länge und Temperatur bleiben getrennt');
+    }
+
     /** D-1477: a field choosing a constant offers its target («all») and every level below, with the way from the target. */
     #[Test]
     public function a_constant_chooser_offers_the_target_and_every_level_below(): void

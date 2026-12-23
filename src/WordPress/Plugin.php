@@ -1647,7 +1647,9 @@ final class Plugin
             $data,
             UnitScaffold::rateFieldId(),
             static fn (): array => \Taxmod\WordPress\Persistence\CalculationViaTargets::nodeIds(),
-            static fn (): array => \Taxmod\WordPress\Persistence\CalculationViaTargets::fromEdges()
+            static fn (): array => \Taxmod\WordPress\Persistence\CalculationViaTargets::fromEdges(),
+            // Stage 2.0 item B17 (D-1770): summands in units of one quantity meet over its reference unit.
+            static fn (array $ids): array => (new ModelDoor())->unitConversions($ids)
         );
     }
 

@@ -1410,6 +1410,21 @@ final class ModelDoor
      * @param list<int> $ids
      * @return array<int, array{factor: string, offset: string, quantity?: int, reference?: bool}>
      */
+    /**
+     * Stage 2.0 item B17 (D-1770): the conversions of unit and prefix nodes for the writer of computed fields (one read, CD-7).
+     *
+     * @param list<int> $ids
+     * @return array<int, array{factor: string, offset: string, quantity?: int, reference?: bool}>
+     */
+    public function unitConversions(array $ids): array
+    {
+        return $this->conversionsOfNodes(array_values(array_unique(array_map('intval', $ids))));
+    }
+
+    /**
+     * @param list<int> $ids
+     * @return array<int, array{factor: string, offset: string, quantity?: int, reference?: bool}>
+     */
     private function conversionsOfNodes(array $ids): array
     {
         $nodes = $ids === [] ? [] : (new Persistence\WpdbNodeRepository())->byIds($ids);
