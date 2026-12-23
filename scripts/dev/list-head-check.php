@@ -21,6 +21,9 @@ $failed   = 0;
 
 $wildcard = null;
 
+// N26 (Plan 2.0): `matches()` reads a logic IC type through `logicPart()` and its families; node needs them beside it.
+$logic = preg_match('/var FAMILIES = .*?function logicPart\( word \) \{.*?\n\t\}\n/s', $script, $l) === 1 ? $l[0] : '';
+
 // ⚠️ *Mit `canonical()`, die `matches()` seit D-1378 ruft (eine Schreibweise für Einheiten). Ohne sie brach node mit «canonical is not
 // defined» ab und die Zusage war rot, ohne dass die Leiste falsch suchte — gemessen im Grenzlauf 2026-11-17 (D-1427).*
 if (preg_match('/function canonical\( text \) \{.*?\n\t\}\n/s', $script, $c) === 1
@@ -28,7 +31,7 @@ if (preg_match('/function canonical\( text \) \{.*?\n\t\}\n/s', $script, $c) ===
     && trim((string) shell_exec('command -v node')) !== ''
 ) {
     $cases    = "[matches('LM2930T','lm*30'),matches('Quarz 8 MHz','q*mhz'),matches('Quarz 8 MHz','mhz*q'),matches('LM2930T','lm%30'),matches('x','*')].join(',')";
-    $wildcard = trim((string) shell_exec('node -e ' . escapeshellarg($c[0] . $m[0] . 'console.log(' . $cases . ')') . ' 2>&1'));
+    $wildcard = trim((string) shell_exec('node -e ' . escapeshellarg($c[0] . $logic . $m[0] . 'console.log(' . $cases . ')') . ' 2>&1'));
 }
 
 // D-1462: the same cases through the core's rule and the script's; both must keep exactly the same.
@@ -46,7 +49,7 @@ if (is_array($cases) && is_file($root . '/vendor/autoload.php')) {
         && preg_match('/function matches\( text, term \) \{.*?\n\t\}\n/s', $script, $m) === 1
         && preg_match('/var NUMBER = .*?function filterMatches\( text, term, number \) \{.*?\n\t\}\n/s', $script, $f) === 1
     ) {
-        $js     = $c[0] . $m[0] . $f[0] . 'console.log(JSON.stringify(' . json_encode($cases) . '.map(function(c){return filterMatches(c[0],c[1],c[2]);})))';
+        $js     = $c[0] . $logic . $m[0] . $f[0] . 'console.log(JSON.stringify(' . json_encode($cases) . '.map(function(c){return filterMatches(c[0],c[1],c[2]);})))';
         $parity = trim((string) shell_exec('node -e ' . escapeshellarg($js) . ' 2>&1')) === json_encode($php);
     }
 }

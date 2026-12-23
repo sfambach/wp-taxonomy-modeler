@@ -25,5 +25,8 @@
   ["Elko 10 µF", "10 uf", false, true],
   ["44136", "17", false, false],
   ["44171", "17", false, true],
-  ["anything", "", true, true]
+  ["anything", "", true, true],
+  ["74LS125 DIP14", "74HCT125", false, true],
+  ["SN74HC125N", "74125", false, true],
+  ["74HCT126", "74HCT125", false, false]
 ]

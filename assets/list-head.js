@@ -101,6 +101,17 @@
 			.replace( /(\d),(?=\d)/g, '$1.' );
 	}
 
+	/** N26: the families `src/Core/Listing/LogicPart.php` knows; change both or neither. */
+	var FAMILIES = [ '', 'l', 'h', 's', 'ls', 'as', 'als', 'f', 'c', 'hc', 'hct', 'hcu', 'ac', 'act', 'acq', 'ahc', 'ahct', 'lv', 'lvc',
+		'lvx', 'lvq', 'alvc', 'avc', 'auc', 'aup', 'abt', 'bct', 'fct', 'vhc', 'vhct', 'lcx' ];
+
+	/** N26: series and function number of a 74/54 logic IC type, as `LogicPart::of()`, or null. */
+	function logicPart( word ) {
+		var teile = /^[a-z]{0,3}(74|54)([a-z]{0,4}?)((?:[123]g)?\d{2,5})[a-z]{0,3}\d{0,3}$/.exec( word.trim().toLowerCase() );
+
+		return teile && FAMILIES.indexOf( teile[ 2 ] ) !== -1 ? { series: teile[ 1 ], number: teile[ 3 ] } : null;
+	}
+
 	/**
 	 * D-1357: «contains», ignoring case, «*» for any characters — the same rule as `src/Core/Listing/Wildcard.php`, which the
 	 * server uses; change both or neither.
@@ -108,6 +119,16 @@
 	function matches( text, term ) {
 		var at = 0;
 		var haystack = canonical( text );
+
+		// *N26 (Plan 2.0): a logic IC type also finds the same function in another family, as `LogicPart`.*
+		if ( term.indexOf( '*' ) === -1 && logicPart( term ) && haystack.split( /[^\p{L}\p{N}]+/u ).some( function ( word ) {
+			var other = logicPart( word );
+			var asked = logicPart( term );
+
+			return other !== null && other.series === asked.series && other.number === asked.number;
+		} ) ) {
+			return true;
+		}
 
 		return term.trim().split( '*' ).every( function ( part ) {
 			part = canonical( part );

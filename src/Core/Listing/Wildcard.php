@@ -29,6 +29,11 @@ final class Wildcard
     /** Whether `$text` holds `$term`, its pieces between «*» in this order. An empty term matches everything. */
     public static function matches(string $text, string $term): bool
     {
+        // N26 (Plan 2.0): a logic IC type also finds the same function in another family — «74HCT125» finds «74LS125».
+        if (! str_contains($term, '*') && LogicPart::of($term) !== null && LogicPart::inText($text, $term)) {
+            return true;
+        }
+
         $at   = 0;
         $text = self::canonical($text);
 

@@ -8,6 +8,7 @@ return [
     'messages'           => [
         'Export CSV' => 'Als CSV exportieren',
         'No list named.' => 'Keine Liste angegeben.',
+        'other logic family' => 'andere Logikfamilie',
         'Several forms on this page have changes that are not saved yet. Save each with its own «Save», or discard them.' => 'Mehrere Formulare auf dieser Seite haben ungespeicherte Änderungen. Speichere jedes mit seinem eigenen «Speichern» oder verwirf sie.',
         'Scheduled readers' => 'Geplante Leser',
         'Print service' => 'Druckdienst',
