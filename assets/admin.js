@@ -1273,7 +1273,8 @@
 	}
 
 	// *Eine Zahl muss ein ganzes Wort treffen («1» trifft nicht «100»), jedes andere Wort den Anfang eines Wortes («smd» trifft «smd»,
-	// «kera» trifft «keramik»).*
+	// «kera» trifft «keramik»).* N23 (Plan 2.0, liste-1.0.1: «Karton» fand «Maxibriefkarton» nicht): ein Wort ab drei Zeichen trifft
+	// auch die Mitte eines Wortes, wie die Suche am Server («enthält», D-1357); kürzere bleiben beim Wortanfang.
 	function passt( text, woerter ) {
 		var teile = text.split( /\s+/ );
 
@@ -1281,7 +1282,7 @@
 			var zahl = /^\d+(?:\.\d+)?$/.test( wort );
 
 			return teile.some( function ( teil ) {
-				return zahl ? teil === wort : teil.indexOf( wort ) === 0;
+				return zahl ? teil === wort : ( wort.length >= 3 ? teil.indexOf( wort ) !== -1 : teil.indexOf( wort ) === 0 );
 			} );
 		} );
 	}
