@@ -289,6 +289,8 @@ final class Plugin
         // D-1206: the scanner's test page, a tab of the Configuration.
         \Taxmod\WordPress\Printing\ScannerTab::boot($plugin->screen(...));
         \Taxmod\WordPress\Printing\ScanLookup::boot();
+        // Plan 2.0 item 48: further Awin shops by name, each through the feed building block.
+        \Taxmod\WordPress\Import\AwinShops::boot();
         // D-1705: the list of number ranges under Logistik › Stammdaten.
         \Taxmod\WordPress\Printing\NumberRangesPage::boot();
         // D-1160: the label reads the fields its layout names from the record itself.
