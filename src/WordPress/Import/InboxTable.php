@@ -41,6 +41,25 @@ final class InboxTable
         return $id === null ? null : (int) $id;
     }
 
+    /**
+     * The open row of an external id with its proposal, if any — what a new reading of the same mail may fill.
+     *
+     * @return array{id: int, proposal: OrderProposal}|null
+     */
+    public function openRow(string $source, string $externalId): ?array
+    {
+        global $wpdb;
+
+        $row = $externalId === '' ? null : $wpdb->get_row($wpdb->prepare(
+            'SELECT id, proposal FROM ' . InboxSchema::table() . ' WHERE source = %s AND external_id = %s AND status = %s ORDER BY id DESC LIMIT 1',
+            $source,
+            mb_substr($externalId, 0, 191),
+            InboxStatus::Open->value
+        ), ARRAY_A);
+
+        return is_array($row) ? ['id' => (int) $row['id'], 'proposal' => OrderProposal::fromArray((array) json_decode((string) $row['proposal'], true))] : null;
+    }
+
     /** Opens a handled row again with what the source says now. */
     public function reopen(int $id, IncomingProposal $incoming): void
     {
