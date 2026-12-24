@@ -360,6 +360,43 @@
 		return old;
 	}
 
+	/*
+	 * Stefan 24.12. «überall … nicht die Seite neu laden» (B1): a view put in place keeps the scripts and styles of the page it
+	 * replaces. One that needs a script or a style this page has not loaded is loaded the usual way instead (a GET, nothing is
+	 * sent twice), so nothing waits for code that never ran.
+	 */
+	function assetKey( node ) {
+		if ( node.tagName === 'SCRIPT' && node.getAttribute( 'src' ) ) {
+			return 'src:' + node.getAttribute( 'src' ).split( '?' )[ 0 ];
+		}
+
+		if ( node.tagName === 'LINK' && node.getAttribute( 'href' ) ) {
+			return 'href:' + node.getAttribute( 'href' ).split( '?' )[ 0 ];
+		}
+
+		return node.id ? 'id:' + node.id : '';
+	}
+
+	var ASSETS = 'script[src], script[id], link[rel="stylesheet"]';
+
+	function needsAssets( doc ) {
+		var have = {};
+
+		document.querySelectorAll( ASSETS ).forEach( function ( node ) {
+			have[ assetKey( node ) ] = true;
+		} );
+
+		return Array.prototype.some.call( doc.querySelectorAll( ASSETS ), function ( node ) {
+			var key = assetKey( node );
+
+			return key !== '' && ! have[ key ];
+		} );
+	}
+
+	window.taxmodNeedsAssets = function ( html ) {
+		return needsAssets( new DOMParser().parseFromString( html, 'text/html' ) );
+	};
+
 	function place( html, url ) {
 		var doc   = new DOMParser().parseFromString( html, 'text/html' );
 		var fresh = wrapIn( doc );
@@ -559,6 +596,13 @@
 
 			return answer.text().then( function ( html ) {
 				var kept = keptBy( answer, html );
+
+				// *B1: the act is done; a view that needs code this page lacks is shown by loading its address (a GET).*
+				if ( window.taxmodNeedsAssets( html ) ) {
+					window.location.href = answer.url;
+
+					return null;
+				}
 
 				place( html, answer.url );
 
@@ -1022,6 +1066,68 @@
 		}
 	} );
 
+	/*
+	 * D1 (Stefan 24.12., «Ohne Preis» showed an old state): a change saved in another tab of this site leaves this page behind.
+	 * Every act says so to the other tabs (localStorage); a page that heard it is put in place anew once it is seen again —
+	 * never while something is typed, chosen or open here, so nothing begun is lost. It waits for the next look instead.
+	 *
+	 * ```mermaid
+	 * flowchart LR
+	 *   A[act in tab A] --> S[localStorage taxmod.changed] --> B[tab B: behind]
+	 *   B --> V{seen and nothing begun?}
+	 *   V -- yes --> R[refresh: page put in place]
+	 *   V -- no --> W[wait for the next look]
+	 * ```
+	 */
+	var CHANGED = 'taxmod.changed';
+	var behind  = false;
+
+	function told() {
+		try {
+			window.localStorage.setItem( CHANGED, String( Date.now() ) + '-' + Math.random().toString( 36 ).slice( 2 ) );
+		} catch ( e ) {
+			// No storage (private mode): the other tabs stay as they are, as before.
+		}
+	}
+
+	window.addEventListener( 'submit', function ( event ) {
+		var form = event.target;
+
+		if ( form && ( form.getAttribute( 'method' ) || 'get' ).toLowerCase() === 'post' && ! event.defaultPrevented ) {
+			told();
+		}
+	} );
+	document.addEventListener( 'taxmod:saved', told );
+
+	// *Begun here: a field changed and not saved, an open dialog, a form on its way.*
+	function begun() {
+		var wrap = wrapIn( document );
+
+		if ( ! wrap || wrap.querySelector( '[aria-busy="true"], .taxmod-dialog-switch:checked' ) ) {
+			return true;
+		}
+
+		return Array.prototype.some.call( wrap.querySelectorAll( 'form' ), function ( form ) {
+			return Array.prototype.some.call( form.elements, changed );
+		} ) || Array.prototype.some.call( document.querySelectorAll( 'input[form], select[form], textarea[form]' ), changed );
+	}
+
+	function catchUp() {
+		if ( behind && document.visibilityState === 'visible' && ! begun() ) {
+			behind = false;
+			refresh();
+		}
+	}
+
+	window.addEventListener( 'storage', function ( event ) {
+		if ( event.key === CHANGED ) {
+			behind = true;
+			catchUp();
+		}
+	} );
+	document.addEventListener( 'visibilitychange', catchUp );
+	window.addEventListener( 'focus', catchUp );
+
 	// *A page shown in a view dialog tells its opener; the frame is the same site, so its document is reachable.*
 	function tellOpener() {
 		try {
@@ -1074,13 +1180,20 @@
 	var pushed     = false;
 
 	function sameView( link ) {
-		var page = link.closest( '.wrap[data-taxmod-live-links]' );
+		// *B1 (Stefan 24.12.): every Taxmod page (`ListPage::page` draws `.wrap.taxmod-page`), not only the model tree; a page that
+		// must load says so with `data-taxmod-links-reload`.*
+		var page = link.closest( '.wrap[data-taxmod-live-links]' ) || link.closest( '.wrap.taxmod-page:not([data-taxmod-links-reload])' );
 
 		if ( ! page || ( link.getAttribute( 'target' ) || '' ) !== '' || link.hasAttribute( 'download' ) || link.hasAttribute( 'data-taxmod-reload' ) ) {
 			return null;
 		}
 
 		var url = new URL( link.href, window.location.href );
+
+		// *A link that acts (it carries a nonce) loads as before: fetched and then loaded on a refusal, it would act twice.*
+		if ( url.searchParams.has( '_wpnonce' ) || url.searchParams.has( '_taxmod_once' ) ) {
+			return null;
+		}
 
 		if ( url.origin !== window.location.origin || url.pathname !== window.location.pathname || pageOf( url.href ) !== pageOf( window.location.href ) ) {
 			return null;
@@ -1135,9 +1248,22 @@
 				said();
 
 				if ( ! part ) {
+					if ( needsAssets( new DOMParser().parseFromString( html, 'text/html' ) ) ) {
+						window.location.href = url;
+
+						return;
+					}
+
 					window.history.pushState( { taxmod: true }, '', url );
 					pushed = true;
 					place( html, '' );
+					// *Another view starts at its top, as a loaded page would; a jump (`#…`) is the page's own business below.*
+					if ( ! new URL( url, window.location.href ).hash ) {
+						document.querySelectorAll( '.taxmod-shell-main' ).forEach( function ( main ) {
+							main.scrollTop = 0;
+						} );
+						window.scrollTo( 0, 0 );
+					}
 					// *What a page load would do besides drawing — an anchor, a jump — is the page's own business.*
 					document.dispatchEvent( new CustomEvent( 'taxmod:navigated', { detail: { url: url } } ) );
 
@@ -1169,6 +1295,20 @@
 				window.location.href = url;
 			} );
 	}
+
+	// *B1: a script that follows a link (the row click of admin.js) goes the same way as a click on it.*
+	window.taxmodFollow = function ( link ) {
+		var found = sameView( link );
+
+		if ( ! found || ! window.fetch || ! window.DOMParser ) {
+			window.location.href = link.href;
+
+			return;
+		}
+
+		carry( found.page, found.url );
+		go( found.url.toString(), '' );
+	};
 
 	// *On window, like the submit above: a link another script takes over (confirm, inherited rows) has said so before this decides.*
 	window.addEventListener( 'click', function ( event ) {
