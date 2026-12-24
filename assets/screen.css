@@ -323,9 +323,15 @@
 .taxmod-page .taxmod-record-head p {
 	margin: 0;
 }
+/* The text takes at most a quarter of the width, the pictures the rest (Stefan 24.12.); without pictures it has the whole line. */
 .taxmod-page .taxmod-record-head-text {
 	flex: 0 1 auto;
-	max-width: 70%;
+	max-width: 25%;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+.taxmod-page .taxmod-record-head-text:only-child {
+	max-width: none;
 }
 .taxmod-page .taxmod-record-head-line {
 	color: #50575e;
@@ -334,8 +340,14 @@
 .taxmod-page .taxmod-record-head-text > :not(:first-child) {
 	margin-top: 6px;
 }
+/* A fact stays on one line while it fits; a longer one breaks inside its own box instead of running into the pictures. */
 .taxmod-page .taxmod-record-head-fact {
-	white-space: nowrap;
+	display: inline-block;
+	max-width: 100%;
+	vertical-align: top;
+}
+.taxmod-page .taxmod-record-head-fact:not(:last-child)::after {
+	content: "\00a0·";
 }
 .taxmod-page .taxmod-record-head-images {
 	flex: 1 1 0;
@@ -345,6 +357,20 @@
 	gap: 8px;
 	height: 64px;
 	overflow: hidden;
+}
+/* On a narrow screen a quarter is too thin to read: the text gets the whole line and the pictures go under it (WordPress's breakpoint). */
+@media (max-width: 782px) {
+	.taxmod-page .taxmod-record-head {
+		flex-direction: column;
+		gap: 8px;
+	}
+	.taxmod-page .taxmod-record-head-text {
+		max-width: none;
+	}
+	.taxmod-page .taxmod-record-head-images {
+		flex: none;
+		width: 100%;
+	}
 }
 .taxmod-page .taxmod-record-head-images a {
 	flex: none;

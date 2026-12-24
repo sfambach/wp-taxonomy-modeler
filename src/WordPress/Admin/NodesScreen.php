@@ -1083,7 +1083,8 @@ final class NodesScreen
 
         $html = '<div class="taxmod-record-head"><div class="taxmod-record-head-text">'
             . ($line === '' ? '' : '<p class="taxmod-record-head-line">' . $line . '</p>')
-            . ($facts === [] ? '' : '<p class="taxmod-record-head-facts">' . implode(' · ', array_map(
+            // The «·» between two facts is drawn by the stylesheet after each fact but the last, so it wraps with its fact.
+            . ($facts === [] ? '' : '<p class="taxmod-record-head-facts">' . implode(' ', array_map(
                 static fn (array $fact): string => '<span class="taxmod-record-head-fact">' . esc_html($fact[0]) . ': <strong>' . $fact[1] . '</strong></span>',
                 $facts
             )) . '</p>')
