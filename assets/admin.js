@@ -1,4 +1,15 @@
 /**
+ * Stefan 24.12. (C2): a failure is said in the page's message field (messages.js), a browser box only where the page has none.
+ */
+function taxmodSayBad( text ) {
+	if ( window.taxmodMessage ) {
+		window.taxmodMessage( text, 'bad' );
+	} else {
+		window.alert( text );
+	}
+}
+
+/**
  * Der gemeinsame Auswahlbaum der Knotenseite (D-815, D-821).
  *
  * ⚠️ **Ein Baum je Seite statt einer je Stelle.** Sein Wort: «one shared window for the whole page». Der Öffner trägt, wohin die
@@ -1361,7 +1372,7 @@
 			// *Abgelaufen oder nicht erreichbar: die Seite neu laden bringt die Liste wieder.*
 			var worte = worteTraeger();
 
-			window.alert( worte ? worte.getAttribute( 'data-reload-list' ) : '' );
+			taxmodSayBad( worte ? worte.getAttribute( 'data-reload-list' ) : '' );
 		} ).then( function () {
 			var warten = ladende[ schluessel ] || [];
 
@@ -4772,7 +4783,7 @@
 			huelle.classList.remove( 'is-busy' );
 
 			if ( ! antwort || ! antwort.success ) {
-				window.alert( antwort && antwort.data && antwort.data.message ? antwort.data.message : ( worte ? worte.getAttribute( 'data-save-failed' ) || '' : '' ) );
+				taxmodSayBad( antwort && antwort.data && antwort.data.message ? antwort.data.message : ( worte ? worte.getAttribute( 'data-save-failed' ) || '' : '' ) );
 
 				return;
 			}
@@ -4792,7 +4803,7 @@
 			listeWaechstZu( huelle );
 		} ).catch( function () {
 			huelle.classList.remove( 'is-busy' );
-			window.alert( worte ? worte.getAttribute( 'data-save-failed' ) || '' : '' );
+			taxmodSayBad( worte ? worte.getAttribute( 'data-save-failed' ) || '' : '' );
 		} );
 	}
 
@@ -4888,7 +4899,7 @@
 			baum.classList.remove( 'is-busy' );
 
 			if ( ! antwort || ! antwort.success || ! vorbild ) {
-				window.alert( antwort && antwort.data && antwort.data.message ? antwort.data.message : ( worte.getAttribute( 'data-save-failed' ) || '' ) );
+				taxmodSayBad( antwort && antwort.data && antwort.data.message ? antwort.data.message : ( worte.getAttribute( 'data-save-failed' ) || '' ) );
 
 				return null;
 			}
@@ -4916,7 +4927,7 @@
 		} ).catch( function () {
 			platz.classList.remove( 'is-busy' );
 			baum.classList.remove( 'is-busy' );
-			window.alert( worte.getAttribute( 'data-save-failed' ) || '' );
+			taxmodSayBad( worte.getAttribute( 'data-save-failed' ) || '' );
 
 			return null;
 		} );
