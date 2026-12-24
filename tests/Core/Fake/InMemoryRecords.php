@@ -80,6 +80,11 @@ final class InMemoryRecords implements RecordRepository
         ));
     }
 
+    public function defaultsOfNode(int $nodeId): array
+    {
+        return array_values(array_filter($this->ofNode($nodeId), static fn (NodeRecord $r): bool => $r->recordType === \Taxmod\Core\Model\RecordType::Default));
+    }
+
     /**
      * @param  list<int>              $relationIds
      * @return array<int, NodeRecord>

@@ -52,8 +52,19 @@ final class LivePresetReads
     /** Whether any preset can live at all — false costs every later read nothing (CD-7); null until asked. */
     private static ?bool $anything = null;
 
-    /** The model writes ({@see Query::modelWrites()}) the answer above was read at: like the request's memory, it holds until a write. */
+    /**
+     * What could change the answer above: a `default` record written or one of unknown kind ({@see self::defaultWritten()}), a record
+     * that changed its kind ({@see self::recordChanged()}) — counted here — or the shape of the model (switch, read-only).
+     *
+     * ⚠️ *Measured 24.12.2026 (slow pages tile, «Manufacturing finish» 10 s live): asked again after every model write, the answer cost
+     * one statement per value written — 249 of 1 973 for one completion. A value written onto a known user record cannot change it.*
+     */
+    private static int $generation = 0;
+
+    /** The generation and the shape stand the answer was read at. */
     private static int $askedAt = -1;
+
+    private static int $askedShape = -1;
 
     /**
      * The presets that live at each of these records: record → field → rows, only where a field lives.
@@ -182,6 +193,7 @@ final class LivePresetReads
         }
 
         self::$presets = [];
+        ++self::$generation;
     }
 
     /** A record moved, changed its kind, came or went: its node and kind are read again. */
@@ -189,6 +201,21 @@ final class LivePresetReads
     {
         unset(self::$records[$recordId]);
         self::$presets = [];
+        ++self::$generation;
+    }
+
+    /** A stand that moves whenever a `default` record may have been written or a record changed its kind — for who keeps presets. */
+    public static function generation(): int
+    {
+        return self::$generation;
+    }
+
+    /** A record's node and kind, as a read or a write of it just learnt them — a value written onto it next needs no new read. */
+    public static function knowRecord(int $recordId, int $nodeId, bool $user): void
+    {
+        if ($recordId > 0) {
+            self::$records[$recordId] = ['node' => $nodeId, 'user' => $user];
+        }
     }
 
     /** Everything read again — for a check that changes the model under one request. */
@@ -201,19 +228,21 @@ final class LivePresetReads
         self::$switchOwn = [];
         self::$readOnly = [];
         self::$anything = null;
+        ++self::$generation;
     }
 
     /**
      * One short read decides whether anything can live: no node switched on and no read-only field preset, nothing — and every
-     * record read after it costs nothing more until the next write.
+     * record read after it costs nothing more until a write that could change it.
      */
     private static function anythingLives(): bool
     {
-        $writes = Query::modelWrites();
+        $shape = Query::modelShapeWrites();
 
-        if (self::$anything === null || self::$askedAt !== $writes) {
-            self::$askedAt  = $writes;
-            self::$anything = WpdbRecordRepository::anyPresetLives(self::SWITCH);
+        if (self::$anything === null || self::$askedAt !== self::$generation || self::$askedShape !== $shape) {
+            self::$askedAt    = self::$generation;
+            self::$askedShape = $shape;
+            self::$anything   = WpdbRecordRepository::anyPresetLives(self::SWITCH);
         }
 
         return self::$anything;

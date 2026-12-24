@@ -175,7 +175,9 @@ foreach (range(1, 4) as $i) {
 $vorher = $wpdb->num_queries;
 $tief   = $frage([]);
 $dann   = $wpdb->num_queries - $vorher;
-$pruefe($tiefe($tief, $vater) === 7 && $dann === $flach, "no query per level — {$flach} queries at depth 3, {$dann} at depth 7");
+// *At most the same: since 24.12. a write onto a record of known kind no longer asks for live presets again, so the deeper count,
+// taken after such writes, may be one lower.*
+$pruefe($tiefe($tief, $vater) === 7 && $dann <= $flach, "no query per level — {$flach} queries at depth 3, {$dann} at depth 7");
 
 // D-1090, his word «links baum rechts detail»: the same tree on the page, a click opens the record, records can be dropped on records.
 $fest = $frage(['inline' => true, 'pick_url' => admin_url('admin.php?page=lager&ort={id}'), 'drag' => true, 'preselected' => $r['regal'], 'suffix' => [$r['kiste'] => '(12)']]);

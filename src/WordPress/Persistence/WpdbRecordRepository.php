@@ -51,6 +51,9 @@ final class WpdbRecordRepository implements RecordRepository
             LivePresetReads::defaultWritten();
         }
 
+        // *Known from here on: a value written onto it next does not make the presets read again.*
+        LivePresetReads::knowRecord((int) $wpdb->insert_id, $record->nodeId, $record->recordType === RecordType::User && $record->relationId === 0);
+
         return (int) $wpdb->insert_id;
     }
 
@@ -163,6 +166,34 @@ final class WpdbRecordRepository implements RecordRepository
         ));
 
         return array_map($this->hydrate(...), $rows ?: []);
+    }
+
+    /** @var array<int, array{0: int, 1: list<array<string, mixed>>}> node → the generation of presets it was read at, its default rows */
+    private static array $defaultRows = [];
+
+    public function defaultsOfNode(int $nodeId): array
+    {
+        BlockStamps::noteRead($nodeId);
+        global $wpdb;
+
+        // ⚠️ *Slow pages 24.12.2026: every part a booking created read all records of its node to find the preset — tens of thousands
+        // of rows for a ledger line, once per line. Kept for the request until a `default` record may have changed
+        // ({@see LivePresetReads::generation()}): even over the index, a node of 20 000 records cost 7 ms per created part.*
+        $generation = LivePresetReads::generation();
+
+        if (isset(self::$defaultRows[$nodeId]) && self::$defaultRows[$nodeId][0] === $generation) {
+            return array_map($this->hydrate(...), self::$defaultRows[$nodeId][1]);
+        }
+
+        $rows = Query::rows('Vorgabesaetze des Knotens lesen', $wpdb->prepare(
+            'SELECT id, version, node_id, node_version, created_at, record_type, relation_id FROM ' . Schema::table('node_records') . "
+             WHERE node_id = %d AND relation_id = 0 AND record_type = 'default' ORDER BY id ASC",
+            $nodeId
+        )) ?: [];
+
+        self::$defaultRows[$nodeId] = [$generation, $rows];
+
+        return array_map($this->hydrate(...), $rows);
     }
 
     /**
@@ -1315,6 +1346,10 @@ final class WpdbRecordRepository implements RecordRepository
     private function hydrate(array $row): NodeRecord
     {
         BlockStamps::noteRead((int) $row['node_id']);
+
+        if (isset($row['record_type'], $row['relation_id'])) {
+            LivePresetReads::knowRecord((int) $row['id'], (int) $row['node_id'], (string) $row['record_type'] === 'user' && (int) $row['relation_id'] === 0);
+        }
 
         return new NodeRecord(
             (int) $row['id'],
