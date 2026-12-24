@@ -343,6 +343,14 @@ final class Restore
             throw CannotUndoAct::referencedSince($act, $verweiser);
         }
 
+        // Gesamttest 2.0 Lauf 8: a node the undo would remove still holds records it leaves — they would stand without a node.
+        // A record the act moved into the node goes back where it was with the undo (restore) and counts as taken along.
+        $bewohnt = self::recordsLeftIn(array_map('intval', $plan['nodes']['remove']), [...array_map('intval', $plan['node_records']['remove']), ...array_map('intval', array_keys($plan['node_records']['restore']))]);
+
+        if ($bewohnt !== []) {
+            throw CannotUndoAct::nodeHoldsRecords($act, $bewohnt);
+        }
+
         $beruehrt = array_filter($plan, static fn (array $teil): bool => $teil['restore'] !== [] || $teil['remove'] !== []);
 
         if ($beruehrt === [] && $beschriftungen === [] && $namen === [] && $optionen === []) {
@@ -380,6 +388,44 @@ final class Restore
         }
 
         return $bericht;
+    }
+
+    /**
+     * Gesamttest 2.0 Lauf 8: the records in nodes the undo would remove that it leaves standing (not its own) — per node with
+     * the changes that wrote them, which are taken back first.
+     *
+     * @param list<int> $knoten nodes the undo would remove
+     * @param list<int> $saetze node_records the undo removes itself or puts back where they were
+     * @return list<array{node: int, records: int, acts: list<int>}>
+     */
+    private static function recordsLeftIn(array $knoten, array $saetze): array
+    {
+        global $wpdb;
+
+        if ($knoten === []) {
+            return [];
+        }
+
+        $out = [];
+
+        foreach (Query::rows('Sätze in entfernten Knoten zählen', $wpdb->prepare(
+            'SELECT node_id, id, created_by_group_id FROM ' . Schema::table('node_records') . ' WHERE node_id IN (' . implode(',', array_fill(0, count($knoten), '%d')) . ') ORDER BY node_id, id',
+            ...$knoten
+        )) as $zeile) {
+            if (in_array((int) $zeile['id'], $saetze, true)) {
+                continue;
+            }
+
+            $node = (int) $zeile['node_id'];
+            $out[$node] ??= ['node' => $node, 'records' => 0, 'acts' => []];
+            $out[$node]['records']++;
+
+            if ((int) ($zeile['created_by_group_id'] ?? 0) > 0) {
+                $out[$node]['acts'][(int) $zeile['created_by_group_id']] = true;
+            }
+        }
+
+        return array_values(array_map(static fn (array $n): array => ['node' => $n['node'], 'records' => $n['records'], 'acts' => array_keys($n['acts'])], $out));
     }
 
     /**

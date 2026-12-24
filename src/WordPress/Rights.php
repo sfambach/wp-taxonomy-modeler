@@ -50,6 +50,9 @@ final class Rights
 
     public const DATA_WRITER_ROLE = 'taxmod_data_writer';
 
+    /** The modeller's own role slugs — no rights, never granted by {@see self::grant()}. */
+    private const OWN_ROLES = ['taxmod_read_only', self::DATA_WRITER_ROLE, self::BULK_ROLE];
+
     /** @var array<string, string>|null */
     private static ?array $all = null;
 
@@ -127,18 +130,23 @@ final class Rights
 
     /**
      * `user_has_cap`: the administrator holds every right of the table and the modules, but not «only taxmod».
+     * Stage 2.0 item N28: only the asked `taxmod_` rights are granted, by their key — the labels of {@see self::all()} are
+     * translated, and this filter runs before `after_setup_theme`, which loaded every module's texts too early. The modeller's
+     * own role slugs are no rights (WordPress reads a role's name as a capability); a module's right may share its slug with
+     * its role («taxmod_purchase», «taxmod_manufacture») and is granted.
      *
      * @param array<string, bool> $allcaps
+     * @param list<string>        $caps the rights asked
      * @return array<string, bool>
      */
-    public static function grant(array $allcaps): array
+    public static function grant(array $allcaps, array $caps = []): array
     {
         if (empty($allcaps[self::ADMINISTRATOR])) {
             return $allcaps;
         }
 
-        foreach (array_keys(self::all()) as $right) {
-            if ($right !== self::APP_ONLY) {
+        foreach ($caps as $right) {
+            if (is_string($right) && str_starts_with($right, 'taxmod_') && $right !== self::APP_ONLY && ! in_array($right, self::OWN_ROLES, true)) {
                 $allcaps[$right] = true;
             }
         }

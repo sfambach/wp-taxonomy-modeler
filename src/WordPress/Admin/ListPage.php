@@ -83,6 +83,14 @@ final class ListPage
     /** The admin-ajax action that keeps how a side tree was left: its open branches (his wish 2026-11-09). */
     public const TREE_STATE_ACTION = 'taxmod_tree_state';
 
+    /** Stefan 23.12.: how a user left a list's head (`list-head.js`) — hidden columns, sort, grouping — kept on the server. */
+    public const LIST_HEAD_ACTION = 'taxmod_list_head';
+
+    private const LIST_HEAD_META = 'taxmod_list_heads';
+
+    /** A user keeps at most this many list heads; the oldest goes first. */
+    private const MOST_LIST_HEADS = 300;
+
     /** User meta: tree id => `chosen` (the branch last opened) and `open` (the branches folded open). */
     private const TREE_STATE_META = 'taxmod_tree_state';
 
@@ -148,12 +156,14 @@ final class ListPage
         }
 
         return '<details class="taxmod-columns alignleft actions"><summary class="button">' . esc_html__('Columns', 'taxmod') . '</summary>'
-            . '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" class="taxmod-columns-panel">'
+            // Plan 2.0: the fields stand in a panel of their own — a page may draw this inside its own form, where the browser drops
+            // the inner one; list-head.js then sends the panel's fields alone.
+            . '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '"><div class="taxmod-columns-panel" data-action="' . esc_url(admin_url('admin-post.php')) . '">'
             . wp_nonce_field(self::COLUMNS_ACTION, '_wpnonce', true, false)
             . '<input type="hidden" name="action" value="' . esc_attr(self::COLUMNS_ACTION) . '"><input type="hidden" name="list" value="' . esc_attr($listId) . '">'
             . '<input type="hidden" name="return" value="' . esc_attr($returnUrl) . '">' . $boxes
             . '<p class="taxmod-columns-acts">' . get_submit_button(__('Apply', 'taxmod'), 'primary small', 'apply', false) . ' '
-            . get_submit_button(__('Starting set', 'taxmod'), 'small', 'reset', false) . '</p></form></details>';
+            . get_submit_button(__('Starting set', 'taxmod'), 'small', 'reset', false) . '</p></div></form></details>';
     }
 
     /** Whether the request asks a list waiting for a search to show all of it (D-1147). */
@@ -232,6 +242,46 @@ final class ListPage
 
         self::keepTreeState($tree, ['open' => array_values(array_unique(array_filter(array_map('absint', (array) wp_unslash($_POST['open'] ?? [])))))]);
         wp_send_json_success();
+    }
+
+    /**
+     * Stefan 23.12. «Der stellt es einmal ein und dann bleibt es so. Und bis er's wieder verändert.»: the head of one list as this
+     * user left it, the same on every device; «Starting set» sends an empty choice.
+     */
+    public static function saveListHead(): void
+    {
+        if (! current_user_can('read')) {
+            wp_send_json_error(['message' => __('Not allowed.', 'taxmod')], 403);
+        }
+
+        check_ajax_referer(self::LIST_HEAD_ACTION);
+
+        $key   = substr(sanitize_text_field(wp_unslash((string) ($_POST['key'] ?? ''))), 0, 200);
+        $given = json_decode(wp_unslash((string) ($_POST['state'] ?? '')), true);
+
+        if ($key === '' || ! is_array($given)) {
+            wp_send_json_error(['message' => __('No list named.', 'taxmod')], 400);
+        }
+
+        $state = array_filter([
+            'hidden' => array_values(array_map(static fn ($label): string => sanitize_text_field((string) $label), array_filter((array) ($given['hidden'] ?? []), 'is_scalar'))),
+            'sort'   => is_int($given['sort'] ?? null) ? $given['sort'] : null,
+            'desc'   => ($given['desc'] ?? false) === true,
+            'group'  => is_scalar($given['group'] ?? null) ? sanitize_text_field((string) $given['group']) : null,
+        ], static fn ($value): bool => $value !== null && $value !== []);
+        $all   = self::listHeads();
+        unset($all[$key]);
+        $all[$key] = $state;
+        update_user_meta(get_current_user_id(), self::LIST_HEAD_META, array_slice($all, -self::MOST_LIST_HEADS, null, true));
+        wp_send_json_success();
+    }
+
+    /** @return array<string, array<string, mixed>> the list heads the current user left, by the key `list-head.js` gives them */
+    public static function listHeads(): array
+    {
+        $all = get_user_meta(get_current_user_id(), self::LIST_HEAD_META, true);
+
+        return is_array($all) ? $all : [];
     }
 
     /** Forgets how every side tree was left (Benutzereinstellungen). */
@@ -1393,6 +1443,36 @@ final class ListPage
         };
 
         return '<span data-taxmod-sort="' . esc_attr(is_string($value) && preg_match('/^\d{4}-\d{2}-\d{2}/', $value) === 1 ? substr($value, 0, 16) : wp_date('Y-m-d H:i', $moment)) . '">' . esc_html($shown) . '</span>';
+    }
+
+    /**
+     * B14 (Plan 2.0, ideen-nach-1.0: «Stückpreise mit 2–4 Nachkommastellen als Baustein … heute je Seite von Hand»): a price of
+     * one piece — at least two places, up to four where the cents do not tell it («0,0123 €» for a resistor, «1,80 €» for a
+     * board), in the site's language like {@see self::money()}.
+     */
+    public static function unitPrice(float|int|string $amount, string $currency = 'EUR'): string
+    {
+        $value  = (float) str_replace(',', '.', (string) $amount);
+        $places = 2;
+
+        while ($places < 4 && abs(round($value, $places) - round($value, 4)) > 0.000001) {
+            $places++;
+        }
+
+        $currency = strtoupper(trim($currency)) ?: 'EUR';
+
+        if (class_exists(\NumberFormatter::class)) {
+            $format = new \NumberFormatter((string) get_locale(), \NumberFormatter::CURRENCY);
+            $format->setAttribute(\NumberFormatter::MIN_FRACTION_DIGITS, 2);
+            $format->setAttribute(\NumberFormatter::MAX_FRACTION_DIGITS, $places);
+            $shown = $format->formatCurrency(round($value, $places), $currency);
+
+            if (is_string($shown) && $shown !== '') {
+                return $shown;
+            }
+        }
+
+        return number_format_i18n($value, $places) . "\u{00A0}" . $currency;
     }
 
     /**

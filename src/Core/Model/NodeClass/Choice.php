@@ -30,6 +30,13 @@ final class Choice implements NodeClass
     public array $summary_fields = [];
 
     /**
+     * N27 (2.0): what stands between the parts of the name rule above, gap by gap — «|» between entries, «_» for a space, an empty
+     * entry joins the parts («74HCT125»). Empty: « · » everywhere. Read where the rule comes from.
+     */
+    #[Attribut]
+    public string $namens_trenner = '';
+
+    /**
      * Welche Felder des verwiesenen Satzes eine Tabelle als eigene Spalten neben dem Verweis zeigt ([D-955](../../../../docs/NewConcept/90-decision-log.md)) —
      * gesetzt am Ziel des Verweises, an der Kante überschreibbar. *Sein Wort: «in der bom links zu ihnen» (den Datenblättern des Bauteils).*
      *

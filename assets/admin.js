@@ -1273,7 +1273,8 @@
 	}
 
 	// *Eine Zahl muss ein ganzes Wort treffen («1» trifft nicht «100»), jedes andere Wort den Anfang eines Wortes («smd» trifft «smd»,
-	// «kera» trifft «keramik»).*
+	// «kera» trifft «keramik»).* N23 (Plan 2.0, liste-1.0.1: «Karton» fand «Maxibriefkarton» nicht): ein Wort ab drei Zeichen trifft
+	// auch die Mitte eines Wortes, wie die Suche am Server («enthält», D-1357); kürzere bleiben beim Wortanfang.
 	function passt( text, woerter ) {
 		var teile = text.split( /\s+/ );
 
@@ -1281,7 +1282,7 @@
 			var zahl = /^\d+(?:\.\d+)?$/.test( wort );
 
 			return teile.some( function ( teil ) {
-				return zahl ? teil === wort : teil.indexOf( wort ) === 0;
+				return zahl ? teil === wort : ( wort.length >= 3 ? teil.indexOf( wort ) !== -1 : teil.indexOf( wort ) === 0 );
 			} );
 		} );
 	}
@@ -1888,6 +1889,16 @@
 					treffer.textContent = eintrag.node ? eintrag.word + ' · ' + eintrag.node : eintrag.word;
 					treffer.setAttribute( 'data-taxmod-value', String( eintrag.id ) );
 					treffer.setAttribute( 'data-taxmod-word', eintrag.word );
+
+					// *N26 (Plan 2.0): the same function in another logic family — shown, marked, never taken on its own.*
+					if ( eintrag.other && worte.getAttribute( 'data-other-family' ) ) {
+						var familie = document.createElement( 'span' );
+
+						familie.className = 'taxmod-record-other';
+						familie.textContent = worte.getAttribute( 'data-other-family' );
+						treffer.appendChild( familie );
+					}
+
 					liste.appendChild( treffer );
 				} );
 
@@ -3413,6 +3424,12 @@
 
 			return;
 		}
+
+		// *Ein Einsatz ohne Trefferliste (nur der Knopf, z. B. der Block «Datensatz» im Editor) erfährt den Satz als Ereignis.*
+		fuer.dispatchEvent( new CustomEvent( 'taxmod-record-chosen', { bubbles: true, detail: {
+			id: parseInt( satz.getAttribute( 'data-taxmod-value' ), 10 ),
+			word: satz.getAttribute( 'data-taxmod-word' ) || ''
+		} } ) );
 
 		var liste = fuer.querySelector( '.taxmod-record-hits' );
 		var hit   = satz.cloneNode( true );

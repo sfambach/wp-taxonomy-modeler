@@ -42,7 +42,18 @@
 		return node;
 	}
 
+	/**
+	 * Stefan 23.12. («stellt es einmal ein und dann bleibt es so»): a list's head — hidden columns, sort, grouping — is kept per user
+	 * on the server (`ListPage::saveListHead()`), so it is the same on every device; this browser's copy only bridges until the page
+	 * comes again.
+	 */
 	function load( key ) {
+		var kept = ( window.taxmodListHeadWords || {} ).heads || {};
+
+		if ( kept[ key ] && typeof kept[ key ] === 'object' ) {
+			return kept[ key ];
+		}
+
 		try {
 			return JSON.parse( window.localStorage.getItem( key ) || '{}' ) || {};
 		} catch ( e ) {
@@ -50,10 +61,30 @@
 		}
 	}
 
+	var sending = {};
+
 	function save( key, state ) {
+		var words = window.taxmodListHeadWords || {};
+
 		try {
 			window.localStorage.setItem( key, JSON.stringify( state ) );
 		} catch ( e ) {}
+
+		if ( ! words.ajax || ! words.nonce ) {
+			return;
+		}
+
+		( words.heads = words.heads || {} )[ key ] = state;
+		window.clearTimeout( sending[ key ] );
+		sending[ key ] = window.setTimeout( function () {
+			var body = new URLSearchParams();
+
+			body.set( 'action', 'taxmod_list_head' );
+			body.set( '_ajax_nonce', words.nonce );
+			body.set( 'key', key );
+			body.set( 'state', JSON.stringify( state ) );
+			window.fetch( words.ajax, { method: 'POST', credentials: 'same-origin', body: body } ).catch( function () {} );
+		}, 400 );
 	}
 
 	/**
@@ -70,6 +101,17 @@
 			.replace( /(\d),(?=\d)/g, '$1.' );
 	}
 
+	/** N26: the families `src/Core/Listing/LogicPart.php` knows; change both or neither. */
+	var FAMILIES = [ '', 'l', 'h', 's', 'ls', 'as', 'als', 'f', 'c', 'hc', 'hct', 'hcu', 'ac', 'act', 'acq', 'ahc', 'ahct', 'lv', 'lvc',
+		'lvx', 'lvq', 'alvc', 'avc', 'auc', 'aup', 'abt', 'bct', 'fct', 'vhc', 'vhct', 'lcx' ];
+
+	/** N26: series and function number of a 74/54 logic IC type, as `LogicPart::of()`, or null. */
+	function logicPart( word ) {
+		var teile = /^[a-z]{0,3}(74|54)([a-z]{0,4}?)((?:[123]g)?\d{2,5})[a-z]{0,3}\d{0,3}$/.exec( word.trim().toLowerCase() );
+
+		return teile && FAMILIES.indexOf( teile[ 2 ] ) !== -1 ? { series: teile[ 1 ], number: teile[ 3 ] } : null;
+	}
+
 	/**
 	 * D-1357: «contains», ignoring case, «*» for any characters — the same rule as `src/Core/Listing/Wildcard.php`, which the
 	 * server uses; change both or neither.
@@ -77,6 +119,16 @@
 	function matches( text, term ) {
 		var at = 0;
 		var haystack = canonical( text );
+
+		// *N26 (Plan 2.0): a logic IC type also finds the same function in another family, as `LogicPart`.*
+		if ( term.indexOf( '*' ) === -1 && logicPart( term ) && haystack.split( /[^\p{L}\p{N}]+/u ).some( function ( word ) {
+			var other = logicPart( word );
+			var asked = logicPart( term );
+
+			return other !== null && other.series === asked.series && other.number === asked.number;
+		} ) ) {
+			return true;
+		}
 
 		return term.trim().split( '*' ).every( function ( part ) {
 			part = canonical( part );
@@ -350,7 +402,7 @@
 			return;
 		}
 
-		var key = 'taxmod-list:' + location.pathname + ':' + ( new URLSearchParams( location.search ).get( 'page' ) || '' ) + ':'
+		var key = 'taxmod-list:' + word( 'user', '' ) + ':' + location.pathname + ':' + ( new URLSearchParams( location.search ).get( 'page' ) || '' ) + ':'
 			+ ( new URLSearchParams( location.search ).get( 'tab' ) || '' ) + ':' + position;
 		var state = load( key );
 		var all = unitsOf( body );
@@ -427,7 +479,7 @@
 		groupLabel.append( word( 'group', 'Group by' ) + ' ', group );
 
 		var bar = null;
-		var menu = nav ? nav.querySelector( '.taxmod-columns form' ) : null;
+		var menu = nav ? nav.querySelector( '.taxmod-columns .taxmod-columns-panel' ) : null;
 		var actions = nav ? null : element( 'div', 'alignleft actions' );
 
 		if ( menu ) {
@@ -448,6 +500,132 @@
 			bar = element( 'div', 'tablenav top taxmod-list-head' );
 			bar.appendChild( actions );
 			actions.appendChild( groupLabel );
+		}
+
+		// Plan 2.0 (Stefan 23.12.: «Einblenden und Ausblenden von Spalten, das ist 'n gutes Ding»): a list whose server draws no
+		// menu «Columns» gets one here — every column can be hidden and shown, the choice stays per user and list, «Starting set»
+		// shows all again. Provisional: kept in this browser.
+		var hidden = Array.isArray( state.hidden ) ? state.hidden.slice() : [];
+		var applyHidden = function () {
+			Array.prototype.forEach.call( table.rows, function ( row ) {
+				if ( row.cells.length !== span ) {
+					return;
+				}
+
+				columns.forEach( function ( column ) {
+					var cell = row.cells[ column.index ];
+
+					if ( cell ) {
+						cell.classList.toggle( 'taxmod-column-off', hidden.indexOf( column.label ) !== -1 );
+					}
+				} );
+			} );
+		};
+		var keep = function () {
+			save( key, { sort: state.fromServer ? undefined : state.sort, desc: state.desc, group: state.group, hidden: hidden } );
+		};
+
+		if ( ! menu && columns.length > 1 ) {
+			var chooser = element( 'details', 'taxmod-columns alignleft actions' );
+			var panel = element( 'div', 'taxmod-columns-panel' );
+			chooser.appendChild( element( 'summary', 'button', word( 'columns', 'Columns' ) ) );
+			columns.forEach( function ( column ) {
+				var box = element( 'input' );
+				var line = element( 'label', 'taxmod-block taxmod-nowrap' );
+				box.type = 'checkbox';
+				box.checked = hidden.indexOf( column.label ) === -1;
+				box.addEventListener( 'change', function () {
+					hidden = hidden.filter( function ( label ) {
+						return label !== column.label;
+					} );
+
+					if ( ! box.checked ) {
+						hidden.push( column.label );
+					}
+
+					keep();
+					applyHidden();
+				} );
+				line.append( box, ' ' + column.label );
+				panel.appendChild( line );
+			} );
+			var acts = element( 'p', 'taxmod-columns-acts' );
+			var reset = element( 'button', 'button button-small', word( 'startingSet', 'Starting set' ) );
+			reset.type = 'button';
+			reset.addEventListener( 'click', function () {
+				hidden = [];
+				panel.querySelectorAll( 'input[type=checkbox]' ).forEach( function ( box ) {
+					box.checked = true;
+				} );
+				keep();
+				applyHidden();
+			} );
+			acts.appendChild( reset );
+			panel.appendChild( acts );
+			chooser.appendChild( panel );
+
+			if ( ! actions ) {
+				actions = element( 'div', 'alignleft actions' );
+				( nav.querySelector( '.tablenav-pages' ) || nav.lastElementChild ).before( actions );
+			}
+
+			actions.appendChild( chooser );
+		}
+
+		applyHidden();
+
+		// N9 (Plan 2.0): «Export CSV» in the menu «Columns» of every list — the rows as they stand (search, filter, sort) and the
+		// columns shown, without ticks and actions; «;» and a byte order mark, so a German spreadsheet opens it as it is.
+		var columnsPanel = nav ? nav.querySelector( '.taxmod-columns .taxmod-columns-panel' ) : null;
+
+		if ( columnsPanel && ! columnsPanel.querySelector( '.taxmod-columns-csv' ) ) {
+			var csv = element( 'button', 'button button-small taxmod-columns-csv', word( 'csv', 'Export CSV' ) );
+			csv.type = 'button';
+			csv.addEventListener( 'click', function () {
+				var shown = columns.filter( function ( column ) {
+					return hidden.indexOf( column.label ) === -1 && ! column.cell.classList.contains( 'taxmod-column-off' );
+				} );
+				var quote = function ( text ) {
+					text = String( text ).replace( /\s+/g, ' ' ).trim();
+
+					return /[";\n]/.test( text ) ? '"' + text.replace( /"/g, '""' ) + '"' : text;
+				};
+				var lines = [ shown.map( function ( column ) {
+					return quote( column.label );
+				} ).join( ';' ) ];
+
+				Array.prototype.forEach.call( body.rows, function ( row ) {
+					if ( row.hidden || row.classList.contains( 'no-items' ) || row.classList.contains( 'taxmod-list-details' ) || row.classList.contains( 'taxmod-list-more' ) || ! row.cells[ shown.length ? shown[ 0 ].index : 0 ] ) {
+						return;
+					}
+
+					lines.push( shown.map( function ( column ) {
+						var cell = row.cells[ column.index ];
+
+						var copy = cell ? cell.cloneNode( true ) : null;
+
+						// *What only a screen reader hears («Öffnet in neuem Tab») is no value.*
+						if ( copy ) {
+							copy.querySelectorAll( '.screen-reader-text' ).forEach( function ( hint ) {
+								hint.remove();
+							} );
+						}
+
+						return quote( copy ? copy.textContent || '' : '' );
+					} ).join( ';' ) );
+				} );
+
+				var link = element( 'a' );
+				link.href = URL.createObjectURL( new Blob( [ '\ufeff' + lines.join( '\r\n' ) ], { type: 'text/csv;charset=utf-8' } ) );
+				link.download = ( ( document.querySelector( '.taxmod-masthead-screen' ) || {} ).textContent || 'liste' ).trim().replace( /[^\w\u00C0-\u017F-]+/g, '-' ) + '-' + new Date().toISOString().slice( 0, 10 ) + '.csv';
+				document.body.appendChild( link );
+				link.click();
+				link.remove();
+				window.setTimeout( function () {
+					URL.revokeObjectURL( link.href );
+				}, 1000 );
+			} );
+			( columnsPanel.querySelector( '.taxmod-columns-acts' ) || columnsPanel ).appendChild( csv );
 		}
 
 		if ( ! serverFilter ) {
@@ -543,7 +721,7 @@
 			state.fromServer = false;
 
 			if ( ! column.server ) {
-				save( key, { sort: state.sort, desc: state.desc, group: state.group } );
+				save( key, { sort: state.sort, desc: state.desc, group: state.group, hidden: hidden } );
 			}
 
 			draw();
@@ -555,7 +733,7 @@
 		} ) ? String( state.group ) : '';
 		group.addEventListener( 'change', function () {
 			state.group = group.value === '' ? undefined : +group.value;
-			save( key, { sort: state.fromServer ? undefined : state.sort, desc: state.desc, group: state.group } );
+			keep();
 			draw();
 		} );
 
@@ -817,6 +995,42 @@
 		if ( form && form.taxmodHead && ( field.name === 's' || /^f\[/.test( field.name || '' ) ) ) {
 			form.taxmodHead( false );
 		}
+	} );
+
+	// Plan 2.0 (found 23.12.): a list page may draw the menu «Columns» inside its own form (the Lager's bulk form), where the
+	// browser drops the inner form — «Apply» then sent the outer form and the choice was lost. The panel's fields go out in a
+	// form of their own instead.
+	document.addEventListener( 'click', function ( event ) {
+		var button = event.target && event.target.closest ? event.target.closest( '.taxmod-columns-panel input[type=submit]' ) : null;
+		var panel = button ? button.closest( '.taxmod-columns-panel' ) : null;
+
+		if ( ! panel ) {
+			return;
+		}
+
+		event.preventDefault();
+		var own = document.createElement( 'form' );
+		own.method = 'post';
+		own.action = panel.getAttribute( 'data-action' ) || '';
+		own.hidden = true;
+		panel.querySelectorAll( 'input' ).forEach( function ( input ) {
+			if ( ( input.type === 'checkbox' && ! input.checked ) || input.type === 'submit' ) {
+				return;
+			}
+
+			var copy = document.createElement( 'input' );
+			copy.type = 'hidden';
+			copy.name = input.name;
+			copy.value = input.value;
+			own.appendChild( copy );
+		} );
+		var pressed = document.createElement( 'input' );
+		pressed.type = 'hidden';
+		pressed.name = button.name;
+		pressed.value = button.value;
+		own.appendChild( pressed );
+		document.body.appendChild( own );
+		own.submit();
 	} );
 
 	document.addEventListener( 'submit', function ( event ) {

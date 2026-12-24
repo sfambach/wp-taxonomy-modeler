@@ -11,7 +11,6 @@
 	var SelectControl = wp.components.SelectControl;
 	var ComboboxControl = wp.components.ComboboxControl;
 	var CheckboxControl = wp.components.CheckboxControl;
-	var TextControl = wp.components.TextControl;
 	var Button = wp.components.Button;
 	var Placeholder = wp.components.Placeholder;
 	var Spinner = wp.components.Spinner;
@@ -86,6 +85,36 @@
 		return options.concat( ( node ? node.fields : [] ).map( function ( f ) { return { label: f.name, value: f.id }; } ) );
 	}
 
+	// Stefan 23.12.: records are chosen in the one tree dialog of the modeller (D-1747), opened at the block's node; one record
+	// per opening (no multiple choice). The dialog finds this chooser by its classes and answers with `taxmod-record-chosen`.
+	function TreePick( props ) {
+		var ref = useRef( null );
+		var onPick = useRef( props.onPick );
+		onPick.current = props.onPick;
+
+		useEffect( function () {
+			var node = ref.current;
+			if ( ! node ) {
+				return;
+			}
+			function chosen( event ) {
+				if ( event.detail && event.detail.id ) {
+					onPick.current( event.detail.id, event.detail.word || '' );
+				}
+			}
+			node.addEventListener( 'taxmod-record-chosen', chosen );
+			return function () { node.removeEventListener( 'taxmod-record-chosen', chosen ); };
+		}, [] );
+
+		return el( 'span', {
+			ref: ref,
+			className: 'taxmod-record-pick taxmod-record-browse-only taxmod-block-tree-pick',
+			'data-under': String( props.node ),
+			'data-browse-title': props.title,
+			'data-browse-ok': props.ok
+		}, el( Button, { variant: 'secondary', icon: props.icon, className: 'taxmod-record-browse', label: props.label, showTooltip: true }, props.text ) );
+	}
+
 	function NodePicker( props ) {
 		var found = useState( [] );
 		var node = props.node;
@@ -120,7 +149,6 @@
 		var a = props.attributes;
 		var node = props.node;
 		var list = ids( a.records );
-		var filter = useState( '' );
 		var labels = {};
 		( node.records || [] ).forEach( function ( r ) { labels[ r.id ] = r.label; } );
 
@@ -149,26 +177,25 @@
 			);
 		} );
 
-		// The combobox only searches the names; the filter searches every value, so «386» finds the boards with a 386.
-		var words = filter[ 0 ].trim().toLowerCase().split( /\s+/ ).filter( Boolean );
-		var offered = ( node.records || [] ).filter( function ( r ) {
-			var text = ( r.label + ' ' + ( r.search || '' ) ).toLowerCase();
-			return list.indexOf( r.id ) < 0 && words.every( function ( w ) { return text.indexOf( w ) >= 0; } );
-		} );
+		var named = useState( {} );
+		Object.keys( named[ 0 ] ).forEach( function ( id ) { labels[ id ] = labels[ id ] || named[ 0 ][ id ]; } );
 
 		return el( 'div', null,
 			el( 'ol', { className: 'taxmod-block-records' }, rows ),
-			el( TextControl, {
-				label: __( 'Filter records by any value', 'taxmod' ),
-				help: words.length ? offered.length + ' ' + __( 'records match', 'taxmod' ) : __( 'e.g. 386 or Intel', 'taxmod' ),
-				value: filter[ 0 ],
-				onChange: filter[ 1 ]
-			} ),
-			el( ComboboxControl, {
+			el( TreePick, {
+				node: node.id,
+				icon: 'plus',
 				label: __( 'Add record', 'taxmod' ),
-				value: null,
-				options: offered.map( function ( r ) { return { value: r.id, label: r.label }; } ),
-				onChange: function ( v ) { if ( v ) { set( list.concat( [ Number( v ) ] ) ); } }
+				title: __( 'Add record', 'taxmod' ),
+				ok: __( 'Add', 'taxmod' ),
+				onPick: function ( id, word ) {
+					var add = {};
+					add[ id ] = word;
+					named[ 1 ]( Object.assign( {}, named[ 0 ], add ) );
+					if ( list.indexOf( id ) < 0 ) {
+						set( list.concat( [ id ] ) );
+					}
+				}
 			} ),
 			list.length ? el( SelectControl, {
 				label: __( 'Main record (the one this post is about)', 'taxmod' ),
@@ -176,6 +203,30 @@
 				options: list.map( function ( id ) { return { label: labels[ id ] || '#' + id, value: id }; } ),
 				onChange: function ( v ) { set( list, Number( v ) ); }
 			} ) : null
+		);
+	}
+
+	function SingleRecord( props ) {
+		var a = props.attributes;
+		var named = useState( {} );
+		var shown = ( props.node.records || [] ).filter( function ( r ) { return r.id === a.record; } )[ 0 ];
+		var label = shown ? shown.label : ( named[ 0 ][ a.record ] || ( a.record ? '#' + a.record : '' ) );
+
+		return el( 'div', { className: 'taxmod-block-record-single' },
+			el( 'p', null, el( 'span', null, __( 'Record', 'taxmod' ) + ': ' ), el( 'strong', null, label || '—' ) ),
+			el( TreePick, {
+				node: props.node.id,
+				icon: 'networking',
+				text: a.record ? __( 'Choose another record', 'taxmod' ) : __( 'Choose record', 'taxmod' ),
+				title: __( 'Choose record', 'taxmod' ),
+				ok: __( 'Choose', 'taxmod' ),
+				onPick: function ( id, word ) {
+					var add = {};
+					add[ id ] = word;
+					named[ 1 ]( Object.assign( {}, named[ 0 ], add ) );
+					props.setAttributes( { record: id } );
+				}
+			} )
 		);
 	}
 
@@ -318,13 +369,7 @@
 		} );
 
 		var single = node && ! comparison ? [
-			el( ComboboxControl, {
-				key: 'record',
-				label: __( 'Record', 'taxmod' ),
-				value: a.record || null,
-				options: node.records.map( function ( r ) { return { value: r.id, label: r.label }; } ),
-				onChange: function ( v ) { props.setAttributes( { record: Number( v ) || 0 } ); }
-			} ),
+			el( SingleRecord, { key: 'record', attributes: a, setAttributes: props.setAttributes, node: node } ),
 			el( Source, { key: 'source', attributes: a, setAttributes: props.setAttributes, node: node } )
 		] : null;
 

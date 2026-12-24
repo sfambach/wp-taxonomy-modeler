@@ -62,6 +62,21 @@ final class CannotUndoAct extends DomainError
         ));
     }
 
+    /**
+     * Gesamttest 2.0 Lauf 8: a node the undo would remove still holds records — they would stand without a node.
+     *
+     * @param list<array{node: int, records: int, acts: list<int>}> $nodes
+     */
+    public static function nodeHoldsRecords(int $act, array $nodes): self
+    {
+        $named = array_map(
+            static fn (array $n): string => sprintf('node %d: %d records%s', $n['node'], $n['records'], $n['acts'] === [] ? '' : sprintf(' (written by change %s)', implode(', ', array_slice($n['acts'], 0, 10)))),
+            $nodes
+        );
+
+        return new self(sprintf('Change %d cannot be taken back: the node it created still holds records — %s. Take those changes back first, or remove the records.', $act, implode('; ', $named)));
+    }
+
     /** D-1701: a module refused, with its own reason (a booking is cancelled, not removed). */
     public static function vetoed(int $act, string $reason): self
     {

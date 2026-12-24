@@ -69,7 +69,7 @@ final class ComparisonTableTest extends TestCase
             'Vergleich',
         );
 
-        self::assertSame(1, substr_count($html, '<th class="taxmod-comparison-value taxmod-comparison-main"><span class="taxmod-comparison-role">Im Beitrag</span>Celeron D 3,2 GHz</th>'));
+        self::assertSame(1, substr_count($html, '<th scope="col" class="taxmod-comparison-value taxmod-comparison-main"><span class="taxmod-comparison-role">Im Beitrag</span>Celeron D 3,2 GHz</th>'));
         self::assertSame(1, substr_count($html, '>Doom<'));
         self::assertStringContainsString('<td class="taxmod-comparison-value taxmod-comparison-other"></td></tr></tbody>', $html);
     }
@@ -101,9 +101,9 @@ final class ComparisonTableTest extends TestCase
             '',
         );
 
-        self::assertSame(1, substr_count($html, '<tr class="taxmod-comparison-head"><th colspan="4">Chris 3D Benchmark</th></tr>'));
-        self::assertSame(1, substr_count($html, '<th colspan="4">Landmark</th>'));
-        self::assertStringContainsString('<thead><tr><th>Szenario · Einheit</th>', $html);
+        self::assertSame(1, substr_count($html, '<tr class="taxmod-comparison-head"><th scope="colgroup" colspan="4">Chris 3D Benchmark</th></tr>'));
+        self::assertSame(1, substr_count($html, '<th scope="colgroup" colspan="4">Landmark</th>'));
+        self::assertStringContainsString('<thead><tr><th scope="col">Szenario · Einheit</th>', $html);
         self::assertStringContainsString('<td class="taxmod-comparison-detail">640x480 · Punkte</td>', $html);
         self::assertStringContainsString('<td class="taxmod-comparison-detail">Punkte</td>', $html);
     }

@@ -400,13 +400,15 @@ final class WpdbChangelog implements Changelog
      * @param string $actor '' for all, an {@see ActorKind} value, or {@see self::ACTOR_UNKNOWN}
      * @return list<array<string, string|null>>
      */
-    public static function latestActs(int $limit, string $actor = ''): array
+    public static function latestActs(int $limit, string $actor = '', int $object = 0): array
     {
         global $wpdb;
 
         $journal = Schema::table('changelog');
         $kind    = ActorKind::tryFrom($actor);
         $where   = $kind !== null ? $wpdb->prepare(' AND actor_kind = %s', $kind->value) : ($actor === self::ACTOR_UNKNOWN ? ' AND actor_kind IS NULL' : '');
+        // Abhakliste 24 (2.0): only the acts that touched this record or node — through the owner index, one query.
+        $where  .= $object > 0 ? $wpdb->prepare(" AND change_group_id IN (SELECT change_group_id FROM {$journal} WHERE owner_id = %d AND change_group_id IS NOT NULL)", $object) : '';
 
         $acts = Query::rows('die letzten Akte lesen', $wpdb->prepare(
             "SELECT change_group_id AS act, MIN(at) AS at, MAX(by_user_id) AS by_user, COUNT(*) AS n,

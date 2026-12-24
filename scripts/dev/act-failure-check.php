@@ -71,7 +71,7 @@ check('a successful act goes where it says', str_ends_with($to, 'page=done'), $t
 check('a successful act leaves no message', ! str_contains(ListPage::messages(), 'notice-error'));
 
 $to = $went(static fn () => ListPage::fail('', $back));
-check('an empty message still says something', $to === $back && str_contains(ListPage::messages(), 'could not be completed'));
+check('an empty message still says something', $to === $back && str_contains(ListPage::messages(), esc_html__('The action could not be completed.', 'taxmod')));
 
 $_SERVER['HTTP_REFERER'] = admin_url('admin.php?page=from-here');
 $to = $went(static fn () => ListPage::fail('x'));
@@ -85,7 +85,7 @@ ListPage::messages();
 
 $_REQUEST['_wpnonce'] = 'stale';
 $to = $went(static fn () => ListPage::nonce('taxmod_something', '_wpnonce'));
-check('a stale form nonce goes back with a message', str_ends_with($to, 'page=the-order') && str_contains(ListPage::messages(), 'open too long'), $to);
+check('a stale form nonce goes back with a message', str_ends_with($to, 'page=the-order') && str_contains(ListPage::messages(), esc_html__('The page was open too long or the form is no longer valid. Reload it and try again.', 'taxmod')), $to);
 
 echo $bad === 0 ? "\nall green\n" : "\n$bad failed\n";
 ob_end_flush();
