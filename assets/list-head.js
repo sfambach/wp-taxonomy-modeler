@@ -1029,8 +1029,14 @@
 		pressed.name = button.name;
 		pressed.value = button.value;
 		own.appendChild( pressed );
-		document.body.appendChild( own );
-		own.submit();
+		// *Inside the page and sent as a submit: live.js answers it in place, the page does not load (Stefan 24.12. «nicht neu laden»).*
+		( document.querySelector( '#wpbody-content .wrap' ) || document.querySelector( '.wrap' ) || document.body ).appendChild( own );
+
+		if ( own.requestSubmit ) {
+			own.requestSubmit();
+		} else {
+			own.submit();
+		}
 	} );
 
 	document.addEventListener( 'submit', function ( event ) {
