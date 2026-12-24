@@ -230,7 +230,7 @@ final class Bar
             . "var s=this.querySelector('select');if(!s.value){return false}"
             // A dialog that only fills the ticked rows of a form ({@see ListPage::fillAction()}) counts those rows itself.
             . "var o=s.options[s.selectedIndex];if(o.dataset.taxmodAsk&&(o.dataset.taxmodOwn||document.querySelector('[data-taxmod-fill][for=\"'+o.dataset.taxmodAsk+'\"]'))){var w=document.getElementById(o.dataset.taxmodAsk);w.checked=true;w.dispatchEvent(new Event('change',{bubbles:true}));return false}"
-            . 'if(n===0){alert(' . $none . ');return false}'
+            . 'if(n===0){window.taxmodMessage?taxmodMessage(' . $none . ",'bad'):alert(" . $none . ');return false}'
             . "if(o.dataset.taxmodAsk){var w=document.getElementById(o.dataset.taxmodAsk);w.checked=true;w.dispatchEvent(new Event('change',{bubbles:true}));return false}"
             . "var r=window.taxmodBulkRows?taxmodBulkRows('" . esc_js($formId) . "'," . self::PREVIEW_ROWS . "):{rows:[],rest:0};"
             . 'taxmodConfirm(' . $message . ".replace('%1\$s',s.options[s.selectedIndex].text).replace('%2\$d',n),function(){f.dataset.taxmodOk=1;f.requestSubmit()},"
