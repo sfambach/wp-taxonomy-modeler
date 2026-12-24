@@ -1029,8 +1029,15 @@
 		pressed.name = button.name;
 		pressed.value = button.value;
 		own.appendChild( pressed );
-		document.body.appendChild( own );
-		own.submit();
+		// *Inside the page and sent as a submit: live.js answers it in place, the page does not load (Stefan 24.12. «nicht neu laden»).*
+		( document.querySelector( '#wpbody-content .wrap' ) || document.querySelector( '.wrap' ) || document.body ).appendChild( own );
+
+		// *A click on its own button fires the submit event the live forms listen for; a script's submit would load the page.*
+		var send = document.createElement( 'button' );
+		send.type   = 'submit';
+		send.hidden = true;
+		own.appendChild( send );
+		send.click();
 	} );
 
 	document.addEventListener( 'submit', function ( event ) {
