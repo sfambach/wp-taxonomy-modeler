@@ -225,10 +225,50 @@ final class DataEntry
     /** ⚠️ *Der Nachlauf schreibt selbst, und sein Schreiben darf ihn nicht wieder auslösen.* */
     private bool $imNachlauf = false;
 
+    /**
+     * Records touched while {@see self::followUpOnce()} runs, waiting for the one follow-up at its end; null outside it.
+     *
+     * @var array<int, true>|null
+     */
+    private ?array $gesammelt = null;
+
     /** @param (\Closure(list<int>): void)|null $was */
     public function afterWrite(?\Closure $was): void
     {
         $this->nachSchreiben = $was;
+    }
+
+    /**
+     * Run `$was` and give the records it touched to the follow-up once at its end, all together, instead of once per value.
+     *
+     * ⚠️ *Measured 24.12.2026 (slow pages tile, «Manufacturing finish» 10 s live, 2 729 statements): one change list writes dozens of
+     * values, and each woke the follow-up for its record — the holders three steps up and the calculated fields read and written anew
+     * for every value, a quarter of all statements. The values a change list writes are one change; their derived fields follow it
+     * once, from the stand after the last value. Nested calls join the outermost; nothing follows when `$was` throws, since its
+     * writes are rolled back.*
+     *
+     * @template T
+     * @param  \Closure(): T $was
+     * @return T
+     */
+    public function followUpOnce(\Closure $was): mixed
+    {
+        if ($this->gesammelt !== null || $this->nachSchreiben === null || $this->imNachlauf) {
+            return $was();
+        }
+
+        $this->gesammelt = [];
+
+        try {
+            $ergebnis = $was();
+            $saetze   = array_keys($this->gesammelt);
+        } finally {
+            $this->gesammelt = null;
+        }
+
+        $this->rewriteDerivedOf(array_map('intval', $saetze));
+
+        return $ergebnis;
     }
 
     /**
@@ -284,6 +324,12 @@ final class DataEntry
     private function angefasst(int $recordId): void
     {
         if ($this->nachSchreiben === null || $this->imNachlauf || $recordId <= 0) {
+            return;
+        }
+
+        if ($this->gesammelt !== null) {
+            $this->gesammelt[$recordId] = true;
+
             return;
         }
 
@@ -1798,11 +1844,7 @@ final class DataEntry
             return;
         }
 
-        foreach ($this->records->ofNode($knoten->id) as $vorgabe) {
-            if ($vorgabe->recordType !== RecordType::Default) {
-                continue;
-            }
-
+        foreach ($this->records->defaultsOfNode($knoten->id) as $vorgabe) {
             $werte = $this->records->valuesOf($vorgabe->id);
 
             if ($werte === []) {

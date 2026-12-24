@@ -1395,6 +1395,8 @@ final class ModelAbilities
                 // ⚠️ *First, inside the transaction, so the rows stay held to the commit (D-1148).*
                 $this->screen()->entries()->claim($erwartet);
 
+                // *The derived fields follow the whole list once, not each value of it (slow pages 24.12.2026).*
+                $this->screen()->entries()->followUpOnce(function () use ($changes, $onlyData, &$refs, &$ergebnis): void {
                 foreach ($changes as $stelle => $change) {
                     try {
                         if ($onlyData) {
@@ -1414,6 +1416,7 @@ final class ModelAbilities
                     $this->merged = null;
                     $this->released = null;
                 }
+                });
 
                 // ⚠️ *Der Probelauf jeder Op (Prüftor 21.11. 11:37, Pflicht vor einem grossen Umzug): dieselbe Liste, dieselben Prüfungen,
                 // derselbe Akt — und am Ende zurückgerollt, also auch das Journal. Ein Umzug ohne Kopie der Nachtsicherung wird so prüfbar.*

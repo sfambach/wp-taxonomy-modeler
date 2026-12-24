@@ -37,6 +37,14 @@ interface RecordRepository
     public function countOfNode(int $nodeId): int;
 
     /**
+     * The `default` records of one node, oldest first — what {@see self::ofNode()} gives, the user records left out in the query: a node
+     * with thousands of records answers with its one or two presets.
+     *
+     * @return list<NodeRecord>
+     */
+    public function defaultsOfNode(int $nodeId): array;
+
+    /**
      * Der Satz dieser Verwendungsstelle, falls einer angelegt ist.
      *
      * ⚠️ *Seit [D-667](../../../docs/NewConcept/90-decision-log.md): ein Satz **ohne** Kante gehört
