@@ -4529,3 +4529,56 @@ textarea.taxmod-cart-list { width: 100%; max-width: 480px; font-family: monospac
 .taxmod-key-unit { display: inline-block; min-width: 2.5em; }
 /* Plan 2.0: «Columns» opens below its button towards the left, so it never runs past the card or over the actions. */
 details.taxmod-columns .taxmod-columns-panel { right: 0; }
+
+/*
+ * Stefan 24.12. «wenn man bei WordPress … die Einstellungen absendet, dann kommt so ein kleiner Kreis auf dem Button»: a button
+ * whose act is on its way (live.js `data-taxmod-locked`) turns, one waiting its turn (`data-taxmod-queued`, D-1434 queue) shows a
+ * still grey ring — each button for itself, as several acts may run side by side.
+ */
+button[data-taxmod-locked],
+button[data-taxmod-queued],
+.wrap .button[data-taxmod-locked]:disabled,
+.wrap .button[data-taxmod-queued]:disabled {
+    position: relative;
+    color: transparent !important;
+    text-shadow: none !important;
+}
+
+button[data-taxmod-locked] > *,
+button[data-taxmod-queued] > * {
+    visibility: hidden;
+}
+
+button[data-taxmod-locked]::after,
+button[data-taxmod-queued]::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    box-sizing: border-box;
+    width: 1.2em;
+    height: 1.2em;
+    margin: -0.6em 0 0 -0.6em;
+    border: 2px solid #c3c4c7;
+    border-top-color: #2271b1;
+    border-radius: 50%;
+    animation: taxmod-button-turn 0.8s linear infinite;
+    pointer-events: none;
+}
+
+button[data-taxmod-queued]::after {
+    border-color: #c3c4c7;
+    border-top-color: #8c8f94;
+    animation: none;
+}
+
+@keyframes taxmod-button-turn {
+    to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    button[data-taxmod-locked]::after {
+        animation: none;
+        border-color: #2271b1;
+    }
+}
