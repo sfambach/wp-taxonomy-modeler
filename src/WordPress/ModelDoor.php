@@ -217,6 +217,25 @@ final class ModelDoor
     }
 
     /**
+     * The node each of these fields points to, in one query (CD-7) — e.g. Lager's stale roles: a field role whose field is gone has
+     * no entry. 0 and unknown ids are left out.
+     *
+     * @param list<int> $relations
+     * @return array<int, int> relation id → node id
+     */
+    public function targetsOf(array $relations): array
+    {
+        $ids = array_values(array_filter(array_map('intval', $relations), static fn (int $id): bool => $id > 0));
+        $out = [];
+
+        foreach ($ids === [] ? [] : (new Persistence\WpdbRelationRepository())->byIds($ids) as $id => $relation) {
+            $out[(int) $id] = (int) $relation->toNodeId;
+        }
+
+        return $out;
+    }
+
+    /**
      * D-1762 (Fertigung, Bestück-Reihenfolge nach Höhe): every field that points at this node — e.g. each «Höhe» of the Feldkatalog
      * element, wherever it is used. One query, whatever the number of owners (CD-7); setting edges are left out.
      *
