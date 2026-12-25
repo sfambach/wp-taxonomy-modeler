@@ -1452,7 +1452,7 @@ final class ListPage
      */
     public static function unitPrice(float|int|string $amount, string $currency = 'EUR'): string
     {
-        $value  = (float) str_replace(',', '.', (string) $amount);
+        $value  = (float) str_replace(',', '.', (string) $amount);  // G21: the formatter itself, reading a stored decimal
         $places = 2;
 
         while ($places < 4 && abs(round($value, $places) - round($value, 4)) > 0.000001) {
@@ -1482,7 +1482,7 @@ final class ListPage
     public static function money(float|int|string $amount, string $currency = 'EUR'): string
     {
         $currency = strtoupper(trim($currency)) ?: 'EUR';
-        $value    = (float) str_replace(',', '.', (string) $amount);
+        $value    = (float) str_replace(',', '.', (string) $amount);  // G21: the formatter itself, reading a stored decimal
 
         if (class_exists(\NumberFormatter::class)) {
             $shown = (new \NumberFormatter((string) get_locale(), \NumberFormatter::CURRENCY))->formatCurrency($value, $currency);

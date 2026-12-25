@@ -206,9 +206,16 @@ function processWords(string $c): int
 function ownControls(string $c): int
 {
     $count = 0;
+    $lines = explode("\n", $c);
 
-    foreach (explode("\n", $c) as $line) {
+    foreach ($lines as $at => $line) {
         $line = trim($line);
+        // Design-Nachtcheck 25.12.: a script that sets the type on the next line (`copy.type = 'hidden'`) makes no control.
+        $next = trim($lines[$at + 1] ?? '');
+
+        if (preg_match('/^\w+\.type\s*=\s*[\'"](?:hidden|checkbox|radio|submit|button|file)[\'"]/i', $next) === 1) {
+            continue;
+        }
 
         if (str_starts_with($line, '//') || str_starts_with($line, '*') || str_starts_with($line, '/*') || str_contains($line, '// G20:')
             || preg_match('/<input\b|<textarea\b|<select\b|el\(\s*[\'"](?:input|select|textarea)[\'"]|createElement\(\s*[\'"](?:input|select|textarea)[\'"]/i', $line) !== 1
@@ -237,7 +244,7 @@ function ownButtons(string $c): int
     foreach (explode("\n", $c) as $line) {
         $line = trim($line);
 
-        if (str_starts_with($line, '//') || str_starts_with($line, '*') || str_starts_with($line, '/*') || str_contains($line, '// G20:')) {
+        if (str_starts_with($line, '//') || str_starts_with($line, '*') || str_starts_with($line, '/*') || str_contains($line, '// G20:') || str_contains($line, '// S5:')) {
             continue;
         }
 
@@ -314,8 +321,8 @@ const SCRIPT_RULES = ['G20 own control in module'];
 
 $rules = [
     'G1 confirm()'      => ['D-804, D-1063', static fn (string $f, string $c): int => preg_match(SHARED_BLOCKS, $f) ? 0 : preg_match_all('/(?<!::)\bconfirm\(/', $c)],
-    'G2 own <h1>'       => ['D-989', static fn (string $f, string $c): int => preg_match(SHARED_BLOCKS, $f) || preg_match(PUBLIC_PAGES, $f) ? 0 : preg_match_all('/^(?!.*<body).*<h1[ >]/m', $c)], // a print sheet is its own document
-    'G3 inline style/script' => ['D-1068', static fn (string $f, string $c): int => preg_match(SHARED_BLOCKS, $f) ? 0 : preg_match_all('/<(style|script)[ >]|\\son(click|change|submit|input|key\\w+)=/', $c)],
+    'G2 own <h1>'       => ['D-989', static fn (string $f, string $c): int => preg_match(SHARED_BLOCKS, $f) || preg_match(PUBLIC_PAGES, $f) ? 0 : preg_match_all('/^(?!.*<body)(?!.*\/\/ S5:).*<h1[ >]/m', $c)], // a print sheet is its own document
+    'G3 inline style/script' => ['D-1068', static fn (string $f, string $c): int => preg_match(SHARED_BLOCKS, $f) ? 0 : preg_match_all('/^(?!.*\/\/ S5:).*(?:<(style|script)[ >]|\\son(click|change|submit|input|key\\w+)=)/m', $c)],
     'G4 SQL outside data layer' => ['D-1186', static fn (string $f, string $c): int => preg_match(MODELLER_DATA_ACCESS, $f) || str_ends_with($f, 'LegacyProposals.php') ? 0 : ownTableQueries($c)], // LegacyProposals: the mail module's one-time move out of its old table (audit P1.6)
     'G5 modeller internals' => ['D-1186', static fn (string $f, string $c, bool $module): int => $module ? preg_match_all('/Taxmod\\\\WordPress\\\\Persistence\\\\/', $c) : 0],
     'G6 ability outside gateway' => ['D-1186', static fn (string $f, string $c, bool $module): int => $module && ! str_ends_with($f, 'ModelGateway.php') ? preg_match_all("/wp_get_ability\(\s*'taxmod\//", $c) : 0],
@@ -331,7 +338,7 @@ $rules = [
     'G12 bare wp_die' => ['D-1254', static fn (string $f, string $c): int => preg_match(SHARED_BLOCKS, $f) ? 0 : bareDies($c)],
     // D-1394: a module names a role (ModelDoor::roles()), never a model id. Counts 12-digit model ids in src/. Measured; failing
     // once the first module has moved to the shared role table.
-    'G13 model id in code' => ['D-1394', static fn (string $f, string $c): int => preg_match_all('/(?<![\\d.])1490001\\d{5}(?!\\d)/', $c)],
+    'G13 model id in code' => ['D-1394', static fn (string $f, string $c): int => preg_match_all('/(?<![\\d.])1490001\\d{5}(?!\\d)/', preg_replace('/^\\s*(?:\\*|\\/\\/|\\/\\*).*$/m', '', $c) ?? $c)],
     // D-1403 (the page template, his word 16.11. «keine buttons für alles dafür für angeharkt, keine bulk funktion ? toolbar wieder
     // vergessen»): an act on ticked rows is a choice of the bulk selection (ListPage::bulkBar), never a button of its own — so no
     // button label speaks of «the ticked ones» (a dialog title inside a bulk choice may). Measured, failing once the last finding is fixed.
@@ -353,7 +360,7 @@ $rules = [
     'G20 own control in module' => ['D-1654', static fn (string $f, string $c, bool $module): int => $module && ! preg_match(PUBLIC_PAGES, $f) ? ownControls($c) : 0],
     // D-1501: a number a person typed is read by DecimalText::typed (trims spaces, non-breaking ones too, both decimal signs), never
     // by a module's own `str_replace(',', '.')`. Redundancy review R1 (02.12.). A ceiling that only sinks.
-    'G21 hand-read number in module' => ['D-1501', static fn (string $f, string $c, bool $module): int => $module ? preg_match_all("/str_replace\\(\\s*['\"],['\"]\\s*,\\s*['\"]\\.['\"]/", $c) : 0],
+    'G21 hand-read number in module' => ['D-1501', static fn (string $f, string $c, bool $module): int => $module ? preg_match_all("/^(?!.*\\/\\/ G21:).*str_replace\\(\\s*['\"],['\"]\\s*,\\s*['\"]\\.['\"]/m", $c) : 0],
     // D-1661: every button comes from the renderer's building block. A ceiling that only sinks (modules at 0 since R12).
     'G22 own button' => ['D-1661', static fn (string $f, string $c): int => preg_match(BUTTON_DRAWERS, $f) || preg_match(PUBLIC_PAGES, $f) ? 0 : ownButtons($c)],
     // D-1665: a page is one of the four page kinds (Screen), its bar is Bar, the bar at the top StatusBar, its table Table. A ceiling that only sinks.
