@@ -1032,8 +1032,10 @@
 
 /* Stefan 15.12.2026 (Platzart › «Beiträge»: «im Grunde ist Beiträge ein Link … Eingabe im Dialog, Anzeige als Link, + und Müll»):
  * the list of links that assets/link-list.js puts in place of a table of addresses with captions. The table stays in the form,
- * hidden, and sends as before; the dialog holds its fields while open. */
-.taxmod-page .taxmod-record-editor .taxmod-form-field > table.taxmod-table.taxmod-table-horizontal[data-taxmod-link-list][data-taxmod-link-list] {
+ * hidden, and sends as before; the dialog holds its fields while open. Stefan 25.12.: a row without an address stays visible with
+ * its fields, the rows done are hidden — on every form, the logistics modules' too. */
+table.taxmod-table.taxmod-table-horizontal[data-taxmod-link-list][data-taxmod-link-list]:not(.taxmod-link-list-has-new),
+table.taxmod-table.taxmod-table-horizontal[data-taxmod-link-list][data-taxmod-link-list] > tbody > tr.taxmod-link-list-done {
 	display: none;
 }
 .taxmod-link-list {
