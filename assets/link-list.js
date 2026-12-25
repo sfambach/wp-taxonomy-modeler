@@ -4,8 +4,9 @@
  *
  * Gilt für jede Tabelle im Formular eines Satzes, deren Zeilen eine Adresse mit Beschriftung tragen (die Zeile hat Mediathek- und
  * Linkknopf mit `data-taxmod-caption`, D-856). Die Tabelle bleibt im Formular und schickt ihre Felder wie bisher; sie wird nur
- * verborgen. Davor steht je Zeile ein Link mit den übrigen Werten als Chips, ✎ und dem Mülleimer der Zeile; darunter das «+» der
- * letzten Zeile (fügt wie bisher eine Zeile an und öffnet sie danach). ✎ legt die Felder der Zeile in einen Dialog — dort auch die
+ * verborgen. Davor steht je Zeile ein Link mit den übrigen Werten als Chips, ✎ und dem Mülleimer der Zeile. Eine Zeile ohne Adresse
+ * bleibt mit ihren Feldern in der Tabelle stehen (Stefan 25.12.2026); gibt es keine, steht das «+» der letzten Zeile darunter. Gilt in
+ * jedem Formular, auch auf den Seiten der Logistik-Module. ✎ legt die Felder der Zeile in einen Dialog — dort auch die
  * Suche in den eigenen Beiträgen über die Suche des WordPress-Linkdialogs (D-1413: Entwürfe, nur im Titel). «Abbrechen» stellt die
  * alten Werte her. Ohne Skript bleibt die Tabelle.
  */
@@ -13,7 +14,6 @@
 	'use strict';
 
 	var worte  = window.taxmodLinkListWords || {};
-	var MERKER = 'taxmod-link-list-new';
 
 	function wort( schluessel, ersatz ) {
 		return worte[ schluessel ] || ersatz;
@@ -40,18 +40,22 @@
 		return b;
 	}
 
+	// *Die Linkknöpfe stehen bei einer Adresse mit Beschriftung in der Aktionsspalte (D-856), sonst neben der Adresse in ihrer Zelle
+	// (Quellen einer Revision, Stefan 25.12.2026) — die erste Adresse der Zeile ist der Link.*
 	function linkZeile( zeile ) {
-		var medien = zeile.querySelector( 'td.taxmod-table-acts .taxmod-media-wplink[data-taxmod-caption]' );
+		var medien = zeile.querySelector( 'td.taxmod-table-acts .taxmod-media-wplink[data-taxmod-caption]' )
+			|| zeile.querySelector( 'td.taxmod-table-cell .taxmod-media-wplink[data-taxmod-address]' );
+		var acts   = zeile.querySelector( 'td.taxmod-table-acts' );
 
-		if ( ! medien ) {
+		if ( ! medien || ! acts ) {
 			return null;
 		}
 
 		return {
 			zeile:   zeile,
 			adresse: feld( medien.getAttribute( 'data-taxmod-address' ) ),
-			titel:   feld( medien.getAttribute( 'data-taxmod-caption' ) ),
-			acts:    zeile.querySelector( 'td.taxmod-table-acts' ),
+			titel:   feld( medien.getAttribute( 'data-taxmod-caption' ) || '' ),
+			acts:    acts,
 		};
 	}
 
@@ -66,14 +70,33 @@
 				}
 			} );
 		} );
+		// *Eine weitere Datei oder Adresse zeigt ihr Wort, nicht die lange Adresse.*
+		var gezeichnet = zelle.querySelector( 'a.taxmod-media' );
+
+		if ( gezeichnet && gezeichnet.textContent.trim() !== '' ) {
+			werte.push( gezeichnet.textContent.trim() );
+		}
+
 		zelle.querySelectorAll( 'input' ).forEach( function ( eingabe ) {
-			if ( ausser.indexOf( eingabe ) !== -1 || eingabe.hidden || /^(hidden|radio|checkbox|button|submit|search)$/.test( eingabe.type ) ) {
+			if ( ausser.indexOf( eingabe ) !== -1 || eingabe.hidden || /^(hidden|radio|checkbox|button|submit|search)$/.test( eingabe.type )
+				|| ( gezeichnet && eingabe.type !== 'date' && eingabe.type !== 'datetime-local' && eingabe.type !== 'number' ) ) {
 				return;
 			}
 
-			if ( eingabe.value.trim() !== '' ) {
-				werte.push( eingabe.value.trim() );
+			if ( eingabe.value.trim() === '' ) {
+				return;
 			}
+
+			// *Ein Datum so, wie man es liest.*
+			if ( eingabe.type === 'date' || eingabe.type === 'datetime-local' ) {
+				var tag = new Date( eingabe.value );
+
+				werte.push( isNaN( tag.getTime() ) ? eingabe.value.trim() : tag.toLocaleDateString() );
+
+				return;
+			}
+
+			werte.push( eingabe.value.trim() );
 		} );
 		zelle.querySelectorAll( '.taxmod-record-word:not([hidden])' ).forEach( function ( w ) {
 			if ( w.textContent.trim() !== '' ) {
@@ -87,8 +110,8 @@
 	function zeichneEintrag( eintrag, e ) {
 		var adresse = e.adresse ? e.adresse.value.trim() : '';
 		var titel   = e.titel ? e.titel.value.trim() : '';
-		var gezogen = e.acts.querySelector( 'a.taxmod-media' );
-		var text    = titel || adresse || wort( 'empty', 'New link' );
+		var gezogen = e.acts.querySelector( 'a.taxmod-media' ) || ( e.adresse && e.adresse.closest( 'td' ) ? e.adresse.closest( 'td' ).querySelector( 'a.taxmod-media' ) : null );
+		var text    = titel || ( gezogen && gezogen.textContent.trim() ) || adresse || wort( 'empty', 'New link' );
 		var ziel    = /^https?:\/\//i.test( adresse ) ? adresse : ( gezogen ? gezogen.getAttribute( 'href' ) : '' );
 		var inhalt  = eintrag.querySelector( '.taxmod-link-list-text' );
 
@@ -412,18 +435,30 @@
 		var koepfe = tabelle.tHead ? Array.prototype.slice.call( tabelle.tHead.rows[ 0 ].cells ) : [];
 		var liste  = document.createElement( 'ul' );
 		var neu    = null;
+		// Stefan 25.12.2026 (Karte 21:53): «einfach nur eine einfache Zeile, wenn der angelegt ist … Edit, um es zu bearbeiten. Oder eine
+		// Zeile mit den Feldern, um was Neues hinzuzufügen» — a row without an address stays in the table with its fields.
+		var offeneZeilen = zeilen.filter( function ( e ) {
+			return e.adresse.value.trim() === '';
+		} );
 
 		tabelle.setAttribute( 'data-taxmod-link-list', '' );
+		tabelle.classList.toggle( 'taxmod-link-list-has-new', offeneZeilen.length > 0 );
 		liste.className = 'taxmod-link-list';
 
 		zeilen.forEach( function ( e, i ) {
+			var plus = e.acts.querySelector( 'button[value="insert_part"]' );
+
+			if ( offeneZeilen.indexOf( e ) !== -1 ) {
+				return;
+			}
+
 			var eintrag = document.createElement( 'li' );
 			var symbol  = document.createElement( 'span' );
 			var text    = document.createElement( 'span' );
 			var aendern = knopf( 'edit', wort( 'edit', 'Edit link' ), 'taxmod-link-list-edit' );
 			var muell   = e.acts.querySelector( 'button[value="remove_part"]' );
-			var plus    = e.acts.querySelector( 'button[value="insert_part"]' );
 
+			e.zeile.classList.add( 'taxmod-link-list-done' );
 			eintrag.className = 'taxmod-link-list-item';
 			symbol.className  = 'dashicons dashicons-admin-links taxmod-link-list-icon';
 			symbol.setAttribute( 'aria-hidden', 'true' );
@@ -437,7 +472,7 @@
 				eintrag.appendChild( muell );
 			}
 
-			if ( plus && i === zeilen.length - 1 ) {
+			if ( plus && i === zeilen.length - 1 && offeneZeilen.length === 0 ) {
 				neu = plus;
 			} else if ( plus ) {
 				plus.hidden = true;
@@ -450,46 +485,24 @@
 			liste.appendChild( eintrag );
 		} );
 
-		tabelle.parentNode.insertBefore( liste, tabelle );
+		if ( liste.children.length > 0 ) {
+			tabelle.parentNode.insertBefore( liste, tabelle );
+		}
 
-		// *Das «+» der letzten Zeile unter die Liste; nach dem Neuladen öffnet sich die neue, leere Zeile im Dialog.*
+		// *Ohne leere Zeile: das «+» der letzten Zeile unter die Liste; nach dem Neuladen steht die neue Zeile mit ihren Feldern da.*
 		if ( neu ) {
 			var unten = document.createElement( 'div' );
 
 			unten.className = 'taxmod-link-list-add';
 			neu.title       = wort( 'add', 'Add link' );
 			unten.appendChild( neu );
-			liste.parentNode.insertBefore( unten, tabelle );
-			neu.addEventListener( 'click', function () {
-				try {
-					window.sessionStorage.setItem( MERKER, zeilen[ 0 ].adresse.name.replace( /\[\d+\]\[\d+\]$/, '' ) );
-				} catch ( fehler ) {}
-			} );
-		}
-
-		var gemerkt = '';
-
-		try {
-			gemerkt = window.sessionStorage.getItem( MERKER ) || '';
-		} catch ( fehler ) {}
-
-		if ( gemerkt !== '' && zeilen[ 0 ].adresse.name.indexOf( gemerkt ) === 0 ) {
-			var leer = zeilen.filter( function ( e ) {
-				return e.adresse.value.trim() === '';
-			} ).pop();
-
-			try {
-				window.sessionStorage.removeItem( MERKER );
-			} catch ( fehler ) {}
-
-			if ( leer ) {
-				oeffnen( leer, liste.children[ zeilen.indexOf( leer ) ], koepfe );
-			}
+			tabelle.parentNode.insertBefore( unten, tabelle.nextSibling );
 		}
 	}
 
 	function alle() {
-		document.querySelectorAll( '.taxmod-record-editor .taxmod-form-field > table.taxmod-table-horizontal' ).forEach( herrichten );
+		// Stefan 25.12.2026: also on the logistics modules' pages, which have no record editor around their forms.
+		document.querySelectorAll( 'form table.taxmod-table-horizontal, table.taxmod-table-horizontal[form], .taxmod-form-field table.taxmod-table-horizontal' ).forEach( herrichten );
 	}
 
 	if ( document.readyState === 'loading' ) {

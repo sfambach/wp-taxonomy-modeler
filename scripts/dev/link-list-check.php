@@ -138,7 +138,7 @@ $pruefe(wp_script_is('taxmod-link-list', 'enqueued'), 'link-list.js is enqueued 
 $pruefe($skript !== false && str_contains(implode('', (array) ($skript->extra['before'] ?? [])), 'taxmodLinkListWords'), 'its words come before it');
 
 $datei = (string) file_get_contents(__DIR__ . '/../../assets/link-list.js');
-$pruefe(str_contains($datei, "'.taxmod-record-editor .taxmod-form-field > table.taxmod-table-horizontal'")
+$pruefe(str_contains($datei, "'form table.taxmod-table-horizontal, table.taxmod-table-horizontal[form], .taxmod-form-field table.taxmod-table-horizontal'")
     && str_contains($datei, ".taxmod-media-wplink[data-taxmod-caption]")
     && str_contains($datei, 'button[value="remove_part"]')
     && str_contains($datei, 'button[value="insert_part"]'), 'the script looks for what the editor draws');
@@ -149,6 +149,15 @@ $pruefe(str_contains($datei, "document.addEventListener( 'taxmod:replaced', alle
 $pruefe(str_contains($datei, 'e.titel.value = klartext( t.title );'), 'a post title from the search is taken as plain text, not as «&#8211;»');
 
 $pruefe(str_contains($datei, "new CustomEvent( 'taxmod:saved', { detail: { form: form } } )") && str_contains($datei, 'var form   = e.adresse ? e.adresse.form : null;'), '«Abbrechen» on an unchanged form makes «Speichern» grey again (the form is read before the fields move)');
+
+// Stefan 25.12.2026 (Karte 21:53): a link done is one line with «Edit»; a row without an address keeps its fields in the table, no
+// dialog opens by itself after «+».
+$stil = (string) file_get_contents(__DIR__ . '/../../assets/screen.css');
+$pruefe(str_contains($datei, "e.zeile.classList.add( 'taxmod-link-list-done' );") && str_contains($datei, "tabelle.classList.toggle( 'taxmod-link-list-has-new', offeneZeilen.length > 0 );")
+    && ! str_contains($datei, 'sessionStorage')
+    && str_contains($datei, "zeile.querySelector( 'td.taxmod-table-cell .taxmod-media-wplink[data-taxmod-address]' )"), 'a row without an address stays with its fields, the others become lines; no dialog opens by itself; an address without caption (Quellen) counts too');
+$pruefe(str_contains($stil, '[data-taxmod-link-list]:not(.taxmod-link-list-has-new)') && str_contains($stil, '> tbody > tr.taxmod-link-list-done')
+    && ! str_contains($stil, '.taxmod-record-editor .taxmod-form-field > table.taxmod-table.taxmod-table-horizontal[data-taxmod-link-list]'), 'the stylesheet hides the lines\' rows, not the new row, on every page');
 
 echo "\n== 3. saving the form as drawn keeps the rows ==\n";
 
