@@ -1255,7 +1255,13 @@ function taxmodSayBad( text ) {
 			return;
 		}
 
-		window.location.href = link.href;
+		// *B1 (Stefan 24.12. «nicht neu laden»): the row follows its link the way a click on it would — live.js puts a view of this
+		// page in place; a link to another tab or page loads as before.*
+		if ( window.taxmodFollow && ( link.getAttribute( 'target' ) || '' ) === '' ) {
+			window.taxmodFollow( link );
+		} else {
+			window.location.href = link.href;
+		}
 	} );
 
 	// ⚠️ **Die Schreibweise der Elektronik** (D-792, Zeile 153) — sein Beispiel: *«user enter 1k and then all 1 k Ohm resistors will
