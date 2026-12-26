@@ -53,6 +53,8 @@ final class DialogMarkup
         string $title = '',
         /** D-1539: a dialog whose content is a list to choose from (stock, substitutes) opens wide — one size more, the same everywhere. */
         bool $wide = false,
+        /** Earth-Test 196: the opener's name as tooltip and `aria-label` — a chooser names the field it chooses for, as its title does. */
+        string $openerName = '',
     ): string {
         $id = Html::escape($switch);
 
@@ -88,7 +90,9 @@ final class DialogMarkup
             // ⚠️ *Ein Öffner, der nur ein Symbol ist, trägt dessen Namen als Tooltip (D-847).*
             . '<label class="' . Html::escape($openerClass) . '" for="' . $id . '"'
             . ($openerTitle !== '' ? ' title="' . Html::escape($openerTitle) . '"'
-                : ($iconOnly && preg_match('/aria-label="([^"]*)"/', $named, $name) === 1 ? ' title="' . $name[1] . '"' : ''))
+                : ($iconOnly && preg_match('/aria-label="([^"]*)"/', $named, $name) === 1 ? ' title="' . $name[1] . '"'
+                : ($openerName !== '' ? ' title="' . Html::escape($openerName) . '"' : '')))
+            . ($named === '' && $openerName !== '' ? ' aria-label="' . Html::escape($openerName) . '"' : '')
             . $named . '>' . $opener . '</label>'
             . $baum
             . '<span class="taxmod-dialog' . (trim(strip_tags($title !== '' ? $title : $head)) === '' ? ' ' . self::UNTITLED : '') . ($wide ? ' ' . self::WIDE : '') . '">'

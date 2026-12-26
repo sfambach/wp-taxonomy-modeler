@@ -4028,19 +4028,18 @@ function taxmodSayBad( text ) {
 			return;
 		}
 
-		var tiefe  = function ( reihe ) {
+		var tiefe     = function ( reihe ) {
 			return parseInt( reihe.getAttribute( 'data-depth' ) || '0', 10 );
 		};
+		var gefiltert = woerter.some( function ( wort ) {
+			return /\p{L}/u.test( wort ) && wort.replace( /[^\p{L}]/gu, '' ).length >= 2;
+		} );
 		var zeigen = reihen.map( function ( reihe ) {
 			var gruppe = liste.querySelector( ':scope > .taxmod-record-group[data-taxmod-group="' + reihe.getAttribute( 'data-node' ) + '"]' );
 
-			var name   = reihe.textContent.toLowerCase();
-			// *Wie `knotenFiltern`: ein Name zählt für Wörter mit mindestens zwei Buchstaben (Stefan 19.12. «6 x 6»).*
-			var heisst = woerter.some( function ( wort ) {
-				return /\p{L}/u.test( wort ) && wort.replace( /[^\p{L}]/gu, '' ).length >= 2 && name.indexOf( wort ) !== -1;
-			} );
-
-			return heisst || ( !! gruppe && Array.prototype.some.call( gruppe.querySelectorAll( '.taxmod-record-choice' ), function ( wahl ) {
+			// *Was `knotenFiltern` über einen passenden Namen zeigt, bleibt stehen (Review Prüftor zu #995) — es hat schon gefiltert,
+			// wenn ein Wort mindestens zwei Buchstaben hat (Stefan 19.12. «6 x 6»); sonst zählen nur die Treffer.*
+			return ( gefiltert && ! reihe.hidden ) || ( !! gruppe && Array.prototype.some.call( gruppe.querySelectorAll( '.taxmod-record-choice' ), function ( wahl ) {
 				var suche = ( wahl.getAttribute( 'data-taxmod-search' ) || wahl.textContent ).toLowerCase();
 
 				return woerter.every( function ( wort ) {
