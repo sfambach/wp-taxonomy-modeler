@@ -512,6 +512,18 @@ final class ImportChangeListTest extends TestCase
         self::assertSame(['0' => ['4234' => '12.5', '4236' => '8571']], $empty[0]['values']['110'], 'no fees yet: the payment is the fees');
     }
 
+    public function testTheWayBackTakesTheLaterPaymentOffAgain(): void
+    {
+        // D-1611: reopening a later payment the run took by itself (Stefan 2026-12-26).
+        $later = new OrderProposal('JLCPCB', 'W2026010100000001', ProposalKind::Surcharge, '2026-12-23', 'EUR', total: '12.5');
+        $changes = (new ChangeListBuilder(self::target(4240)))->surcharge(new ExistingOrder(500, values: ['total' => '313.45 EUR', 'fees' => '15.5 EUR']), $later, true);
+
+        self::assertSame([['op' => 'set_values', 'record' => '500', 'values' => [
+            '110' => ['0' => ['4234' => '3', '4236' => '8571']],
+            '111' => ['0' => ['4234' => '300.95', '4236' => '8571']],
+        ]]], $changes);
+    }
+
     public function testALaterPaymentOnADollarOrderTakesTheEcbRateOrLeavesTheTotal(): void
     {
         $later = new OrderProposal('JLCPCB', 'W1', ProposalKind::Surcharge, '2026-12-23', 'EUR', total: '10');

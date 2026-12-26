@@ -60,6 +60,42 @@ final class InboxTable
         return is_array($row) ? ['id' => (int) $row['id'], 'proposal' => OrderProposal::fromArray((array) json_decode((string) $row['proposal'], true))] : null;
     }
 
+    /**
+     * Whether an order of this shop still waits unread in the inbox from the weeks before a later payment — then the payment
+     * may be that order's, and it is not taken by itself (Prüftor 2026-12-26).
+     */
+    public function hasOpenOrderOf(string $platform, string $since, string $until): bool
+    {
+        global $wpdb;
+
+        return (bool) $wpdb->get_var($wpdb->prepare(
+            'SELECT 1 FROM ' . InboxSchema::table() . ' WHERE status = %s AND kind = %s AND LOWER(platform) = LOWER(%s) AND COALESCE(received_at, created_at) BETWEEN %s AND %s LIMIT 1',
+            InboxStatus::Open->value,
+            \Taxmod\Core\Import\ProposalKind::Ordered->value,
+            trim($platform),
+            $since,
+            $until
+        ));
+    }
+
+    /** @return array<string, mixed>|null a row taken or discarded, or null while it is open or gone */
+    public function handledRow(int $id): ?array
+    {
+        global $wpdb;
+
+        $row = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . InboxSchema::table() . ' WHERE id = %d AND status <> %s', $id, InboxStatus::Open->value), ARRAY_A);
+
+        return is_array($row) ? $row : null;
+    }
+
+    /** Opens a handled row again as it was (the way back, D-1611). */
+    public function reopenAsIs(int $id): void
+    {
+        global $wpdb;
+
+        $wpdb->update(InboxSchema::table(), ['status' => InboxStatus::Open->value, 'written' => null, 'handled_at' => null], ['id' => $id]);
+    }
+
     /** Opens a handled row again with what the source says now. */
     public function reopen(int $id, IncomingProposal $incoming): void
     {
@@ -170,7 +206,7 @@ final class InboxTable
      * The later payments taken onto an order (2.0 item 50a): rows of kind «surcharge» he took, with the day paid, the amount and
      * the payment's own code (PayPal's transaction code). Display only; the amount itself already sits in the order's fees.
      *
-     * @return list<array{day: string, total: string, currency: string, code: string}>
+     * @return list<array{day: string, total: string, currency: string, code: string, reopen: string}>
      */
     public function laterPayments(string $orderNumber): array
     {
@@ -183,7 +219,7 @@ final class InboxTable
         $out = [];
 
         foreach ($wpdb->get_results($wpdb->prepare(
-            'SELECT external_id, received_at, proposal FROM ' . InboxSchema::table() . ' WHERE status = %s AND kind = %s AND order_number = %s ORDER BY id ASC',
+            'SELECT id, external_id, received_at, proposal FROM ' . InboxSchema::table() . ' WHERE status = %s AND kind = %s AND order_number = %s ORDER BY id ASC',
             InboxStatus::Imported->value,
             \Taxmod\Core\Import\ProposalKind::Surcharge->value,
             trim($orderNumber)
@@ -195,6 +231,7 @@ final class InboxTable
                 'total'    => (string) ($proposal['total'] ?? ''),
                 'currency' => (string) ($proposal['currency'] ?? ''),
                 'code'     => (string) ($proposal['external_id'] ?? $row['external_id'] ?? ''),
+                'reopen'   => InboxScreen::reopenUrl((int) $row['id']),
             ];
         }
 
@@ -282,7 +319,7 @@ final class InboxTable
      * stays visible at the order even after its mail moved on (Stefan 2026-12-26 «dass der Request dafür irgendwo erscheint … die
      * gar nicht erkannt wurden, weil die gleich verschoben wurden»).
      *
-     * @return list<array{day: string, total: string, currency: string, status: string}>
+     * @return list<array{day: string, total: string, currency: string, status: string, reopen: string}>
      */
     public function questionsOf(string $orderNumber): array
     {
@@ -295,7 +332,7 @@ final class InboxTable
         $out = [];
 
         foreach ($wpdb->get_results($wpdb->prepare(
-            'SELECT status, received_at, created_at, proposal FROM ' . InboxSchema::table() . ' WHERE kind = %s AND order_number = %s ORDER BY id ASC',
+            'SELECT id, status, received_at, created_at, proposal FROM ' . InboxSchema::table() . ' WHERE kind = %s AND order_number = %s ORDER BY id ASC',
             \Taxmod\Core\Import\ProposalKind::Other->value,
             trim($orderNumber)
         ), ARRAY_A) ?: [] as $row) {
@@ -305,6 +342,7 @@ final class InboxTable
                 'total'    => (string) ($proposal['total'] ?? ''),
                 'currency' => (string) ($proposal['currency'] ?? ''),
                 'status'   => (string) $row['status'],
+                'reopen'   => (string) $row['status'] === InboxStatus::Open->value ? '' : InboxScreen::reopenUrl((int) $row['id']),
             ];
         }
 

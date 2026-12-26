@@ -49,6 +49,9 @@ final class InboxScreen
     public const TAKE_BOX = 'taxmod_inbox_take_box';
     public const DISCARD = 'taxmod_inbox_discard';
     public const DISCARD_SELECTED = 'taxmod_inbox_discard_selected';
+
+    /** The way back for a row the run took or discarded by itself (D-1611, Stefan 2026-12-26): it stands open again. */
+    public const REOPEN = 'taxmod_inbox_reopen';
     public const TAKE_SELECTED = 'taxmod_inbox_take_selected';
     private const BULK_FORM = 'taxmod-inbox-bulk';
     public const FETCH = 'taxmod_inbox_fetch';
@@ -695,6 +698,55 @@ final class InboxScreen
         $this->finish(__('Discarded.', 'taxmod'));
     }
 
+    /** The link that opens a handled row again — for the inbox and for a module's order page. */
+    public static function reopenUrl(int $id): string
+    {
+        return wp_nonce_url(add_query_arg(['action' => self::REOPEN, 'row' => $id], admin_url('admin-post.php')), self::REOPEN . '-' . $id);
+    }
+
+    /**
+     * The way back (D-1611) for what the run did without asking (Stefan 2026-12-26 «alles, was eindeutig ist … nicht mehr
+     * erfragen»): a taken later payment is taken off the order again (same amount, same day's rate), a discarded or filed
+     * question stands open again. The mail stays where the mailbox put it; the row is what counts.
+     */
+    public function handleReopen(): void
+    {
+        if (! current_user_can(InboxRights::PURCHASE)) {
+            ListPage::fail(__('You cannot do this.', 'taxmod'));
+        }
+
+        $id = absint($_REQUEST['row'] ?? 0);
+        ListPage::nonce(self::REOPEN . '-' . $id);
+        $row = $this->table->handledRow($id);
+
+        if ($row === null) {
+            $this->finish(__('This row is open already or gone.', 'taxmod'));
+        }
+
+        $proposal = OrderProposal::fromArray((array) json_decode((string) $row['proposal'], true));
+
+        if ($proposal->kind === ProposalKind::Surcharge && (string) $row['status'] === InboxStatus::Imported->value) {
+            $root = new ModelGateway(Targets::load());
+            $model = $root->side($proposal);
+            $existing = self::existing($root, $proposal);
+            $targets = $model?->writingTarget();
+
+            if (! $existing instanceof ExistingOrder || $model === null || ! $targets instanceof \Taxmod\Core\Import\TargetModel) {
+                $this->finish(__('The order of this later payment is not found; nothing was changed.', 'taxmod'));
+            }
+
+            $back = (new ChangeListBuilder($targets, new EcbRates()))->surcharge($existing, $proposal, true);
+            $result = $back === [] ? [] : $model->write($back);
+
+            if ($result instanceof WP_Error) {
+                $this->finish($result->get_error_message());
+            }
+        }
+
+        $this->table->reopenAsIs($id);
+        $this->finish(__('Open again in the inbox.', 'taxmod'));
+    }
+
     public function handleDiscardSelected(): void
     {
         if (! current_user_can(InboxRights::PURCHASE)) {
@@ -1053,7 +1105,11 @@ final class InboxScreen
         if ($proposal->kind === ProposalKind::Surcharge) {
             $paid = OrderProposal::fromArray(['kind' => ProposalKind::Paid->value] + $proposal->toArray());
 
-            if (! $root->surchargeOrder($paid) instanceof ExistingOrder || ! $root->surchargeUnique() || $root->surchargeNumber() !== $proposal->orderNumber) {
+            $day = substr((string) $proposal->orderDate, 0, 10);
+            $since = $day === '' ? '' : wp_date('Y-m-d 00:00:00', (int) strtotime($day . ' -' . \Taxmod\Core\Import\LooseMatch::SURCHARGE_DAYS . ' days'));
+
+            if (! $root->surchargeOrder($paid) instanceof ExistingOrder || ! $root->surchargeUnique() || $root->surchargeNumber() !== $proposal->orderNumber
+                || $day === '' || (new InboxTable())->hasOpenOrderOf($proposal->platform, $since, $day . ' 23:59:59')) {
                 return false;
             }
         }

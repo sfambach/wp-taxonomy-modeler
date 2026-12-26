@@ -337,13 +337,16 @@ final class ChangeListBuilder
      *
      * @return list<array<string, mixed>>
      */
-    public function surcharge(ExistingOrder $order, OrderProposal $payment): array
+    public function surcharge(ExistingOrder $order, OrderProposal $payment, bool $back = false): array
     {
         $paid = Money::toUnits($payment->total);
 
         if ($paid === null || $paid <= 0 || $payment->kind !== ProposalKind::Surcharge) {
             return [];
         }
+
+        // The way back (D-1611): the same amount at the same day's rate taken off again.
+        $paid = $back ? -$paid : $paid;
 
         $code = strtoupper($payment->currency);
         $values = [];

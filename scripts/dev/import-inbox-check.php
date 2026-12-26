@@ -289,5 +289,18 @@ $tisch->close($versandt, \Taxmod\Core\Import\InboxStatus::Imported);
 $pruefe($tisch->newerStepTaken('Q-283436869', '2000-01-01 00:00:00') && ! $tisch->newerStepTaken('Q-283436869', '2999-01-01 00:00:00'), 'a shipment taken after the question makes it out of date, one before does not');
 $tisch->close($frage2, \Taxmod\Core\Import\InboxStatus::Discarded);
 
+// Prüftor 2026-12-26: an unread order of the shop in those weeks keeps a later payment from being taken by itself.
+$offeneBestellung = $tisch->add('__ib', new IncomingProposal(new OrderProposal('__Shopx', 'Q-283436870', ProposalKind::Ordered, source: '__ib', externalId: 'q6'), []), $neu);
+$pruefe($tisch->hasOpenOrderOf('__shopx', '2000-01-01 00:00:00', '2999-01-01 00:00:00') && ! $tisch->hasOpenOrderOf('__Other', '2000-01-01 00:00:00', '2999-01-01 00:00:00'), 'an open order of the same shop (any case) is found, another shop\'s is not');
+$tisch->close($offeneBestellung, \Taxmod\Core\Import\InboxStatus::Discarded);
+$pruefe(! $tisch->hasOpenOrderOf('__Shopx', '2000-01-01 00:00:00', '2999-01-01 00:00:00'), 'a handled order no longer holds the payment back');
+
+// D-1611: the way back for what the run did by itself — a handled row stands open again.
+$pruefe($tisch->handledRow($offeneBestellung) !== null, 'a discarded row is a handled row');
+$tisch->reopenAsIs($offeneBestellung);
+$pruefe($tisch->handledRow($offeneBestellung) === null && $tisch->openRows([$offeneBestellung]) !== [], 'reopened, the row is open again in the inbox');
+$pruefe(str_contains(InboxScreen::reopenUrl($offeneBestellung), 'action=' . InboxScreen::REOPEN) && str_contains(InboxScreen::reopenUrl($offeneBestellung), '_wpnonce='), 'the way back is a nonce link to the reopen action');
+$tisch->close($offeneBestellung, \Taxmod\Core\Import\InboxStatus::Discarded);
+
 echo $fehler === 0 ? "all green\n" : "{$fehler} failed\n";
 exit($fehler === 0 ? 0 : 1);
