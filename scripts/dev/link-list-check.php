@@ -138,9 +138,9 @@ $pruefe(wp_script_is('taxmod-link-list', 'enqueued'), 'link-list.js is enqueued 
 $pruefe($skript !== false && str_contains(implode('', (array) ($skript->extra['before'] ?? [])), 'taxmodLinkListWords'), 'its words come before it');
 
 $datei = (string) file_get_contents(__DIR__ . '/../../assets/link-list.js');
-$pruefe(str_contains($datei, "'form table.taxmod-table-horizontal, table.taxmod-table-horizontal[form], .taxmod-form-field table.taxmod-table-horizontal'")
+$pruefe(str_contains($datei, "'form table.taxmod-table-horizontal, table.taxmod-table-horizontal[form], .taxmod-form-field table.taxmod-table-horizontal, .taxmod-record-editor .taxmod-complex-block > table.taxmod-table-horizontal'")
     && str_contains($datei, ".taxmod-media-wplink[data-taxmod-caption]")
-    && str_contains($datei, 'button[value="remove_part"]')
+    && str_contains($datei, 'button[value="remove_part"], button[value="unlink_part"]')
     && str_contains($datei, 'button[value="insert_part"]'), 'the script looks for what the editor draws');
 
 // F28 (Stefan 17.12.: «nach Speichern wieder 3 Felder»): a part brought up to date in place becomes a list again; a post title from
