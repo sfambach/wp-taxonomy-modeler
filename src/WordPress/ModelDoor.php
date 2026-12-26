@@ -1593,6 +1593,93 @@ final class ModelDoor
     }
 
     /**
+     * Stage 2.0 item B2 (plausibility hints, provisional): every unit value of these records in its base unit, with the symbol of
+     * the reference unit of its quantity — «100 nF» as 1.0E-7 with «F», «50 V» as 50 with «V» — so a module can weigh a key value
+     * against a form without naming any field. A unit outside a quantity answers with its own symbol; a part without one number,
+     * or without a unit, is left out. One read for the values, one for the parts, one for the conversions, the unit catalogue once (CD-7).
+     *
+     * @param list<int> $records
+     * @return array<int, list<array{field: int, base: float, symbol: string}>> record id → its unit values; a record without one is absent
+     */
+    public function quantitiesOf(array $records): array
+    {
+        $records = array_values(array_unique(array_filter(array_map('intval', $records))));
+
+        if ($records === []) {
+            return [];
+        }
+
+        $this->fresh();
+        [, $unitField] = $this->unitValueFields();
+        $repository = new WpdbRecordRepository();
+        $rows       = $repository->valuesOfMany($records);
+        $parts      = [];
+
+        foreach ($rows as $values) {
+            foreach ($values as $value) {
+                if ($value->value->reference !== null && $value->value->referenceSpace === \Taxmod\Core\Model\ReferenceSpace::Record) {
+                    $parts[$value->value->reference] = true;
+                }
+            }
+        }
+
+        $partRows = $parts === [] ? [] : $repository->valuesOfMany(array_keys($parts));
+        $unitOf   = [];
+
+        foreach ($partRows as $part => $values) {
+            foreach ($values as $value) {
+                if ($value->relationId === $unitField && $value->value->reference !== null) {
+                    $unitOf[(int) $part] = (int) $value->value->reference;
+                }
+            }
+        }
+
+        if ($unitOf === []) {
+            return [];
+        }
+
+        $symbol = $this->shapeAnswers['reference-symbols'] ??= $this->referenceSymbols();
+        $own    = $this->symbolsOf(array_values(array_diff(array_unique(array_values($unitOf)), array_keys($symbol))));
+        $conversions = $this->conversionsIn(array_intersect_key($partRows, $unitOf));
+        $out    = [];
+
+        foreach ($rows as $record => $values) {
+            foreach ($values as $value) {
+                $part = $value->value->reference;
+
+                if ($part === null || $value->value->referenceSpace !== \Taxmod\Core\Model\ReferenceSpace::Record || ! isset($unitOf[$part])) {
+                    continue;
+                }
+
+                $base = \Taxmod\Core\Service\Amounts::baseOf($partRows[$part], $conversions);
+                $sign = $symbol[$unitOf[$part]] ?? $own[$unitOf[$part]] ?? '';
+
+                if ($base !== null && $sign !== '') {
+                    $out[(int) $record][] = ['field' => (int) $value->relationId, 'base' => (float) $base, 'symbol' => $sign];
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    /** @return array<int, string> unit id → the symbol of the reference unit of its quantity (D-1770) */
+    private function referenceSymbols(): array
+    {
+        $out = [];
+
+        foreach ($this->unitCatalogue()['quantities'] as $quantity) {
+            $sign = $quantity['units'][$quantity['reference']]['symbol'] ?? '';
+
+            foreach ($sign === '' ? [] : array_keys($quantity['units']) as $unit) {
+                $out[(int) $unit] = $sign;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
      * D-1656: what these unit-value parts hold — the number as stored, the prefix and the unit chosen — for a module that already
      * holds the part ids from a table read. One read for the parts not read before in this request (CD-7); the conversions are not
      * read here: {@see self::factorsOf()} for the few that need one.
