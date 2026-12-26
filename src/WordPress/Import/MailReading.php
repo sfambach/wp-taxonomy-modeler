@@ -35,6 +35,8 @@ final class MailReading
         add_filter(Duties::FILTER, self::withTruth(...), 1000);
         // 2.0 item 50a: the logistics modules show an order's later payments without reaching into the inbox table.
         add_filter('taxmod_order_later_payments', static fn (mixed $rows, string $number = ''): array => (new InboxTable())->laterPayments($number), 10, 2);
+        // Stefan 2026-12-26: every question about the order, whatever became of its mail, for the order page.
+        add_filter('taxmod_order_questions', static fn (mixed $rows, string $number = ''): array => (new InboxTable())->questionsOf($number), 10, 2);
     }
 
     /**

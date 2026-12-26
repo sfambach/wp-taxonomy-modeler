@@ -273,5 +273,43 @@ $tisch->close($frage, \Taxmod\Core\Import\InboxStatus::Discarded);
 $tisch->close($andere, \Taxmod\Core\Import\InboxStatus::Discarded);
 $pruefe(! isset(((array) apply_filters('taxmod_inbox_questions', [], []))['Q-283436867']), 'discarded in the inbox, the question is gone');
 
+// Stefan 2026-12-26: an open later payment marks its order like a question, with its kind.
+$nach = $tisch->add('__ib', new IncomingProposal(new OrderProposal('__Shop', 'Q-283436868', ProposalKind::Surcharge, source: '__ib', externalId: 'q3'), []), $neu);
+$offen = (array) apply_filters('taxmod_inbox_questions', [], ['Q-283436868']);
+$pruefe(array_column($offen['Q-283436868'] ?? [], 'id') === [$nach] && ($offen['Q-283436868'][0]['kind'] ?? '') === 'surcharge', 'an open later payment marks its order, named as such');
+$tisch->close($nach, \Taxmod\Core\Import\InboxStatus::Imported);
+$pruefe(! isset(((array) apply_filters('taxmod_inbox_questions', [], []))['Q-283436868']), 'taken in the inbox, the later payment no longer marks the order');
+
+// Stefan 2026-12-26: a question stays visible at its order whatever became of its mail; a later shipment makes it out of date.
+$pruefe(array_column((array) apply_filters('taxmod_order_questions', [], 'Q-283436867'), 'status') === ['discarded'], 'a discarded question still shows at its order');
+$frage2 = $tisch->add('__ib', new IncomingProposal(new OrderProposal('__Shop', 'Q-283436869', ProposalKind::Other, source: '__ib', externalId: 'q4'), []), $neu);
+$pruefe(! $tisch->newerStepTaken('Q-283436869', '2000-01-01 00:00:00'), 'no step taken yet: the question is not out of date');
+$versandt = $tisch->add('__ib', new IncomingProposal(new OrderProposal('__Shop', 'Q-283436869', ProposalKind::Shipped, source: '__ib', externalId: 'q5'), []), $neu);
+$tisch->close($versandt, \Taxmod\Core\Import\InboxStatus::Imported);
+$pruefe($tisch->newerStepTaken('Q-283436869', '2000-01-01 00:00:00') && ! $tisch->newerStepTaken('Q-283436869', '2999-01-01 00:00:00'), 'a shipment taken after the question makes it out of date, one before does not');
+$tisch->close($frage2, \Taxmod\Core\Import\InboxStatus::Discarded);
+
+// Prüftor 2026-12-26: an unread order of the shop in those weeks keeps a later payment from being taken by itself.
+$offeneBestellung = $tisch->add('__ib', new IncomingProposal(new OrderProposal('__Shopx', 'Q-283436870', ProposalKind::Ordered, source: '__ib', externalId: 'q6'), []), $neu);
+$pruefe($tisch->hasOpenOrderOf('__shopx', '2000-01-01 00:00:00', '2999-01-01 00:00:00') && ! $tisch->hasOpenOrderOf('__Other', '2000-01-01 00:00:00', '2999-01-01 00:00:00'), 'an open order of the same shop (any case) is found, another shop\'s is not');
+$tisch->close($offeneBestellung, \Taxmod\Core\Import\InboxStatus::Discarded);
+$pruefe(! $tisch->hasOpenOrderOf('__Shopx', '2000-01-01 00:00:00', '2999-01-01 00:00:00'), 'a handled order no longer holds the payment back');
+
+// D-1611: the way back for what the run did by itself — a handled row stands open again.
+$pruefe($tisch->handledRow($offeneBestellung) !== null, 'a discarded row is a handled row');
+$tisch->reopenAsIs($offeneBestellung);
+$pruefe($tisch->handledRow($offeneBestellung) === null && $tisch->openRows([$offeneBestellung]) !== [], 'reopened, the row is open again in the inbox');
+$pruefe(str_contains(InboxScreen::reopenUrl($offeneBestellung), 'action=' . InboxScreen::REOPEN) && str_contains(InboxScreen::reopenUrl($offeneBestellung), '_wpnonce='), 'the way back is a nonce link to the reopen action');
+$tisch->close($offeneBestellung, \Taxmod\Core\Import\InboxStatus::Discarded);
+
+// Prüftor 2026-12-26: reopened by hand, a row survives the next run — not discarded again by a newer step, not taken again.
+$frage3 = $tisch->add('__ib', new IncomingProposal(new OrderProposal('__Shop', 'Q-283436869', ProposalKind::Other, source: '__ib', externalId: 'q7'), []), $neu);
+$tisch->close($frage3, \Taxmod\Core\Import\InboxStatus::Discarded);
+$tisch->reopenAsIs($frage3);
+$wieder = $tisch->openRows([$frage3]);
+$pruefe(InboxTable::byHand($wieder) && ! InboxScreen::takeable($wieder), 'reopened by hand: marked, and the run does not take it');
+$pruefe((new InboxScreen($tisch))->settle($wieder, new \Taxmod\WordPress\Import\ModelGateway(\Taxmod\WordPress\Import\Targets::load()), new \Taxmod\Core\Import\Intake(\Taxmod\WordPress\Import\Duties::load(), [])) === false && $tisch->openRows([$frage3]) !== [], 'reopened by hand: the run leaves it open although a newer step was taken');
+$tisch->close($frage3, \Taxmod\Core\Import\InboxStatus::Discarded);
+
 echo $fehler === 0 ? "all green\n" : "{$fehler} failed\n";
 exit($fehler === 0 ? 0 : 1);

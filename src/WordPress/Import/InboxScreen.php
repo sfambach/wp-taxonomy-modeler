@@ -49,6 +49,9 @@ final class InboxScreen
     public const TAKE_BOX = 'taxmod_inbox_take_box';
     public const DISCARD = 'taxmod_inbox_discard';
     public const DISCARD_SELECTED = 'taxmod_inbox_discard_selected';
+
+    /** The way back for a row the run took or discarded by itself (D-1611, Stefan 2026-12-26): it stands open again. */
+    public const REOPEN = 'taxmod_inbox_reopen';
     public const TAKE_SELECTED = 'taxmod_inbox_take_selected';
     private const BULK_FORM = 'taxmod-inbox-bulk';
     public const FETCH = 'taxmod_inbox_fetch';
@@ -695,6 +698,55 @@ final class InboxScreen
         $this->finish(__('Discarded.', 'taxmod'));
     }
 
+    /** The link that opens a handled row again — for the inbox and for a module's order page. */
+    public static function reopenUrl(int $id): string
+    {
+        return wp_nonce_url(add_query_arg(['action' => self::REOPEN, 'row' => $id], admin_url('admin-post.php')), self::REOPEN . '-' . $id);
+    }
+
+    /**
+     * The way back (D-1611) for what the run did without asking (Stefan 2026-12-26 «alles, was eindeutig ist … nicht mehr
+     * erfragen»): a taken later payment is taken off the order again (same amount, same day's rate), a discarded or filed
+     * question stands open again. The mail stays where the mailbox put it; the row is what counts.
+     */
+    public function handleReopen(): void
+    {
+        if (! current_user_can(InboxRights::PURCHASE)) {
+            ListPage::fail(__('You cannot do this.', 'taxmod'));
+        }
+
+        $id = absint($_REQUEST['row'] ?? 0);
+        ListPage::nonce(self::REOPEN . '-' . $id);
+        $row = $this->table->handledRow($id);
+
+        if ($row === null) {
+            $this->finish(__('This row is open already or gone.', 'taxmod'));
+        }
+
+        $proposal = OrderProposal::fromArray((array) json_decode((string) $row['proposal'], true));
+
+        if ($proposal->kind === ProposalKind::Surcharge && (string) $row['status'] === InboxStatus::Imported->value) {
+            $root = new ModelGateway(Targets::load());
+            $model = $root->side($proposal);
+            $existing = self::existing($root, $proposal);
+            $targets = $model?->writingTarget();
+
+            if (! $existing instanceof ExistingOrder || $model === null || ! $targets instanceof \Taxmod\Core\Import\TargetModel) {
+                $this->finish(__('The order of this later payment is not found; nothing was changed.', 'taxmod'));
+            }
+
+            $back = (new ChangeListBuilder($targets, new EcbRates()))->surcharge($existing, $proposal, true);
+            $result = $back === [] ? [] : $model->write($back);
+
+            if ($result instanceof WP_Error) {
+                $this->finish($result->get_error_message());
+            }
+        }
+
+        $this->table->reopenAsIs($id);
+        $this->finish(__('Open again in the inbox.', 'taxmod'));
+    }
+
     public function handleDiscardSelected(): void
     {
         if (! current_user_can(InboxRights::PURCHASE)) {
@@ -1045,12 +1097,27 @@ final class InboxScreen
 
         $proposal = self::merged($rows);
 
-        // ⚠️ *A later payment is found by shop and weeks alone, so it waits for his click (Stefan 2026-12-23), the cockpit shows it.*
-        if ($proposal->kind === ProposalKind::Surcharge) {
+        // D-1611: a row he opened again by hand is not taken by the run.
+        if (InboxTable::byHand($rows)) {
             return false;
         }
 
         $root = new ModelGateway(Targets::load());
+
+        // ⚠️ *A later payment is found by shop and weeks alone. Stefan 2026-12-26 «alles, was eindeutig ist, möchten wir nicht mehr
+        // erfragen»: taken by itself only while exactly one order of its shop lies in those weeks and it is the row's order;
+        // otherwise it waits for his click, the cockpit and the goods-in «!» show it.*
+        if ($proposal->kind === ProposalKind::Surcharge) {
+            $paid = OrderProposal::fromArray(['kind' => ProposalKind::Paid->value] + $proposal->toArray());
+
+            $day = substr((string) $proposal->orderDate, 0, 10);
+            $since = $day === '' ? '' : wp_date('Y-m-d 00:00:00', (int) strtotime($day . ' -' . \Taxmod\Core\Import\LooseMatch::SURCHARGE_DAYS . ' days'));
+
+            if (! $root->surchargeOrder($paid) instanceof ExistingOrder || ! $root->surchargeUnique() || $root->surchargeNumber() !== $proposal->orderNumber
+                || $day === '' || (new InboxTable())->hasOpenOrderOf($proposal->platform, $since, $day . ' 23:59:59')) {
+                return false;
+            }
+        }
         $model = $root->side($proposal);
         $existing = $model === null ? null : self::existing($root, $proposal);
 
@@ -1157,13 +1224,29 @@ final class InboxScreen
      */
     public function settle(array $rows, ModelGateway $model, Intake $intake): bool
     {
+        // D-1611: a row he opened again by hand waits for his click; the run neither closes nor discards it again.
+        if (InboxTable::byHand($rows)) {
+            return false;
+        }
+
         $proposal = self::merged($rows);
         $existing = self::existing($model, $proposal);
 
         // ⚠️ *A shop's question writes nothing, yet it must stay until he discards it — closing it as «nothing new» took the «!»
         // and the mail with it (F32; JLC's question of 2026-12, Stefan 2026-12-23 «ist gar nicht in unser Tax reingekommen»).*
         if ($proposal->kind === ProposalKind::Other && ! $proposal->numberMissing && $existing instanceof ExistingOrder) {
-            return false;
+            // Stefan 2026-12-26 «verschiedene, die vielleicht schon verfallen sind, weil der Status … schon aktueller ist, dann sollen
+            // die auch verworfen werden»: a newer step of the same order already taken answers the question; it is discarded.
+            if (! $this->table->newerStepTaken($proposal->orderNumber, self::when($rows[0]))) {
+                return false;
+            }
+
+            foreach ($rows as $row) {
+                $this->table->close((int) $row['id'], InboxStatus::Discarded);
+                self::tellSource($row, InboxStatus::Discarded);
+            }
+
+            return true;
         }
 
         if ($existing === null && $this->laterPayment($rows, $model, $proposal)) {
