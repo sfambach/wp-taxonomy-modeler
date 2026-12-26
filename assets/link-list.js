@@ -456,7 +456,8 @@
 			var symbol  = document.createElement( 'span' );
 			var text    = document.createElement( 'span' );
 			var aendern = knopf( 'edit', wort( 'edit', 'Edit link' ), 'taxmod-link-list-edit' );
-			var muell   = e.acts.querySelector( 'button[value="remove_part"]' );
+			// *Ein verknüpfter Satz (Quellen einer Revision) wird aus der Liste gelöst, nicht gelöscht (Gesamttest 1.9.2).*
+			var muell   = e.acts.querySelector( 'button[value="remove_part"], button[value="unlink_part"]' );
 
 			e.zeile.classList.add( 'taxmod-link-list-done' );
 			eintrag.className = 'taxmod-link-list-item';
@@ -502,7 +503,8 @@
 
 	function alle() {
 		// Stefan 25.12.2026: also on the logistics modules' pages, which have no record editor around their forms.
-		document.querySelectorAll( 'form table.taxmod-table-horizontal, table.taxmod-table-horizontal[form], .taxmod-form-field table.taxmod-table-horizontal' ).forEach( herrichten );
+		// Gesamttest 1.9.2: in the record editor the form stands apart (form="…" on the fields); the table sits in its block.
+		document.querySelectorAll( 'form table.taxmod-table-horizontal, table.taxmod-table-horizontal[form], .taxmod-form-field table.taxmod-table-horizontal, .taxmod-record-editor .taxmod-complex-block > table.taxmod-table-horizontal' ).forEach( herrichten );
 	}
 
 	if ( document.readyState === 'loading' ) {
