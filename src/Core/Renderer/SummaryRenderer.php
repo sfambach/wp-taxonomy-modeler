@@ -315,10 +315,11 @@ final class SummaryRenderer extends TypedFieldRenderer
         // es sagt, dass es sucht (D-1164).*
         $flach = count($baum) <= 1;
 
+        // Gesamttest 2.0 (26.12.): the search names the field it chooses for («Revision»), not the first group of the tree.
         return new RecordBrowser(
             $aeste,
             array_values($vorn),
-            (string) ($baum[0]['name'] ?? ''),
+            (string) (($worte['label'] ?? '') !== '' ? $worte['label'] : ($baum[0]['name'] ?? '')),
             (string) ($worte['search'] ?? ''),
             $flach ? '' : (string) ($worte['tree'] ?? ''),
             $flach
@@ -380,7 +381,7 @@ final class SummaryRenderer extends TypedFieldRenderer
      * als eine ebene und man müsste neu eingeben können». *Vorher baute jedes Modul ein eigenes Auswahlfeld mit Gruppen.*
      *
      * @param list<array{depth: int, name: string, records: array<int, string>, node?: int, newWord?: string, createWord?: string}> $baum
-     * @param array<string, string> $worte ok, cancel, tree, clear, search
+     * @param array<string, string> $worte ok, cancel, tree, clear, search; label: the field's name for title and search (else the tree's root)
      */
     public static function pick(string $fieldName, string $formId, array $baum, ?int $gewaehlt, array $worte, bool $mayBeNothing = true): RecordPicker
     {
@@ -425,7 +426,9 @@ final class SummaryRenderer extends TypedFieldRenderer
         }
 
         $nichts = $gewaehlt === null;
-        $jetzt  = $nichts ? CurrentChoice::nothing((string) ($baum[0]['name'] ?? '')) : CurrentChoice::named($wort ?? '#' . $gewaehlt);
+        // Gesamttest 2.0 (26.12.): a use that names its field («Revision») is titled by it; otherwise by the tree's root, as before.
+        $was    = (string) (($worte['label'] ?? '') !== '' ? $worte['label'] : ($baum[0]['name'] ?? ''));
+        $jetzt  = $nichts ? CurrentChoice::nothing($was) : CurrentChoice::named($wort ?? '#' . $gewaehlt);
 
         // ⚠️ **Kein Suchfeld mehr vor dem Dialog** ([D-1163](../../../docs/NewConcept/90-decision-log.md), ersetzt D-792 Zeile 153 hier) — *sein
         // Befund am 2026-11-04: «da erscheint ein Feld … weiß nicht, ob das eigentlich hidden sein soll», und sein Wunsch: «bei einfacher auswahl
@@ -443,7 +446,7 @@ final class SummaryRenderer extends TypedFieldRenderer
                 cancel: (string) ($worte['cancel'] ?? ''),
                 tree: (string) ($worte['tree'] ?? ''),
                 // *D-1436: the head shows the choice; the title says what is chosen — the tree's root.*
-                title: ChooserRenderer::title((string) ($worte['choose'] ?? ''), (string) ($baum[0]['name'] ?? ''))
+                title: ChooserRenderer::title((string) ($worte['choose'] ?? ''), $was)
             ),
             ! $nichts,
             $href,
