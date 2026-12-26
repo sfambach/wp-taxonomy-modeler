@@ -556,6 +556,7 @@ final class Plugin
 
         // D-1476: what every Taxmod page took, written down after the page is sent.
         Admin\PageTimesLog::register();
+        Admin\AnswerBeforeCron::register();
 
         // D-1488: the chooser's words in German where the site speaks it — the plugin's own translations (AR-2: through the text domain).
         add_action('init', static fn () => load_plugin_textdomain('taxmod', false, dirname(plugin_basename($plugin->file)) . '/languages'), 1);

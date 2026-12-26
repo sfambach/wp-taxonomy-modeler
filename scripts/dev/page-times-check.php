@@ -359,6 +359,15 @@ $say(! str_contains((string) wp_json_encode($schwer), 'geheim') && ! str_contain
 $say(get_option(PageTimesLog::DETAIL_OPTION) !== false && ! array_key_exists(PageTimesLog::DETAIL_OPTION, wp_load_alloptions()), 'der Ring der Einzelheiten wird nicht mit jeder Seite geladen');
 delete_option(PageTimesLog::DETAIL_OPTION);
 
+// 26.12.: the cron's loopback (1 s) does not keep a Taxmod answer waiting — handed over first, or left to the next request.
+$getVorher = $_GET;
+$_GET      = ['page' => 'taxmod-probe'];
+add_action('shutdown', '_wp_cron');
+\Taxmod\WordPress\Admin\AnswerBeforeCron::handOver();
+$uebergeben = \Taxmod\WordPress\Admin\AnswerBeforeCron::handedOver() !== null;
+$say($uebergeben || has_action('shutdown', '_wp_cron') === false, 'eine Taxmod-Seite wartet nicht auf den Cron-Aufruf (' . ($uebergeben ? 'Antwort vorher übergeben' : 'Cron dem nächsten Aufruf überlassen') . ')');
+$_GET = $getVorher;
+
 printf("\n%s\n", $failed === 0 ? 'all green' : sprintf('%d FEHLER', $failed));
 
 exit($failed === 0 ? 0 : 1);
