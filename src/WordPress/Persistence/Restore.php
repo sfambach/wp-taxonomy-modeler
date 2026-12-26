@@ -317,9 +317,22 @@ final class Restore
         // D-1698: settings kept as options come back too (D-1611).
         $optionen       = SettingsJournal::plan($act, $spaeter);
 
-        $spaeter = self::withoutUndonePairs(array_values(array_unique($spaeter)));
+        $spaeter = self::stillStanding($act, array_values(array_unique($spaeter)));
 
         if ($spaeter !== []) {
+            // ⚠️ *Alle späteren Änderungen auf einmal nennen (Rückweg-Test 26.12.): auch die, die nur auf Neues des Akts verweisen
+            // oder in seinen Knoten schrieben — sonst taucht nach dem ersten Undo die nächste Ablehnung auf.*
+            foreach (self::referrersOf($plan['node_records']['remove'], $plan['relation_records']['remove'], array_map('intval', array_keys($plan['relation_records']['restore']))) as $verweis) {
+                $spaeter[] = $verweis['act'];
+            }
+
+            foreach (self::recordsLeftIn(array_map('intval', $plan['nodes']['remove']), [...array_map('intval', $plan['node_records']['remove']), ...array_map('intval', array_keys($plan['node_records']['restore']))]) as $knoten) {
+                array_push($spaeter, ...$knoten['acts']);
+            }
+
+            $spaeter = array_values(array_unique($spaeter));
+            sort($spaeter);
+
             throw CannotUndoAct::writtenSince($act, $spaeter);
         }
 
@@ -478,17 +491,37 @@ final class Restore
         return array_values($gefunden);
     }
 
+    /** Was ein Undo ins Journal schreibt — ein Akt, der nur das schrieb, hat nichts als Undos getan. */
+    private const UNDO_VERBS = ['act undone', 'rows written', ...self::LABEL_VERBS, 'renamed', 'attribute renamed', SettingsJournal::VERB];
+
     /**
-     * Die späteren Akte ohne die, die samt ihrem Undo dazwischen liegen.
+     * Die späteren Akte, deren Schreiben noch gilt — ohne die, die ein Undo aufgehoben hat, und ohne die reinen Undos selbst.
      *
-     * ⚠️ *Schritt für Schritt zurück ist der Normalfall: erst den jüngsten Akt, dann den davor. Ein Akt und sein Undo heben sich
-     * auf — der Stand ist wieder der, den der ältere hinterlassen hat. Von hinten gelesen, damit ein zurückgenommenes Undo seinen
-     * Akt wieder gelten lässt.*
+     * ⚠️ *Schritt für Schritt zurück ist der Normalfall: erst den jüngsten Akt, dann den davor — einzeln oder in einem Akt. Ein Akt,
+     * den ein geltendes Undo zurückgenommen hat, hat nichts hinterlassen; ein Undo, das nur zurücknahm (nichts sonst ins Journal
+     * schrieb) und nur Akte nach diesem, hat den Stand wiederhergestellt, den dieser Akt hinterliess. Ein Undo gilt, solange es
+     * nicht selbst zurückgenommen ist — darum rekursiv: ein zurückgenommenes Undo lässt seinen Akt wieder gelten.*
+     *
+     * ⚠️ **Der Schutz bleibt** (D-1410): *jede andere spätere Änderung bleibt stehen und wird genannt — auch ein Akt, der neben einem
+     * Undo selbst schrieb.*
+     *
+     * ```mermaid
+     * flowchart LR
+     *   B["B schrieb dieselben Zeilen"] --> U{"gilt ein Undo von B?"}
+     *   U -- ja --> W["B fällt weg"]
+     *   U -- nein --> N["B wird genannt"]
+     *   X["X = Undo von B"] --> P{"nur Undos, nur nach A?"}
+     *   P -- ja --> W
+     *   P -- nein --> N
+     * ```
+     *
+     * Rückweg-Test 26.12. (A 906611, B 906653): *undo B, dann undo A — einzeln und in einem Akt — wurde mit «changed since by change
+     * 906653» abgelehnt, weil nur Paare zählten, deren Undo selbst eine der Zeilen schrieb.*
      *
      * @param list<int> $spaeter
      * @return list<int>
      */
-    private static function withoutUndonePairs(array $spaeter): array
+    private static function stillStanding(int $act, array $spaeter): array
     {
         global $wpdb;
 
@@ -498,29 +531,95 @@ final class Restore
             return $spaeter;
         }
 
-        $plaetze = implode(',', array_fill(0, count($echte), '%d'));
-        $nimmt   = [];
+        $journal  = Schema::table('changelog');
+        $nimmt    = []; // Undo-Akt => [zurückgenommene Akte]
+        $bekannt  = array_fill_keys($echte, true);
+        $offen    = $echte;
 
-        foreach (Query::rows('Undo-Akte lesen', $wpdb->prepare(
-            'SELECT change_group_id, owner_id FROM ' . Schema::table('changelog') . "
-             WHERE what = 'act undone' AND change_group_id IN ({$plaetze})",
-            ...$echte
-        )) as $zeile) {
-            $nimmt[(int) $zeile['change_group_id']] = (int) $zeile['owner_id'];
+        // *Undos dieser Akte, Undos dieser Undos …: wenige Runden, je eine Abfrage für alle (CD-7).*
+        for ($runde = 0; $offen !== [] && $runde < 16; $runde++) {
+            $plaetze = implode(',', array_fill(0, count($offen), '%d'));
+            $neu     = [];
+
+            foreach (Query::rows('Undo-Akte lesen', $wpdb->prepare(
+                "SELECT change_group_id, owner_id FROM {$journal}
+                 WHERE what = 'act undone' AND change_group_id > %d AND (change_group_id IN ({$plaetze}) OR owner_id IN ({$plaetze}))",
+                ...[$act, ...$offen, ...$offen]
+            )) as $zeile) {
+                $undo = (int) $zeile['change_group_id'];
+                $ziel = (int) $zeile['owner_id'];
+                $nimmt[$undo][$ziel] = true;
+
+                foreach ([$undo, $ziel] as $akt) {
+                    if (! isset($bekannt[$akt])) {
+                        $bekannt[$akt] = true;
+                        $neu[]         = $akt;
+                    }
+                }
+            }
+
+            $offen = $neu;
         }
 
-        $offen = array_fill_keys($spaeter, true);
-        rsort($echte);
+        if ($nimmt === []) {
+            return $spaeter;
+        }
 
-        foreach ($echte as $akt) {
-            $ziel = $nimmt[$akt] ?? null;
+        $zurueckgenommenVon = [];
 
-            if (isset($offen[$akt]) && $ziel !== null && isset($offen[$ziel])) {
-                unset($offen[$akt], $offen[$ziel]);
+        foreach ($nimmt as $undo => $ziele) {
+            foreach (array_keys($ziele) as $ziel) {
+                $zurueckgenommenVon[$ziel][] = $undo;
             }
         }
 
-        return array_map('intval', array_keys($offen));
+        $gilt = [];
+        $giltNoch = static function (int $akt) use (&$giltNoch, &$gilt, $zurueckgenommenVon): bool {
+            if (! isset($gilt[$akt])) {
+                $gilt[$akt] = true;
+
+                foreach ($zurueckgenommenVon[$akt] ?? [] as $undo) {
+                    if ($undo > $akt && $giltNoch($undo)) {
+                        $gilt[$akt] = false;
+                        break;
+                    }
+                }
+            }
+
+            return $gilt[$akt];
+        };
+
+        $undos   = array_map('intval', array_keys($nimmt));
+        $plaetze = implode(',', array_fill(0, count($undos), '%d'));
+        $verben  = implode(',', array_fill(0, count(self::UNDO_VERBS), '%s'));
+        $gemischt = array_fill_keys(array_map('intval', Query::column('Undo-Akte mit eigenem Schreiben suchen', $wpdb->prepare(
+            "SELECT DISTINCT change_group_id FROM {$journal} WHERE change_group_id IN ({$plaetze}) AND what NOT IN ({$verben})",
+            ...[...$undos, ...self::UNDO_VERBS]
+        ))), true);
+
+        $bleiben = [];
+
+        foreach (array_values(array_unique($spaeter)) as $akt) {
+            if ($akt <= 0) {
+                $bleiben[] = $akt;
+                continue;
+            }
+
+            if (! $giltNoch($akt)) {
+                continue;
+            }
+
+            $nurUndo = isset($nimmt[$akt]) && ! isset($gemischt[$akt])
+                && array_filter(array_keys($nimmt[$akt]), static fn (int $ziel): bool => $ziel <= $act) === [];
+
+            if (! $nurUndo) {
+                $bleiben[] = $akt;
+            }
+        }
+
+        sort($bleiben);
+
+        return $bleiben;
     }
 
     /**
@@ -552,7 +651,18 @@ final class Restore
             $act
         )));
 
-        // ⚠️ *Und was der Akt angelegt hat und ein anderer seither geändert oder gelöscht — die Zeile lebt dann vielleicht gar nicht mehr.*
+        // ⚠️ *Und was der Akt angelegt hat und ein anderer seither geändert oder gelöscht — die Zeile lebt dann vielleicht gar nicht
+        // mehr, oder ein Undo dieses anderen hat sie unter seiner eigenen Nummer zurückgeholt ({@see self::writeBack()}). Rückweg-Test
+        // 26.12.: ohne diese Zeilen fand das Undo die zurückgeholte Zeile nicht als seine.*
+        $angelegtAb = [];
+
+        foreach (Query::rows('fremde Ablagen neuer Zeilen suchen', $wpdb->prepare(
+            "SELECT id, MIN(version) AS version FROM {$verlauf} WHERE created_by_group_id = %d GROUP BY id",
+            $act
+        )) as $zeile) {
+            $angelegtAb[(int) $zeile['id']] = (int) $zeile['version'];
+        }
+
         foreach (Query::column('fremde Ablagen neuer Zeilen suchen', $wpdb->prepare(
             "SELECT DISTINCT archived_by_group_id FROM {$verlauf} WHERE created_by_group_id = %d AND archived_by_group_id <> %d",
             $act,
@@ -561,7 +671,7 @@ final class Restore
             $spaeter[] = (int) $anderer;
         }
 
-        $ids = array_values(array_unique([...array_keys($vorher), ...$neu]));
+        $ids = array_values(array_unique([...array_keys($vorher), ...$neu, ...array_keys($angelegtAb)]));
 
         if ($ids === []) {
             return ['restore' => [], 'remove' => []];
@@ -582,7 +692,7 @@ final class Restore
         $ab = [];
 
         foreach ($ids as $id) {
-            $ab[$id] = isset($vorher[$id]) ? (int) $vorher[$id]['version'] : (int) ($leben[$id]['version'] ?? 0);
+            $ab[$id] = isset($vorher[$id]) ? (int) $vorher[$id]['version'] : ($angelegtAb[$id] ?? (int) ($leben[$id]['version'] ?? 0));
         }
 
         foreach (Query::rows('spätere Ablagen suchen', $wpdb->prepare(
@@ -603,6 +713,12 @@ final class Restore
 
             // *Vom Akt angelegt — oder schon vor ihm abwesend: das Vorher ist «gibt es nicht».*
             if (! isset($vorher[$id]) || (int) ($vorher[$id]['created_by_group_id'] ?? 0) === $act) {
+                // ⚠️ *Trägt die lebende Zeile eine andere Nummer, hat ein späterer Akt sie (wieder) angelegt. Er wird genannt; hebt ihn
+                // ein Undo auf ({@see self::stillStanding()}), ist der Stand der des Akts, und die Zeile geht mit.*
+                if ($lebt && $erzeuger !== $act && $erzeuger !== 0) {
+                    $spaeter[] = $erzeuger;
+                }
+
                 if ($lebt) {
                     $plan['remove'][] = $id;
                 }
@@ -610,11 +726,10 @@ final class Restore
                 continue;
             }
 
-            // ⚠️ *Lebt die Zeile wieder, obwohl der Akt sie zuletzt gelöscht hat, hat sie ein anderer Akt zurückgeholt.*
+            // ⚠️ *Lebt die Zeile wieder, obwohl der Akt sie zuletzt gelöscht hat, hat sie ein anderer Akt zurückgeholt. Er wird genannt;
+            // hebt ihn ein Undo auf, bleibt der Plan der gewöhnliche.*
             if ($lebt && $erzeuger !== 0 && $erzeuger !== $act && $erzeuger !== (int) ($vorher[$id]['created_by_group_id'] ?? 0)) {
                 $spaeter[] = $erzeuger;
-
-                continue;
             }
 
             $plan['restore'][$id] = $vorher[$id] + ['_lebend' => $lebt ? (int) $leben[$id]['version'] : null];
