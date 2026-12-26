@@ -55,6 +55,8 @@ final class DialogMarkup
         bool $wide = false,
         /** Earth-Test 196: the opener's name as tooltip and `aria-label` — a chooser names the field it chooses for, as its title does. */
         string $openerName = '',
+        /** WCAG 2.5.3 (Prüftor zu #998): the opener shows a choice — no `aria-label` over its visible text, `$openerName` only as tooltip. */
+        bool $openerShowsChoice = false,
     ): string {
         $id = Html::escape($switch);
 
@@ -92,7 +94,9 @@ final class DialogMarkup
             . ($openerTitle !== '' ? ' title="' . Html::escape($openerTitle) . '"'
                 : ($iconOnly && preg_match('/aria-label="([^"]*)"/', $named, $name) === 1 ? ' title="' . $name[1] . '"'
                 : ($openerName !== '' ? ' title="' . Html::escape($openerName) . '"' : '')))
-            . ($named === '' && $openerName !== '' ? ' aria-label="' . Html::escape($openerName) . '"' : '')
+            // *The script keeps the aria-label in step with the choice (`taxmodWahlZeigen`), by `data-taxmod-name`.*
+            . ($named === '' && $openerName !== '' ? ' data-taxmod-name="' . Html::escape($openerName) . '"'
+                . ($openerShowsChoice ? '' : ' aria-label="' . Html::escape($openerName) . '"') : '')
             . $named . '>' . $opener . '</label>'
             . $baum
             . '<span class="taxmod-dialog' . (trim(strip_tags($title !== '' ? $title : $head)) === '' ? ' ' . self::UNTITLED : '') . ($wide ? ' ' . self::WIDE : '') . '">'

@@ -503,6 +503,16 @@ function taxmodSayBad( text ) {
 		if ( muell ) {
 			muell.hidden = ! gesetzt;
 		}
+
+		// WCAG 2.5.3 (Prüftor zu #998): *zeigt der Öffner eine Wahl, ist sie sein Name — das Wort des Felds steht dann nur im Tooltip;
+		// ohne Wahl («—») heisst er wie das Feld.*
+		wahl.querySelectorAll( '.taxmod-record-dialog-open[data-taxmod-name], .taxmod-dialog-open[data-taxmod-name]' ).forEach( function ( oeffner ) {
+			if ( gesetzt ) {
+				oeffner.removeAttribute( 'aria-label' );
+			} else {
+				oeffner.setAttribute( 'aria-label', oeffner.getAttribute( 'data-taxmod-name' ) || '' );
+			}
+		} );
 	};
 
 	function zuruecklegen( theSwitch ) {
