@@ -316,6 +316,79 @@ if (is_array($verweis)) {
     run('taxmod/apply', [['op' => 'remove_field', 'node' => $r['c'], 'field' => $feld]]);
 }
 
+echo "\n== 3c. A chain taken back step by step (Rückweg-Test 26.12.) ==\n";
+
+// *Live 26.12.: act A hangs a record on a list, act B empties the list and hangs two on it again. Taking back B and then A — one
+// by one or in one act — must run; an undo of A while B stands, or after a real later change, must be refused and name it.*
+$liste = wp_get_ability('taxmod/apply')->execute(['changes' => [
+    ['op' => 'add_field', 'ref' => 'w', 'node' => $r['c'], 'target' => $r['b'], 'name' => '__un Revisionen', 'kind' => 'aggregation', 'multiplicity' => '0..*'],
+    ['op' => 'create_record', 'ref' => 'h', 'node' => $r['c']],
+    ['op' => 'create_record', 'ref' => 'x', 'node' => $r['b'], 'values' => [(string) $r['f'] => 'Rev 1']],
+    ['op' => 'create_record', 'ref' => 'y', 'node' => $r['b'], 'values' => [(string) $r['f'] => 'Rev 2']],
+]]);
+check('the list is built', is_array($liste), is_wp_error($liste) ? $liste->get_error_message() : '');
+
+if (is_array($liste)) {
+    $l      = $liste['refs'];
+    $setzen = static fn (array $saetze): array => run('taxmod/apply', [['op' => 'set_values', 'record' => (string) $l['h'], 'values' => [(string) $l['w'] => $saetze]]]);
+    $zurueck = static fn (int ...$akte): array => run('taxmod/apply', array_map(static fn (int $a): array => ['op' => 'undo_act', 'act' => $a], $akte));
+
+    foreach (['one by one' => false, 'in one act' => true] as $wie => $einAkt) {
+        $leer = fingerprint();
+        [$a, $f1] = $setzen([(int) $l['x']]);
+        $nachA = fingerprint();
+        [$b, $f2] = $setzen([(int) $l['x'], (int) $l['y']]);
+        $nachB = fingerprint();
+        check("chain {$wie}: A and B are written", $a > 0 && $b > 0 && $nachA !== $leer && $nachB !== $nachA, $f1 . $f2);
+
+        [$undo, $fehler] = $zurueck($a);
+        check("chain {$wie}: undo A while B stands is refused and names B", $undo === 0 && str_contains($fehler, (string) $b), $fehler === '' ? 'accepted' : $fehler);
+
+        if ($einAkt) {
+            [$undo, $fehler] = $zurueck($b, $a);
+            check("chain {$wie}: one act takes back B, then A", $undo > 0, $fehler);
+        } else {
+            [$undoB, $fehler] = $zurueck($b);
+            check("chain {$wie}: undo B runs", $undoB > 0 && fingerprint() === $nachA, $fehler);
+            [$undo, $fehler] = $zurueck($a);
+            check("chain {$wie}: and then undo A", $undo > 0, $fehler);
+        }
+
+        check("chain {$wie}: the list is as before A", fingerprint() === $leer);
+        [$redo, $fehler] = $zurueck($undo);
+        check("chain {$wie}: undoing that undo brings " . ($einAkt ? 'A and B' : 'A') . ' back', $redo > 0 && fingerprint() === ($einAkt ? $nachB : $nachA), $fehler);
+        $zurueck($redo);
+        check("chain {$wie}: and back to empty", fingerprint() === $leer);
+    }
+
+    // *The guard stays: B taken back, then a real change C on the same list — A is refused and C is named.*
+    [$a] = $setzen([(int) $l['x']]);
+    [$b] = $setzen([(int) $l['x'], (int) $l['y']]);
+    [$undoB] = $zurueck($b);
+    [$c] = $setzen([(int) $l['y']]);
+    $vorher = fingerprint();
+    [$undo, $fehler] = $zurueck($a);
+    check('a real change after the undone one still refuses the undo', $a > 0 && $undoB > 0 && $c > 0 && $undo === 0, $fehler === '' ? 'accepted' : $fehler);
+    check('and names that change', str_contains($fehler, (string) $c), $fehler);
+    check('and nothing was written', fingerprint() === $vorher);
+    $zurueck($c);
+    $zurueck($a);
+
+    // *And one act that takes B back and changes the list itself is a real change too.*
+    [$a] = $setzen([(int) $l['x']]);
+    [$b] = $setzen([(int) $l['x'], (int) $l['y']]);
+    [$gemischt, $fehler] = run('taxmod/apply', [
+        ['op' => 'undo_act', 'act' => $b],
+        ['op' => 'set_values', 'record' => (string) $l['h'], 'values' => [(string) $l['w'] => [(int) $l['y']]]],
+    ]);
+    [$undo, $fehler2] = $zurueck($a);
+    check('an act that takes B back and writes the list again still refuses A, naming it', $gemischt > 0 && $undo === 0 && str_contains($fehler2, (string) $gemischt), $fehler . ' ' . ($fehler2 === '' ? 'accepted' : $fehler2));
+    $zurueck($gemischt);
+    $zurueck($a);
+
+    run('taxmod/apply', [['op' => 'remove_field', 'node' => $r['c'], 'field' => $l['w']]]);
+}
+
 echo "\n== 4. write-data ==\n";
 
 [$daten] = run('taxmod/write-data', [['op' => 'set_values', 'record' => $r['s'], 'values' => [(string) $r['g'] => 'lila']]]);
