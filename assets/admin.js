@@ -1334,13 +1334,53 @@ function taxmodSayBad( text ) {
 			wahl.hidden = ! passt( wahl.getAttribute( 'data-taxmod-search' ) || '', woerter );
 		} );
 
-		// *Seit D-805 stehen die Sätze rechts in Gruppen je Knoten: eine Gruppe ohne Treffer verschwindet, der Baum links bleibt.*
+		// *Seit D-805 stehen die Sätze rechts in Gruppen je Knoten: eine Gruppe ohne Treffer verschwindet.*
+		var mitTreffer = {};
+
 		baum.querySelectorAll( '.taxmod-record-group' ).forEach( function ( gruppe ) {
 			var treffer = gruppe.querySelector( '.taxmod-record-choice[data-taxmod-search]:not([hidden])' );
 
 			gruppe.classList.toggle( 'taxmod-record-group-nomatch', woerter.length > 0 && ! treffer );
+
+			if ( treffer ) {
+				mitTreffer[ gruppe.getAttribute( 'data-taxmod-group' ) ] = true;
+			}
 		} );
+
+		astFiltern( baum, woerter.length > 0 ? mitTreffer : null );
 	} );
+
+	// Gesamttest 2.0 (26.12.): *die Suche filtert auch den Baum links — ein Ast bleibt, wenn er selbst oder ein Ast darunter Treffer
+	// hat, und steht offen; leer kommt der ganze Baum zurück.* `null`: keine Suche.
+	function astFiltern( baum, mitTreffer ) {
+		var aeste = Array.prototype.slice.call( baum.querySelectorAll( 'details.taxmod-record-branch' ) ).reverse();
+
+		// *Von unten nach oben: ein Ast mit sichtbarem Unterast zählt als Treffer.*
+		aeste.forEach( function ( ast ) {
+			var knoten = ast.querySelector( ':scope > summary > .taxmod-record-node' );
+			var nummer = knoten ? knoten.getAttribute( 'data-taxmod-group' ) : null;
+
+			if ( mitTreffer === null ) {
+				ast.hidden = false;
+
+				if ( ast.hasAttribute( 'data-taxmod-was-open' ) ) {
+					ast.open = ast.getAttribute( 'data-taxmod-was-open' ) === '1';
+					ast.removeAttribute( 'data-taxmod-was-open' );
+				}
+
+				return;
+			}
+
+			if ( ! ast.hasAttribute( 'data-taxmod-was-open' ) ) {
+				ast.setAttribute( 'data-taxmod-was-open', ast.open ? '1' : '0' );
+			}
+
+			var zeigen = ( nummer !== null && mitTreffer[ nummer ] === true ) || !! ast.querySelector( ':scope > details.taxmod-record-branch:not([hidden])' );
+
+			ast.hidden = ! zeigen;
+			ast.open = zeigen;
+		} );
+	}
 
 	// ⚠️ **Das Suchfeld vor dem Satzdialog** (D-792, Zeile 153) — *tippen, darunter erscheinen die passenden Sätze aus dem Baum des
 	// Dialogs; ein Klick (oder Enter für den ersten) setzt den Auswahlknopf im Dialog und schreibt den Satz in den Öffner. Findet sich
@@ -3008,6 +3048,7 @@ function taxmodSayBad( text ) {
 			if ( dialog.getAttribute( 'data-mode' ) === 'static' ) {
 				saetzeZeichnen( dialog, satzWahlSaetze( baumFuer, null, this.value ) );
 				satzWahlAnlegen( dialog, baumFuer, this.value );
+				satzWahlKnotenFiltern( dialog, baumFuer, this.value );
 
 				return;
 			}
@@ -3976,6 +4017,58 @@ function taxmodSayBad( text ) {
 		} );
 	}
 
+	// Gesamttest 2.0 (26.12.): *die Suche filtert auch den Baum — links bleiben die Äste, in denen (oder unter denen) ein Treffer steht,
+	// mit allen Ästen über ihnen offen; ein Ast, dessen Name passt, bleibt wie bisher. Leer: der Baum wie zu Beginn.*
+	function satzWahlKnotenFiltern( dialog, wurzel, text ) {
+		var woerter = ( text || '' ).trim().toLowerCase().split( /\s+/ ).filter( Boolean );
+		var reihen  = Array.prototype.slice.call( dialog.querySelectorAll( '.taxmod-browse-node' ) );
+		var liste   = wurzel ? wurzel.querySelector( '.taxmod-record-list' ) : null;
+
+		if ( ! woerter.length || ! liste ) {
+			return;
+		}
+
+		var tiefe  = function ( reihe ) {
+			return parseInt( reihe.getAttribute( 'data-depth' ) || '0', 10 );
+		};
+		var zeigen = reihen.map( function ( reihe ) {
+			var gruppe = liste.querySelector( ':scope > .taxmod-record-group[data-taxmod-group="' + reihe.getAttribute( 'data-node' ) + '"]' );
+
+			var name   = reihe.textContent.toLowerCase();
+			// *Wie `knotenFiltern`: ein Name zählt für Wörter mit mindestens zwei Buchstaben (Stefan 19.12. «6 x 6»).*
+			var heisst = woerter.some( function ( wort ) {
+				return /\p{L}/u.test( wort ) && wort.replace( /[^\p{L}]/gu, '' ).length >= 2 && name.indexOf( wort ) !== -1;
+			} );
+
+			return heisst || ( !! gruppe && Array.prototype.some.call( gruppe.querySelectorAll( '.taxmod-record-choice' ), function ( wahl ) {
+				var suche = ( wahl.getAttribute( 'data-taxmod-search' ) || wahl.textContent ).toLowerCase();
+
+				return woerter.every( function ( wort ) {
+					return suche.indexOf( wort ) !== -1;
+				} );
+			} ) );
+		} );
+
+		// *Ohne Treffer und ohne passenden Namen verschwindet ein Ast; über einem gezeigten stehen alle Äste offen da.*
+		reihen.forEach( function ( reihe, i ) {
+			if ( ! zeigen[ i ] ) {
+				return;
+			}
+
+			for ( var j = i - 1, oben = tiefe( reihe ); j >= 0 && oben > 0; j-- ) {
+				if ( tiefe( reihen[ j ] ) < oben ) {
+					zeigen[ j ] = true;
+					reihen[ j ].classList.add( 'is-open' );
+					oben = tiefe( reihen[ j ] );
+				}
+			}
+		} );
+
+		reihen.forEach( function ( reihe, i ) {
+			reihe.hidden = ! zeigen[ i ];
+		} );
+	}
+
 	function satzWahlSetzen( wurzel, wert ) {
 		var radio = Array.prototype.find.call( wurzel.querySelectorAll( '.taxmod-record-choice input[type="radio"]' ), function ( r ) {
 			return r.value === wert;
@@ -4705,6 +4798,15 @@ function taxmodSayBad( text ) {
 
 		wurzel.querySelectorAll( '.taxmod-record-tree' ).forEach( function ( baum ) {
 			if ( baum.querySelector( '.taxmod-record-node.is-active' ) || baum.querySelector( '.taxmod-record-notree' ) || baum.classList.contains( 'taxmod-record-notree' ) ) {
+				return;
+			}
+
+			// Gesamttest 2.0 (26.12., «Neuer Auftrag» › Revision): typed right after opening, the hits showed and then went away. The
+			// switch preselects after `setTimeout( 0 )`, but the focus is already in the search — the late preselect hid every group but
+			// the first one over the hits. While the search holds words, the search decides what is shown.
+			var suche = baum.querySelector( '.taxmod-record-search' );
+
+			if ( suche && suchwoerter( suche.value ).length > 0 ) {
 				return;
 			}
 

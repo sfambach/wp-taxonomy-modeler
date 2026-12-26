@@ -16,8 +16,10 @@ final class RecordPick
 
     /**
      * @param list<array{depth: int, name: string, records: array<int, string>, node?: int}> $tree Pre-order rows under the root, each with its own records.
+     * @param string $label The field's name («Revision») for the dialog's title and the search's label; '' keeps the tree's root —
+     *                      a tree grouped by project named the dialog after its first project (Gesamttest 2.0, 26.12.).
      */
-    public static function field(string $name, array $tree, ?int $chosen, string $formId = '', bool $mayBeNothing = true): string
+    public static function field(string $name, array $tree, ?int $chosen, string $formId = '', bool $mayBeNothing = true, string $label = ''): string
     {
         $newWord    = __('New here …', 'taxmod');
         $createWord = __('Create «%s»', 'taxmod');
@@ -35,6 +37,7 @@ final class RecordPick
             'tree'   => __('Show the tree', 'taxmod'),
             'clear'  => __('Remove this choice', 'taxmod'),
             'search' => __('Search', 'taxmod'),
+            'label'  => $label,
         ], $mayBeNothing)) . self::words();
     }
 
