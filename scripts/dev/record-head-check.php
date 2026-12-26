@@ -123,6 +123,11 @@ $standIn = (string) apply_filters(Plugin::RECORD_HEAD_FILTER, '', $refs['bare'],
 check('without pictures of its own it shows those of what it refers to', substr_count($standIn, 'class="taxmod-record-head-image"') === 2);
 check('a module\'s facts stand beside the fields, their value as given', str_contains($standIn, '__rh Menge: <strong><em>3</em></strong>'));
 
+// R9 2.0 (Earth 26.12.): a fact the module computes for a head field (third entry: its relation id) stands in its place, once —
+// a finished order said «Status: In Bau» from the stored step while the page said «Fertig».
+$taken = (string) apply_filters(Plugin::RECORD_HEAD_FILTER, '', $refs['one'], ['facts' => [['__rh Farbe', '__rh rot', (int) $refs['colour']]]]);
+check('a fact naming a head field replaces it: once, with the module\'s value', substr_count($taken, '__rh Farbe:') === 1 && str_contains($taken, '__rh Farbe: <strong>__rh rot</strong>') && ! str_contains($taken, '__rh blau'), strip_tags($taken));
+
 $node = (string) apply_filters(Plugin::RECORD_HEAD_FILTER, '', 0, ['line' => 'Nr. 7 · __rh Liste', 'facts' => [['__rh Werte', '4']]]);
 check('a node page gets the head from its line and facts alone', str_contains($node, 'Nr. 7 · __rh Liste') && str_contains($node, '__rh Werte: <strong>4</strong>') && ! str_contains($node, 'taxmod-record-head-images'));
 

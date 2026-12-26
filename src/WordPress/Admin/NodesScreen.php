@@ -1052,7 +1052,9 @@ final class NodesScreen
      * ```
      *
      * @param list<int>                         $pictureRecords records whose pictures stand in when the record has none, in order
-     * @param list<array{0: string, 1: string}> $facts          label (plain), value (escaped HTML) — computed by the module
+     * @param list<array{0: string, 1: string, 2?: int}> $facts label (plain), value (escaped HTML) — computed by the module; a third
+     *                                                  entry names the head field (relation id) it stands for, which then is not
+     *                                                  drawn a second time (R9 2.0: an order's derived «Status» over the stored one)
      * @param string                            $line           escaped HTML in place of «Nr. · path»; '' draws that
      * @param string                            $text           escaped HTML below the facts (a description, chips …)
      */
@@ -1060,6 +1062,9 @@ final class NodesScreen
     {
         $satz   = $recordId > 0 ? $this->data->find($recordId) : null;
         $fields = $satz === null ? [] : $this->rendering->headFieldsOf($satz->nodeId);
+        $taken  = array_flip(array_filter(array_map(static fn (array $fact): int => (int) ($fact[2] ?? 0), $facts)));
+        $fields = array_values(array_filter($fields, static fn ($field): bool => ! isset($taken[(int) $field->id])));
+        $facts  = array_map(static fn (array $fact): array => [$fact[0], $fact[1]], $facts);
         $words  = $fields === [] ? [] : $this->fieldTexts([$recordId], $fields);
 
         foreach ($fields as $field) {
