@@ -280,5 +280,14 @@ $pruefe(array_column($offen['Q-283436868'] ?? [], 'id') === [$nach] && ($offen['
 $tisch->close($nach, \Taxmod\Core\Import\InboxStatus::Imported);
 $pruefe(! isset(((array) apply_filters('taxmod_inbox_questions', [], []))['Q-283436868']), 'taken in the inbox, the later payment no longer marks the order');
 
+// Stefan 2026-12-26: a question stays visible at its order whatever became of its mail; a later shipment makes it out of date.
+$pruefe(array_column((array) apply_filters('taxmod_order_questions', [], 'Q-283436867'), 'status') === ['discarded'], 'a discarded question still shows at its order');
+$frage2 = $tisch->add('__ib', new IncomingProposal(new OrderProposal('__Shop', 'Q-283436869', ProposalKind::Other, source: '__ib', externalId: 'q4'), []), $neu);
+$pruefe(! $tisch->newerStepTaken('Q-283436869', '2000-01-01 00:00:00'), 'no step taken yet: the question is not out of date');
+$versandt = $tisch->add('__ib', new IncomingProposal(new OrderProposal('__Shop', 'Q-283436869', ProposalKind::Shipped, source: '__ib', externalId: 'q5'), []), $neu);
+$tisch->close($versandt, \Taxmod\Core\Import\InboxStatus::Imported);
+$pruefe($tisch->newerStepTaken('Q-283436869', '2000-01-01 00:00:00') && ! $tisch->newerStepTaken('Q-283436869', '2999-01-01 00:00:00'), 'a shipment taken after the question makes it out of date, one before does not');
+$tisch->close($frage2, \Taxmod\Core\Import\InboxStatus::Discarded);
+
 echo $fehler === 0 ? "all green\n" : "{$fehler} failed\n";
 exit($fehler === 0 ? 0 : 1);

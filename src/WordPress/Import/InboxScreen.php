@@ -1045,12 +1045,18 @@ final class InboxScreen
 
         $proposal = self::merged($rows);
 
-        // ⚠️ *A later payment is found by shop and weeks alone, so it waits for his click (Stefan 2026-12-23), the cockpit shows it.*
-        if ($proposal->kind === ProposalKind::Surcharge) {
-            return false;
-        }
-
         $root = new ModelGateway(Targets::load());
+
+        // ⚠️ *A later payment is found by shop and weeks alone. Stefan 2026-12-26 «alles, was eindeutig ist, möchten wir nicht mehr
+        // erfragen»: taken by itself only while exactly one order of its shop lies in those weeks and it is the row's order;
+        // otherwise it waits for his click, the cockpit and the goods-in «!» show it.*
+        if ($proposal->kind === ProposalKind::Surcharge) {
+            $paid = OrderProposal::fromArray(['kind' => ProposalKind::Paid->value] + $proposal->toArray());
+
+            if (! $root->surchargeOrder($paid) instanceof ExistingOrder || ! $root->surchargeUnique() || $root->surchargeNumber() !== $proposal->orderNumber) {
+                return false;
+            }
+        }
         $model = $root->side($proposal);
         $existing = $model === null ? null : self::existing($root, $proposal);
 
@@ -1163,7 +1169,18 @@ final class InboxScreen
         // ⚠️ *A shop's question writes nothing, yet it must stay until he discards it — closing it as «nothing new» took the «!»
         // and the mail with it (F32; JLC's question of 2026-12, Stefan 2026-12-23 «ist gar nicht in unser Tax reingekommen»).*
         if ($proposal->kind === ProposalKind::Other && ! $proposal->numberMissing && $existing instanceof ExistingOrder) {
-            return false;
+            // Stefan 2026-12-26 «verschiedene, die vielleicht schon verfallen sind, weil der Status … schon aktueller ist, dann sollen
+            // die auch verworfen werden»: a newer step of the same order already taken answers the question; it is discarded.
+            if (! $this->table->newerStepTaken($proposal->orderNumber, self::when($rows[0]))) {
+                return false;
+            }
+
+            foreach ($rows as $row) {
+                $this->table->close((int) $row['id'], InboxStatus::Discarded);
+                self::tellSource($row, InboxStatus::Discarded);
+            }
+
+            return true;
         }
 
         if ($existing === null && $this->laterPayment($rows, $model, $proposal)) {

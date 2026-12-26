@@ -277,6 +277,64 @@ final class InboxTable
         return $out;
     }
 
+    /**
+     * Every question a shop sent about this order (kind «other»), open, discarded or filed, newest last — so a request for money
+     * stays visible at the order even after its mail moved on (Stefan 2026-12-26 «dass der Request dafür irgendwo erscheint … die
+     * gar nicht erkannt wurden, weil die gleich verschoben wurden»).
+     *
+     * @return list<array{day: string, total: string, currency: string, status: string}>
+     */
+    public function questionsOf(string $orderNumber): array
+    {
+        global $wpdb;
+
+        if (trim($orderNumber) === '') {
+            return [];
+        }
+
+        $out = [];
+
+        foreach ($wpdb->get_results($wpdb->prepare(
+            'SELECT status, received_at, created_at, proposal FROM ' . InboxSchema::table() . ' WHERE kind = %s AND order_number = %s ORDER BY id ASC',
+            \Taxmod\Core\Import\ProposalKind::Other->value,
+            trim($orderNumber)
+        ), ARRAY_A) ?: [] as $row) {
+            $proposal = (array) json_decode((string) $row['proposal'], true);
+            $out[] = [
+                'day'      => substr((string) (($row['received_at'] ?? '') !== '' && $row['received_at'] !== null ? $row['received_at'] : $row['created_at']), 0, 10),
+                'total'    => (string) ($proposal['total'] ?? ''),
+                'currency' => (string) ($proposal['currency'] ?? ''),
+                'status'   => (string) $row['status'],
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * Whether the order moved on after $after — shipped, delivered, cancelled or refunded, taken in the inbox: the question before it
+     * is out of date (Stefan 2026-12-26). An order merely confirmed again keeps its question, which may still ask for money.
+     */
+    public function newerStepTaken(string $orderNumber, string $after): bool
+    {
+        global $wpdb;
+
+        if (trim($orderNumber) === '' || $after === '') {
+            return false;
+        }
+
+        return (bool) $wpdb->get_var($wpdb->prepare(
+            'SELECT 1 FROM ' . InboxSchema::table() . " WHERE order_number = %s AND status = %s AND kind IN (%s, %s, %s, %s) AND COALESCE(received_at, created_at) > %s LIMIT 1",
+            trim($orderNumber),
+            InboxStatus::Imported->value,
+            \Taxmod\Core\Import\ProposalKind::Shipped->value,
+            \Taxmod\Core\Import\ProposalKind::Delivered->value,
+            \Taxmod\Core\Import\ProposalKind::Cancelled->value,
+            \Taxmod\Core\Import\ProposalKind::Refunded->value,
+            $after
+        ));
+    }
+
     /** @param array<string, int> $written ref => record id, as write-data answered */
     public function close(int $id, InboxStatus $status, array $written = []): void
     {
