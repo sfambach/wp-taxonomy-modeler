@@ -397,6 +397,104 @@
 		return needsAssets( new DOMParser().parseFromString( html, 'text/html' ) );
 	};
 
+	/** The assets of doc this page lacks, in the answer's order. */
+	function missingAssets( doc ) {
+		var have = {};
+
+		document.querySelectorAll( ASSETS ).forEach( function ( node ) {
+			have[ assetKey( node ) ] = true;
+		} );
+
+		return Array.prototype.filter.call( doc.querySelectorAll( ASSETS ), function ( node ) {
+			var key = assetKey( node );
+
+			return key !== '' && ! have[ key ];
+		} );
+	}
+
+	// *Our own code (the modeller's and the logistics modules') starts as soon as it runs — `readyState` instead of waiting for
+	// DOMContentLoaded — so it may come after the page is in place; anyone else's might wait for an event that is long gone.*
+	var OWN = /\/wp-content\/plugins\/(wp-taxonomy-modeler|wp_tax_[a-z_]+)\//;
+
+	function ownAsset( node ) {
+		if ( node.tagName === 'LINK' ) {
+			return true;
+		}
+
+		if ( node.getAttribute( 'src' ) ) {
+			return OWN.test( node.getAttribute( 'src' ) );
+		}
+
+		// *An inline script WordPress prints with a handle (`…-js-extra`, `-js-before`, `-js-after`, `-js-translations`).*
+		return /^taxmod[-_]/.test( node.id || '' );
+	}
+
+	function loaded( element ) {
+		return new Promise( function ( done ) {
+			element.addEventListener( 'load', done );
+			element.addEventListener( 'error', done );
+		} );
+	}
+
+	/**
+	 * 2.0 R7 (Earth: 11 clicks loaded the page twice — fetched, then loaded again for a script it lacked): a view that only lacks
+	 * our own styles and scripts gets them added here and is put in place without a second load. Styles come first, so nothing
+	 * flashes unstyled; scripts follow the page, in their order, each after the one before. False when something else is missing
+	 * — then the page is loaded as before.
+	 */
+	function placeWithAssets( html, url, before ) {
+		var doc     = new DOMParser().parseFromString( html, 'text/html' );
+		var missing = missingAssets( doc );
+
+		if ( ! missing.every( ownAsset ) || typeof Promise === 'undefined' ) {
+			return false;
+		}
+
+		var styles = missing.filter( function ( node ) {
+			return node.tagName === 'LINK';
+		} ).map( function ( node ) {
+			var link = document.importNode( node, true );
+
+			document.head.appendChild( link );
+
+			return loaded( link );
+		} );
+
+		Promise.all( styles ).then( function () {
+			if ( before ) {
+				before();
+			}
+
+			place( html, url );
+
+			return missing.filter( function ( node ) {
+				return node.tagName === 'SCRIPT';
+			} ).reduce( function ( chain, node ) {
+				return chain.then( function () {
+					var script = document.createElement( 'script' );
+
+					Array.prototype.forEach.call( node.attributes, function ( attr ) {
+						script.setAttribute( attr.name, attr.value );
+					} );
+
+					if ( node.getAttribute( 'src' ) ) {
+						script.async = false;
+						document.body.appendChild( script );
+
+						return loaded( script );
+					}
+
+					script.textContent = node.textContent;
+					document.body.appendChild( script );
+
+					return null;
+				} );
+			}, Promise.resolve() );
+		} );
+
+		return true;
+	}
+
 	function place( html, url ) {
 		var doc   = new DOMParser().parseFromString( html, 'text/html' );
 		var fresh = wrapIn( doc );
@@ -597,11 +695,14 @@
 			return answer.text().then( function ( html ) {
 				var kept = keptBy( answer, html );
 
-				// *B1: the act is done; a view that needs code this page lacks is shown by loading its address (a GET).*
+				// *B1: the act is done; a view that needs code this page lacks is shown by loading its address (a GET) — unless it
+				// only lacks our own code, which comes along (R7).*
 				if ( window.taxmodNeedsAssets( html ) ) {
-					window.location.href = answer.url;
+					if ( ! placeWithAssets( html, answer.url ) ) {
+						window.location.href = answer.url;
+					}
 
-					return null;
+					return kept;
 				}
 
 				place( html, answer.url );
@@ -1249,7 +1350,18 @@
 
 				if ( ! part ) {
 					if ( needsAssets( new DOMParser().parseFromString( html, 'text/html' ) ) ) {
-						window.location.href = url;
+						// *R7: our own missing code comes along; anything else loads the address as before.*
+						if ( ! placeWithAssets( html, '', function () {
+							window.history.pushState( { taxmod: true }, '', url );
+							pushed = true;
+						} ) ) {
+							window.location.href = url;
+
+							return;
+						}
+
+						window.scrollTo( 0, 0 );
+						document.dispatchEvent( new CustomEvent( 'taxmod:navigated', { detail: { url: url } } ) );
 
 						return;
 					}
