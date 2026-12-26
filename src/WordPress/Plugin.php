@@ -51,7 +51,7 @@ use Taxmod\WordPress\Persistence\WpdbRelationRepository;
  */
 final class Plugin
 {
-    public const VERSION     = '1.9.2';
+    public const VERSION     = '1.9.3';
 
     /**
      * `apply_filters(UNDO_VETO_FILTER, null, $act, $removed, $restored)`: a module refuses to take back change `$act` — `$removed` the
