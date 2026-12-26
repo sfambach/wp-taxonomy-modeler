@@ -16,7 +16,8 @@ const own = 'window.extraRan=(window.extraRan||0)+1;window.extraSaw=!!document.g
 
 function page( view ) {
 	const extra = {
-		b: '<script id="taxmod-extra-js-extra">var taxmodExtra={x:7};</script><script src="/wp-content/plugins/wp_tax_stock/assets/extra.js" id="taxmod-extra-js"></script>',
+		b: '<script id="taxmod-extra-js-extra">var taxmodExtra={x:7};</script><script src="/wp-content/plugins/wp_tax_stock/assets/extra.js" id="taxmod-extra-js"></script>'
+			+ '<script src="/wp-content/plugins/wp_tax_stock/assets/late.js" id="taxmod-late-js"></script>',
 		c: '<script src="/wp-content/plugins/other/o.js" id="other-js"></script>',
 	}[ view ] || '';
 
@@ -32,6 +33,8 @@ const server = http.createServer( ( req, res ) => {
 		'/live.js': live,
 		'/wp-content/plugins/wp_tax_stock/assets/extra.js': own,
 		'/wp-content/plugins/other/o.js': 'window.otherRan=1;',
+		// Like dialog-alone.js: starts only on DOMContentLoaded or taxmod:replaced, never by itself.
+		'/wp-content/plugins/wp_tax_stock/assets/late.js': 'document.addEventListener("DOMContentLoaded",function(){window.lateRan="dcl";});document.addEventListener("taxmod:replaced",function(){window.lateRan=document.getElementById("b")?"replaced":"old";});document.addEventListener("taxmod:navigated",function(){window.lateNav=1;});',
 	}[ url.pathname ];
 
 	if ( url.pathname === '/wp-admin/admin.php' ) {
@@ -62,6 +65,10 @@ server.listen( 0, '127.0.0.1', async () => {
 		check( own.saw === true, '… the script runs after the new view is in place' );
 		check( own.data === 7, '… its inline data (…-js-extra) ran before it' );
 		check( own.url === '?page=x&view=b', '… the address follows' );
+		await tab.waitForFunction( () => window.lateRan !== undefined, null, { timeout: 5000 } ).catch( () => null );
+		const late = await tab.evaluate( () => ( { ran: window.lateRan, nav: window.lateNav } ) );
+		check( late.ran === 'replaced', 'a script that starts only on taxmod:replaced gets it once more, on the new view' );
+		check( late.nav === 1, '… and taxmod:navigated for a followed link' );
 
 		await tab.click( '#toc' );
 		await tab.waitForFunction( () => window.otherRan === 1, null, { timeout: 5000 } );

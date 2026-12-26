@@ -442,7 +442,7 @@
 	 * flashes unstyled; scripts follow the page, in their order, each after the one before. False when something else is missing
 	 * — then the page is loaded as before.
 	 */
-	function placeWithAssets( html, url, before ) {
+	function placeWithAssets( html, url, before, after ) {
 		var doc     = new DOMParser().parseFromString( html, 'text/html' );
 		var missing = missingAssets( doc );
 
@@ -467,9 +467,11 @@
 
 			place( html, url );
 
-			return missing.filter( function ( node ) {
+			var scripts = missing.filter( function ( node ) {
 				return node.tagName === 'SCRIPT';
-			} ).reduce( function ( chain, node ) {
+			} );
+
+			return scripts.reduce( function ( chain, node ) {
 				return chain.then( function () {
 					var script = document.createElement( 'script' );
 
@@ -489,7 +491,19 @@
 
 					return null;
 				} );
-			}, Promise.resolve() );
+			}, Promise.resolve() ).then( function () {
+				// *Prüftor 1.9.6: a script that starts only on DOMContentLoaded or taxmod:replaced (dialog-alone.js) came too late
+				// for both — said once more, now that it listens.*
+				var wrap = wrapIn( document );
+
+				if ( scripts.length > 0 && wrap ) {
+					wrap.dispatchEvent( new CustomEvent( 'taxmod:replaced', { bubbles: true, detail: { url: url || window.location.href } } ) );
+
+					if ( after ) {
+						after();
+					}
+				}
+			} );
 		} );
 
 		return true;
@@ -1354,6 +1368,8 @@
 						if ( ! placeWithAssets( html, '', function () {
 							window.history.pushState( { taxmod: true }, '', url );
 							pushed = true;
+						}, function () {
+							document.dispatchEvent( new CustomEvent( 'taxmod:navigated', { detail: { url: url } } ) );
 						} ) ) {
 							window.location.href = url;
 
