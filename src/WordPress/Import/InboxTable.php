@@ -251,9 +251,11 @@ final class InboxTable
     /**
      * F32, Stefan 17.12. «Rückfrage von Mouser … mit Ausrufezeichen bei der Bestellung»: the open mails of these orders that
      * write nothing — a shop's customer service asking (kind «other») — so a module can mark the order until he discards them.
+     * Stefan 2026-12-26 «die ist ja gar nicht versendet worden, weil da 'ne Nachzahlung nötig war … deswegen sollte das da auch
+     * auftauchen»: an open later payment (kind «surcharge») marks its order the same way until he takes it.
      *
      * @param list<string> $numbers order numbers; none: every open question (they are few — a page asks once, not per order)
-     * @return array<string, list<array{id: int, platform: string, received: string}>> order number → the open questions
+     * @return array<string, list<array{id: int, platform: string, received: string, kind: string}>> order number → the open questions
      */
     public function openQuestions(array $numbers = []): array
     {
@@ -263,12 +265,13 @@ final class InboxTable
         $out     = [];
 
         foreach ($wpdb->get_results($wpdb->prepare(
-            'SELECT id, platform, order_number, received_at FROM ' . InboxSchema::table() . ' WHERE status = %s AND kind = %s' . $among . ' ORDER BY id ASC',
+            'SELECT id, kind, platform, order_number, received_at FROM ' . InboxSchema::table() . ' WHERE status = %s AND kind IN (%s, %s)' . $among . ' ORDER BY id ASC',
             InboxStatus::Open->value,
             \Taxmod\Core\Import\ProposalKind::Other->value,
+            \Taxmod\Core\Import\ProposalKind::Surcharge->value,
             ...$numbers
         ), ARRAY_A) ?: [] as $row) {
-            $out[(string) $row['order_number']][] = ['id' => (int) $row['id'], 'platform' => (string) $row['platform'], 'received' => substr((string) ($row['received_at'] ?? ''), 0, 10)];
+            $out[(string) $row['order_number']][] = ['id' => (int) $row['id'], 'platform' => (string) $row['platform'], 'received' => substr((string) ($row['received_at'] ?? ''), 0, 10), 'kind' => (string) $row['kind']];
         }
 
         return $out;
