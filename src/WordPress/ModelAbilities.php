@@ -224,7 +224,7 @@ final class ModelAbilities
         // *D-1209: ask for the records that matter instead of reading a whole node — «is anything stored under Alex?» once meant 561 lots.*
         wp_register_ability('taxmod/query', [
             'label'               => __('Query records', 'taxmod'),
-            'description'         => __('Records of a node (and its subtree unless subtree is false) that meet every condition, one page of them with the total. where: list of {field: relation id, op: eq | in | contains | empty | not_empty | within | fits, value or values}; eq and in compare the stored value (text, number, date YYYY-MM-DD, or the id a reference points at), contains a text ignoring case; within {field, value: record id, parent_field} matches a reference to that record or any record below it by its parent field (e.g. a storage place and its sub-places); fits {field, value: node id} on a field choosing a node matches that node, any node below it, and each ancestor of it up to the target of the field (e.g. «all computers» is found for XT). search: a word in any text value. fields: relation ids or names to answer with, as the words the screen shows; without fields each record comes with its own word only. A part (e.g. a position of a transaction) names its head as part_of. Without node the search covers everything under Model. limit 1–500 (default 50), offset.', 'taxmod'),
+            'description'         => __('Records of a node (and its subtree unless subtree is false) that meet every condition, one page of them with the total. where: list of {field: relation id, op: eq | in | contains | empty | not_empty | within | fits, value or values}; eq and in compare the stored value (text, number, date YYYY-MM-DD, or the id a reference points at), contains a text ignoring case; within {field, value: record id, parent_field} matches a reference to that record or any record below it by its parent field (e.g. a storage place and its sub-places); fits {field, value: node id} on a field choosing a node matches that node, any node below it, and each ancestor of it up to the target of the field (e.g. «all computers» is found for XT). search: a word in any text value. fields: relation ids or names to answer with, as the words the screen shows; without fields each record comes with its own word only. A part (e.g. a position of a transaction) names its head as part_of. Without node the search covers everything under Model. limit 1–500 (default 50), offset. Each record comes with link, the page it opens on for the owner (the module that keeps it, else the modeller), unless links is false.', 'taxmod'),
             'category'            => self::CATEGORY,
             'input_schema'        => [
                 'type'       => 'object',
@@ -236,6 +236,7 @@ final class ModelAbilities
                     'fields'  => ['type' => 'array', 'items' => ['type' => ['integer', 'string']]],
                     'limit'   => ['type' => 'integer', 'minimum' => 1, 'maximum' => RecordQuery::MAX_LIMIT, 'default' => RecordQuery::DEFAULT_LIMIT],
                     'offset'  => ['type' => 'integer', 'minimum' => 0, 'default' => 0],
+                    'links'   => ['type' => 'boolean', 'default' => true, 'description' => __('Each record with the page it opens on (link); false leaves the links out.', 'taxmod')],
                 ],
                 'additionalProperties' => false,
             ],
@@ -429,7 +430,7 @@ final class ModelAbilities
         // *D-1288: before a record is removed, who points at it — a pointer to the record itself survives the removal (D-1270).*
         wp_register_ability('taxmod/referrers', [
             'label'               => __('List referrers', 'taxmod'),
-            'description'         => __('For each given record id, every record that points at it: the pointing record, its node and the field (relation id). Read this before remove_record: a pointer to the record itself is not cleared by the removal.', 'taxmod'),
+            'description'         => __('For each given record id, every record that points at it: the pointing record, its node, the field (relation id) and link, the page the pointing record opens on. Read this before remove_record: a pointer to the record itself is not cleared by the removal.', 'taxmod'),
             'category'            => self::CATEGORY,
             'input_schema'        => [
                 'type'       => 'object',
@@ -606,13 +607,14 @@ final class ModelAbilities
             $nodes[(int) $id] = (int) $record->nodeId;
         }
 
-        $out = [];
+        $out   = [];
+        $links = AgentLinks::of($nodes);
 
         foreach ($ids as $id) {
             $out[$id] = [];
 
             foreach ($found[$id] ?? [] as $value) {
-                $out[$id][] = ['record' => $value->recordId, 'node' => $nodes[$value->recordId] ?? 0, 'field' => $value->relationId];
+                $out[$id][] = ['record' => $value->recordId, 'node' => $nodes[$value->recordId] ?? 0, 'field' => $value->relationId] + (isset($links[$value->recordId]) ? ['link' => $links[$value->recordId]] : []);
             }
         }
 
@@ -1278,10 +1280,11 @@ final class ModelAbilities
             }
         }
 
-        $rows = [];
+        $rows  = [];
+        $links = ($input['links'] ?? true) === false ? [] : AgentLinks::of(array_intersect_key($at, array_flip($ids)));
 
         foreach ($ids as $id) {
-            $row = ['id' => $id, 'node' => $at[$id] ?? 0, 'word' => trim((string) ($words[$id] ?? ''))] + (isset($heads[$id]) ? ['part_of' => $heads[$id]] : []);
+            $row = ['id' => $id, 'node' => $at[$id] ?? 0, 'word' => trim((string) ($words[$id] ?? ''))] + (isset($heads[$id]) ? ['part_of' => $heads[$id]] : []) + (isset($links[$id]) ? ['link' => $links[$id]] : []);
 
             if ($q->fields !== []) {
                 $row['values'] = $values[$id] ?? [];

@@ -544,6 +544,9 @@ if (is_array($orte)) {
     check('within findet, was unter dem Ort liegt, auch im Unterort eines Kindknotens', is_array($unter) && $unter['total'] === 1 && ($unter['records'][0]['id'] ?? 0) === $r['ding'], wp_json_encode($unter));
     check('die Antwort nennt nur das gefragte Feld, als Wort', is_array($unter) && ($unter['records'][0]['values'] ?? null) === ['__ab Lagerort' => '__ab Kiste'], wp_json_encode($unter['records'][0] ?? null));
     check('jeder Satz kommt mit seinem Wort', is_array($unter) && ($unter['records'][0]['word'] ?? '') === '__ab NE555', wp_json_encode($unter['records'][0] ?? null));
+    check('jeder Satz kommt mit dem Link, auf dem er sich öffnet', is_array($unter) && str_contains((string) ($unter['records'][0]['link'] ?? ''), (string) $r['ding']), wp_json_encode($unter['records'][0] ?? null));
+    $ohneLink = $query->execute(['node' => $ergebnis['refs']['i'], 'where' => [['field' => $r['ort'], 'op' => 'within', 'value' => $r['alex'], 'parent_field' => $r['oben']]], 'links' => false]);
+    check('links false lässt die Links weg', is_array($ohneLink) && ! isset($ohneLink['records'][0]['link']), wp_json_encode($ohneLink['records'][0] ?? null));
 
     $alle = $query->execute(['node' => $ergebnis['refs']['i'], 'where' => [['field' => $r['ort'], 'op' => 'within', 'value' => $r['haus'], 'parent_field' => $r['oben']]], 'limit' => 1]);
     check('eine Seite und die Gesamtzahl', is_array($alle) && $alle['total'] === 2 && count($alle['records']) === 1, wp_json_encode($alle));
@@ -579,6 +582,42 @@ wp_set_current_user((int) ($admin[0] ?? 1));
 // *Sein Wunsch am 2026-10-19: «386 eingeben und dann werden nur boards mit 386 angezeigt» — der Editor filtert über alle Werte.*
 $imEditor = array_column($plugin->screen()->blockEditorNode((int) $ergebnis['refs']['i'])['records'], null, 'id');
 check('der Editor bekommt je Satz die Worte aller Felder zum Filtern', str_contains((string) ($imEditor[$ergebnis['refs']['r']]['search'] ?? ''), '< 120°'), wp_json_encode($imEditor[$ergebnis['refs']['r']] ?? null));
+
+echo "Mehrere Lesungen in einem Aufruf\n";
+
+$batch = wp_get_ability('taxmod/batch');
+check('batch ist registriert und liest nur', $batch !== null && ($batch->get_meta_item('annotations')['readonly'] ?? null) === true);
+if ($batch !== null) {
+    $gebuendelt = $batch->execute(['calls' => [
+        ['ability' => 'taxmod/read-node', 'input' => ['node' => $ergebnis['refs']['i'], 'records' => false]],
+        ['ability' => 'taxmod/apply', 'input' => ['changes' => []]],
+        ['ability' => 'taxmod/read-tree', 'input' => ['depth' => 1]],
+    ]]);
+    check('batch liefert je Aufruf eine Antwort, Schreiben abgewiesen', is_array($gebuendelt)
+        && ($gebuendelt['results'][0]['ok'] ?? null) === true
+        && ($gebuendelt['results'][1]['ok'] ?? null) === false
+        && ($gebuendelt['results'][2]['result']['root'] ?? null) === $baum['root'], wp_json_encode($gebuendelt));
+
+    wp_set_current_user(0);
+    check('batch weist einen Gast ab', is_wp_error($batch->execute(['calls' => [['ability' => 'taxmod/read-tree']]])));
+    wp_set_current_user((int) ($admin[0] ?? 1));
+}
+
+echo "Seiten-Check nach dem Einspielen\n";
+
+$site = wp_get_ability('taxmod/site-check');
+check('site-check ist registriert und liest nur', $site !== null && ($site->get_meta_item('annotations')['readonly'] ?? null) === true);
+if ($site !== null) {
+    $stand = $site->execute(['plugins' => 'taxonomy', 'paths' => ['https://example.org/', '/?p=1']]);
+    check('site-check nennt den Modeller mit Version, Fehlerlog und Seiten', is_array($stand)
+        && array_filter(array_keys($stand['plugins'] ?? []), static fn (string $f): bool => str_contains($f, 'taxonomy')) !== []
+        && isset($stand['fatals']['count'], $stand['ok'])
+        && array_column($stand['pages'] ?? [], 'path') === ['/', '/?p=1'], wp_json_encode($stand));
+
+    wp_set_current_user(0);
+    check('site-check weist einen Gast ab', is_wp_error($site->execute([])));
+    wp_set_current_user((int) ($admin[0] ?? 1));
+}
 
 echo "\n$ok ok, $bad failed\n";
 exit($bad === 0 ? 0 : 1);
