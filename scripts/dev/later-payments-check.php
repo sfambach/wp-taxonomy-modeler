@@ -49,7 +49,10 @@ $row($number . 'x', ProposalKind::Surcharge, InboxStatus::Imported, '3AB23456CD7
 
 $found = apply_filters('taxmod_order_later_payments', [], $number);
 check('one taken surcharge of this order', is_array($found) && count($found) === 1, wp_json_encode($found));
-check('day, amount, currency and code', ($found[0] ?? []) === ['day' => '2026-12-20', 'total' => '12.40', 'currency' => 'EUR', 'code' => '1AB23456CD7890123'], wp_json_encode($found[0] ?? null));
+$first = $found[0] ?? [];
+check('day, amount, currency and code', array_diff_key($first, ['reopen' => true]) === ['day' => '2026-12-20', 'total' => '12.40', 'currency' => 'EUR', 'code' => '1AB23456CD7890123'], wp_json_encode($found[0] ?? null));
+// D-1611 (2026-12-26): each taken later payment carries its way back, a nonce link to the inbox's reopen action.
+check('the way back is a nonce link to reopen', str_contains((string) ($first['reopen'] ?? ''), 'action=taxmod_inbox_reopen') && str_contains((string) ($first['reopen'] ?? ''), '_wpnonce='), wp_json_encode($first));
 check('no number, no rows', apply_filters('taxmod_order_later_payments', [], '') === []);
 
 echo $bad === 0 ? "later payments: all green\n" : "later payments: $bad red\n";
