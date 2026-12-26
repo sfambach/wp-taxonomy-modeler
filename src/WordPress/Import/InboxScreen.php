@@ -1097,6 +1097,11 @@ final class InboxScreen
 
         $proposal = self::merged($rows);
 
+        // D-1611: a row he opened again by hand is not taken by the run.
+        if (InboxTable::byHand($rows)) {
+            return false;
+        }
+
         $root = new ModelGateway(Targets::load());
 
         // ⚠️ *A later payment is found by shop and weeks alone. Stefan 2026-12-26 «alles, was eindeutig ist, möchten wir nicht mehr
@@ -1219,6 +1224,11 @@ final class InboxScreen
      */
     public function settle(array $rows, ModelGateway $model, Intake $intake): bool
     {
+        // D-1611: a row he opened again by hand waits for his click; the run neither closes nor discards it again.
+        if (InboxTable::byHand($rows)) {
+            return false;
+        }
+
         $proposal = self::merged($rows);
         $existing = self::existing($model, $proposal);
 

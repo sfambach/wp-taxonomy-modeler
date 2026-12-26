@@ -88,12 +88,32 @@ final class InboxTable
         return is_array($row) ? $row : null;
     }
 
-    /** Opens a handled row again as it was (the way back, D-1611). */
+    /** The proposal key that marks a row he opened again by hand: the run leaves it for his click. */
+    public const BY_HAND = 'reopened_by_hand';
+
+    /**
+     * Opens a handled row again as it was (the way back, D-1611), marked {@see self::BY_HAND} so the next run neither takes nor
+     * discards it again (Prüftor 2026-12-26).
+     */
     public function reopenAsIs(int $id): void
     {
         global $wpdb;
 
-        $wpdb->update(InboxSchema::table(), ['status' => InboxStatus::Open->value, 'written' => null, 'handled_at' => null], ['id' => $id]);
+        $proposal = (array) json_decode((string) $wpdb->get_var($wpdb->prepare('SELECT proposal FROM ' . InboxSchema::table() . ' WHERE id = %d', $id)), true);
+        $proposal[self::BY_HAND] = true;
+        $wpdb->update(InboxSchema::table(), ['status' => InboxStatus::Open->value, 'written' => null, 'handled_at' => null, 'proposal' => (string) wp_json_encode($proposal)], ['id' => $id]);
+    }
+
+    /** @param list<array<string, mixed>> $rows whether he opened any of these rows again by hand */
+    public static function byHand(array $rows): bool
+    {
+        foreach ($rows as $row) {
+            if (! empty(((array) json_decode((string) ($row['proposal'] ?? ''), true))[self::BY_HAND])) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** Opens a handled row again with what the source says now. */

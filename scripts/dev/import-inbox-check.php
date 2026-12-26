@@ -302,5 +302,14 @@ $pruefe($tisch->handledRow($offeneBestellung) === null && $tisch->openRows([$off
 $pruefe(str_contains(InboxScreen::reopenUrl($offeneBestellung), 'action=' . InboxScreen::REOPEN) && str_contains(InboxScreen::reopenUrl($offeneBestellung), '_wpnonce='), 'the way back is a nonce link to the reopen action');
 $tisch->close($offeneBestellung, \Taxmod\Core\Import\InboxStatus::Discarded);
 
+// Prüftor 2026-12-26: reopened by hand, a row survives the next run — not discarded again by a newer step, not taken again.
+$frage3 = $tisch->add('__ib', new IncomingProposal(new OrderProposal('__Shop', 'Q-283436869', ProposalKind::Other, source: '__ib', externalId: 'q7'), []), $neu);
+$tisch->close($frage3, \Taxmod\Core\Import\InboxStatus::Discarded);
+$tisch->reopenAsIs($frage3);
+$wieder = $tisch->openRows([$frage3]);
+$pruefe(InboxTable::byHand($wieder) && ! InboxScreen::takeable($wieder), 'reopened by hand: marked, and the run does not take it');
+$pruefe((new InboxScreen($tisch))->settle($wieder, new \Taxmod\WordPress\Import\ModelGateway(\Taxmod\WordPress\Import\Targets::load()), new \Taxmod\Core\Import\Intake(\Taxmod\WordPress\Import\Duties::load(), [])) === false && $tisch->openRows([$frage3]) !== [], 'reopened by hand: the run leaves it open although a newer step was taken');
+$tisch->close($frage3, \Taxmod\Core\Import\InboxStatus::Discarded);
+
 echo $fehler === 0 ? "all green\n" : "{$fehler} failed\n";
 exit($fehler === 0 ? 0 : 1);
