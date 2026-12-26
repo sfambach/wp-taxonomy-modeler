@@ -6,6 +6,7 @@ use Taxmod\Core\Addon\VariantAddon;
 use Taxmod\Core\Addon\VariantOfAddon;
 use Taxmod\Core\Exception\ModelDoorRefused;
 use Taxmod\Core\Model\RecordType;
+use Taxmod\Core\Model\Setting\InheritedSettingValues;
 use Taxmod\Core\Model\Setting\NodeProperties;
 use Taxmod\Core\Model\Variants;
 use Taxmod\Core\Rules\RuleBook;
@@ -364,6 +365,66 @@ final class ModelDoor
     public function ownPropertiesOf(array $nodes, string $key): array
     {
         return array_intersect_key(self::propertyTypes()->own((new Persistence\WpdbSettingsRepository())->valuesNamed($key), $key), array_flip(array_map('intval', $nodes)));
+    }
+
+    /**
+     * The values of these setting edges at these nodes, as stored (ids for parts and choices, text otherwise) — with `$inherit` the
+     * node's own, else the nearest ancestor's (D-1259), without it only the node's own. An empty list inherits; a list is taken
+     * whole, never merged with the one above (the development module joins the levels itself). A relation that is no setting edge
+     * is left out. At most five reads for any number of nodes (CD-7): edges, nodes, the settings records of every path, their
+     * values and whether a group preset is live.
+     *
+     * @param list<int> $nodes
+     * @param list<int> $relations setting edges
+     * @return array<int, array<int, list<string>>> node id → relation id → values; every known node and every setting edge asked
+     */
+    public function settingValuesOf(array $nodes, array $relations, bool $inherit = true): array
+    {
+        $nodes     = array_values(array_unique(array_filter(array_map('intval', $nodes), static fn (int $id): bool => $id > 0)));
+        $relations = array_values(array_unique(array_filter(array_map('intval', $relations), static fn (int $id): bool => $id > 0)));
+
+        if ($nodes === [] || $relations === []) {
+            return [];
+        }
+
+        $settingEdges = [];
+
+        foreach ((new Persistence\WpdbRelationRepository())->byIds($relations) as $id => $relation) {
+            if ($relation->isSetting()) {
+                $settingEdges[] = (int) $id;
+            }
+        }
+
+        if ($settingEdges === []) {
+            return [];
+        }
+
+        $paths = [];
+
+        foreach ((new Persistence\WpdbNodeRepository())->byIds($nodes) as $node) {
+            $paths[$node->id] = $inherit ? [...$node->ancestorIds(), $node->id] : [$node->id];
+        }
+
+        $holderOf = [];
+
+        foreach ((new WpdbRecordRepository())->ofNodes(array_values(array_unique(array_merge(...array_values($paths))))) as $node => $records) {
+            foreach ($records as $record) {
+                if ($record->recordType === RecordType::Settings && $record->relationId === 0) {
+                    $holderOf[(int) $record->id] = (int) $node;
+                }
+            }
+        }
+
+        $wanted = array_flip($settingEdges);
+        $own    = [];
+
+        foreach ($this->rawValuesOf(array_keys($holderOf)) as $record => $values) {
+            foreach (array_intersect_key($values, $wanted) as $relation => $list) {
+                $own[$holderOf[$record]][$relation] = array_merge($own[$holderOf[$record]][$relation] ?? [], $list);
+            }
+        }
+
+        return InheritedSettingValues::resolve($paths, $own, $settingEdges, $inherit);
     }
 
     /**
