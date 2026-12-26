@@ -73,4 +73,20 @@ final class PickFieldTest extends TestCase
         self::assertStringContainsString('aria-level="2">Firmen</span>', $html);
         self::assertStringContainsString('aria-label="Firmen"', $html);
     }
+
+    #[Test]
+    public function the_opener_names_the_field_as_tooltip_and_aria_label(): void
+    {
+        // Earth-Test 196: the opener of the chooser had neither title nor aria-label.
+        $baum  = [['depth' => 0, 'name' => 'Projekt Alpha', 'records' => [11 => 'Platine A · 1.0']]];
+        $named = (new \Taxmod\WordPress\Draw\EdgeDrawer())->draw(SummaryRenderer::pick('revision', 'f', $baum, 11, ['tree' => 'Baum', 'label' => 'Revision']));
+        $root  = (new \Taxmod\WordPress\Draw\EdgeDrawer())->draw(SummaryRenderer::pick('revision', 'f', $baum, null, ['tree' => 'Baum']));
+
+        $empty = (new \Taxmod\WordPress\Draw\EdgeDrawer())->draw(SummaryRenderer::pick('revision', 'f', $baum, null, ['tree' => 'Baum', 'label' => 'Revision']));
+
+        // WCAG 2.5.3 (Prüftor zu #998): a shown choice stays the name — the field's word only as tooltip.
+        self::assertMatchesRegularExpression('~<label class="taxmod-record-dialog-open" for="[^"]+" title="Revision" data-taxmod-name="Revision">Platine A · 1\.0</label>~', $named);
+        self::assertMatchesRegularExpression('~<label class="taxmod-record-dialog-open" for="[^"]+" title="Revision" data-taxmod-name="Revision" aria-label="Revision">~', $empty);
+        self::assertMatchesRegularExpression('~<label class="taxmod-record-dialog-open" for="[^"]+" title="Projekt Alpha" data-taxmod-name="Projekt Alpha" aria-label="Projekt Alpha">~', $root);
+    }
 }

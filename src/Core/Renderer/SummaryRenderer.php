@@ -446,7 +446,11 @@ final class SummaryRenderer extends TypedFieldRenderer
                 cancel: (string) ($worte['cancel'] ?? ''),
                 tree: (string) ($worte['tree'] ?? ''),
                 // *D-1436: the head shows the choice; the title says what is chosen — the tree's root.*
-                title: ChooserRenderer::title((string) ($worte['choose'] ?? ''), $was)
+                title: ChooserRenderer::title((string) ($worte['choose'] ?? ''), $was),
+                // Earth-Test 196: the opener carries the same word as title and aria-label.
+                openerName: $was,
+                // WCAG 2.5.3: a shown choice stays the opener's name; the field's word is its tooltip then.
+                openerShowsChoice: ! $nichts
             ),
             ! $nichts,
             $href,
