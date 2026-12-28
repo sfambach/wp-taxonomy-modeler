@@ -3094,6 +3094,17 @@ function taxmodSayBad( text ) {
 		baumFuer = null;
 	}
 
+	// *Earth #835 (28.12.): a form sent while the tree dialog stands over the page — its own dialog's button, not the tree's choice — changes
+	// the page beneath it (live.js places the answer in place, D-1417); the dialog belonged to the page before and would stay over it,
+	// catching every click. Inline, the tree belongs to its dialog's form and stays.*
+	document.addEventListener( 'submit', function ( ereignis ) {
+		var dialog = document.querySelector( '.taxmod-browse' );
+
+		if ( dialog && ! dialog.hidden && ! dialog.classList.contains( 'is-inline' ) && ! ( ereignis.target instanceof Node && dialog.contains( ereignis.target ) ) ) {
+			baumZu();
+		}
+	} );
+
 	// ⚠️ **Ein Baum, ein Dialog, keine Kaskade** (Stefan 12.12.: «Im Grunde ist es ja immer nur ein Dialog … für den Baum … Wenn wir
 	// mehrere Felder haben … dann soll der Baum da inline gezeigt werden, weil Dialog in Dialog irgendwie blöd ist»; D-1467/D-1488,
 	// D-1619). *Live 12.12.: «Umbuchen», «Falsches Material» u. a. öffneten den Baumdialog als zweites Fenster über ihrem Dialog.*
