@@ -36,6 +36,10 @@ final class Category implements NodeClass
     #[Attribut]
     public string $namens_trenner = '';
 
+    /** Text before a record's own word where it is named after its holder (D-903), «_» for a space: «Rev_» → «… · Rev 1». */
+    #[Attribut]
+    public string $namens_vorsatz = '';
+
     /**
      * Welche Felder des verwiesenen Satzes eine Tabelle als eigene Spalten neben dem Verweis zeigt ([D-955](../../../../docs/NewConcept/90-decision-log.md)) —
      * gesetzt am Ziel des Verweises, an der Kante überschreibbar. *Sein Wort: «in der bom links zu ihnen» (den Datenblättern des Bauteils).*

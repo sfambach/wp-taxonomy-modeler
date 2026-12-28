@@ -49,6 +49,33 @@ final class SummaryRenderer extends TypedFieldRenderer
     public const SEPARATORS = 'namens_trenner';
 
     /**
+     * The setting at a node whose records are named after their holder (D-903): a text before the record's own word — «Rev_» turns
+     * «ESP32 BT2PS2 · 1» into «ESP32 BT2PS2 · Rev 1». «_» for a space, as in {@see self::SEPARATORS}.
+     */
+    public const PREFIX = 'namens_vorsatz';
+
+    /** The prefix of a setting: «_» for a space, trimmed around. */
+    public static function prefix(string $setting): string
+    {
+        return str_replace('_', ' ', trim($setting));
+    }
+
+    /**
+     * The word with the prefix before it, unless it already begins with it — letter case, spaces, «.», «_» and «-» aside, so «Rev 5»,
+     * «rev. A» and «rev_10» stay as they are. An empty word stays empty.
+     */
+    public static function withPrefix(string $word, string $prefix): string
+    {
+        $bare = static fn (string $text): string => mb_strtolower((string) preg_replace('/[\s._\-]+/u', '', $text));
+
+        if ($prefix === '' || trim($word) === '' || str_starts_with($bare($word), $bare($prefix))) {
+            return $word;
+        }
+
+        return $prefix . $word;
+    }
+
+    /**
      * N27: what stands before each part of a name rule — gap `i` lies before the rule's field `i + 1`.
      *
      * @return list<string> the separators by gap; an unnamed gap is absent
