@@ -92,6 +92,16 @@ $refs = taxmodBeispiel([
         '@images' => ['values' => array_map(static fn (int $id): string => 'media:' . $id, array_reverse($pictures))]]],
     ['op' => 'create_record', 'ref' => 'bare', 'node' => '@thing'],
     ['op' => 'set_values', 'record' => '@bare', 'values' => ['@name' => '__rh Ohne Bild']],
+    // Stefan 28.12. (supplier logo): «Organisation» got «Bilder» as a relation of its own, with the role relation's element; another
+    // picture field (a schematic, a sheet) of another element never stands in the head.
+    ['op' => 'create_node', 'ref' => 'planpic', 'name' => '__rh Schaltplanbild', 'parent' => $media->id],
+    ['op' => 'add_field', 'ref' => 'plan', 'node' => '@group', 'target' => '@planpic', 'name' => '__rh Schaltplan', 'kind' => 'aggregation', 'multiplicity' => '0..*'],
+    ['op' => 'create_record', 'ref' => 'planonly', 'node' => '@thing'],
+    ['op' => 'set_values', 'record' => '@planonly', 'values' => ['@name' => '__rh Nur Plan', '@plan' => ['values' => ['media:' . $pictures[1]]]]],
+    ['op' => 'create_node', 'ref' => 'org', 'name' => '__rh Organisation', 'parent' => 402],
+    ['op' => 'add_field', 'ref' => 'orgimages', 'node' => '@org', 'target' => $media->id, 'name' => '__rh Bilder', 'kind' => 'composition', 'multiplicity' => '0..*'],
+    ['op' => 'create_record', 'ref' => 'firm', 'node' => '@org'],
+    ['op' => 'set_values', 'record' => '@firm', 'values' => ['@orgimages' => ['values' => ['media:' . $pictures[0]]]]],
 ]);
 
 // The head finds the pictures by the role «images», as every module names it. Point the role at this run's field for the run,
@@ -118,6 +128,12 @@ check('it shows every picture in the stored order, size «medium», each a link 
 
 $bare = (string) apply_filters(Plugin::RECORD_HEAD_FILTER, '', $refs['bare'], []);
 check('a record without pictures has no picture box', $bare !== '' && ! str_contains($bare, 'taxmod-record-head-images'));
+
+$firmHead = (string) apply_filters(Plugin::RECORD_HEAD_FILTER, '', $refs['firm'], []);
+check('an Organisation with its own «Bilder» (same element as the role) shows its logo', substr_count($firmHead, 'class="taxmod-record-head-image"') === 1
+    && str_contains($firmHead, (string) wp_get_attachment_url($pictures[0])), strip_tags($firmHead));
+$planHead = (string) apply_filters(Plugin::RECORD_HEAD_FILTER, '', $refs['planonly'], []);
+check('a material without «Bilder» but with another picture field shows no picture', $planHead !== '' && ! str_contains($planHead, 'taxmod-record-head-images'));
 
 $standIn = (string) apply_filters(Plugin::RECORD_HEAD_FILTER, '', $refs['bare'], ['pictures' => [$refs['one']], 'facts' => [['__rh Menge', '<em>3</em>']]]);
 check('without pictures of its own it shows those of what it refers to', substr_count($standIn, 'class="taxmod-record-head-image"') === 2);

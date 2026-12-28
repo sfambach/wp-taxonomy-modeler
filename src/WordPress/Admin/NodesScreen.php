@@ -1123,6 +1123,30 @@ final class NodesScreen
         }
 
         $values = $this->data->valuesOfMany($records);
+        // The relations whose element is the role relations' element — every candidate relation of these records in one read (CD-7).
+        $candidates = [];
+
+        foreach ($values as $list) {
+            foreach ($list as $wert) {
+                if (! in_array($wert->relationId, $fields, true) && str_starts_with((string) ($wert->value->text ?? ''), 'media:')) {
+                    $candidates[$wert->relationId] = true;
+                }
+            }
+        }
+
+        $pictureRelations = [];
+
+        if ($candidates !== []) {
+            $known    = $this->editor->relationsByIds([...$fields, ...array_keys($candidates)]);
+            $elements = array_fill_keys(array_map(static fn (int $f): int => isset($known[$f]) ? $known[$f]->toNodeId : 0, $fields), true);
+            unset($elements[0]);
+
+            foreach (array_keys($candidates) as $relation) {
+                if (isset($known[$relation]) && isset($elements[$known[$relation]->toNodeId])) {
+                    $pictureRelations[$relation] = true;
+                }
+            }
+        }
 
         foreach ($records as $record) {
             $media = [];
@@ -1137,16 +1161,15 @@ final class NodesScreen
                 }
             }
 
-            // 2026-12-28 (Stefan, supplier logo in the order head): a node whose «Bilder» is a relation of its own (e.g. «Organisation», 149000112510) holds
-            // no value under the role's relation — then its pictures are the image attachments among its values.
-            if ($media === []) {
-                foreach ($values[$record] ?? [] as $wert) {
-                    $raw = (string) ($wert->value->text ?? '');
-                    $id  = str_starts_with($raw, 'media:') ? (int) substr($raw, 6) : 0;
+            // 2026-12-28 (Stefan, supplier logo in the order head, as the gate asked): a node whose «Bilder» is a
+            // relation of its own (e.g. «Organisation», 149000112510) holds no value under the role's relation — then a value counts
+            // when its relation carries the same field catalog element as a role relation; no other picture field (schematic, sheet).
+            foreach ($media === [] ? ($values[$record] ?? []) : [] as $wert) {
+                $raw = (string) ($wert->value->text ?? '');
+                $id  = str_starts_with($raw, 'media:') ? (int) substr($raw, 6) : 0;
 
-                    if ($id > 0 && ! in_array($id, $media, true) && wp_attachment_is_image($id)) {
-                        $media[] = $id;
-                    }
+                if ($id > 0 && isset($pictureRelations[$wert->relationId]) && ! in_array($id, $media, true)) {
+                    $media[] = $id;
                 }
             }
 
