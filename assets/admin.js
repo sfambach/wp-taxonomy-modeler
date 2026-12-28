@@ -3059,9 +3059,10 @@ function taxmodSayBad( text ) {
 
 			// Stefan 12.12.: *die Sätze eines Wählers, der sie schon in der Seite trägt, sucht der Dialog dort, ohne Anfrage.*
 			if ( dialog.getAttribute( 'data-mode' ) === 'static' ) {
-				saetzeZeichnen( dialog, satzWahlSaetze( baumFuer, null, this.value ) );
+				dialog.querySelector( '.taxmod-browse-list' ).innerHTML = '';
+				markeSetzen( dialog, null );
+				satzWahlBaumFiltern( dialog, this.value );
 				satzWahlAnlegen( dialog, baumFuer, this.value );
-				satzWahlKnotenFiltern( dialog, baumFuer, this.value );
 
 				return;
 			}
@@ -3251,10 +3252,24 @@ function taxmodSayBad( text ) {
 			knopf.className = 'taxmod-browse-node';
 			knopf.setAttribute( 'data-node', String( reihe.id ) );
 			knopf.setAttribute( 'data-depth', String( reihe.depth ) );
+
+			// Stefan 28.12. (Fertigungsauftrag › Revision): *ein Satz steht als Zeile im Baum — ein Klick wählt ihn, keine zweite Liste.*
+			if ( reihe.value !== undefined ) {
+				knopf.classList.add( 'taxmod-browse-record' );
+				knopf.setAttribute( 'data-taxmod-value', reihe.value );
+				knopf.setAttribute( 'data-taxmod-word', reihe.word || reihe.name );
+				knopf.setAttribute( 'data-taxmod-search', reihe.search || '' );
+				knopf.classList.toggle( 'taxmod-browse-leaf', !! reihe.leaf );
+			}
+
 			knopf.style.paddingLeft = ( 0.4 + reihe.depth * 1.1 ) + 'em';
-			knopf.textContent = ( naechste && naechste.depth > reihe.depth ? '▸ ' : ' ' ) + reihe.name;
+			// Prüftor zu #1018: *der Pfeil zeigt den echten Zustand — er kommt aus `is-open` (CSS), nicht als fester Text.*
+			knopf.classList.toggle( 'has-kids', !! ( naechste && naechste.depth > reihe.depth ) );
+			knopf.textContent = reihe.name;
 			// *Zu Beginn steht die oberste Ebene; tiefer geht es durch Anklicken.*
 			knopf.hidden = reihe.depth > 1;
+			// *Die oberste Ebene zeigt ihre Kinder, also steht ihr Pfeil offen.*
+			knopf.classList.toggle( 'is-open', reihe.depth === 0 && knopf.classList.contains( 'has-kids' ) );
 			spalte.appendChild( knopf );
 		} );
 	}
@@ -3271,8 +3286,10 @@ function taxmodSayBad( text ) {
 
 		if ( wort === '' || ! woerter.length ) {
 			reihen.forEach( function ( reihe ) {
-				reihe.hidden = parseInt( reihe.getAttribute( 'data-depth' ) || '0', 10 ) > 1;
-				reihe.classList.remove( 'is-open' );
+				var tiefe = parseInt( reihe.getAttribute( 'data-depth' ) || '0', 10 );
+
+				reihe.hidden = tiefe > 1;
+				reihe.classList.toggle( 'is-open', tiefe === 0 && reihe.classList.contains( 'has-kids' ) );
 			} );
 
 			return;
@@ -3888,6 +3905,11 @@ function taxmodSayBad( text ) {
 		if ( satz && baumFuer ) {
 			baumGewaehlt( dialog, satz );
 
+			// Stefan 28.12.: *im Baum eines Wählers mit Sätzen in der Seite wählt der Klick den Satz und schliesst.*
+			if ( dialog.getAttribute( 'data-mode' ) === 'static' ) {
+				baumUebernehmen( dialog );
+			}
+
 			return;
 		}
 
@@ -3901,10 +3923,13 @@ function taxmodSayBad( text ) {
 		var auf   = ! knoten.classList.contains( 'is-open' );
 		var lauf  = knoten.nextElementSibling;
 
-		dialog.querySelectorAll( '.taxmod-browse-node.is-active' ).forEach( function ( alt ) {
-			alt.classList.remove( 'is-active' );
-		} );
-		knoten.classList.add( 'is-active' );
+		// *Im Satzbaum ist ein Ast keine Wahl — er klappt nur und sieht danach nicht gewählt aus (Prüftor zu #1018).*
+		if ( dialog.getAttribute( 'data-mode' ) !== 'static' ) {
+			dialog.querySelectorAll( '.taxmod-browse-node.is-active' ).forEach( function ( alt ) {
+				alt.classList.remove( 'is-active' );
+			} );
+			knoten.classList.add( 'is-active' );
+		}
 		knoten.classList.toggle( 'is-open', auf );
 
 		// *Auf: die Kinder zeigen; zu: alles darunter verbergen.*
@@ -3921,9 +3946,8 @@ function taxmodSayBad( text ) {
 			lauf = lauf.nextElementSibling;
 		}
 
+		// *Die Sätze stehen im Baum (Stefan 28.12.): ein Ast klappt nur auf und zu.*
 		if ( dialog.getAttribute( 'data-mode' ) === 'static' ) {
-			saetzeZeichnen( dialog, satzWahlSaetze( baumFuer, knoten.getAttribute( 'data-node' ), '' ) );
-
 			return;
 		}
 
@@ -4001,78 +4025,53 @@ function taxmodSayBad( text ) {
 		} );
 	}
 
-	// *Die Sätze eines Astes samt seiner Unteräste; ohne Ast die obersten («—»); mit Suchwort alle, deren Wörter es enthalten.*
-	function satzWahlSaetze( wurzel, ast, text ) {
-		var liste  = wurzel ? wurzel.querySelector( '.taxmod-record-list' ) : null;
-		var woerter = ( text || '' ).trim().toLowerCase().split( /\s+/ ).filter( Boolean );
-		var wahlen = [];
-
-		if ( ! liste ) {
-			return [];
-		}
-
-		if ( woerter.length ) {
-			wahlen = Array.prototype.filter.call( liste.querySelectorAll( '.taxmod-record-choice' ), function ( wahl ) {
-				var suche = ( wahl.getAttribute( 'data-taxmod-search' ) || wahl.textContent ).toLowerCase();
-
-				return woerter.every( function ( wort ) {
-					return suche.indexOf( wort ) !== -1;
-				} );
-			} ).slice( 0, 50 );
-		} else if ( ast === null ) {
-			wahlen = Array.prototype.slice.call( liste.querySelectorAll( ':scope > .taxmod-record-choice' ) );
-		} else {
-			var gruppe = liste.querySelector( ':scope > .taxmod-record-group[data-taxmod-group="' + ast + '"]' );
-			var tiefe  = gruppe ? parseInt( gruppe.getAttribute( 'data-taxmod-depth' ) || '0', 10 ) : 0;
-
-			for ( var lauf = gruppe; lauf; lauf = lauf.nextElementSibling ) {
-				if ( lauf !== gruppe && ( ! lauf.matches( '.taxmod-record-group' ) || parseInt( lauf.getAttribute( 'data-taxmod-depth' ) || '0', 10 ) <= tiefe ) ) {
-					break;
-				}
-
-				wahlen = wahlen.concat( Array.prototype.slice.call( lauf.querySelectorAll( '.taxmod-record-choice' ) ) );
-			}
-		}
-
-		return wahlen.map( function ( wahl ) {
-			var radio = wahl.querySelector( 'input[type="radio"]' );
-
-			return { id: radio ? radio.value : '', word: wahl.textContent.trim() || '—' };
-		} );
-	}
-
-	// Gesamttest 2.0 (26.12.): *die Suche filtert auch den Baum — links bleiben die Äste, in denen (oder unter denen) ein Treffer steht,
-	// mit allen Ästen über ihnen offen; ein Ast, dessen Name passt, bleibt wie bisher. Leer: der Baum wie zu Beginn.*
-	function satzWahlKnotenFiltern( dialog, wurzel, text ) {
+	// Stefan 28.12.: *die Sätze stehen im Baum, also filtert die Suche den Baum selbst — ein Satz bleibt, wenn jedes Wort in seinem
+	// Suchtext steht; ein Ast bleibt, wenn sein Name ein Wort mit mindestens zwei Buchstaben enthält (Stefan 19.12. «6 x 6») oder ein
+	// Satz unter ihm bleibt, und steht dann offen. Leer: der Baum wie zu Beginn, der Weg zur Wahl offen.*
+	function satzWahlBaumFiltern( dialog, text ) {
 		var woerter = ( text || '' ).trim().toLowerCase().split( /\s+/ ).filter( Boolean );
 		var reihen  = Array.prototype.slice.call( dialog.querySelectorAll( '.taxmod-browse-node' ) );
-		var liste   = wurzel ? wurzel.querySelector( '.taxmod-record-list' ) : null;
+		var tiefe   = function ( reihe ) {
+			return parseInt( reihe.getAttribute( 'data-depth' ) || '0', 10 );
+		};
 
-		if ( ! woerter.length || ! liste ) {
+		if ( ! woerter.length ) {
+			reihen.forEach( function ( reihe ) {
+				reihe.hidden = tiefe( reihe ) > 1;
+				reihe.classList.toggle( 'is-open', tiefe( reihe ) === 0 && reihe.classList.contains( 'has-kids' ) );
+			} );
+			reihen.filter( function ( reihe ) {
+				return reihe.classList.contains( 'is-taken' );
+			} ).forEach( wegAufklappen );
+
 			return;
 		}
 
-		var tiefe     = function ( reihe ) {
-			return parseInt( reihe.getAttribute( 'data-depth' ) || '0', 10 );
-		};
-		var gefiltert = woerter.some( function ( wort ) {
+		var namen  = woerter.filter( function ( wort ) {
 			return /\p{L}/u.test( wort ) && wort.replace( /[^\p{L}]/gu, '' ).length >= 2;
 		} );
 		var zeigen = reihen.map( function ( reihe ) {
-			var gruppe = liste.querySelector( ':scope > .taxmod-record-group[data-taxmod-group="' + reihe.getAttribute( 'data-node' ) + '"]' );
+			if ( reihe.hasAttribute( 'data-taxmod-value' ) ) {
+				var suche = ( reihe.getAttribute( 'data-taxmod-search' ) || reihe.textContent ).toLowerCase();
 
-			// *Was `knotenFiltern` über einen passenden Namen zeigt, bleibt stehen (Review Prüftor zu #995) — es hat schon gefiltert,
-			// wenn ein Wort mindestens zwei Buchstaben hat (Stefan 19.12. «6 x 6»); sonst zählen nur die Treffer.*
-			return ( gefiltert && ! reihe.hidden ) || ( !! gruppe && Array.prototype.some.call( gruppe.querySelectorAll( '.taxmod-record-choice' ), function ( wahl ) {
-				var suche = ( wahl.getAttribute( 'data-taxmod-search' ) || wahl.textContent ).toLowerCase();
-
-				return woerter.every( function ( wort ) {
+				if ( woerter.every( function ( wort ) {
 					return suche.indexOf( wort ) !== -1;
-				} );
-			} ) );
+				} ) ) {
+					return true;
+				}
+			}
+
+			var name = reihe.textContent.toLowerCase();
+
+			return ! reihe.classList.contains( 'taxmod-browse-leaf' ) && namen.some( function ( wort ) {
+				return name.indexOf( wort ) !== -1;
+			} );
 		} );
 
-		// *Ohne Treffer und ohne passenden Namen verschwindet ein Ast; über einem gezeigten stehen alle Äste offen da.*
+		reihen.forEach( function ( reihe ) {
+			reihe.classList.remove( 'is-open' );
+		} );
+
 		reihen.forEach( function ( reihe, i ) {
 			if ( ! zeigen[ i ] ) {
 				return;
@@ -4090,6 +4089,54 @@ function taxmodSayBad( text ) {
 		reihen.forEach( function ( reihe, i ) {
 			reihe.hidden = ! zeigen[ i ];
 		} );
+	}
+
+	// Stefan 28.12. («oben drücken und dann unten nochmal. Das ist Quatsch»): *die Zeilen des einen Baums für einen Wähler, der seine
+	// Sätze in der Seite trägt — jeder Ast, darunter seine Sätze als Zeilen. Hat ein Ast genau einen Satz und keine Unteräste, ist der
+	// Ast selbst die Zeile des Satzes: ein Klick auf ihn wählt ihn.*
+	function satzWahlBaumReihen( wurzel ) {
+		var aeste  = satzWahlReihen( wurzel );
+		var reihen = [];
+		var satz   = function ( wahl ) {
+			var radio = wahl.querySelector( 'input[type="radio"]' );
+
+			return radio && radio.value !== '' ? { value: radio.value, word: wahl.textContent.trim(), search: wahl.getAttribute( 'data-taxmod-search' ) || '', an: radio.checked } : null;
+		};
+
+		// *Eine Wahl, die in keinem Ast steht («#123»), steht oben; «—» nicht — weg geht eine Wahl über den Mülleimer.*
+		wurzel.querySelectorAll( '.taxmod-record-list > .taxmod-record-choice' ).forEach( function ( wahl ) {
+			var s = satz( wahl );
+
+			if ( s ) {
+				reihen.push( { id: '', name: s.word, depth: 0, an: s.an, value: s.value, word: s.word, search: s.search, leaf: true } );
+			}
+		} );
+
+		aeste.forEach( function ( ast, i ) {
+			var gruppe = wurzel.querySelector( '.taxmod-record-list > .taxmod-record-group[data-taxmod-group="' + ast.id + '"]' );
+			var saetze = gruppe ? Array.prototype.map.call( gruppe.querySelectorAll( '.taxmod-record-choice' ), satz ).filter( Boolean ) : [];
+			var unter  = aeste[ i + 1 ] && aeste[ i + 1 ].depth > ast.depth;
+
+			if ( saetze.length === 1 && ! unter ) {
+				// *Die Zeile zeigt den Satz selbst («ESP32 BT2PS2 (SMD) · Rev 1»), damit man sieht, was der Klick wählt.*
+				reihen.push( { id: ast.id, name: saetze[ 0 ].word, depth: ast.depth, an: saetze[ 0 ].an, value: saetze[ 0 ].value, word: saetze[ 0 ].word,
+					search: saetze[ 0 ].search + ' ' + ast.name.toLowerCase() } );
+
+				return;
+			}
+
+			reihen.push( { id: ast.id, name: ast.name, depth: ast.depth, an: false } );
+			// *Unter seinem Ast steht ein Satz ohne den Namen des Astes davor («Rev 2» unter «ESP32 BT2PS2 (THT)»).*
+			var vorn = ast.name + ' · ';
+
+			saetze.forEach( function ( s ) {
+				var kurz = s.word.indexOf( vorn ) === 0 && s.word.length > vorn.length ? s.word.slice( vorn.length ) : s.word;
+
+				reihen.push( { id: '', name: kurz, depth: ast.depth + 1, an: s.an, value: s.value, word: s.word, search: s.search, leaf: true } );
+			} );
+		} );
+
+		return reihen;
 	}
 
 	function satzWahlSetzen( wurzel, wert ) {
@@ -4309,7 +4356,7 @@ function taxmodSayBad( text ) {
 		var titel  = wahl ? wahl.querySelector( '.taxmod-dialog-title' ) : null;
 		var ok     = wahl ? wahl.querySelector( '.taxmod-dialog-ok' ) : null;
 		var worte  = worteTraeger( wurzel );
-		var reihen = satzWahlReihen( wurzel );
+		var reihen = satzWahlBaumReihen( wurzel );
 
 		baumFuer = wurzel;
 		// *Der nächste Satz-Wähler mit Adresse zeichnet seinen Baum neu — hier stand einer aus der Seite.*
@@ -4328,28 +4375,28 @@ function taxmodSayBad( text ) {
 		dialog.querySelector( '.taxmod-browse-filter' ).placeholder = suchwort ? suchwort.getAttribute( 'data-node-filter' ) || '' : '';
 		knotenZeichnen( dialog, reihen );
 
-		// *Der Ast der bisherigen Wahl steht offen da, mit allen Ästen über ihm — und rechts seine Sätze, die Wahl markiert.*
+		// *Die bisherige Wahl steht markiert und sichtbar da, mit allen Ästen über ihr offen.*
 		var gewaehlt = null;
 
+		dialog.querySelector( '.taxmod-browse-list' ).innerHTML = '';
 		dialog.querySelectorAll( '.taxmod-browse-node' ).forEach( function ( knopf, i ) {
 			if ( ! reihen[ i ].an ) {
 				return;
 			}
 
 			wegAufklappen( knopf );
-			knopf.classList.add( 'is-active' );
+			knopf.classList.add( 'is-taken' );
 			gewaehlt = gewaehlt || knopf;
 		} );
-
-		saetzeZeichnen( dialog, satzWahlSaetze( wurzel, gewaehlt ? gewaehlt.getAttribute( 'data-node' ) : null, '' ) );
 
 		if ( gewaehlt && gewaehlt.scrollIntoView ) {
 			gewaehlt.scrollIntoView( { block: 'center' } );
 		}
 
+		// Stefan 28.12.: *ein Klick auf einen Satz wählt ihn — kein «OK» danach; «Abbrechen» ist das ✕.*
 		var fuss = dialog.querySelector( '.taxmod-browse-foot' );
 
-		fuss.hidden = false;
+		fuss.hidden = true;
 		fuss.querySelector( '.taxmod-browse-ok' ).textContent = ( ok && ok.textContent.trim() ) || ( worte && worte.getAttribute( 'data-ok' ) ) || '\u2713';
 		dialog.querySelector( '.taxmod-browse-filter' ).focus();
 	}
@@ -4498,7 +4545,17 @@ function taxmodSayBad( text ) {
 		var schalter = ereignis.target instanceof HTMLInputElement && ereignis.target.classList.contains( 'taxmod-dialog-switch' ) ? ereignis.target : null;
 
 		// *F23 (Stefan 19.12.): ein Wähler in einem Mehrfeld-Dialog öffnet keinen zweiten Dialog — sein Baum steht dort (D-1747, D-1467).*
+		// Stefan 28.12. («Das ist auch wieder nicht der Standardbaum»): *ein Wähler mit Sätzen in der Seite zeigt dort den einen Baum
+		// inline (baumPlatz) — nicht mehr den alten Satzdialog mit Liste unter dem Baum.*
 		if ( schalter && schalter.parentNode && schalter.parentNode.closest && schalter.parentNode.closest( '.taxmod-dialog-panel' ) ) {
+			var drinnen = schalter.checked ? satzWahlStatisch( schalter ) : null;
+
+			if ( drinnen ) {
+				schalter.checked = false;
+				ereignis.stopPropagation();
+				satzWahlOeffnen( drinnen );
+			}
+
 			return;
 		}
 
@@ -4540,6 +4597,38 @@ function taxmodSayBad( text ) {
 			baumZu();
 		}
 	}, true );
+
+	// *Die Tastatur im Baum eines Wählers mit Sätzen in der Seite (wie D-1488 im alten Dialog): Pfeile wandern über die sichtbaren Sätze
+	// und «+ anlegen», Enter nimmt den markierten (oder den einzigen) — derselbe Weg wie ein Klick.*
+	document.addEventListener( 'keydown', function ( ereignis ) {
+		var feld   = ereignis.target instanceof HTMLInputElement && ereignis.target.classList.contains( 'taxmod-browse-filter' ) ? ereignis.target : null;
+		var dialog = feld ? feld.closest( '.taxmod-browse' ) : null;
+
+		if ( ! dialog || dialog.getAttribute( 'data-mode' ) !== 'static' || [ 'ArrowDown', 'ArrowUp', 'Enter' ].indexOf( ereignis.key ) < 0 ) {
+			return;
+		}
+
+		var zeilen = Array.prototype.filter.call( dialog.querySelectorAll( '.taxmod-browse-nodes .taxmod-browse-record, .taxmod-browse-list .taxmod-browse-create' ), function ( zeile ) {
+			return ! zeile.hidden && ! zeile.disabled;
+		} );
+		var jetzt  = zeilen.indexOf( dialog.querySelector( '.taxmod-browse-nodes .is-current, .taxmod-browse-list .is-current' ) );
+
+		ereignis.preventDefault();
+
+		if ( ereignis.key !== 'Enter' ) {
+			var weiter = ereignis.key === 'ArrowDown' ? jetzt + 1 : jetzt - 1;
+
+			markeSetzen( dialog, zeilen[ Math.max( 0, Math.min( zeilen.length - 1, weiter ) ) ] || null );
+
+			return;
+		}
+
+		var ziel = jetzt >= 0 ? zeilen[ jetzt ] : ( zeilen.length === 1 ? zeilen[ 0 ] : null );
+
+		if ( ziel ) {
+			ziel.click();
+		}
+	} );
 
 	// ⚠️ **Der Mülleimer an einer gesetzten Referenz** (D-851) — *sein Wort: «bei den referenzen könnte höchstens delete stehen und dann eine
 	// neue wahl ermöglichen». Er wählt «nichts» (der leere Knopf des Dialogs) und gibt Suchfeld und Öffner wieder frei; gespeichert wird mit

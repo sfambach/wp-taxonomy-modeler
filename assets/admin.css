@@ -2001,6 +2001,8 @@ ol.taxmod-switch-cascade .taxmod-list-remove,
 
 /* D-1488: the row the arrow keys stand on. */
 .taxmod-record-choice.is-current,
+.taxmod-browse-record.is-current,
+.taxmod-browse-create.is-current,
 .taxmod-chooser-row.is-current {
     background: #f0f6fc;
     outline: 1px solid #72aee6;
@@ -3228,6 +3230,55 @@ fieldset.taxmod-read-only {
 .taxmod-browse[data-mode="node"] .taxmod-browse-nodes {
     flex: 1;
     border-right: 0;
+}
+
+/* Stefan 28.12.: ein Wähler mit Sätzen in der Seite — die Sätze stehen als Zeilen im Baum, ganze Breite; die Liste trägt nur
+   «+ anlegen» und steht nur da, wenn sie etwas trägt. */
+.taxmod-browse[data-mode="static"] .taxmod-browse-columns {
+    flex-direction: column;
+}
+
+.taxmod-browse[data-mode="static"] .taxmod-browse-nodes {
+    flex: 1;
+    border-right: 0;
+}
+
+.taxmod-browse[data-mode="static"] .taxmod-browse-list {
+    flex: 0 0 auto;
+}
+
+.taxmod-browse[data-mode="static"] .taxmod-browse-list:empty {
+    display: none;
+}
+
+.taxmod-browse.is-inline[data-mode="static"] .taxmod-browse-panel {
+    height: auto;
+    max-height: min(24em, 60vh);
+}
+
+/* Prüftor zu #1018: jede wählbare Satzzeile sieht gleich aus (auch der Ast, der genau ein Satz ist); Äste heben sich ab. */
+.taxmod-browse-node.taxmod-browse-record {
+    color: #2271b1;
+}
+
+/* Der Pfeil zeigt den echten Zustand des Asts (▸ zu, ▾ offen). */
+.taxmod-browse-node::before {
+    content: "";
+    display: inline-block;
+    width: 1em;
+}
+
+.taxmod-browse-node.has-kids::before {
+    content: "▸";
+}
+
+.taxmod-browse-node.has-kids.is-open::before {
+    content: "▾";
+}
+
+.taxmod-browse-node.taxmod-browse-record.is-taken {
+    background: #2271b1;
+    color: #fff;
 }
 
 .taxmod-browse-node.is-fixed {

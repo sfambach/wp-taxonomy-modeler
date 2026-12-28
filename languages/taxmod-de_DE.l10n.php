@@ -693,7 +693,7 @@ return [
         'Scanner'                                                                        => 'Scanner',
         'Schema version'                                                                 => 'Schema-Version',
         'Search'                                                                         => 'Suchen',
-        'Search all records — type at least two letters'                                 => 'Alle Sätze durchsuchen — mindestens zwei Buchstaben',
+        'Search (2+ letters)'                                                            => 'Suchen (ab 2 Buchstaben)',
         'Search the tree …'                                                              => 'Im Baum suchen …',
         'Second line'                                                                    => 'Zweite Zeile',
         'Seeded scaffolds'                                                               => 'Angelegte Grundgerüste',
