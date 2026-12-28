@@ -176,6 +176,9 @@ final class Plugin
     /** The camera scan beside a scannable input (assets/scan.js, Stefan 2026-12-18). */
     public const SCAN_SCRIPT = 'taxmod-scan';
 
+    /** The scan field in the head (assets/head-scan.js, Stefan 2026-12-28). */
+    public const HEAD_SCAN_SCRIPT = 'taxmod-head-scan';
+
     public const LIVE_SCRIPT = 'taxmod-live';
 
     /** Was die Aktivierung abbrach — eine Option, weil der Hinweis erst im nächsten Aufruf erscheint. */
@@ -1119,6 +1122,10 @@ final class Plugin
                 'wrong'    => __('Not a code for this field: %s', 'taxmod'),
             ],
         ]) . ';', 'before');
+        // Stefan 2026-12-28: the scan field in the head — hand scanner without a click, process fields first ({@see HeadScan}).
+        wp_enqueue_script(self::HEAD_SCAN_SCRIPT, plugins_url('assets/head-scan.js', $base), ['taxmod-messages'],
+            (string) (@filemtime($this->path('assets/head-scan.js')) ?: self::VERSION), true);
+        wp_add_inline_script(self::HEAD_SCAN_SCRIPT, 'window.taxmodHeadScan=' . wp_json_encode(['words' => \Taxmod\WordPress\Admin\HeadScan::words()]) . ';', 'before');
         wp_add_inline_script(self::LIVE_SCRIPT, 'window.taxmodLiveWords=' . wp_json_encode([
             'loading' => __('Loading …', 'taxmod'),
             'saving'  => __('Saving …', 'taxmod'),
