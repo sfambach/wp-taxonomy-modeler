@@ -1064,6 +1064,9 @@ table.taxmod-table.taxmod-table-horizontal[data-taxmod-link-list][data-taxmod-li
 	align-items: center;
 	gap: 4px;
 }
+.taxmod-link-list-kind {
+	color: #50575e;
+}
 .taxmod-link-list-link {
 	margin-right: 4px;
 	font-weight: 600;
