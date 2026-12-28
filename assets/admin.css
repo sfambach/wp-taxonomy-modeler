@@ -3230,6 +3230,39 @@ fieldset.taxmod-read-only {
     border-right: 0;
 }
 
+/* Stefan 28.12.: ein Wähler mit Sätzen in der Seite — die Sätze stehen als Zeilen im Baum, ganze Breite; die Liste trägt nur
+   «+ anlegen» und steht nur da, wenn sie etwas trägt. */
+.taxmod-browse[data-mode="static"] .taxmod-browse-columns {
+    flex-direction: column;
+}
+
+.taxmod-browse[data-mode="static"] .taxmod-browse-nodes {
+    flex: 1;
+    border-right: 0;
+}
+
+.taxmod-browse[data-mode="static"] .taxmod-browse-list {
+    flex: 0 0 auto;
+}
+
+.taxmod-browse[data-mode="static"] .taxmod-browse-list:empty {
+    display: none;
+}
+
+.taxmod-browse.is-inline[data-mode="static"] .taxmod-browse-panel {
+    height: auto;
+    max-height: min(24em, 60vh);
+}
+
+.taxmod-browse-node.taxmod-browse-leaf {
+    color: #2271b1;
+}
+
+.taxmod-browse-node.taxmod-browse-record.is-taken {
+    background: #2271b1;
+    color: #fff;
+}
+
 .taxmod-browse-node.is-fixed {
     color: #646970;
     font-style: italic;
