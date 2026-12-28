@@ -6,6 +6,9 @@ return [
     'language'           => 'de_DE',
     'plural-forms'       => 'nplurals=2; plural=(n != 1);',
     'messages'           => [
+        'Scan or search …' => 'Scannen oder suchen …',
+        'Scanned «%s» into the field' => '«%s» ins Feld übernommen',
+        '«%s» fits no record in this field' => '«%s» passt zu keinem Eintrag in diesem Feld',
         'Awin shops' => 'Awin-Shops',
         'Join the shop\'s programme in your Awin publisher account; the Awin key holds for every programme.' => 'Im Awin-Publisher-Konto am Programm des Shops teilnehmen; der Awin-Schlüssel gilt für jedes Programm.',
         'Create a CSV feed of that programme (ui.awin.com › Toolbox › Create-a-Feed) and enter its download link on this tab.' => 'Einen CSV-Feed dieses Programms anlegen (ui.awin.com › Toolbox › Create-a-Feed) und seinen Download-Link auf diesem Reiter eintragen.',

@@ -119,6 +119,75 @@
 	flex-basis: 100%;
 	margin: 0;
 }
+/* Stefan 2026-12-28 «Scan-Modul zentral in den Kopf» (HeadScan, assets/head-scan.js): the round scan field between the log line and
+   the version; the log line gives way down to its 160 px. Narrow: title and version, then the field over the whole width, then the log. */
+.taxmod-page .taxmod-head-scan {
+	flex: 0 1 300px;
+	min-width: 180px;
+	margin: 0;
+}
+.taxmod-page .taxmod-head-scan .taxmod-scan-field {
+	display: flex;
+	width: 100%;
+	height: 30px;
+	padding: 0 4px 0 12px;
+	border: 1px solid var(--taxmod-blue);
+	border-radius: 15px;
+	background: #fff;
+	box-sizing: border-box;
+}
+.taxmod-page .taxmod-head-scan #taxmod-head-scan-code {
+	flex: 1 1 auto;
+	min-width: 0;
+	height: 28px;
+	min-height: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	box-shadow: none;
+	line-height: 28px;
+}
+.taxmod-page .taxmod-head-scan #taxmod-head-scan-code:focus {
+	outline: none;
+	box-shadow: none;
+}
+.taxmod-page .taxmod-head-scan .taxmod-scan-field:focus-within {
+	box-shadow: 0 0 0 1px var(--taxmod-blue);
+}
+.taxmod-page .taxmod-head-scan .button.taxmod-scan-button {
+	min-height: 0;
+	height: 24px;
+	border-radius: 12px;
+}
+@media (max-width: 782px) {
+	.taxmod-page .taxmod-masthead {
+		flex-wrap: wrap;
+		gap: 8px;
+	}
+	.taxmod-page .taxmod-masthead-title {
+		flex: 1 1 0;
+	}
+	.taxmod-page .taxmod-masthead .taxmod-head-scan {
+		flex: 1 1 100%;
+		order: 3;
+	}
+	.taxmod-page .taxmod-head-scan .taxmod-scan-field {
+		height: 40px;
+		border-radius: 20px;
+	}
+	.taxmod-page .taxmod-head-scan #taxmod-head-scan-code {
+		height: 38px;
+		font-size: 16px;
+	}
+	.taxmod-page .taxmod-head-scan .button.taxmod-scan-button {
+		height: 32px;
+		min-width: 36px;
+	}
+	.taxmod-page .taxmod-masthead .taxmod-messages {
+		flex: 1 1 100%;
+		order: 4;
+	}
+}
 .taxmod-page .taxmod-version {
 	margin: 0;
 	padding: 0;
