@@ -1121,19 +1121,28 @@
 	}
 
 	/**
-	 * Earth 28.12. (r14): a list none of whose rows carries a tick (empty cells, or only the «no-items» row) loses its tick column —
+	 * Earth 28.12. (r14, r15): a list none of whose rows carries a tick — no checkbox in any row's tick cell, whatever its name
+	 * (empty cells, or only the «no-items» row) — loses its tick column —
 	 * the head and foot cell and each row's first cell, so head and rows keep the same number of columns. Field ticks stay.
 	 */
 	function untickEmpty( root ) {
 		( root || document ).querySelectorAll( 'table.taxmod-list' ).forEach( function ( table ) {
 			var heads = table.querySelectorAll( ':scope > thead > tr > .check-column, :scope > tfoot > tr > .check-column' );
 
-			if ( ! heads.length || table.querySelector( ':scope > tbody input[type="checkbox"][name="selected[]"]' ) ) {
+			// Earth r15: a row tick is any checkbox in a row's tick cell, whatever its name (purchases[] in goods in, positions[] in demand).
+			if ( ! heads.length || table.querySelector( ':scope > tbody > tr > .check-column input[type="checkbox"], :scope > tbody input[type="checkbox"][name="selected[]"]' ) ) {
 				return;
 			}
 
 			heads.forEach( function ( head ) {
 				head.hidden = true;
+			} );
+
+			// The head's own rows below it (the filter row this script adds) have their first cell under the tick column too.
+			table.querySelectorAll( ':scope > thead > tr, :scope > tfoot > tr' ).forEach( function ( row ) {
+				if ( row.firstElementChild && ! row.firstElementChild.hasAttribute( 'colspan' ) ) {
+					row.firstElementChild.hidden = true;
+				}
 			} );
 
 			table.querySelectorAll( ':scope > tbody > tr:not(.taxmod-list-details):not(.no-items)' ).forEach( function ( row ) {
