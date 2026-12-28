@@ -136,7 +136,7 @@
 	background: #fff;
 	box-sizing: border-box;
 }
-.taxmod-page .taxmod-head-scan .taxmod-head-scan-input {
+.taxmod-page .taxmod-head-scan #taxmod-head-scan-code {
 	flex: 1 1 auto;
 	min-width: 0;
 	height: 28px;
@@ -147,7 +147,7 @@
 	box-shadow: none;
 	line-height: 28px;
 }
-.taxmod-page .taxmod-head-scan .taxmod-head-scan-input:focus {
+.taxmod-page .taxmod-head-scan #taxmod-head-scan-code:focus {
 	outline: none;
 	box-shadow: none;
 }
@@ -175,7 +175,7 @@
 		height: 40px;
 		border-radius: 20px;
 	}
-	.taxmod-page .taxmod-head-scan .taxmod-head-scan-input {
+	.taxmod-page .taxmod-head-scan #taxmod-head-scan-code {
 		height: 38px;
 		font-size: 16px;
 	}

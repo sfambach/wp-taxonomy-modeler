@@ -67,9 +67,8 @@ final class HeadScan
         }
 
         $word  = __('Scan or search …', 'taxmod');
-        $input = '<input type="search" id="' . esc_attr(self::INPUT_ID) . '" name="' . esc_attr(self::FIELD) . '" class="taxmod-head-scan-input"'
-            . ' autocomplete="off" enterkeyhint="search" placeholder="' . esc_attr($word) . '" aria-label="' . esc_attr($word) . '"'
-            . ' title="' . esc_attr__('Scan a label, an EAN or a distributor\'s code, or type a name or a number', 'taxmod') . '">';
+        // D-1501: the input is the form renderer's; the camera button sends the form at once, as Enter after a hand scan does.
+        $input = ListPage::field(\Taxmod\Core\Description\InputKind::Line, self::FIELD, '', ['id' => self::INPUT_ID, 'placeholder' => $word, 'label' => $word]);
 
         return '<form method="get" class="taxmod-head-scan" role="search" action="' . esc_url(strtok($url, '?') ?: admin_url('admin.php')) . '">'
             . $hidden . ScanButton::around($input, self::INPUT_ID, ScanCode::Text->value, true) . '</form>';

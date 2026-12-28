@@ -7,7 +7,6 @@ return [
     'plural-forms'       => 'nplurals=2; plural=(n != 1);',
     'messages'           => [
         'Scan or search …' => 'Scannen oder suchen …',
-        'Scan a label, an EAN or a distributor\'s code, or type a name or a number' => 'Etikett, EAN oder Händler-Code scannen oder Name bzw. Nummer tippen',
         'Scanned «%s» into the field' => '«%s» ins Feld übernommen',
         '«%s» fits no record in this field' => '«%s» passt zu keinem Eintrag in diesem Feld',
         'Awin shops' => 'Awin-Shops',
