@@ -3057,6 +3057,7 @@ function taxmodSayBad( text ) {
 			// Stefan 12.12.: *die Sätze eines Wählers, der sie schon in der Seite trägt, sucht der Dialog dort, ohne Anfrage.*
 			if ( dialog.getAttribute( 'data-mode' ) === 'static' ) {
 				dialog.querySelector( '.taxmod-browse-list' ).innerHTML = '';
+				markeSetzen( dialog, null );
 				satzWahlBaumFiltern( dialog, this.value );
 				satzWahlAnlegen( dialog, baumFuer, this.value );
 
@@ -4584,6 +4585,38 @@ function taxmodSayBad( text ) {
 			baumZu();
 		}
 	}, true );
+
+	// *Die Tastatur im Baum eines Wählers mit Sätzen in der Seite (wie D-1488 im alten Dialog): Pfeile wandern über die sichtbaren Sätze
+	// und «+ anlegen», Enter nimmt den markierten (oder den einzigen) — derselbe Weg wie ein Klick.*
+	document.addEventListener( 'keydown', function ( ereignis ) {
+		var feld   = ereignis.target instanceof HTMLInputElement && ereignis.target.classList.contains( 'taxmod-browse-filter' ) ? ereignis.target : null;
+		var dialog = feld ? feld.closest( '.taxmod-browse' ) : null;
+
+		if ( ! dialog || dialog.getAttribute( 'data-mode' ) !== 'static' || [ 'ArrowDown', 'ArrowUp', 'Enter' ].indexOf( ereignis.key ) < 0 ) {
+			return;
+		}
+
+		var zeilen = Array.prototype.filter.call( dialog.querySelectorAll( '.taxmod-browse-nodes .taxmod-browse-record, .taxmod-browse-list .taxmod-browse-create' ), function ( zeile ) {
+			return ! zeile.hidden && ! zeile.disabled;
+		} );
+		var jetzt  = zeilen.indexOf( dialog.querySelector( '.taxmod-browse-nodes .is-current, .taxmod-browse-list .is-current' ) );
+
+		ereignis.preventDefault();
+
+		if ( ereignis.key !== 'Enter' ) {
+			var weiter = ereignis.key === 'ArrowDown' ? jetzt + 1 : jetzt - 1;
+
+			markeSetzen( dialog, zeilen[ Math.max( 0, Math.min( zeilen.length - 1, weiter ) ) ] || null );
+
+			return;
+		}
+
+		var ziel = jetzt >= 0 ? zeilen[ jetzt ] : ( zeilen.length === 1 ? zeilen[ 0 ] : null );
+
+		if ( ziel ) {
+			ziel.click();
+		}
+	} );
 
 	// ⚠️ **Der Mülleimer an einer gesetzten Referenz** (D-851) — *sein Wort: «bei den referenzen könnte höchstens delete stehen und dann eine
 	// neue wahl ermöglichen». Er wählt «nichts» (der leere Knopf des Dialogs) und gibt Suchfeld und Öffner wieder frei; gespeichert wird mit

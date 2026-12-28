@@ -2001,6 +2001,8 @@ ol.taxmod-switch-cascade .taxmod-list-remove,
 
 /* D-1488: the row the arrow keys stand on. */
 .taxmod-record-choice.is-current,
+.taxmod-browse-record.is-current,
+.taxmod-browse-create.is-current,
 .taxmod-chooser-row.is-current {
     background: #f0f6fc;
     outline: 1px solid #72aee6;

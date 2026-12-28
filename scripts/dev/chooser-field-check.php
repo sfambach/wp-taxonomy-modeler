@@ -119,6 +119,8 @@ unload_textdomain('taxmod');
 $say(str_contains((string) file_get_contents(dirname(__DIR__, 2) . '/wp-taxonomy-modeler.php'), 'Domain Path:       /languages'), 'der Kopf nennt den Ordner der Übersetzungen');
 
 echo "\n== Im Browser ==\n";
+// Stefan 28.12. («nicht der Standardbaum»): in a dialog the record chooser opens the one tree inline, its records are rows of the
+// tree — the old record dialog with a list below is gone; the search, arrows, Enter and «+ anlegen» are the tree's (D-1747, D-1488).
 $wahl  = \Taxmod\WordPress\Admin\RecordPick::field('cf_hersteller', [['depth' => 0, 'name' => '__cf Hersteller', 'records' => [$refs['r1'] => 'Texas Instruments', $refs['r2'] => 'NXP'], 'node' => $refs['h']]], null, 'f1');
 $knoten = (string) apply_filters('taxmod_node_chooser', '', ['name' => 'cf_gruppe', 'root' => $fw->rootOf(Branch::Model)->id, 'form' => 'f1']);
 $say(str_contains($wahl, 'taxmod-record-new') && str_contains($knoten, 'taxmod-pick-tree'), 'beide Wähler sind gezeichnet');
@@ -153,15 +155,16 @@ const { chromium } = require('playwright');
   const outer = '#cf-dialog ~ .taxmod-dialog > .taxmod-dialog-panel';
   const state = () => page.evaluate((o) => {
     const p = document.querySelector(o), r = p.getBoundingClientRect();
-    const inner = [...p.querySelectorAll('.taxmod-chooser .taxmod-dialog-panel')].filter(x => x.offsetParent !== null).map(x => x.getBoundingClientRect());
-    const wide = [...p.querySelectorAll('.taxmod-chooser .taxmod-dialog-panel *')].filter(x => x.offsetParent !== null).map(x => x.getBoundingClientRect().right);
+    // Stefan 28.12.: the record chooser shows the one tree inline (.taxmod-browse.is-inline), the node chooser its list — both count.
+    const inner = [...p.querySelectorAll('.taxmod-chooser .taxmod-dialog-panel, .taxmod-browse.is-inline .taxmod-browse-panel')].filter(x => x.offsetParent !== null).map(x => x.getBoundingClientRect());
+    const wide = [...p.querySelectorAll('.taxmod-chooser .taxmod-dialog-panel *, .taxmod-browse.is-inline .taxmod-browse-panel *')].filter(x => x.offsetParent !== null).map(x => x.getBoundingClientRect().right);
     const foot = p.querySelector(':scope > .taxmod-dialog-foot').getBoundingClientRect();
-    const sw = p.querySelector('.taxmod-record-pick .taxmod-dialog-switch'), c = p.querySelector('.taxmod-record-create');
+    const tree1 = p.querySelector('.taxmod-browse.is-inline'), c = p.querySelector('.taxmod-browse-create') || p.querySelector('.taxmod-record-create');
     const tree = p.querySelector('.taxmod-pick .taxmod-pick-tree'), field = tree ? tree.parentNode.querySelector(':scope > label.taxmod-dialog-open, :scope > label.taxmod-record-dialog-open') : null;
     const tb = tree ? tree.getBoundingClientRect() : null, fb = field ? field.getBoundingClientRect() : null;
     return { open: inner.length, inside: inner.every(q => q.left >= r.left && q.right <= r.right + 0.5) && wide.every(x => x <= r.right + 0.5),
       foot: foot.bottom <= innerHeight && foot.height > 0, buttons: [...p.querySelectorAll(':scope > .taxmod-dialog-foot .button')].map(b => Math.round(b.getBoundingClientRect().width)),
-      integrated: !!(tb && fb && tb.left >= fb.left && tb.right <= fb.right + 0.5), outer: document.getElementById('cf-dialog').checked, inner: sw.checked,
+      integrated: !!(tb && fb && tb.left >= fb.left && tb.right <= fb.right + 0.5), outer: document.getElementById('cf-dialog').checked, inner: !!(tree1 && !tree1.hidden),
       create: c ? (c.hidden ? '' : c.textContent) : '', opener: p.querySelector('.taxmod-record-pick label.taxmod-record-dialog-open').textContent.trim() };
   }, outer);
   const out = {};
@@ -170,7 +173,7 @@ const { chromium } = require('playwright');
   await page.click(outer + ' .taxmod-form-row:first-child .taxmod-pick-tree');
   out.both = await state();
   await page.click(outer + ' .taxmod-form-row:first-child .taxmod-pick-tree');
-  const s = outer + ' .taxmod-record-pick .taxmod-record-search';
+  const s = outer + ' .taxmod-browse.is-inline .taxmod-browse-filter';
   await page.fill(s, 'Reichelt'); out.missing = await state();
   await page.fill(s, 'nxp'); out.exact = await state();
   await page.press(s, 'ArrowDown'); await page.press(s, 'Enter'); await page.waitForTimeout(50); out.picked = await state();
