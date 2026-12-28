@@ -1137,7 +1137,7 @@ final class NodesScreen
                 }
             }
 
-            // 2026-12-28 (Lager D-1854): a node whose «Bilder» is a relation of its own (e.g. «Organisation», 149000112510) holds
+            // 2026-12-28 (Stefan, supplier logo in the order head): a node whose «Bilder» is a relation of its own (e.g. «Organisation», 149000112510) holds
             // no value under the role's relation — then its pictures are the image attachments among its values.
             if ($media === []) {
                 foreach ($values[$record] ?? [] as $wert) {
