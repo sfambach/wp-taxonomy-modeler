@@ -369,6 +369,91 @@
 		save( copy );
 	}
 
+	/*
+	 * Prüftor Fertigung 28.12.2026 (FA 68494): a save that asks itself (reservations held in planning) or loads its page leaves
+	 * the page — the step waits in this tab's storage and follows on the page the save came back to, once, if that page shows no
+	 * error and is the same view. A save that failed, a step older than a minute or another view drop it.
+	 */
+	var LATER   = 'taxmod.stepAfterSave';
+	var waiting = null;
+
+	// The save's own question answered «Abbrechen» (or ✕): nothing left, so no step follows later either.
+	document.addEventListener( 'click', function ( event ) {
+		if ( waiting && event.target instanceof Element && event.target.closest( '.taxmod-confirm .taxmod-dialog-cancel' ) ) {
+			waiting = null;
+		}
+	}, true );
+
+	// Only a page that really goes keeps the step for the next one.
+	window.addEventListener( 'pagehide', function () {
+		if ( waiting ) {
+			keep( waiting );
+		}
+	} );
+
+	function keep( copy ) {
+		try {
+			window.sessionStorage.setItem( LATER, JSON.stringify( {
+				at: Date.now(),
+				view: window.location.search,
+				action: copy.action,
+				fields: Array.prototype.map.call( copy.elements, function ( field ) {
+					return [ field.name, field.value ];
+				} ),
+			} ) );
+		} catch ( e ) {
+			// No storage: the step is pressed again by hand, as before.
+		}
+	}
+
+	function forget() {
+		try {
+			window.sessionStorage.removeItem( LATER );
+		} catch ( e ) {
+			// Nothing kept.
+		}
+	}
+
+	function sameView( was ) {
+		var now = new URLSearchParams( window.location.search );
+		var ok  = true;
+
+		new URLSearchParams( was ).forEach( function ( value, name ) {
+			ok = ok && now.get( name ) === value;
+		} );
+
+		return ok;
+	}
+
+	function resume() {
+		var later = null;
+
+		try {
+			later = JSON.parse( window.sessionStorage.getItem( LATER ) || 'null' );
+		} catch ( e ) {
+			later = null;
+		}
+
+		forget();
+
+		if ( ! later || Date.now() - later.at > 60000 || ! sameView( later.view ) || document.querySelector( '.notice-error, .taxmod-toast-bad, .taxmod-conflict' ) ) {
+			return;
+		}
+
+		var copy    = document.createElement( 'form' );
+		copy.method = 'post';
+		copy.action = later.action;
+		copy.hidden = true;
+		later.fields.forEach( function ( pair ) {
+			var field   = document.createElement( 'input' );
+			field.type  = 'hidden';
+			field.name  = pair[ 0 ];
+			field.value = pair[ 1 ];
+			copy.appendChild( field );
+		} );
+		go( copy );
+	}
+
 	window.addEventListener( 'submit', function ( event ) {
 		var form      = event.target;
 		var submitter = event.submitter || null;
@@ -412,8 +497,9 @@
 
 				document.removeEventListener( 'taxmod:saved', saved );
 				document.removeEventListener( 'taxmod:replaced', failed );
+				waiting = null;
 
-				// Saved in place: the step follows. A save that loaded the page has left it — the step is pressed again there.
+				// Saved in place: the step follows. A save that loads the page leaves it — the kept step follows there (resume).
 				if ( done.detail && done.detail.live && ! typedWhileSaving.has( target ) ) {
 					go( copy );
 				}
@@ -421,6 +507,7 @@
 
 			// live.js says `taxmod:replaced` after a save it put in place; without `taxmod:saved` first the server refused it.
 			function failed() {
+				waiting = null;
 				setTimeout( function () {
 					document.removeEventListener( 'taxmod:saved', saved );
 					document.removeEventListener( 'taxmod:replaced', failed );
@@ -429,6 +516,7 @@
 
 			document.addEventListener( 'taxmod:saved', saved );
 			document.addEventListener( 'taxmod:replaced', failed );
+			waiting = copy;
 			save( target );
 		} };
 
@@ -464,9 +552,11 @@
 		document.addEventListener( 'DOMContentLoaded', function () {
 			rememberAll();
 			showAll( document );
+			resume();
 		} );
 	} else {
 		rememberAll();
 		showAll( document );
+		resume();
 	}
 }() );
