@@ -1049,10 +1049,83 @@
 		}
 	}, true );
 
+	/**
+	 * Earth 28.12. (Modeller #1007): a bar without bulk actions (`form.taxmod-no-bulk`) needs no ticks — its list loses the tick
+	 * column and «Select all». A list whose ticks drive buttons of their own (any other control naming the form) keeps them.
+	 */
+	function untick( root ) {
+		( root || document ).querySelectorAll( 'form.taxmod-no-bulk[id]' ).forEach( function ( form ) {
+			var named = document.querySelectorAll( '[form="' + form.id + '"]' );
+			var own = Array.prototype.some.call( named, function ( control ) {
+				return ! ( control.type === 'checkbox' && control.name === 'selected[]' );
+			} );
+
+			if ( own ) {
+				return;
+			}
+
+			var tables = [];
+			var bar = form.closest( '.taxmod-list-bar' );
+
+			for ( var next = bar ? bar.nextElementSibling : null; next && ! next.classList.contains( 'taxmod-list-bar' ); next = next.nextElementSibling ) {
+				var found = next.matches( 'table.taxmod-list' ) ? next : next.querySelector( 'table.taxmod-list' );
+
+				if ( found ) {
+					tables.push( found );
+					break;
+				}
+			}
+
+			named.forEach( function ( tick ) {
+				var cell = tick.closest( 'th, td' );
+				var table = tick.closest( 'table.taxmod-list' );
+
+				if ( cell ) {
+					cell.hidden = true;
+				}
+
+				if ( table && tables.indexOf( table ) < 0 ) {
+					tables.push( table );
+				}
+			} );
+
+			tables.forEach( function ( table ) {
+				table.querySelectorAll( ':scope > thead > tr > .check-column, :scope > tfoot > tr > .check-column' ).forEach( function ( cell ) {
+					cell.hidden = true;
+				} );
+			} );
+		} );
+	}
+
+	/**
+	 * Earth 28.12.: ticks whose form is not on the page at all (a list under a bar without bulk choice, e.g. Nummernkreise,
+	 * Fertigung › Projekte/Revisionen) send nowhere — their cells and their table's tick column go.
+	 */
+	function untickOrphans( root ) {
+		( root || document ).querySelectorAll( 'table.taxmod-list input[type="checkbox"][name="selected[]"][form]' ).forEach( function ( tick ) {
+			if ( document.getElementById( tick.getAttribute( 'form' ) ) ) {
+				return;
+			}
+
+			var cell = tick.closest( 'th, td' );
+			var table = tick.closest( 'table.taxmod-list' );
+
+			if ( cell ) {
+				cell.hidden = true;
+			}
+
+			table.querySelectorAll( ':scope > thead > tr > .check-column, :scope > tfoot > tr > .check-column' ).forEach( function ( head ) {
+				head.hidden = true;
+			} );
+		} );
+	}
+
 	function start( root, prefix ) {
 		( root || document ).querySelectorAll( 'table.taxmod-list' ).forEach( function ( table, i ) {
 			enhance( table, ( prefix || '' ) + i );
 		} );
+		untick( root );
+		untickOrphans( root );
 	}
 
 	if ( document.readyState === 'loading' ) {
