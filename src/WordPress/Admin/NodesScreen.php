@@ -1137,6 +1137,19 @@ final class NodesScreen
                 }
             }
 
+            // 2026-12-28 (Lager D-1854): a node whose «Bilder» is a relation of its own (e.g. «Organisation», 149000112510) holds
+            // no value under the role's relation — then its pictures are the image attachments among its values.
+            if ($media === []) {
+                foreach ($values[$record] ?? [] as $wert) {
+                    $raw = (string) ($wert->value->text ?? '');
+                    $id  = str_starts_with($raw, 'media:') ? (int) substr($raw, 6) : 0;
+
+                    if ($id > 0 && ! in_array($id, $media, true) && wp_attachment_is_image($id)) {
+                        $media[] = $id;
+                    }
+                }
+            }
+
             $out = '';
 
             foreach (array_slice($media, 0, self::HEAD_PICTURES) as $id) {
