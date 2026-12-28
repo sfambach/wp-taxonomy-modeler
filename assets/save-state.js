@@ -365,13 +365,8 @@
 	function go( copy ) {
 		stepping.add( copy );
 		( document.querySelector( '.wrap' ) || document.body ).appendChild( copy );
-
-		if ( typeof copy.requestSubmit === 'function' ) {
-			copy.requestSubmit();
-		} else {
-			leaving = true;
-			nativeSubmit.call( copy );
-		}
+		// The shared way of sending (requestSubmit, else the patched submit), as «Speichern» does.
+		save( copy );
 	}
 
 	window.addEventListener( 'submit', function ( event ) {
