@@ -95,6 +95,32 @@ final class KeyValuesTest extends TestCase
         self::assertSame([1 => [2]], $keys->matching([1 => [2, 3]]), '«THT» takes the radial one below it, not the sibling');
     }
 
+    // Stefan 28.12.: a generic material on the bill (no height, no contact kind) is fulfilled by the specific ones in stock.
+
+    #[Test]
+    public function a_key_field_the_wanted_material_leaves_empty_takes_any_value(): void
+    {
+        $keys = self::keys([1 => [0, 5, 70], 2 => [101, 5, 70], 3 => [103, 5, 71], 4 => [101, 6, 70]]);
+
+        self::assertSame([1 => [2, 3]], $keys->matching([1 => [2, 3, 4]]), 'any value fulfils the empty one, the package still counts');
+    }
+
+    #[Test]
+    public function a_candidate_leaving_empty_what_the_wanted_material_says_still_differs(): void
+    {
+        $keys = self::keys([1 => [101, 5, 70], 2 => [0, 5, 70]]);
+
+        self::assertSame([], $keys->matching([1 => [2]]), 'only downward: a value unknown at the candidate is no match');
+    }
+
+    #[Test]
+    public function a_material_saying_no_key_value_at_all_is_not_generic(): void
+    {
+        $keys = self::keys([1 => [0, 5, 70], 2 => [101, 5, 70]], [self::VALUE]);
+
+        self::assertSame([], $keys->matching([1 => [2]]), 'a bare import record takes nothing by default');
+    }
+
     #[Test]
     public function a_choice_above_the_wanted_one_does_not_fulfil_it(): void
     {
