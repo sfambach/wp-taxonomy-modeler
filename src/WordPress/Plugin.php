@@ -1078,6 +1078,10 @@ final class Plugin
             'save'    => __('Save', 'taxmod'),
             'discard' => __('Discard', 'taxmod'),
             'several' => __('Several forms on this page have changes that are not saved yet. Save each with its own «Save», or discard them.', 'taxmod'),
+            // F62: before a status step (`data-taxmod-leaves`).
+            'stepText' => __('This page has changes that are not saved yet. Save them before going on?', 'taxmod'),
+            'saveGo'   => __('Save and go on', 'taxmod'),
+            'goOn'     => __('Go on without saving', 'taxmod'),
         ]) . ';', 'before');
         // The live building block (D-1340): a search answers without loading the page, and what is typed stays.
         wp_enqueue_script(

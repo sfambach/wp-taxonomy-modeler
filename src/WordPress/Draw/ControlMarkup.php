@@ -45,6 +45,11 @@ final class ControlMarkup
 
     /** Die Klasse jedes Speichern-Knopfs ([D-860](../../../docs/NewConcept/90-decision-log.md)). */
     public const SAVE = 'taxmod-save';
+    /**
+     * F62 (Stefan 28.12.2026): marks a form or button whose act replaces what the page shows (a status step); save-state.js asks
+     * «Speichern und weiter / Ohne Speichern weiter / Abbrechen» first when another form holds unsaved changes.
+     */
+    public const LEAVES = 'data-taxmod-leaves';
 
     /**
      * @param bool|null $available Overrides the control's own answer, for a row that decides per
