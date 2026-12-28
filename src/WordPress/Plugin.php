@@ -1729,7 +1729,7 @@ final class Plugin
 
     private function rendering(Labels $labels): Rendering
     {
-        return new Rendering(
+        return (new Rendering(
             new WpdbNodeRepository(),
             $this->frameworkNodes(),
             ShippedRenderers::registry(),
@@ -1766,6 +1766,34 @@ final class Plugin
             // Renderer zeichnen aus `settings_value` und dem Vertrag; `ModelValues` bleibt für das,
             // was noch nicht umgezogen ist — die erlaubten Kinder und die Vorgaben der Datensätze.*
             resolver: $this->settingsResolver()
-        );
+        ))->withOfferWords(self::offerWords(...));
+    }
+
+    /**
+     * `apply_filters(OFFER_WORDS_FILTER, [], $node, $records)`: a module's words for records a choice offers (Stefan 2026-12-28) —
+     * record id → words, shown after the record's own word in the list and the record dialog. Asked once per field and form.
+     */
+    public const OFFER_WORDS_FILTER = 'taxmod_offer_words';
+
+    /**
+     * @param list<int> $records
+     * @return array<int, string>
+     */
+    private static function offerWords(int $node, array $records): array
+    {
+        if (! has_filter(self::OFFER_WORDS_FILTER)) {
+            return [];
+        }
+
+        $words = apply_filters(self::OFFER_WORDS_FILTER, [], $node, $records);
+        $out   = [];
+
+        foreach (is_array($words) ? $words : [] as $id => $word) {
+            if (is_int($id) && is_string($word)) {
+                $out[$id] = $word;
+            }
+        }
+
+        return $out;
     }
 }

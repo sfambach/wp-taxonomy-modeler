@@ -1414,6 +1414,24 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
     private string $noneYetWord = '';
 
     /**
+     * Words a module adds to the records a choice offers (Stefan 2026-12-28 at the offer's «Versandarten»: «so kann ich Großbrief vom
+     * Maxi nicht unterscheiden»): target node and the offered record ids in, record id → words out, shown after the record's own word.
+     * From the edge, because the core asks no module (`CD-1`); without it the offer stays as it was.
+     *
+     * @var (\Closure(int, list<int>): array<int, string>)|null
+     */
+    private ?\Closure $offerWords = null;
+
+    /** @param \Closure(int, list<int>): array<int, string> $words {@see self::$offerWords} */
+    public function withOfferWords(\Closure $words): static
+    {
+        $kopie             = $this->kopie();
+        $kopie->offerWords = $words;
+
+        return $kopie;
+    }
+
+    /**
      * Dieselbe Zeichnung, aber mit einem Weg zum Anlegen im Satzdialog ([D-792](../../../docs/NewConcept/90-decision-log.md), Zeile 154) —
      * *sein Wort: «if the part does not exists he needs to enter a new one».*
      *
@@ -7159,6 +7177,24 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                     }
 
                     $aus['angebot'][$relation->id][$satzId] = $leerWort ? $name : $name . SummaryRenderer::SEPARATOR . $angebotWort;
+                }
+            }
+
+            // Stefan 2026-12-28: a module may add what tells the offered records apart (a shipping method: today's price, its format).
+            // The ones already chosen of a field of several say it too, so the list reads like the choice.
+            $gezeigt = ($aus['angebot'][$relation->id] ?? []) + ($aus['mehrfach'][$relation->id] ?? []);
+
+            if ($purpose === Purpose::Edit && $this->offerWords !== null && $gezeigt !== []) {
+                $mehr = ($this->offerWords)($relation->toNodeId, array_map('intval', array_keys($gezeigt)));
+
+                foreach (is_array($mehr) ? $mehr : [] as $satzId => $zusatz) {
+                    $zusatz = trim((string) $zusatz);
+
+                    foreach ($zusatz === '' ? [] : ['angebot', 'mehrfach'] as $wo) {
+                        if (isset($aus[$wo][$relation->id][$satzId])) {
+                            $aus[$wo][$relation->id][$satzId] .= SummaryRenderer::SEPARATOR . $zusatz;
+                        }
+                    }
                 }
             }
 
