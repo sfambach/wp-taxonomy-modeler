@@ -1120,12 +1120,39 @@
 		} );
 	}
 
+	/**
+	 * Earth 28.12. (r14): a list none of whose rows carries a tick (empty cells, or only the «no-items» row) loses its tick column —
+	 * the head and foot cell and each row's first cell, so head and rows keep the same number of columns. Field ticks stay.
+	 */
+	function untickEmpty( root ) {
+		( root || document ).querySelectorAll( 'table.taxmod-list' ).forEach( function ( table ) {
+			var heads = table.querySelectorAll( ':scope > thead > tr > .check-column, :scope > tfoot > tr > .check-column' );
+
+			if ( ! heads.length || table.querySelector( ':scope > tbody input[type="checkbox"][name="selected[]"]' ) ) {
+				return;
+			}
+
+			heads.forEach( function ( head ) {
+				head.hidden = true;
+			} );
+
+			table.querySelectorAll( ':scope > tbody > tr:not(.taxmod-list-details):not(.no-items)' ).forEach( function ( row ) {
+				var first = row.firstElementChild;
+
+				if ( first && ( first.classList.contains( 'check-column' ) || ( first.children.length === 0 && first.textContent.trim() === '' ) ) ) {
+					first.hidden = true;
+				}
+			} );
+		} );
+	}
+
 	function start( root, prefix ) {
 		( root || document ).querySelectorAll( 'table.taxmod-list' ).forEach( function ( table, i ) {
 			enhance( table, ( prefix || '' ) + i );
 		} );
 		untick( root );
 		untickOrphans( root );
+		untickEmpty( root );
 	}
 
 	if ( document.readyState === 'loading' ) {
