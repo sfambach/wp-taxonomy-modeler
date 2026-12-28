@@ -1026,8 +1026,12 @@
 			// *F61 (Stefan 22.12. «auch in Wareneingang speichern führt nicht dazu … dass die Seite verlassen werden kann»): a form sent
 			// here and answered with its page, without an error, holds what the server keeps now — said as for any save, so save-state.js forgets its
 			// words and asks no more when the page is left. `live`: the page is up to date already, nothing to refresh behind a dialog.*
-			if ( post && placed === true && form.isConnected ) {
-				form.dispatchEvent( new CustomEvent( 'taxmod:saved', { bubbles: true, detail: { form: form, live: true } } ) );
+			// Prüftor Modeller 28.12. (FA 68494): an answer that draws the form anew puts another element in its place — the save is
+			// said on the one now standing under the same id, so «Speichern und weiter» goes on.
+			var now = form.isConnected ? form : ( form.id ? document.getElementById( form.id ) : null );
+
+			if ( post && placed === true && now instanceof HTMLFormElement ) {
+				now.dispatchEvent( new CustomEvent( 'taxmod:saved', { bubbles: true, detail: { form: now, live: true } } ) );
 			}
 		} ).catch( function ( failure ) {
 			unlock( form, false );

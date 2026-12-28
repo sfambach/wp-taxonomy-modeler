@@ -19,12 +19,15 @@ let saved = '1';
 let asks = false;
 let loads = false;
 let fail = false;
+let redraws = false;
 
 function page() {
 	return '<!doctype html><html><head><title>Auftrag</title></head><body><div id="wpbody-content"><div class="wrap taxmod-page">'
 		+ '<h1>Auftrag · Stück ' + saved + '</h1>' + ( fail ? '<div class="notice notice-error"><p>Nicht gespeichert</p></div>' : '' )
+		+ ( redraws && saved !== '1' ? '<section class="head-new">' : '' )
 		+ '<form id="head" method="post" action="/wp-admin/admin-post.php"' + ( asks ? ' data-taxmod-confirm="Reservierungen lösen?"' : '' ) + ( loads ? ' data-taxmod-reload' : '' ) + '><input name="what" type="hidden" value="save"><input name="count" id="count" value="' + saved + '">'
 		+ '<button type="submit" class="button taxmod-save" name="do" value="save">Speichern</button></form>'
+		+ ( redraws && saved !== '1' ? '</section>' : '' )
 		+ '<form id="step" method="post" action="/wp-admin/admin-post.php" data-taxmod-leaves><input type="hidden" name="what" value="step">'
 		+ '<button type="submit" id="go" name="do" value="staging">In Bereitstellung →</button></form>'
 		+ '<a id="away" href="/wp-admin/admin.php?page=x&list=1">Aufträge</a>'
@@ -80,6 +83,7 @@ server.listen( 0, '127.0.0.1', async () => {
 		asks = false;
 		loads = false;
 		fail = false;
+		redraws = false;
 		await tab.goto( base );
 	};
 	const dialogButton = ( text ) => tab.locator( '.taxmod-confirm .taxmod-dialog-foot button', { hasText: text } );
@@ -174,6 +178,22 @@ server.listen( 0, '127.0.0.1', async () => {
 		await dialogButton( 'Save and go on' ).click();
 		await tab.waitForTimeout( 2000 );
 		check( posts.join( ',' ) === 'save:save:x', 'a refused save: the step does not follow: ' + posts.join( ',' ) );
+
+		// Prüftor Modeller 28.12. (Earth, FA 68494): the save's answer draws the head form anew (another element in its place) — the
+		// step still follows.
+		await fresh();
+		asks = true;
+		redraws = true;
+		await tab.goto( base );
+		await tab.fill( '#count', '7' );
+		await tab.click( '#go' );
+		await tab.waitForSelector( '.taxmod-confirm', { timeout: 3000 } );
+		await dialogButton( 'Save and go on' ).click();
+		await tab.waitForFunction( () => /Reservierungen/.test( ( document.querySelector( '.taxmod-confirm' ) || {} ).textContent || '' ), null, { timeout: 3000 } );
+		await tab.locator( '.taxmod-confirm .taxmod-dialog-foot button' ).first().click();
+		await tab.waitForFunction( () => !! document.querySelector( '.head-new #head' ), null, { timeout: 5000 } ).catch( () => null );
+		await tab.waitForTimeout( 1500 );
+		check( !! await tab.$( '.head-new #head' ) && posts.join( ',' ) === 'save:save:7,step:staging', 'the head form drawn anew by the save: the step follows: ' + posts.join( ',' ) );
 	} catch ( error ) {
 		check( false, String( error ) );
 	}
