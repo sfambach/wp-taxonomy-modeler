@@ -1537,3 +1537,11 @@ Anlass: [INF-073](#inf-073--bestand-und-fertigung-vom-wareneingang-über-die-pla
 - **Verworfen (Prüftor 12.12.):** im Cron als der Benutzer handeln, der zuletzt angemeldet geprüft hat (stille Identitätsübernahme; stand in Lager #473 und ist wieder herausgenommen).
 - **Offen:** (a) ein System-Akteur der Modell-Tür mit eigenem, nur lesendem Recht für geplante Läufe (wer vergibt es, wie steht er im Änderungsprotokoll?), oder (b) kein Lauf im Cron: die Kachel zeigt das letzte Ergebnis mit Alter, und die erste Ansicht des Tages holt nach (kostet einmal am Tag Ladezeit in der Seite), oder (c) der Nachtlauf bleibt und meldet ohne Benutzer nichts (Kachel «noch nicht geprüft» statt «fehlgeschlagen»).
 - **Nicht entschieden. Nicht bauen.** Bis dahin bleibt A4 sichtbar.
+
+## INF-160 · Archivierte Datensätze in den Verweis-Wählern des Satz-Editors (2026-12-28)
+- **Anlass:** Stefan 28.12. («tme» versehentlich als Hersteller angelegt). Lager [D-1850](NewConcept/90-decision-log.md): Kontakte werden gelöscht, wenn unbenutzt, sonst archiviert (Feld «Archiviert» am Basisknoten, wie Material und Platz). Prüftor D-1850: Archivierte sollen auch aus den Wählern verschwinden.
+- **Gebaut (Lager #842):** die Firmenwahl des Lagers (`FirmChoice`) lässt archivierte Kontakte weg, der schon gewählte bleibt.
+- **Nicht gebaut:** die Verweis-Wähler im Satz-Editor des Modellers (z. B. «Hersteller» am Material, `Rendering` Angebot/Baum). Der Modeller kennt «Archiviert» nicht; er ist nur Datenhaltung + Renderer ([D-1632](NewConcept/90-decision-log.md)).
+- **Offen:** (a) der Modeller kennt ein generisches Feld «Archiviert» (Feldkatalog) und lässt so markierte Sätze im Angebot weg, der gewählte bleibt; (b) ein Filter der Modell-Tür, über den Module Sätze aus dem Angebot nehmen; (c) archivierte Sätze bleiben wählbar, nur mit Hinweis «archiviert».
+- **Empfehlung:** (a): eine Regel für Material, Platz, Kontakt und alles Weitere, kein Modulcode im Renderer.
+- **Nicht entschieden. Nicht bauen.** Frage für Stefans Sammelliste.
