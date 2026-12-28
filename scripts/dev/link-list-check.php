@@ -155,7 +155,9 @@ $pruefe(str_contains($datei, "new CustomEvent( 'taxmod:saved', { detail: { form:
 $stil = (string) file_get_contents(__DIR__ . '/../../assets/screen.css');
 $pruefe(str_contains($datei, "e.zeile.classList.add( 'taxmod-link-list-done' );") && str_contains($datei, "tabelle.classList.toggle( 'taxmod-link-list-has-new', offeneZeilen.length > 0 );")
     && ! str_contains($datei, 'sessionStorage')
-    && str_contains($datei, "zeile.querySelector( 'td.taxmod-table-cell .taxmod-media-wplink[data-taxmod-address]' )"), 'a row without an address stays with its fields, the others become lines; no dialog opens by itself; an address without caption (Quellen) counts too');
+    && str_contains($datei, "zeile.querySelectorAll( 'td.taxmod-table-cell .taxmod-media-wplink[data-taxmod-address]' )")
+    // Stefan 28.12.2026: the first filled address is the link (Quellen with an empty website and a file); a row is new only when all are empty.
+    && str_contains($datei, 'var offeneZeilen = zeilen.filter( istLeer );'), 'a row without an address stays with its fields, the others become lines; no dialog opens by itself; an address without caption (Quellen) counts too, the first filled one is the link');
 $pruefe(str_contains($stil, '[data-taxmod-link-list]:not(.taxmod-link-list-has-new)') && str_contains($stil, '> tbody > tr.taxmod-link-list-done')
     && ! str_contains($stil, '.taxmod-record-editor .taxmod-form-field > table.taxmod-table.taxmod-table-horizontal[data-taxmod-link-list]'), 'the stylesheet hides the lines\' rows, not the new row, on every page');
 
