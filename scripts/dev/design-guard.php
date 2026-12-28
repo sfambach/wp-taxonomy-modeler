@@ -355,6 +355,63 @@ function countedListWithoutBar(string $c): int
 }
 
 /** Rules counted in a module's scripts too (assets/*.js), because a control made by script is still a control of its own. */
+/**
+ * Stefan 2026-12-18 «jede Detailansicht bekommt den Kopf», 2026-12-28 «Kopf fehlt» on the revision page (G30): the parts of a
+ * record page ({@see \Taxmod\WordPress\Admin\Screen::record()}) — an array literal with `'kind'`, `'back'` and `'details'` —
+ * without `'head'`. Counted wherever the parts are put together, also in a helper that hands them to the page (ProjectPages).
+ * A part list naming `// G30: <Grund>` inside it is not counted.
+ */
+function recordPartsWithoutHead(string $c): int
+{
+    $found = 0;
+    $seen  = [];
+
+    if (preg_match_all("/'kind'\\s*=>/", $c, $m, PREG_OFFSET_CAPTURE) === 0) {
+        return 0;
+    }
+
+    foreach ($m[0] as [, $at]) {
+        // The array literal the key stands in: back to its unmatched `[`, forward to the matching `]`.
+        $depth = 0;
+        $open  = -1;
+
+        for ($i = $at; $i >= 0; $i--) {
+            $ch = $c[$i];
+            $depth += $ch === ']' ? 1 : ($ch === '[' ? -1 : 0);
+
+            if ($depth < 0) {
+                $open = $i;
+                break;
+            }
+        }
+
+        if ($open < 0 || isset($seen[$open])) {
+            continue;
+        }
+
+        $seen[$open] = true;
+        $depth       = 0;
+        $close       = strlen($c) - 1;
+
+        for ($i = $open; $i < strlen($c); $i++) {
+            $depth += $c[$i] === '[' ? 1 : ($c[$i] === ']' ? -1 : 0);
+
+            if ($depth === 0) {
+                $close = $i;
+                break;
+            }
+        }
+
+        $parts = substr($c, $open, $close - $open + 1);
+
+        if (str_contains($parts, "'back'") && str_contains($parts, "'details'") && ! str_contains($parts, "'head'") && ! str_contains($parts, '// G30:')) {
+            $found++;
+        }
+    }
+
+    return $found;
+}
+
 const SCRIPT_RULES = ['G20 own control in module'];
 
 $rules = [
@@ -417,6 +474,9 @@ $rules = [
     // Stefan 22.12. («Angebot gespeichert.» as a bar under the bar): what an act did is said in the message field beside the heading
     // (D-1203, assets/messages.js). An `inline` notice stays where it is drawn, so a success notice is never inline. A ceiling per repository that only sinks.
     'G29 success message as a bar' => ['D-1203', static fn (string $f, string $c): int => preg_match_all('/notice-success[^"\'\n]*\binline\b/', $c)],
+    // Stefan 2026-12-18/28: every record page opens with its head — number and path, its main data, its pictures. A ceiling per
+    // repository that only sinks.
+    'G30 record page without head' => ['D-1788', static fn (string $f, string $c): int => preg_match(PAGE_DRAWERS, $f) ? 0 : recordPartsWithoutHead($c)],
     // D-1068: how a page looks is said once, in the modeller's admin.css, by a named class. A value that comes from data (a colour
     // from the Stammdaten, a width from a number) is handed over as a CSS variable — `style="--taxmod-…:…"` — and is not counted.
     // An attribute array's `'style' => 'width:…'` is the same inline style and is counted too.
