@@ -43,6 +43,13 @@ final class PictureUpload
     public const CONTEXT_ACTION = 'taxmod_picture_context';
 
     /** admin-ajax: one file from the phone page, stored and hung onto the record. */
+    /**
+     * Platinen-Regel (Stefan 2026-12-22): a picture may belong on related records too (bare board ↔ revision). A module answers
+     * `apply_filters(ALSO_FILTER, [], $record)` with `list<array{record: int, label: string, checked?: bool}>`; the mask offers each
+     * as a tick, and only records named here are ever written.
+     */
+    public const ALSO_FILTER = 'taxmod_picture_also';
+    public const HANG_ACTION = 'taxmod_picture_hang';
     public const UPLOAD_ACTION = 'taxmod_picture_upload';
 
     /** The upload's request field with the texts as JSON, and its nonce field. */
@@ -80,6 +87,7 @@ final class PictureUpload
         add_action('add_attachment', [self::class, 'applyTexts']);
         add_action('wp_ajax_' . self::CONTEXT_ACTION, $self->context(...));
         add_action('wp_ajax_' . self::UPLOAD_ACTION, $self->upload(...));
+        add_action('wp_ajax_' . self::HANG_ACTION, $self->hangMore(...));
         add_action('admin_menu', static function () use ($self, $plugin): void {
             // A page without a menu entry: the QR code links it, nothing else needs to.
             $hook = add_submenu_page('', __('Add pictures', 'taxmod'), __('Add pictures', 'taxmod'), Rights::WRITE_DATA, self::PAGE, static fn () => print $self->page());
@@ -175,6 +183,7 @@ final class PictureUpload
             'ajax'    => admin_url('admin-ajax.php'),
             'context' => self::CONTEXT_ACTION,
             'upload'  => self::UPLOAD_ACTION,
+            'hang'    => self::HANG_ACTION,
             'field'   => self::TEXTS_FIELD,
             'nonceField' => self::NONCE_FIELD,
             'nonce'   => wp_create_nonce(self::NONCE),
@@ -238,6 +247,7 @@ final class PictureUpload
                 'sending'   => __('Uploading …', 'taxmod'),
                 /* translators: %s: picture title */
                 'sent'      => __('Added: %s', 'taxmod'),
+                'also'      => __('Also add to', 'taxmod'),
                 'failed'    => __('The upload failed.', 'taxmod'),
                 'missing'   => __('Please fill in author, licence and source.', 'taxmod'),
             ],
@@ -259,7 +269,7 @@ final class PictureUpload
             wp_send_json_error(['message' => __('No record named.', 'taxmod')], 400);
         }
 
-        wp_send_json_success(['name' => ($this->screen)()->recordName($record)] + self::own());
+        wp_send_json_success(['name' => ($this->screen)()->recordName($record), 'also' => $this->also($record)] + self::own());
     }
 
     /**
@@ -269,11 +279,14 @@ final class PictureUpload
      */
     private static function own(): array
     {
+        // The setting first, then the person's own first and last name, then the display name (which is often a nickname).
         $author = trim((string) get_option(self::AUTHOR_OPTION, ''));
+        $user   = wp_get_current_user();
+        $full   = trim($user->first_name . ' ' . $user->last_name);
         $host   = (string) wp_parse_url(home_url(), PHP_URL_HOST);
 
         return [
-            'author'     => $author !== '' ? $author : (string) wp_get_current_user()->display_name,
+            'author'     => $author !== '' ? $author : ($full !== '' ? $full : (string) $user->display_name),
             'site'       => (string) preg_replace('/^www\./', '', $host),
             'licence'    => trim((string) get_option(self::LICENCE_OPTION, '')) ?: self::DEFAULT_LICENCE,
             'licenceUrl' => trim((string) get_option(self::LICENCE_URL_OPTION, '')) ?: self::DEFAULT_LICENCE_URL,
@@ -362,11 +375,88 @@ final class PictureUpload
 
         try {
             self::hang($record, $field, (int) $id, $first, $fields[$field]['multiplicity']);
+            $this->hangAlso($record, [(int) $id], $first);
         } catch (\Throwable $e) {
             wp_send_json_error(['message' => $e->getMessage()], 500);
         }
 
         wp_send_json_success(['id' => (int) $id, 'title' => (string) get_post_field('post_title', (int) $id, 'raw')]);
+    }
+
+    /**
+     * The related records a module offers for `$record` ({@see ALSO_FILTER}), each with its picture field; one without is left out.
+     *
+     * @return list<array{record: int, label: string, checked: bool, field: int}>
+     */
+    public function also(int $record): array
+    {
+        $screen = ($this->screen)();
+        $list   = [];
+
+        foreach ((array) apply_filters(self::ALSO_FILTER, [], $record) as $one) {
+            $other = is_array($one) ? absint($one['record'] ?? 0) : 0;
+            $field = $other > 0 && $other !== $record ? $screen->pictureField($other) : 0;
+
+            if ($field > 0) {
+                $list[$other] = ['record' => $other, 'label' => sanitize_text_field((string) ($one['label'] ?? '')), 'checked' => ! empty($one['checked']), 'field' => $field];
+            }
+        }
+
+        return array_values($list);
+    }
+
+    /**
+     * The ticked related records (`also[]` in the request) take the pictures too — only those {@see also()} names for `$record`.
+     *
+     * @param list<int> $media
+     */
+    private function hangAlso(int $record, array $media, bool $first): void
+    {
+        $asked = array_map('absint', (array) wp_unslash($_POST['also'] ?? []));
+
+        if ($asked === [] || $media === []) {
+            return;
+        }
+
+        $door = new ModelDoor();
+
+        foreach ($this->also($record) as $one) {
+            if (! in_array($one['record'], $asked, true)) {
+                continue;
+            }
+
+            $node = $door->nodesOf([$one['record']])[$one['record']] ?? 0;
+            $kind = $node > 0 ? ($door->fields($node)[$one['field']]['multiplicity'] ?? '') : '';
+
+            foreach ($first ? array_reverse($media) : $media as $id) {
+                self::hang($one['record'], $one['field'], $id, $first, $kind);
+            }
+        }
+    }
+
+    /**
+     * After the media library on the PC: the chosen pictures go to the ticked related records as well (the record itself gets
+     * them through its form, as before).
+     */
+    public function hangMore(): void
+    {
+        if (! current_user_can('upload_files') || ! current_user_can(Rights::WRITE_DATA)) {
+            wp_send_json_error(['message' => __('Not allowed.', 'taxmod')], 403);
+        }
+
+        check_ajax_referer(self::NONCE, self::NONCE_FIELD);
+
+        $record = absint($_POST['record'] ?? 0);
+        $media  = array_values(array_filter(array_map('absint', (array) wp_unslash($_POST['media'] ?? [])),
+            static fn (int $id): bool => $id > 0 && get_post_type($id) === 'attachment'));
+
+        try {
+            $this->hangAlso($record, $media, ! empty($_POST['first']));
+        } catch (\Throwable $e) {
+            wp_send_json_error(['message' => $e->getMessage()], 500);
+        }
+
+        wp_send_json_success(['media' => $media]);
     }
 
     /**
@@ -416,7 +506,7 @@ final class PictureUpload
             'data-taxmod-picture-record' => (string) $record,
             'data-taxmod-picture-field'  => (string) $field,
             'data-taxmod-picture-name'   => $name,
-            'data-taxmod-picture-own'    => (string) wp_json_encode(self::own()),
+            'data-taxmod-picture-own'    => (string) wp_json_encode(self::own() + ['also' => $this->also($record)]),
         ]) . '</div>';
 
         return Screen::record(self::PAGE, [

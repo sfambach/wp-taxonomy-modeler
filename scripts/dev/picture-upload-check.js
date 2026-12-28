@@ -4,7 +4,7 @@
  * oblique view as first row (D-1205), the phone page with its own upload, and the head's QR code read back by the scanner's ZXing.
  *
  * Needs a running test install with a record whose node has a picture list (role `images`), as picture-upload-check.php builds one.
- * Run: WP_URL=http://127.0.0.1:8080 WP_USER=admin WP_PASS=admin node scripts/dev/picture-upload-check.js <record id> <head.html>
+ * Run: WP_URL=http://127.0.0.1:8080 WP_USER=admin WP_PASS=admin node scripts/dev/picture-upload-check.js <record id> <head.html> [related id]
  * where head.html holds PictureUpload::headCode(<record id>) (wp eval). Leaves uploaded test pictures in the install.
  */
 'use strict';
@@ -17,6 +17,8 @@ const { chromium, devices } = require( 'playwright' );
 const base = ( process.env.WP_URL || 'http://127.0.0.1:8080' ).replace( /\/$/, '' );
 const record = process.argv[ 2 ];
 const head = process.argv[ 3 ] ? fs.readFileSync( process.argv[ 3 ], 'utf8' ) : '';
+// Optional: a related record a module offers for <record id> (taxmod_picture_also), to see the tick at work.
+const related = process.argv[ 4 ] || '';
 // A tiny valid JPEG (1×1 px), so the run needs no image library.
 const jpeg = path.join( os.tmpdir(), 'taxmod-picture-upload-check.jpg' );
 fs.writeFileSync( jpeg, Buffer.from( '/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=', 'base64' ) );
@@ -82,17 +84,30 @@ async function login( context ) {
 	}
 	await pc.screenshot( { path: path.join( os.tmpdir(), 'picture-upload-pc.png' ) } );
 
+	const holds = async ( page, one ) => page.evaluate( async ( adresse ) => ( await ( await fetch( adresse, { credentials: 'same-origin' } ) ).text() ), base + '/wp-admin/admin.php?page=taxmod&taxmod_open_record=' + one );
+	if ( related !== '' ) {
+		const there = await holds( pc, related );
+		say( there.includes( 'value="media:' + id + '"' ), 'the ticked related record #' + related + ' took the picture too' );
+	}
+
 	// ---- Phone: the page the head's QR code opens ----
 	const phone = await login( await browser.newContext( { ...devices[ 'iPhone 13' ] } ) );
 	await phone.goto( base + '/wp-admin/admin.php?page=taxmod-picture&taxmod_open_record=' + record );
 	await phone.waitForSelector( '.taxmod-picture-view' );
 	say( await phone.locator( '.taxmod-picture-phone input[type=file][capture]' ).count() === 1, 'the phone page offers the camera' );
 	await phone.locator( '.taxmod-picture-view' ).nth( 2 ).click();
+	if ( related !== '' ) {
+		say( await phone.locator( '.taxmod-picture-mask input[type=checkbox][value="' + related + '"]:checked' ).count() === 1, 'the phone mask offers the related record, ticked' );
+	}
 	await phone.locator( '.taxmod-picture-phone input[type=file]' ).last().setInputFiles( jpeg );
 	await phone.waitForSelector( '.taxmod-picture-sent li', { timeout: 30000 } );
 	const sent = await phone.locator( '.taxmod-picture-sent li' ).first().textContent();
 	say( ! /&#|%s/.test( sent ), 'the phone names the added picture in plain words: ' + sent );
 	await phone.screenshot( { path: path.join( os.tmpdir(), 'picture-upload-phone.png' ), fullPage: true } );
+	if ( related !== '' ) {
+		const ids = ( await holds( phone, related ) ).match( /value="media:(\d+)"/g ) || [];
+		say( ids.length >= 2, 'the phone upload went to the related record too (' + ids.length + ' pictures there)' );
+	}
 
 	// ---- The head's QR code, read back by the ZXing the scanner uses ----
 	if ( head !== '' ) {

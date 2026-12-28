@@ -4619,8 +4619,8 @@ button[data-taxmod-queued]::after {
 .taxmod-picture-views .taxmod-picture-view {
 	border-radius: 16px;
 }
-/* Stronger than WordPress's `.button:focus` and the page's white `.taxmod-page .button:not(…)`, so the chosen view stays filled. */
-.wp-core-ui .taxmod-picture-mask .taxmod-picture-views .button.taxmod-picture-view[aria-pressed="true"] {
+/* Stronger than WordPress's `.button:focus` and the page's `.taxmod-page .button:not(…):is(:hover, :focus)`, so the chosen view stays filled. */
+.wp-core-ui .taxmod-picture-mask .taxmod-picture-row .taxmod-picture-views .button.taxmod-picture-view[aria-pressed="true"] {
 	background: #2271b1;
 	border-color: #2271b1;
 	color: #fff;

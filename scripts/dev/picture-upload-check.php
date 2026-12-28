@@ -66,6 +66,10 @@ $refs = taxmodBeispiel([
     ['op' => 'add_field', 'ref' => 'plainName', 'node' => '@plain', 'target' => $text, 'name' => '__pu Name 2', 'kind' => 'aggregation'],
     ['op' => 'create_record', 'ref' => 'one', 'node' => '@thing'],
     ['op' => 'set_values', 'record' => '@one', 'values' => ['@name' => '__pu Platine V2.0']],
+    ['op' => 'create_record', 'ref' => 'two', 'node' => '@thing'],
+    ['op' => 'set_values', 'record' => '@two', 'values' => ['@name' => '__pu Leerplatine V2.0']],
+    ['op' => 'create_record', 'ref' => 'three', 'node' => '@thing'],
+    ['op' => 'set_values', 'record' => '@three', 'values' => ['@name' => '__pu Fremd']],
     ['op' => 'create_record', 'ref' => 'other', 'node' => '@plain'],
     ['op' => 'set_values', 'record' => '@other', 'values' => ['@plainName' => '__pu Ohne']],
 ]);
@@ -146,6 +150,35 @@ PictureUpload::hang((int) $refs['one'], (int) $refs['images'], $with, true, '0..
 check('the title picture goes first, another one last (D-1205)', $values() === ['media:' . $with, 'media:' . $plainUpload], implode(',', $values()));
 PictureUpload::hang((int) $refs['one'], (int) $refs['images'], $with, false, '0..*');
 check('a picture hung again is not doubled', $values() === ['media:' . $plainUpload, 'media:' . $with], implode(',', $values()));
+
+// --- the own author (mediathek-urheber, Stefan 2026-12-03: «Foto: Stefan Fambach, fambach.net, Lizenz CC BY 4.0») ---
+$own       = new ReflectionMethod(PictureUpload::class, 'own');
+$names     = [get_user_meta(1, 'first_name', true), get_user_meta(1, 'last_name', true), get_option(PictureUpload::AUTHOR_OPTION, null)];
+update_user_meta(1, 'first_name', 'Stefan');
+update_user_meta(1, 'last_name', 'Fambach');
+delete_option(PictureUpload::AUTHOR_OPTION);
+check('without a setting the author is the person\'s first and last name, not the display name', $own->invoke(null)['author'] === 'Stefan Fambach', $own->invoke(null)['author']);
+update_option(PictureUpload::AUTHOR_OPTION, '__pu Urheber', false);
+check('the setting wins over the name', $own->invoke(null)['author'] === '__pu Urheber');
+update_user_meta(1, 'first_name', (string) $names[0]);
+update_user_meta(1, 'last_name', (string) $names[1]);
+$names[2] === null ? delete_option(PictureUpload::AUTHOR_OPTION) : update_option(PictureUpload::AUTHOR_OPTION, $names[2], false);
+
+// --- related records (Platinen-Regel, Stefan 2026-12-22): only what the module offers is written ---
+$offer = static fn (array $also, int $record): array => $record === (int) $refs['one']
+    ? [['record' => (int) $refs['two'], 'label' => 'Leer', 'checked' => true], ['record' => (int) $refs['other'], 'label' => 'ohne Bilder'], ['record' => (int) $refs['one'], 'label' => 'selbst']]
+    : $also;
+add_filter(PictureUpload::ALSO_FILTER, $offer, 10, 2);
+$upload = new PictureUpload($plugin->screen(...));
+$also   = $upload->also((int) $refs['one']);
+check('the mask offers only related records with a picture list, never the record itself', array_column($also, 'record') === [(int) $refs['two']] && $also[0]['checked'] === true, (string) wp_json_encode($also));
+$_POST['also'] = [(string) $refs['two'], (string) $refs['three']];
+(new ReflectionMethod(PictureUpload::class, 'hangAlso'))->invoke($upload, (int) $refs['one'], [$with], true);
+unset($_POST['also']);
+$valuesOf = static fn (int $record): array => (new \Taxmod\WordPress\ModelDoor())->valuesOf([$record])[$record][(int) $refs['images']] ?? [];
+check('a ticked related record takes the picture, as title picture first', $valuesOf((int) $refs['two']) === ['media:' . $with], implode(',', $valuesOf((int) $refs['two'])));
+check('a record the module did not offer stays untouched, even when asked for', $valuesOf((int) $refs['three']) === [], implode(',', $valuesOf((int) $refs['three'])));
+remove_filter(PictureUpload::ALSO_FILTER, $offer, 10);
 
 // --- the phone page ---
 $_GET[\Taxmod\WordPress\Admin\NodesScreen::openRecordArgument()] = (string) $refs['one'];

@@ -215,7 +215,38 @@
 		herkunftZeigen();
 		fuellen();
 
+		// Platinen-Regel (Stefan 2026-12-22): related records the module names (bare board ↔ revision), ticked as it proposes.
+		var weitere = [];
+
+		if ( Array.isArray( eigen.also ) && eigen.also.length > 0 ) {
+			var zeile = el( 'div', 'taxmod-picture-row' );
+			var reihe = el( 'div', 'taxmod-picture-origins' );
+
+			zeile.appendChild( el( 'span', 'taxmod-picture-label', L.also ) );
+			eigen.also.forEach( function ( eins ) {
+				var label = el( 'label' );
+				var haken = el( 'input' );
+
+				haken.type = 'checkbox';
+				haken.value = String( eins.record );
+				haken.checked = !! eins.checked;
+				label.appendChild( haken );
+				label.appendChild( document.createTextNode( ' ' + eins.label ) );
+				reihe.appendChild( label );
+				weitere.push( haken );
+			} );
+			zeile.appendChild( reihe );
+			ort.appendChild( zeile );
+		}
+
 		return {
+			also: function () {
+				return weitere.filter( function ( h ) {
+					return h.checked;
+				} ).map( function ( h ) {
+					return h.value;
+				} );
+			},
 			texts: function () {
 				return {
 					title: felder.title.value.trim(),
@@ -282,7 +313,7 @@
 
 		var tafel = schalter.parentNode.querySelector( '.taxmod-picture-mask' );
 
-		offen = { knopf: knopf, liste: liste, maske: null };
+		offen = { knopf: knopf, liste: liste, maske: null, satz: editor.getAttribute( 'data-taxmod-picture-record' ) };
 		tafel.textContent = L.loading;
 		schalter.checked = true;
 
@@ -306,7 +337,7 @@
 
 		var knopf = offen.knopf;
 
-		knopf.taxmodPicture = mitTexten ? { texts: offen.maske.texts(), first: offen.maske.first(), liste: offen.liste } : null;
+		knopf.taxmodPicture = offen.maske ? { texts: mitTexten ? offen.maske.texts() : null, first: offen.maske.first(), liste: offen.liste, also: offen.maske.also(), satz: offen.satz } : null;
 		schalter.checked = false;
 		offen = null;
 		// admin.js opens the media library as before; the frame it announces gets the texts below.
@@ -343,6 +374,11 @@
 		function setzen() {
 			var fenster = rahmen.uploader;
 
+			// «Choose from media library» keeps the texts the pictures already have.
+			if ( ! auftrag.texts ) {
+				return;
+			}
+
 			if ( fenster && fenster.uploader && typeof fenster.uploader.param === 'function' ) {
 				Object.keys( params ).forEach( function ( k ) {
 					fenster.uploader.param( k, params[ k ] );
@@ -361,6 +397,33 @@
 				rahmen.content.mode( 'upload' );
 			}
 		} );
+
+		// The ticked related records take the chosen pictures too, on the server; this record gets them through its form.
+		if ( auftrag.also.length > 0 ) {
+			rahmen.on( 'select', function () {
+				var daten = new FormData();
+
+				daten.append( 'action', W.hang );
+				daten.append( W.nonceField, W.nonce );
+				daten.append( 'record', auftrag.satz );
+				daten.append( 'first', auftrag.first ? '1' : '' );
+				auftrag.also.forEach( function ( id ) {
+					daten.append( 'also[]', id );
+				} );
+				rahmen.state().get( 'selection' ).each( function ( bild ) {
+					daten.append( 'media[]', bild.get( 'id' ) );
+				} );
+				fetch( W.ajax, { method: 'POST', body: daten, credentials: 'same-origin' } ).then( function ( antwort ) {
+					return antwort.json();
+				} ).then( function ( json ) {
+					if ( ! json || ! json.success ) {
+						throw new Error( json && json.data && json.data.message ? json.data.message : L.failed );
+					}
+				} ).catch( function ( fehler ) {
+					sagen( fehler.message || L.failed, 'bad' );
+				} );
+			} );
+		}
 
 		// The oblique view is the title picture (D-1205): after admin.js added the rows, the new one moves to the first place.
 		if ( auftrag.first ) {
@@ -448,6 +511,9 @@
 					// Of several files only the first can stand first.
 					daten.append( 'first', erste && stelle === 0 ? '1' : '' );
 					daten.append( 'file', datei );
+					m.also().forEach( function ( id ) {
+						daten.append( 'also[]', id );
+					} );
 
 					return fetch( W.ajax, { method: 'POST', body: daten, credentials: 'same-origin' } ).then( function ( antwort ) {
 						return antwort.json();

@@ -1155,6 +1155,7 @@ return [
         'Reading the record …' => 'Satz wird gelesen …',
         'Uploading …' => 'Wird hochgeladen …',
         'Added: %s' => 'Hinzugefügt: %s',
+        'Also add to' => 'Auch anhängen an',
         'The upload failed.' => 'Das Hochladen ist fehlgeschlagen.',
         'Please fill in author, licence and source.' => 'Bitte Urheber, Lizenz und Quelle ausfüllen.',
         'No record named.' => 'Kein Satz angegeben.',
