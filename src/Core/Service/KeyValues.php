@@ -261,9 +261,19 @@ final class KeyValues
     {
         $differ = [];
 
+        $open = $this->open($record);
+
         foreach ($this->compared($record) as $field) {
             // D-1718 (Prüftor 05.12.): a quantity known on neither side — no value, or a unit without a number — is not compared.
             if ($this->numberless($record, $field) && $this->numberless($other, $field)) {
+                continue;
+            }
+
+            // Stefan 28.12. («wieder was Generisches»): a key field the wanted material leaves empty asks for nothing there — a bill
+            // naming «Taster 6 × 6 mm · THT» takes the one 8 mm high, a «Buchsenleiste 1×10» without contact kind takes either kind.
+            // The empty field is the top of its tree, as «Kinder erfüllen den Vater» (Stefan 20.12.): only downward, a candidate
+            // that leaves empty what the material says still differs. A position's demand for the field still counts (D-1642).
+            if (isset($open[$field]) && ! isset($this->wanted[$field])) {
                 continue;
             }
 
@@ -295,6 +305,35 @@ final class KeyValues
         }
 
         return $differ;
+    }
+
+    /**
+     * The key fields the record leaves without any value — but only for a record that names at least one key value: a material
+     * saying nothing at all (a bare «Taster» from an import) is no generic one and still asks for the same nothing.
+     *
+     * @return array<int, true>
+     */
+    private function open(int $record): array
+    {
+        if (isset($this->memo['o'][$record])) {
+            return $this->memo['o'][$record];
+        }
+
+        $said = [];
+
+        foreach ($this->rows[$record] ?? [] as $row) {
+            $said[$row->relationId] = true;
+        }
+
+        $open = [];
+
+        foreach ($this->compared($record) as $field) {
+            if (! isset($said[$field])) {
+                $open[$field] = true;
+            }
+        }
+
+        return $this->memo['o'][$record] = count($open) < count($this->compared($record)) ? $open : [];
     }
 
     /**
