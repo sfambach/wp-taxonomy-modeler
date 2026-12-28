@@ -2744,6 +2744,39 @@ final class RenderingTest extends TestCase
         self::assertDoesNotMatchRegularExpression('/class="taxmod-ref-check"[^>]*name=/', $html, 'Haken werden nicht geschickt');
     }
 
+    /** Stefan 28.12. («Großbrief vom Maxi nicht unterscheiden»): a module's words follow each offered record and each one chosen. */
+    #[Test]
+    public function a_module_adds_words_to_the_records_a_choice_offers(): void
+    {
+        $text        = $this->type('Text');
+        $versandart  = $this->thing('Versandart');
+        $bezeichnung = $this->editor->addField($versandart->id, $text->id, 'Bezeichnung');
+        $angebot     = $this->thing('Angebot');
+        $arten       = $this->editor->addField($angebot->id, $versandart->id, 'Versandarten', RelationKind::Aggregation);
+        $arten       = $this->editor->setMultiplicity($angebot->id, $arten->id, \Taxmod\Core\Model\Multiplicity::ZeroToMany);
+        $gross       = $this->records->add(new NodeRecord(0, $versandart->id, 1, '2026-12-28 20:00:00', RecordType::User));
+        $maxi        = $this->records->add(new NodeRecord(0, $versandart->id, 1, '2026-12-28 20:00:00', RecordType::User));
+        $this->records->putValue(RelationRecord::direct($gross, $bezeichnung->id, TypedValue::ofText('Brief Groß')));
+        $this->records->putValue(RelationRecord::direct($maxi, $bezeichnung->id, TypedValue::ofText('Brief Maxi')));
+        $this->neuZeichnen();
+
+        $satz = $this->records->add(new NodeRecord(0, $angebot->id, 1, '2026-12-28 20:00:00', RecordType::User));
+        $this->records->putValue(RelationRecord::direct($satz, $arten->id, TypedValue::ofRecordReference($gross), '', 0));
+
+        $gefragt   = [];
+        $rendering = $this->rendering->withPartActs('Add row', 'Remove this row')->withDialogWords('OK', 'Cancel', 'Tree', search: 'Search')
+            ->withOfferWords(static function (int $knoten, array $saetze) use (&$gefragt, $versandart, $gross): array {
+                $gefragt[] = $knoten;
+
+                return $knoten === $versandart->id ? [$gross => '1,80 € · bis 35,3 × 25 × 2 cm, 500 g'] : [];
+            });
+        $html      = \Taxmod\WordPress\Draw\Markup::of($rendering->nodeAsForm($angebot, [$arten], [], Purpose::Edit, 'v[' . $satz . ']', recordParts: $rendering->partsOfRecord($satz, [$arten]), recordId: $satz));
+
+        self::assertStringContainsString('>Brief Groß · 1,80 € · bis 35,3 × 25 × 2 cm, 500 g</option>', $html);
+        self::assertStringContainsString('>Brief Maxi</option>', $html, 'without words the record keeps its own');
+        self::assertContains($versandart->id, $gefragt, 'asked with the target node');
+    }
+
     /** Stefan 22.12. («versandart + macht nix»): a list of record references whose target is still empty stays a record chooser. */
     #[Test]
     public function a_list_of_references_to_an_empty_node_stays_a_record_chooser(): void
