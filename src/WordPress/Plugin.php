@@ -1065,6 +1065,14 @@ final class Plugin
             (string) (@filemtime($this->path('assets/messages.js')) ?: self::VERSION),
             true
         );
+        // Stefan 28.12.2026: a long text field is as high as its words (EdgeDrawer LongText, `data-taxmod-grow`).
+        wp_enqueue_script(
+            'taxmod-grow',
+            plugins_url('assets/grow.js', WP_PLUGIN_DIR . '/' . basename(dirname($this->file)) . '/' . basename($this->file)),
+            [],
+            (string) (@filemtime($this->path('assets/grow.js')) ?: self::VERSION),
+            true
+        );
         // D-1668 (5), D-1671: «Speichern» is grey until its form changed. Small, and wherever the stylesheet is, as the two above.
         wp_enqueue_script(
             'taxmod-save-state',

@@ -1089,7 +1089,9 @@ final class EdgeDrawer implements Drawer
                     . self::tag('input', ['type' => 'text', 'name' => $in->name, 'form' => $in->form, 'value' => $in->value, 'size' => '8', 'placeholder' => '#rrggbb', 'pattern' => '#[0-9a-fA-F]{6}'])
                     . '</span>',
             InputKind::Email    => self::tag('input', ['type' => 'email', 'id' => $in->id, 'aria-label' => $in->ariaLabel, 'placeholder' => $in->placeholder, 'name' => $in->name, 'form' => $in->form, 'aria-required' => $required, 'value' => $in->value]),
-            InputKind::LongText => '<textarea' . self::attribute('id', $in->id) . self::attribute('placeholder', $in->placeholder) . self::attribute('name', $in->name) . self::attribute('form', $in->form)
+            // Stefan 28.12.2026 (offer 147582: «das Beschreibungsfeld auch noch höher machen, sodass der ganze Text reinpasst»): a
+            // long text grows with its words (assets/grow.js); `rows` stays the least height.
+            InputKind::LongText => '<textarea data-taxmod-grow="1"' . self::attribute('id', $in->id) . self::attribute('placeholder', $in->placeholder) . self::attribute('name', $in->name) . self::attribute('form', $in->form)
                 . ($in->required ? ' aria-required="true"' : '') . self::attribute('cols', $in->columns) . self::attribute('rows', $in->rows)
                 . '>' . self::e($in->value) . '</textarea>',
             InputKind::Code     => '<textarea class="large-text code taxmod-code" spellcheck="false"' . self::attribute('data-taxmod-code', $in->note)
