@@ -5,7 +5,8 @@
 #   grenzlauf.sh layout   <caller-repo> <caller-checkout>   lay out the siblings; the caller comes from its checkout
 #   grenzlauf.sh composer <repo> …                          runtime autoloaders (no dev); the modeller from the sibling
 #   grenzlauf.sh wordpress <plugin> …                       install WordPress, activate the plugins in order, seed
-#   grenzlauf.sh run <shard> <shards> <out> <repo> …        run the scripts/dev/*-check.php of the repos, one shard of them
+#   grenzlauf.sh run <shard> <shards> <out> <repo> …        run the scripts/dev/*-check.php of the repos and the shared checks
+#                                                           (shared-checks.txt), one shard of them
 #   grenzlauf.sh unit <repo> <base-sha>                     php -l on changed files, PHPUnit, design guard (--fail)
 #   grenzlauf.sh compare <base-dir> <head-dir> <shards>     new reds of head against base; exit 1 on any, or on a lost shard
 set -uo pipefail
@@ -155,6 +156,22 @@ cmd_run() {
             i=$((i + 1))
         done
     done
+    # The shared checks (shared-checks.txt) run in every pull request, sharded like the others.
+    while read -r shared; do
+        [ -z "$shared" ] && continue
+        case " $* " in *" ${shared%%/*} "*) continue ;; esac
+        check=$ROOT/$shared
+        [ -f "$check" ] || continue
+        if [ $((i % shards)) -eq "$shard" ]; then
+            name="${shared%%/*}/$(basename "$check")"
+            local start=$SECONDS rc
+            rc=$(run_check "$check" "$out/logs/${name//\//__}.log")
+            mkdir -p "$out/fails"
+            [ "$rc" = 0 ] || [ "$rc" = flaky ] || fails_of "$out/logs/${name//\//__}.log" > "$out/fails/${name//\//__}.txt"
+            echo "$name $rc $((SECONDS - start))s" | tee -a "$out/results.txt"
+        fi
+        i=$((i + 1))
+    done < <(grep -v '^#' "$HERE/shared-checks.txt")
 }
 
 cmd_unit() {
