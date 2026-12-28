@@ -1097,11 +1097,35 @@
 		} );
 	}
 
+	/**
+	 * Earth 28.12.: ticks whose form is not on the page at all (a list under a bar without bulk choice, e.g. Nummernkreise,
+	 * Fertigung › Projekte/Revisionen) send nowhere — their cells and their table's tick column go.
+	 */
+	function untickOrphans( root ) {
+		( root || document ).querySelectorAll( 'table.taxmod-list input[type="checkbox"][name="selected[]"][form]' ).forEach( function ( tick ) {
+			if ( document.getElementById( tick.getAttribute( 'form' ) ) ) {
+				return;
+			}
+
+			var cell = tick.closest( 'th, td' );
+			var table = tick.closest( 'table.taxmod-list' );
+
+			if ( cell ) {
+				cell.hidden = true;
+			}
+
+			table.querySelectorAll( ':scope > thead > tr > .check-column, :scope > tfoot > tr > .check-column' ).forEach( function ( head ) {
+				head.hidden = true;
+			} );
+		} );
+	}
+
 	function start( root, prefix ) {
 		( root || document ).querySelectorAll( 'table.taxmod-list' ).forEach( function ( table, i ) {
 			enhance( table, ( prefix || '' ) + i );
 		} );
 		untick( root );
+		untickOrphans( root );
 	}
 
 	if ( document.readyState === 'loading' ) {
