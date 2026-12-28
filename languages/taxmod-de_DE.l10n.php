@@ -20,6 +20,7 @@ return [
         'Export CSV' => 'Als CSV exportieren',
         'No list named.' => 'Keine Liste angegeben.',
         'other logic family' => 'andere Logikfamilie',
+        'Text before the own word of a record that is named after its holder, _ for a space: «Rev_» turns «ESP32 BT2PS2 · 1» into «ESP32 BT2PS2 · Rev 1». Left out where the word already begins with it.' => 'Text vor dem eigenen Wort eines Satzes, der mit seinem Halter heißt, _ für ein Leerzeichen: «Rev_» macht aus «ESP32 BT2PS2 · 1» «ESP32 BT2PS2 · Rev 1». Entfällt, wenn das Wort schon damit beginnt.',
         'What stands between the parts of the name rule, gap by gap: entries separated by |, _ for a space, an empty entry joins two parts. «||_·_» turns Series · Family · Number · Package into 74HCT125 · DIP-14. Empty: « · » everywhere.' => 'Was zwischen den Teilen der Namensregel steht, Lücke für Lücke: Einträge durch | getrennt, _ für ein Leerzeichen, ein leerer Eintrag fügt zwei Teile zusammen. «||_·_» macht aus Serie · Familie · Nummer · Bauform 74HCT125 · DIP-14. Leer: « · » überall.',
         'Record or node number' => 'Satz- oder Knotennummer',
         'Record or node no.' => 'Satz-/Knoten-Nr.',

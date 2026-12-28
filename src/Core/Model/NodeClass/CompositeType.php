@@ -30,6 +30,10 @@ final class CompositeType implements NodeClass
     #[Attribut]
     public string $namens_trenner = '';
 
+    /** Text before a record's own word where it is named after its holder (D-903), «_» for a space: «Rev_» → «… · Rev 1». */
+    #[Attribut]
+    public string $namens_vorsatz = '';
+
     /** @var list<int> Kanten-Ids, die der Name als ein Maß schreibt ([D-1399](../../../../docs/NewConcept/90-decision-log.md)) */
     #[Attribut(listOf: 'relation')]
     public array $mass_felder = [];

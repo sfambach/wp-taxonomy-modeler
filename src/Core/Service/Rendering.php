@@ -5991,6 +5991,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         $erstesTextfeld     = [];
         $feldwahlJeKnoten   = [];
         $trennerJeKnoten  = [];
+        $vorsatzJeKnoten  = [];
         $rasterJeKnoten     = [];
         $massJeKnoten       = [];
         $kantenWahl         = [];
@@ -6044,6 +6045,18 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                         if ($trenner !== []) {
                             $trennerJeKnoten[$knoten->id] = $trenner;
                         }
+
+                        break;
+                    }
+                }
+
+                // Prefix before a part's own word where it is named after its holder (D-903), from the nearest owner that sets one.
+                foreach (array_reverse($besitzerJeKnoten[$knoten->id]) as $besitzerId) {
+                    $besitzer = $besitzerId === $knoten->id ? $knoten : $this->gemerkterKnoten($besitzerId);
+                    $vorsatz  = $besitzer === null ? '' : SummaryRenderer::prefix((string) (($this->resolver->ownOf($besitzer)[SummaryRenderer::PREFIX] ?? null)?->value->text ?? ''));
+
+                    if ($vorsatz !== '') {
+                        $vorsatzJeKnoten[$knoten->id] = $vorsatz;
 
                         break;
                     }
@@ -6538,7 +6551,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         // «FIC 386-SC-HG · A». Gemessen am 2026-09-22: das Board im Escom-PC hiess nur «A». Das Wort des Halters ohne dessen eigenen
         // Halter, damit die Kette nicht wächst. Was vorn schon im Halter steht, fällt weg — die Revision erbt den Hersteller und hiess
         // sonst «Fujitsu · D3400-A · Fujitsu · A11 GS 5».*
-        $wort = static function (int $satzId, array $feldIds, int $stufe = 0) use (&$eigenesWort, $halter): string {
+        $wort = static function (int $satzId, array $feldIds, int $stufe = 0) use (&$eigenesWort, $halter, $saetze, $vorsatzJeKnoten): string {
             if (! isset($halter[$satzId])) {
                 return $eigenesWort($satzId, $feldIds, $stufe);
             }
@@ -6549,6 +6562,8 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
             while (count($eigen) > 1 && in_array($eigen[0], $vorn, true)) {
                 array_shift($eigen);
             }
+
+            $eigen[0] = SummaryRenderer::withPrefix($eigen[0], $vorsatzJeKnoten[($saetze[$satzId] ?? null)?->nodeId ?? 0] ?? '');
 
             return implode(SummaryRenderer::SEPARATOR, [...$vorn, ...$eigen]);
         };

@@ -5692,6 +5692,7 @@ final class NodesScreen
             new Control('word:hint:raster_felder', '', __('Two fields that a record\'s name shows as a grid: first the rows, then the total. The name then reads rows×(total/rows), e.g. 2×20 polig; without rows 1×40.', 'taxmod')),
             new Control('word:hint:mass_felder', '', __('Fields that a record\'s name shows as one measure, in this order: the numbers joined by ×, the shared unit once, e.g. 6 × 6 × 13 mm. An empty field drops out.', 'taxmod')),
             new Control('word:hint:' . \Taxmod\Core\Renderer\SummaryRenderer::SEPARATORS, '', __('What stands between the parts of the name rule, gap by gap: entries separated by |, _ for a space, an empty entry joins two parts. «||_·_» turns Series · Family · Number · Package into 74HCT125 · DIP-14. Empty: « · » everywhere.', 'taxmod')),
+            new Control('word:hint:' . \Taxmod\Core\Renderer\SummaryRenderer::PREFIX, '', __('Text before the own word of a record that is named after its holder, _ for a space: «Rev_» turns «ESP32 BT2PS2 · 1» into «ESP32 BT2PS2 · Rev 1». Left out where the word already begins with it.', 'taxmod')),
             new Control('word:hint:zahlen_verbinder', '', __('What joins the two numbers of such a value in a record\'s name: × for a grid (20 × 4 characters). It always stands between two spaces, as SI and DIN 1338 write a multiplication sign. Empty: they read as a range, 4 … 20.', 'taxmod')),
         ];
     }
