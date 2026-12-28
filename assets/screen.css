@@ -391,6 +391,7 @@
    at, it grows so a phone reads it from the screen. */
 .taxmod-page .taxmod-record-head-code {
 	flex: none;
+	order: 1;
 	position: relative;
 	display: flex;
 	flex-direction: column;

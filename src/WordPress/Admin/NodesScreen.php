@@ -1101,7 +1101,8 @@ final class NodesScreen
         // Stefan 2026-12-28 («Das wäre dann was für den Seitenkopf»): a QR code that opens the picture upload on the phone.
         $code = $satz !== null && $this->pictureField($recordId) > 0 ? \Taxmod\WordPress\Media\PictureUpload::headCode($recordId) : '';
 
-        return $html . $pictures . $code . '</div>';
+        // Before the pictures in the markup (a module reads the pictures box up to the head's end), drawn last by the stylesheet.
+        return $html . $code . $pictures . '</div>';
     }
 
     /**
