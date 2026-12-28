@@ -3256,8 +3256,24 @@ fieldset.taxmod-read-only {
     max-height: min(24em, 60vh);
 }
 
-.taxmod-browse-node.taxmod-browse-leaf {
+/* Prüftor zu #1018: jede wählbare Satzzeile sieht gleich aus (auch der Ast, der genau ein Satz ist); Äste heben sich ab. */
+.taxmod-browse-node.taxmod-browse-record {
     color: #2271b1;
+}
+
+/* Der Pfeil zeigt den echten Zustand des Asts (▸ zu, ▾ offen). */
+.taxmod-browse-node::before {
+    content: "";
+    display: inline-block;
+    width: 1em;
+}
+
+.taxmod-browse-node.has-kids::before {
+    content: "▸";
+}
+
+.taxmod-browse-node.has-kids.is-open::before {
+    content: "▾";
 }
 
 .taxmod-browse-node.taxmod-browse-record.is-taken {

@@ -3260,9 +3260,13 @@ function taxmodSayBad( text ) {
 			}
 
 			knopf.style.paddingLeft = ( 0.4 + reihe.depth * 1.1 ) + 'em';
-			knopf.textContent = ( naechste && naechste.depth > reihe.depth ? '▸ ' : ' ' ) + reihe.name;
+			// Prüftor zu #1018: *der Pfeil zeigt den echten Zustand — er kommt aus `is-open` (CSS), nicht als fester Text.*
+			knopf.classList.toggle( 'has-kids', !! ( naechste && naechste.depth > reihe.depth ) );
+			knopf.textContent = reihe.name;
 			// *Zu Beginn steht die oberste Ebene; tiefer geht es durch Anklicken.*
 			knopf.hidden = reihe.depth > 1;
+			// *Die oberste Ebene zeigt ihre Kinder, also steht ihr Pfeil offen.*
+			knopf.classList.toggle( 'is-open', reihe.depth === 0 && knopf.classList.contains( 'has-kids' ) );
 			spalte.appendChild( knopf );
 		} );
 	}
@@ -3279,8 +3283,10 @@ function taxmodSayBad( text ) {
 
 		if ( wort === '' || ! woerter.length ) {
 			reihen.forEach( function ( reihe ) {
-				reihe.hidden = parseInt( reihe.getAttribute( 'data-depth' ) || '0', 10 ) > 1;
-				reihe.classList.remove( 'is-open' );
+				var tiefe = parseInt( reihe.getAttribute( 'data-depth' ) || '0', 10 );
+
+				reihe.hidden = tiefe > 1;
+				reihe.classList.toggle( 'is-open', tiefe === 0 && reihe.classList.contains( 'has-kids' ) );
 			} );
 
 			return;
@@ -3914,10 +3920,13 @@ function taxmodSayBad( text ) {
 		var auf   = ! knoten.classList.contains( 'is-open' );
 		var lauf  = knoten.nextElementSibling;
 
-		dialog.querySelectorAll( '.taxmod-browse-node.is-active' ).forEach( function ( alt ) {
-			alt.classList.remove( 'is-active' );
-		} );
-		knoten.classList.add( 'is-active' );
+		// *Im Satzbaum ist ein Ast keine Wahl — er klappt nur und sieht danach nicht gewählt aus (Prüftor zu #1018).*
+		if ( dialog.getAttribute( 'data-mode' ) !== 'static' ) {
+			dialog.querySelectorAll( '.taxmod-browse-node.is-active' ).forEach( function ( alt ) {
+				alt.classList.remove( 'is-active' );
+			} );
+			knoten.classList.add( 'is-active' );
+		}
 		knoten.classList.toggle( 'is-open', auf );
 
 		// *Auf: die Kinder zeigen; zu: alles darunter verbergen.*
@@ -4026,7 +4035,7 @@ function taxmodSayBad( text ) {
 		if ( ! woerter.length ) {
 			reihen.forEach( function ( reihe ) {
 				reihe.hidden = tiefe( reihe ) > 1;
-				reihe.classList.remove( 'is-open' );
+				reihe.classList.toggle( 'is-open', tiefe( reihe ) === 0 && reihe.classList.contains( 'has-kids' ) );
 			} );
 			reihen.filter( function ( reihe ) {
 				return reihe.classList.contains( 'is-taken' );
