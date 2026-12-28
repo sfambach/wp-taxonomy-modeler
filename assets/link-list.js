@@ -41,32 +41,66 @@
 	}
 
 	// *Die Linkknöpfe stehen bei einer Adresse mit Beschriftung in der Aktionsspalte (D-856), sonst neben der Adresse in ihrer Zelle
-	// (Quellen einer Revision, Stefan 25.12.2026) — die erste Adresse der Zeile ist der Link.*
+	// (Quellen einer Revision, Stefan 25.12.2026). Hat die Zeile mehrere Adressen (Webseite, Datei), ist die erste gefüllte der Link
+	// (Stefan 28.12.2026: Quellen mit leerer Webseite und gefüllter Datei blieben als breite Eingabezeilen stehen); leer ist die Zeile
+	// erst, wenn alle leer sind.*
 	function linkZeile( zeile ) {
-		var medien = zeile.querySelector( 'td.taxmod-table-acts .taxmod-media-wplink[data-taxmod-caption]' )
-			|| zeile.querySelector( 'td.taxmod-table-cell .taxmod-media-wplink[data-taxmod-address]' );
 		var acts   = zeile.querySelector( 'td.taxmod-table-acts' );
+		var medien = zeile.querySelector( 'td.taxmod-table-acts .taxmod-media-wplink[data-taxmod-caption]' );
+		var alle   = [];
 
-		if ( ! medien || ! acts ) {
+		if ( ! acts ) {
 			return null;
 		}
 
+		if ( medien ) {
+			alle = [ feld( medien.getAttribute( 'data-taxmod-address' ) ) ];
+		} else {
+			zeile.querySelectorAll( 'td.taxmod-table-cell .taxmod-media-wplink[data-taxmod-address]' ).forEach( function ( m ) {
+				var f = feld( m.getAttribute( 'data-taxmod-address' ) );
+
+				if ( f && alle.indexOf( f ) === -1 ) {
+					alle.push( f );
+				}
+
+				medien = medien || m;
+			} );
+		}
+
+		alle = alle.filter( Boolean );
+
+		if ( ! medien || alle.length === 0 ) {
+			return null;
+		}
+
+		var gefuellt = alle.filter( function ( f ) {
+			return f.value.trim() !== '';
+		} );
+
 		return {
 			zeile:   zeile,
-			adresse: feld( medien.getAttribute( 'data-taxmod-address' ) ),
+			adresse: gefuellt[ 0 ] || alle[ 0 ],
+			alle:    alle,
 			titel:   feld( medien.getAttribute( 'data-taxmod-caption' ) || '' ),
 			acts:    acts,
 		};
 	}
 
+	function istLeer( e ) {
+		return e.alle.every( function ( f ) {
+			return f.value.trim() === '';
+		} );
+	}
+
 	// *Was eine Zelle zeigt: gewählte Einträge, Werte der Eingaben, das Wort eines gewählten Satzes.*
-	function werteDer( zelle, ausser ) {
+	// *Gewählte Einträge (Kategorie) stehen vor dem Link, alles andere als Chip dahinter (Stefan 28.12.2026: «Gerber: Link»).*
+	function werteDer( zelle, ausser, vorn ) {
 		var werte = [];
 
 		zelle.querySelectorAll( 'select' ).forEach( function ( wahl ) {
 			Array.prototype.forEach.call( wahl.selectedOptions, function ( option ) {
 				if ( option.value !== '' && option.textContent.trim() !== '' ) {
-					werte.push( option.textContent.trim() );
+					vorn.push( option.textContent.trim() );
 				}
 			} );
 		} );
@@ -108,6 +142,11 @@
 	}
 
 	function zeichneEintrag( eintrag, e ) {
+		// *Nach dem Dialog kann eine andere Adresse gefüllt sein.*
+		e.adresse = e.alle.filter( function ( f ) {
+			return f.value.trim() !== '';
+		} )[ 0 ] || e.adresse;
+
 		var adresse = e.adresse ? e.adresse.value.trim() : '';
 		var titel   = e.titel ? e.titel.value.trim() : '';
 		var gezogen = e.acts.querySelector( 'a.taxmod-media' ) || ( e.adresse && e.adresse.closest( 'td' ) ? e.adresse.closest( 'td' ).querySelector( 'a.taxmod-media' ) : null );
@@ -118,6 +157,8 @@
 		inhalt.textContent = '';
 
 		var link = document.createElement( ziel ? 'a' : 'span' );
+		var vorn = [];
+		var chips = [];
 
 		link.className   = 'taxmod-link-list-link';
 		link.textContent = text;
@@ -128,20 +169,30 @@
 			link.rel    = 'noopener';
 		}
 
-		inhalt.appendChild( link );
-
 		Array.prototype.forEach.call( e.zeile.cells, function ( zelle ) {
 			if ( zelle.classList.contains( 'taxmod-table-acts' ) || zelle.contains( e.adresse ) || zelle.contains( e.titel ) ) {
 				return;
 			}
 
-			werteDer( zelle, [ e.adresse, e.titel ] ).forEach( function ( w ) {
-				var chip = document.createElement( 'span' );
+			chips = chips.concat( werteDer( zelle, e.alle.concat( [ e.titel ] ), vorn ) );
+		} );
 
-				chip.className   = 'taxmod-link-list-chip';
-				chip.textContent = w;
-				inhalt.appendChild( chip );
-			} );
+		if ( vorn.length > 0 ) {
+			var art = document.createElement( 'span' );
+
+			art.className   = 'taxmod-link-list-kind';
+			art.textContent = vorn.join( ', ' ) + ':';
+			inhalt.appendChild( art );
+		}
+
+		inhalt.appendChild( link );
+
+		chips.forEach( function ( w ) {
+			var chip = document.createElement( 'span' );
+
+			chip.className   = 'taxmod-link-list-chip';
+			chip.textContent = w;
+			inhalt.appendChild( chip );
 		} );
 	}
 
@@ -437,9 +488,7 @@
 		var neu    = null;
 		// Stefan 25.12.2026 (Karte 21:53): «einfach nur eine einfache Zeile, wenn der angelegt ist … Edit, um es zu bearbeiten. Oder eine
 		// Zeile mit den Feldern, um was Neues hinzuzufügen» — a row without an address stays in the table with its fields.
-		var offeneZeilen = zeilen.filter( function ( e ) {
-			return e.adresse.value.trim() === '';
-		} );
+		var offeneZeilen = zeilen.filter( istLeer );
 
 		tabelle.setAttribute( 'data-taxmod-link-list', '' );
 		tabelle.classList.toggle( 'taxmod-link-list-has-new', offeneZeilen.length > 0 );
