@@ -4582,3 +4582,94 @@ button[data-taxmod-queued]::after {
         border-color: #2271b1;
     }
 }
+
+/* Stefan 2026-12-28: the picture upload mask — views as chips, origin, the four texts; on the record form in a dialog, on the phone
+   page as the page itself with two big buttons. */
+.taxmod-picture-opener {
+	display: none !important;
+}
+.taxmod-picture-mask {
+	display: grid;
+	gap: 12px;
+	min-width: min(560px, 80vw);
+}
+.taxmod-picture-mask-body {
+	display: grid;
+	gap: 12px;
+}
+.taxmod-picture-row,
+.taxmod-picture-field,
+.taxmod-picture-foreign {
+	display: grid;
+	gap: 6px;
+}
+.taxmod-picture-label {
+	font-weight: 600;
+}
+.taxmod-picture-hint {
+	color: #50575e;
+	font-size: 12px;
+}
+.taxmod-picture-views {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	align-items: center;
+}
+.taxmod-picture-views .taxmod-picture-view {
+	border-radius: 16px;
+}
+/* Stronger than WordPress's `.button:focus` and the page's white `.taxmod-page .button:not(…)`, so the chosen view stays filled. */
+.wp-core-ui .taxmod-picture-mask .taxmod-picture-views .button.taxmod-picture-view[aria-pressed="true"] {
+	background: #2271b1;
+	border-color: #2271b1;
+	color: #fff;
+}
+.taxmod-picture-views .taxmod-picture-free {
+	width: 10em;
+	border-radius: 16px;
+	border-style: dashed;
+}
+.taxmod-picture-origins {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px 16px;
+}
+.taxmod-picture-foreign[hidden] {
+	display: none;
+}
+.taxmod-picture-field input,
+.taxmod-picture-field textarea {
+	width: 100%;
+	box-sizing: border-box;
+}
+.taxmod-picture-phone {
+	display: grid;
+	gap: 16px;
+	max-width: 640px;
+	min-width: 0;
+}
+.taxmod-picture-phone-name {
+	margin: 0 0 8px;
+	font-size: 18px;
+}
+.taxmod-picture-take {
+	display: grid;
+	gap: 12px;
+}
+.taxmod-picture-take .taxmod-picture-big {
+	display: block;
+	text-align: center;
+	font-size: 16px;
+	line-height: 44px;
+	min-height: 48px;
+	border-radius: 12px;
+}
+.taxmod-picture-busy .taxmod-picture-take {
+	opacity: .5;
+	pointer-events: none;
+}
+.taxmod-picture-sent {
+	margin: 0;
+	color: #00a32a;
+}

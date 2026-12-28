@@ -2926,6 +2926,9 @@ function taxmodSayBad( text ) {
 		var waehler = knopf.hasAttribute( 'data-taxmod-address' ) ? null : knopf.closest( '.taxmod-value-picker' );
 		var rahmen  = window.wp.media( { title: knopf.getAttribute( 'title' ) || '', multiple: waehler ? 'add' : false } );
 
+		// Picture upload (Stefan 2026-12-28): picture-upload.js gives the frame the texts the mask composed.
+		knopf.dispatchEvent( new CustomEvent( 'taxmod-media-frame', { bubbles: true, detail: { frame: rahmen } } ) );
+
 		rahmen.on( 'select', function () {
 			if ( waehler ) {
 				rahmen.state().get( 'selection' ).each( function ( eintrag ) {
