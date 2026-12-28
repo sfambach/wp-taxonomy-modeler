@@ -387,6 +387,42 @@
 	background: #f0f0f1;
 }
 
+/* Stefan 2026-12-28: the QR code at the right end of the head opens the picture upload on the phone. 64 px like the pictures; pointed
+   at, it grows so a phone reads it from the screen. */
+.taxmod-page .taxmod-record-head-code {
+	flex: none;
+	order: 1;
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	margin-left: auto;
+	color: #50575e;
+	font-size: 11px;
+	line-height: 1.2;
+	text-decoration: none;
+}
+.taxmod-page .taxmod-record-head-code .taxmod-qr {
+	display: block;
+	width: 64px;
+	height: 64px;
+	transform-origin: top right;
+	transition: transform .15s ease-out;
+	background: #fff;
+}
+.taxmod-page .taxmod-record-head-code:hover .taxmod-qr,
+.taxmod-page .taxmod-record-head-code:focus-visible .taxmod-qr {
+	position: relative;
+	z-index: 10;
+	transform: scale(3);
+	box-shadow: 0 2px 12px rgba(0, 0, 0, .25);
+}
+@media (max-width: 782px) {
+	.taxmod-page .taxmod-record-head-code {
+		margin-left: 0;
+	}
+}
+
 /* D-1671: the bar — buttons white with a grey frame, corners 6 px, icon + text; «← Zurück» first. */
 .taxmod-page .taxmod-record-bar {
 	display: flex;
@@ -1063,6 +1099,9 @@ table.taxmod-table.taxmod-table-horizontal[data-taxmod-link-list][data-taxmod-li
 	flex-wrap: wrap;
 	align-items: center;
 	gap: 4px;
+}
+.taxmod-link-list-kind {
+	color: #50575e;
 }
 .taxmod-link-list-link {
 	margin-right: 4px;

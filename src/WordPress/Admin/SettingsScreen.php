@@ -72,6 +72,14 @@ final class SettingsScreen
      */
     public const TAB_URL_FILTER = 'taxmod_config_tab_url';
 
+    /**
+     * Stefan 28.12.2026 («ein Menü mit Prozesse und darunter … zu jedem Prozess eine Einstellungsseite»): another module adds
+     * lines to a tab — the start page of a menu area, a place the stock keeps for manufacturing. The tab's own form draws them
+     * under its settings and the same «Save» stores them.
+     * `apply_filters(TAB_LINES_FILTER, [], $slug)` → `list<array{label: string, control: string, hint?: string, for?: string, save: callable(array): void}>`.
+     */
+    public const TAB_LINES_FILTER = 'taxmod_config_tab_lines';
+
     /** The modeller's own tabs: they stay on Configuration, whatever the filter says. */
     private const OWN_TABS = [ImportTab::SLUG, \Taxmod\WordPress\Printing\PrintTab::SLUG, \Taxmod\WordPress\Printing\ScannerTab::SLUG, \Taxmod\WordPress\Privacy\DataKeyTab::SLUG];
 
@@ -261,7 +269,7 @@ final class SettingsScreen
                 ])) . '</p>', $modul)
             . self::section(__('Fetching', 'taxmod'), ($quelle = self::fetchingSource($reiter[$tab])) === null ? '' : FetchInterval::field($quelle), $modul)
             // ⚠️ *D-1066: «ein flag in den einstellungen der api module default gesetzt».*
-            . self::section($modul || $reiter[$tab]['credentials'] !== null || $quelle !== null ? __('Settings', 'taxmod') : '', ($modul ? AutoTake::moduleField($tab) : '') . (string) ($reiter[$tab]['render'])(), $modul)
+            . self::section($modul || $reiter[$tab]['credentials'] !== null || $quelle !== null ? __('Settings', 'taxmod') : '', ($modul ? AutoTake::moduleField($tab) : '') . (string) ($reiter[$tab]['render'])() . self::addedLines($tab), $modul)
             . '</form>'
             . self::section(__('Maintenance', 'taxmod'), self::maintenance($reiter[$tab], $tab, $reiter), $modul)
             . '</div>';
@@ -282,6 +290,33 @@ final class SettingsScreen
                 // ⚠️ *Sein Wunsch vom 2026-10-23: «schrift in der erklärbox ruhig größer aufteilung bildschirm 60% / 40%».*
                 : '<div class="taxmod-settings-beside-guide">' . $form
                     . '<aside class="postbox taxmod-guide taxmod-settings-guide">' . Screen::title(__('How to connect', 'taxmod')) . $guide . '</aside></div>');
+    }
+
+    /**
+     * The lines other modules add to a tab ({@see TAB_LINES_FILTER}); a line without a save is left out.
+     *
+     * @return list<array{label: string, control: string, hint: string, for: string, save: callable}>
+     */
+    public static function tabLines(string $tab): array
+    {
+        $lines = [];
+
+        foreach ((array) apply_filters(self::TAB_LINES_FILTER, [], $tab) as $line) {
+            if (is_array($line) && is_callable($line['save'] ?? null) && isset($line['label'], $line['control'])) {
+                $lines[] = ['label' => (string) $line['label'], 'control' => (string) $line['control'], 'hint' => (string) ($line['hint'] ?? ''),
+                    'for' => (string) ($line['for'] ?? ''), 'save' => $line['save']];
+            }
+        }
+
+        return $lines;
+    }
+
+    /** The added lines as one settings table, '' when there are none. */
+    private static function addedLines(string $tab): string
+    {
+        $rows = array_map(static fn (array $line): array => array_diff_key($line, ['save' => true]), self::tabLines($tab));
+
+        return $rows === [] ? '' : ListPage::settings($rows);
     }
 
     /** Whether {@see moduleTab()} drew this tab in this request — for a module's own forms printed after the page. */
@@ -307,7 +342,7 @@ final class SettingsScreen
     /**
      * The module tabs the logistics may take — every tab but the modeller's own.
      *
-     * @return array<string, array{title: string, version: string}>
+     * @return array<string, array{title: string, version: string, process: string}>
      */
     public static function movableTabs(): array
     {
@@ -315,7 +350,7 @@ final class SettingsScreen
 
         foreach (self::moduleTabs() as $slug => $tab) {
             if (! in_array($slug, self::OWN_TABS, true)) {
-                $reiter[$slug] = ['title' => $tab['title'], 'version' => $tab['version']];
+                $reiter[$slug] = ['title' => $tab['title'], 'version' => $tab['version'], 'process' => $tab['process']];
             }
         }
 
@@ -842,6 +877,12 @@ final class SettingsScreen
             // that, not «Saved.» (Earth e2e 16.12.: a Reichelt feed address on the wrong host was dropped under «Saved.»).
             $answer = ($reiter[$tab]['save'])(wp_unslash($_POST));
 
+            if (! is_string($answer) || $answer === '') {
+                foreach (self::tabLines($tab) as $line) {
+                    ($line['save'])(wp_unslash($_POST));
+                }
+            }
+
             if (is_string($answer) && $answer !== '') {
                 set_transient(self::REFUSED . get_current_user_id(), $answer, 60);
                 wp_safe_redirect(self::tabUrl($tab, ['taxmod_saved' => '0']));
@@ -988,6 +1029,8 @@ final class SettingsScreen
                 'test'   => is_callable($tab['test'] ?? null) ? $tab['test'] : null,
                 'forget' => is_callable($tab['forget'] ?? null) ? $tab['forget'] : null,
                 'reader' => ($tab['reader'] ?? null) instanceof OrderMailParser ? $tab['reader'] : null,
+                // Stefan 28.12.2026: the process a tab sets (purchasing, inbound, stock, production, sales, shipping); '' for a technical tab.
+                'process' => sanitize_key((string) ($tab['process'] ?? '')),
             ];
         }
 

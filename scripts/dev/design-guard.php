@@ -316,6 +316,44 @@ function listBars(string $c): int
     return max(0, $bars);
 }
 
+/**
+ * G32 (Stefan 21.12. «gleiche Darstellung = gleicher Baustein», 28.12. «eine Seite für Auflistungen, eine für Detailansichten»):
+ * a page is one of the page kinds, and `Screen::settings()` is the kind for settings only. A list, a cockpit or a message page drawn
+ * as «settings» escapes every check meant for lists. Counted: a call outside a file named `*Settings*`; a real settings page in
+ * another file says so with `G32:` on its line or the line above.
+ */
+function settingsKindOutsideSettings(string $f, string $c): int
+{
+    if (preg_match('/Settings[^\/]*\.php$/', $f) === 1) {
+        return 0;
+    }
+
+    $lines = explode("\n", $c);
+    $count = 0;
+
+    foreach ($lines as $i => $line) {
+        if (preg_match('/^\s*(?:\*|\/\/|\/\*)/', $line) === 1 || ! str_contains($line, 'Screen::settings(')) {
+            continue;
+        }
+
+        $count += str_contains($line, 'G32:') || str_contains($lines[$i - 1] ?? '', 'G32:') ? 0 : 1;
+    }
+
+    return $count;
+}
+
+/**
+ * G33 (Stefan 28.12., the module «Entwicklung»: «keine Buttons und nix»): a counted list — a heading «Projects (%d)» — is a list of
+ * records and is drawn as one: `Screen::list` with `kinds`/`count`, its bar and `Table::list`. Counted: a section whose `title` is
+ * such a heading in a file that draws no list bar at all.
+ */
+function countedListWithoutBar(string $c): int
+{
+    $counted = preg_match_all("/'title'\s*=>\s*sprintf\((?:\s*\/\*[^*]*\*\/)?\s*__\(\s*'[^']*\(%d\)'/", $c);
+
+    return $counted > 0 && listBars($c) === 0 && ! str_contains($c, "'kinds'") ? $counted : 0;
+}
+
 /** Rules counted in a module's scripts too (assets/*.js), because a control made by script is still a control of its own. */
 /**
  * Stefan 2026-12-18 «jede Detailansicht bekommt den Kopf», 2026-12-28 «Kopf fehlt» on the revision page (G30): the parts of a
@@ -443,6 +481,9 @@ $rules = [
     // from the Stammdaten, a width from a number) is handed over as a CSS variable — `style="--taxmod-…:…"` — and is not counted.
     // An attribute array's `'style' => 'width:…'` is the same inline style and is counted too.
     // A ceiling per repository that only sinks.
+    // G32/G33 (Stefan 28.12.): one page for lists, one for details — a list never hides in the settings kind or in a plain grid.
+    'G32 settings kind outside settings' => ['D-1665', static fn (string $f, string $c): int => preg_match(SHARED_BLOCKS, $f) ? 0 : settingsKindOutsideSettings($f, $c)],
+    'G33 counted list without the list block' => ['D-1500, D-1665', static fn (string $f, string $c): int => preg_match(SHARED_BLOCKS, $f) ? 0 : countedListWithoutBar($c)],
     'G7 style= attribute' =>['D-1068', static fn (string $f, string $c): int => preg_match_all('/style=\\\\?["\'](?!--)|[\'"]style[\'"]\\s*=>\\s*[\'"](?!--)[a-z-]+\\s*:/', $c)],
 ];
 

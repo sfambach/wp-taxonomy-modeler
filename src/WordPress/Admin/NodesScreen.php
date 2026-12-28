@@ -503,7 +503,8 @@ final class NodesScreen
         // 43508: 48 Dialoge = 682 KB von 1 MB, 21× derselbe «Wählen: Einheit» — Stefan: «Dialoge erst bei Klick».*
         $koerper = new \Taxmod\Core\Renderer\SharedBodies();
 
-        return '<div class="taxmod-preview-side taxmod-record-editor" id="taxmod-preview-edit">'
+        // Picture upload (Stefan 2026-12-28): the record the mask names its pictures after, read by assets/picture-upload.js.
+        return '<div class="taxmod-preview-side taxmod-record-editor" id="taxmod-preview-edit" data-taxmod-picture-record="' . $recordId . '">'
             // A22: on a module's page the refused save comes back here — the same dialog, and «anyway» comes back here too.
             . $this->conflictDialog($knoten->id, $returnTo)
             // A22, D-089: who else has this record open — advisory only.
@@ -551,6 +552,8 @@ final class NodesScreen
                     addWords: ['add' => __('+ Setting', 'taxmod'), 'remove' => __('Remove this setting', 'taxmod'), 'choose' => __('— choose —', 'taxmod')],
                 ))
             . \Taxmod\WordPress\Draw\SharedTemplates::of($koerper->bodies(), new \Taxmod\WordPress\Draw\EdgeDrawer(), $this->grosseKoerperAuslagern(...))
+            // Picture upload (Stefan 2026-12-28): the mask «+ media library» at a picture list opens first.
+            . \Taxmod\WordPress\Media\PictureUpload::dialog()
             . '</div>' . RecordPick::words();
     }
 
@@ -1095,7 +1098,47 @@ final class NodesScreen
             )) . '</p>')
             . $text . '</div>';
 
-        return $html . $pictures . '</div>';
+        // Stefan 2026-12-28 («Das wäre dann was für den Seitenkopf»): a QR code that opens the picture upload on the phone.
+        $code = $satz !== null && $this->pictureField($recordId) > 0 ? \Taxmod\WordPress\Media\PictureUpload::headCode($recordId) : '';
+
+        // Before the pictures in the markup (a module reads the pictures box up to the head's end), drawn last by the stylesheet.
+        return $html . $code . $pictures . '</div>';
+    }
+
+    /**
+     * The record's picture list — the field with the role `images` (D-1205), where the record's node has it; 0 where not.
+     * The phone page and the head's QR code hang pictures there.
+     */
+    public function pictureField(int $recordId): int
+    {
+        $field = (int) \Taxmod\WordPress\Roles::current()->find('fields', 'images');
+        $satz  = $field > 0 && $recordId > 0 ? $this->data->find($recordId) : null;
+
+        if ($satz === null) {
+            return 0;
+        }
+
+        foreach ($this->editor->fieldsOf($satz->nodeId) as $relation) {
+            if ($relation->id === $field) {
+                return $field;
+            }
+        }
+
+        return 0;
+    }
+
+    /** The record's name as a search shows it ({@see recordWords()}) — what its pictures are named after (picture upload, 2026-12-28). */
+    public function recordName(int $recordId): string
+    {
+        $satz = $recordId > 0 ? $this->data->find($recordId) : null;
+
+        return $satz === null ? '' : trim((string) ($this->recordWords([$recordId], $satz->nodeId)[$recordId] ?? ''));
+    }
+
+    /** The page a record is opened on — its module's where one owns it (D-1483), else the modeller's. */
+    public function recordPage(int $recordId): string
+    {
+        return $this->recordAddress($recordId);
     }
 
     /** The node's names below its data branch, joined by «›» — where the record lies. */
@@ -4169,7 +4212,8 @@ final class NodesScreen
             [__('Display', 'taxmod'), Purpose::Display, false, Level::FrontEnd, $visibility['shown'], '', ''],
             [__('Admin', 'taxmod'), Purpose::Edit, true, Level::Admin, $changeable, '', $formular],
         ] as [$title, $purpose, $editable, $level, $gezeigte, $breite, $formId]) {
-            $html .= '<div class="taxmod-preview-side' . $breite . '"' . ($formId === '' ? '' : ' id="taxmod-preview-edit"') . '>'
+            // Picture upload (Stefan 2026-12-28): the edited record for the mask, as on a module's page ({@see recordEditor()}).
+            $html .= '<div class="taxmod-preview-side' . $breite . '"' . ($formId === '' ? '' : ' id="taxmod-preview-edit" data-taxmod-picture-record="' . $satz . '"') . '>'
                 . '<h4>' . esc_html($title) . '</h4>'
                 . ($formId === '' ? '' : self::reviewNote($satz))
                 // D-1308: the buttons above the form, as the toolbar.
@@ -4193,6 +4237,7 @@ final class NodesScreen
                     // ⚠️ *Damit die Zeilen eines mehrfachen Feldes wissen, aus welchem Satz sie lesen (D-842).*
                     recordId: $satz
                 ))
+                . ($formId === '' ? '' : \Taxmod\WordPress\Media\PictureUpload::dialog())
                 . '</div>';
         }
 

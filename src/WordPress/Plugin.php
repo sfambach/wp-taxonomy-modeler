@@ -51,7 +51,7 @@ use Taxmod\WordPress\Persistence\WpdbRelationRepository;
  */
 final class Plugin
 {
-    public const VERSION     = '1.9.9';
+    public const VERSION     = '1.9.10';
 
     /**
      * `apply_filters(UNDO_VETO_FILTER, null, $act, $removed, $restored)`: a module refuses to take back change `$act` — `$removed` the
@@ -289,6 +289,8 @@ final class Plugin
         // D-1206: the scanner's test page, a tab of the Configuration.
         \Taxmod\WordPress\Printing\ScannerTab::boot($plugin->screen(...));
         \Taxmod\WordPress\Printing\ScanLookup::boot();
+        // Stefan 2026-12-28: pictures uploaded to a record come with title, alt text, caption and licence filled in.
+        \Taxmod\WordPress\Media\PictureUpload::boot($plugin->screen(...), $plugin);
         // Plan 2.0 item 48: further Awin shops by name, each through the feed building block.
         \Taxmod\WordPress\Import\AwinShops::boot();
         // D-1705: the list of number ranges under Logistik › Stammdaten.
@@ -1078,6 +1080,10 @@ final class Plugin
             'save'    => __('Save', 'taxmod'),
             'discard' => __('Discard', 'taxmod'),
             'several' => __('Several forms on this page have changes that are not saved yet. Save each with its own «Save», or discard them.', 'taxmod'),
+            // F62: before a status step (`data-taxmod-leaves`).
+            'stepText' => __('This page has changes that are not saved yet. Save them before going on?', 'taxmod'),
+            'saveGo'   => __('Save and go on', 'taxmod'),
+            'goOn'     => __('Go on without saving', 'taxmod'),
         ]) . ';', 'before');
         // The live building block (D-1340): a search answers without loading the page, and what is typed stays.
         wp_enqueue_script(
@@ -1163,6 +1169,12 @@ final class Plugin
             'title' => __('Make title picture', 'taxmod'),
             'is'    => __('Title picture', 'taxmod'),
         ]) . ';', 'before');
+
+        // Stefan 2026-12-28: «+ media library» at a picture list asks view and origin first and fills the picture's texts.
+        \Taxmod\WordPress\Media\PictureUpload::enqueue(
+            plugins_url('assets/picture-upload.js', WP_PLUGIN_DIR . '/' . basename(dirname($this->file)) . '/' . basename($this->file)),
+            (string) (@filemtime($this->path('assets/picture-upload.js')) ?: self::VERSION)
+        );
 
         // Stefan 15.12.2026: an address with its caption in a record's form is a list of links, its fields in a dialog with a search of
         // the posts (assets/link-list.js); the table stays in the form and sends as before.

@@ -34,6 +34,8 @@ const CEILINGS = [
     'wp_tax_api_jlcpcb'   => 0,
     'wp_tax_api_mouser'   => 0,
     'wp_tax_mail'         => 0,
+    // 28.12.: never checked before (not named here); the module's own thread brings it to 0.
+    'wp_tax_development'  => 44,
 ];
 
 const SINGLE  = ['__', '_e', 'esc_html__', 'esc_html_e', 'esc_attr__', 'esc_attr_e'];
@@ -156,7 +158,15 @@ function sourceStrings(string $repository, string $domain): array
 $base   = dirname(__DIR__, 3);
 $failed = 0;
 
-foreach (CEILINGS as $name => $ceiling) {
+// Stefan 28.12. (module «Entwicklung» came out in English): every Taxmod repository beside the modeller is checked, a new one
+// too — one not named above stands at 0 strings without German.
+$checked = CEILINGS;
+
+foreach (glob($base . '/wp_tax_*', GLOB_ONLYDIR) ?: [] as $sibling) {
+    $checked[basename($sibling)] ??= 0;
+}
+
+foreach ($checked as $name => $ceiling) {
     $repository = $name === 'wp-taxonomy-modeler' ? dirname(__DIR__, 2) : $base . '/' . $name;
     $main       = glob($repository . '/*.php') ?: [];
     $header     = implode('', array_map(static fn (string $f): string => (string) file_get_contents($f, false, null, 0, 2000), $main));
