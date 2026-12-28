@@ -648,6 +648,17 @@
 	border-color: #c3c4c7;
 	border-radius: 6px;
 }
+/* Stefan 28.12.2026: a long text grows with its words (assets/grow.js, or the browser itself), at most as high as the window. */
+.taxmod-page textarea[data-taxmod-grow] {
+	max-height: 85vh;
+	overflow-y: auto;
+}
+@supports (field-sizing: content) {
+	.taxmod-page textarea[data-taxmod-grow] {
+		field-sizing: content;
+		min-height: 6em;
+	}
+}
 /* D-1672 (2), D-1673 for the read-only table (Table::plain) as well: no frame, small grey capitals in the head, rows grey and white
  * alternating like the list (Stefan 16.12.2026). */
 .taxmod-page table.taxmod-grid {

@@ -51,7 +51,7 @@ use Taxmod\WordPress\Persistence\WpdbRelationRepository;
  */
 final class Plugin
 {
-    public const VERSION     = '1.9.10';
+    public const VERSION     = '1.9.11';
 
     /**
      * `apply_filters(UNDO_VETO_FILTER, null, $act, $removed, $restored)`: a module refuses to take back change `$act` — `$removed` the
@@ -1063,6 +1063,14 @@ final class Plugin
             plugins_url('assets/messages.js', WP_PLUGIN_DIR . '/' . basename(dirname($this->file)) . '/' . basename($this->file)),
             [],
             (string) (@filemtime($this->path('assets/messages.js')) ?: self::VERSION),
+            true
+        );
+        // Stefan 28.12.2026: a long text field is as high as its words (EdgeDrawer LongText, `data-taxmod-grow`).
+        wp_enqueue_script(
+            'taxmod-grow',
+            plugins_url('assets/grow.js', WP_PLUGIN_DIR . '/' . basename(dirname($this->file)) . '/' . basename($this->file)),
+            [],
+            (string) (@filemtime($this->path('assets/grow.js')) ?: self::VERSION),
             true
         );
         // D-1668 (5), D-1671: «Speichern» is grey until its form changed. Small, and wherever the stylesheet is, as the two above.
