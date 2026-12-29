@@ -503,19 +503,19 @@ final class PictureUpload
                 'head'    => ['record' => $record, 'code' => false],
                 // On the page itself, not as the title's «?» (where a phone shows nothing).
                 'details' => '<p class="description">' . esc_html__('This record has no picture list.', 'taxmod') . '</p>',
-            ]);
+            ], Plugin::VERSION, __('Pictures', 'taxmod'));
         }
 
         // Earth 29.12.: whoever may write data but not upload files saw the form and got «Not allowed.» only after the photo.
         if (! current_user_can('upload_files')) {
             return Screen::record(self::PAGE, [
-                'kind'      => __('Add pictures', 'taxmod'),
-                'name'      => $name,
+                'kind'      => $name,
+                'name'      => '',
                 'back'      => $screen->recordPage($record),
                 'backLabel' => __('Back to the record', 'taxmod'),
                 'head'      => ['record' => $record, 'code' => false],
                 'details'   => '<p class="description">' . esc_html__('You may not upload files. An administrator can give you the right to upload files.', 'taxmod') . '</p>',
-            ]);
+            ], Plugin::VERSION, __('Pictures', 'taxmod'));
         }
 
         $mask = Html::tag('div', [
@@ -527,8 +527,10 @@ final class PictureUpload
         ]) . '</div>';
 
         return Screen::record(self::PAGE, [
-            'kind'      => __('Add pictures', 'taxmod'),
-            'name'      => $name,
+            // The masthead reads «Bilder › <record>»: the page hangs in the modeller's menu, so without its own module name it said
+            // «Taxonomy Modeller», and on a phone the record fell away behind «…» (Prüftor 29.12.).
+            'kind'      => $name,
+            'name'      => '',
             'back'      => $screen->recordPage($record),
             'backLabel' => __('Back to the record', 'taxmod'),
             // G30 (design night check 2026-12-29): the record's head as on every record page — which thing the photos go to,
@@ -536,6 +538,6 @@ final class PictureUpload
             'head'      => ['record' => $record, 'code' => false],
             // The masthead shortens a long name to «…» on a phone; the name stands whole above the mask.
             'details'   => Screen::title($name, 'taxmod-picture-phone-name') . $mask,
-        ]);
+        ], Plugin::VERSION, __('Pictures', 'taxmod'));
     }
 }

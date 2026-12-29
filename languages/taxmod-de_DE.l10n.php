@@ -1114,6 +1114,7 @@ return [
         'Reason' => 'Grund',
         // Picture upload (Stefan 2026-12-28).
         'Add pictures' => 'Bilder hinzufügen',
+        'Pictures' => 'Bilder',
         'Add picture' => 'Bild hinzufügen',
         'Upload file' => 'Datei hochladen',
         'Choose from media library' => 'Aus Mediathek wählen',
