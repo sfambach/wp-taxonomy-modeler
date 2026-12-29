@@ -2061,6 +2061,12 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
             return [];
         }
 
+        // D-1715: the record of a data element itself — its preview, its row in the list of records — shows the decimals it asks for,
+        // as the summary and a part below an owner do (Earth r43: «1,1 €» there). 0 stays as stored.
+        if ($minDecimals === 0 && $forNode > 0 && $this->resolver !== null && ($eigener = $this->gemerkterKnoten($forNode)) !== null) {
+            $minDecimals = $this->resolver->minDecimalsOf($eigener);
+        }
+
         // ⚠️ **The abort, and it is the descent's job rather than a renderer's**
         // ([D-450](90-decision-log.md), [D-452](90-decision-log.md), [D-457](90-decision-log.md)): a
         // hidden placement is not drawn and **not enumerated**. *Before, a renderer returned an empty

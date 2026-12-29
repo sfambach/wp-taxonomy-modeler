@@ -4286,6 +4286,33 @@ final class RenderingTest extends TestCase
         self::assertSame('1.10 €', $wort(), '«Geldbetrag» asks for 2 decimals, the summary shows them');
     }
 
+    /** D-1715 at the data element's own records too: Earth r43 still read «1,1 €» in the preview and the list of records. */
+    #[Test]
+    public function a_data_elements_own_record_shows_the_decimals_it_asks_for(): void
+    {
+        $einheiten = $this->editor->createNode('Base units', $this->branchRoot['constants']->id);
+        $euro      = $this->editor->createNode('€', $einheiten->id, \Taxmod\Core\Model\NodeClass\Unit::class);
+        $geld      = $this->editor->createNode('Geldbetrag', $this->branchRoot['compositions']->id, \Taxmod\Core\Model\NodeClass\UnitValue::class);
+        $betrag    = $this->editor->addField($geld->id, $this->type('Decimal')->id, 'wert');
+        $einheit   = $this->editor->addField($geld->id, $einheiten->id, 'einheit', RelationKind::Aggregation);
+        $teil      = $this->records->add(new NodeRecord(0, $geld->id, 1, '2026-12-29 10:00:00', RecordType::User));
+        $this->records->putValue(RelationRecord::direct($teil, $betrag->id, TypedValue::ofDecimal('1.1')));
+        $this->records->putValue(RelationRecord::direct($teil, $einheit->id, TypedValue::ofReference($euro->id)));
+
+        $html = function () use ($einheiten, $geld, $betrag, $einheit, $euro, $teil): string {
+            $this->resolver->forget();
+            $rendering = new Rendering($this->nodes, new FixedFramework($this->wurzel, $this->nodes->byId($this->wurzel->id + 1), $this->branchRoot, self::INSTALLATION, self::ROLE_IDS, ['units' => $einheiten]), ShippedRenderers::registry(), $this->typeNodes, new Labels($this->labelStore, 'en_US'), ShippedConverters::registry(), resolver: $this->resolver, relations: $this->relations, records: $this->records, addons: \Taxmod\Core\Addon\ShippedAddons::registry());
+            $felder = $this->editor->fieldsOf($geld->id);
+            $werte  = [$betrag->id => TypedValue::ofDecimal('1.1'), $einheit->id => TypedValue::ofReference($euro->id)];
+
+            return \Taxmod\WordPress\Draw\Markup::of($rendering->nodeAsForm($geld, $felder, $werte, Purpose::Display, '', '', \Taxmod\Core\Renderer\Level::Admin, false, '', [], recordId: $teil));
+        };
+
+        self::assertStringNotContainsString('1.10', $html(), 'as stored while the data element asks for nothing');
+        (new SettingsEditor($this->settings, $this->nodes, $this->resolver, ShippedRenderers::registry(), ShippedConverters::registry()))->put($geld, \Taxmod\Core\Model\NodeClass\UnitValue::MIN_NACHKOMMASTELLEN, '2');
+        self::assertStringContainsString('1.10', $html(), '«Geldbetrag» asks for 2 decimals, its own record shows them');
+    }
+
     /** ⚠️ *D-1215, sein Wort: «bei der versogungspannung ist nur 3.3 5v zu sehen das ist unschön», und «... ist auch ok».* */
     #[Test]
     public function a_unit_value_shown_to_readers_is_its_name_not_its_bare_parts(): void
