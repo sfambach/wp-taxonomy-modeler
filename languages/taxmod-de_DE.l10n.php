@@ -1114,6 +1114,12 @@ return [
         'Reason' => 'Grund',
         // Picture upload (Stefan 2026-12-28).
         'Add pictures' => 'Bilder hinzufügen',
+        'Move up' => 'Nach oben',
+        'Move down' => 'Nach unten',
+        'Title picture' => 'Titelbild',
+        'Pictures of the record' => 'Bilder am Objekt',
+        'Order saved.' => 'Reihenfolge gespeichert.',
+        'The pictures changed meanwhile; please reload the page.' => 'Die Bilder haben sich inzwischen geändert; bitte die Seite neu laden.',
         'Bag' => 'Beutel',
         'in its bag' => 'im Beutel',
         'Description (author and licence)' => 'Beschreibung (Urheber und Lizenz)',

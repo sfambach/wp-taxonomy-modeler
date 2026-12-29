@@ -498,65 +498,126 @@
 			}
 		} );
 
-		// Stefan 29.12. «die Rückmeldung ist noch dürftig … ein Minus»: each picture added stands below, large, with a tick and «−».
-		function gesendet( bild ) {
-			var zeile  = el( 'li', 'taxmod-picture-done' );
+		// Stefan 29.12.: the record's pictures stand below in their order — those already there and each one just added (large, with a
+		// tick, «die Rückmeldung ist noch dürftig»), each with «−» and «↑ ↓» («Bilder nach oben, nach unten schieben»); the first is
+		// the title picture. Every answer of the server brings the whole list back, so the page shows what the record holds.
+		var frisch = {};
+		var bilder = JSON.parse( ort.getAttribute( 'data-taxmod-picture-list' ) || '[]' );
+
+		function posten( daten ) {
+			daten.append( W.nonceField, W.nonce );
+			daten.append( 'record', satz );
+			daten.append( 'field', feld );
+
+			return fetch( W.ajax, { method: 'POST', body: daten, credentials: 'same-origin' } ).then( function ( antwort ) {
+				return antwort.json();
+			} ).then( function ( json ) {
+				if ( ! json || ! json.success ) {
+					throw new Error( json && json.data && json.data.message ? json.data.message : L.failed );
+				}
+
+				return json.data;
+			} );
+		}
+
+		function verschieben( stelle, um ) {
+			var neu   = bilder.slice();
+			var ziel  = stelle + um;
+			var daten = new FormData();
+
+			if ( ziel < 0 || ziel >= neu.length ) {
+				return;
+			}
+
+			neu.splice( ziel, 0, neu.splice( stelle, 1 )[ 0 ] );
+			daten.append( 'action', W.order );
+			neu.forEach( function ( bild ) {
+				daten.append( 'media[]', bild.id );
+			} );
+			liste.classList.add( 'taxmod-picture-busy' );
+			posten( daten ).then( function ( antwort ) {
+				zeigen( antwort.pictures, neu[ ziel ].id );
+				sagen( L.moved, 'ok' );
+			} ).catch( function ( fehler ) {
+				sagen( fehler.message || L.failed, 'bad' );
+			} ).then( function () {
+				liste.classList.remove( 'taxmod-picture-busy' );
+			} );
+		}
+
+		function eintrag( bild, stelle ) {
+			var zeile    = el( 'li', 'taxmod-picture-done' + ( frisch[ bild.id ] ? ' is-new' : '' ) );
+			var vorschau = el( 'img' );
+			var text     = el( 'span', 'taxmod-picture-done-title' );
+			var tasten   = el( 'span', 'taxmod-picture-done-keys' );
+			var frage    = el( 'span', 'taxmod-picture-ask' );
+			var ja       = el( 'button', 'button', L.remove );
+			var nein     = el( 'button', 'button', L.keep );
+			var taste    = function ( zeichen, wort, an ) {
+				var knopf = el( 'button', 'button taxmod-picture-key', zeichen );
+
+				knopf.type = 'button';
+				knopf.title = wort;
+				knopf.setAttribute( 'aria-label', wort + ': ' + bild.title );
+				knopf.disabled = ! an;
+				tasten.appendChild( knopf );
+
+				return knopf;
+			};
 
 			zeile.setAttribute( 'data-taxmod-picture-media', String( bild.id ) );
-			var vorschau = el( 'img' );
-			var text   = el( 'span', 'taxmod-picture-done-title' );
-			var minus  = el( 'button', 'button taxmod-picture-remove' );
-			var frage  = el( 'span', 'taxmod-picture-ask' );
-
 			vorschau.src = bild.thumb || '';
 			vorschau.alt = '';
-			text.appendChild( el( 'span', 'dashicons dashicons-yes-alt' ) );
+
+			if ( frisch[ bild.id ] ) {
+				text.appendChild( el( 'span', 'dashicons dashicons-yes-alt' ) );
+			}
+
 			text.appendChild( el( 'span', 'taxmod-picture-done-name', bild.title ) );
-			minus.type = 'button';
-			minus.textContent = '−';
-			minus.setAttribute( 'aria-label', L.remove + ': ' + bild.title );
-			minus.title = L.remove;
-			frage.hidden = true;
 
-			var ja   = el( 'button', 'button', L.remove );
-			var nein = el( 'button', 'button', L.keep );
+			if ( stelle === 0 ) {
+				text.appendChild( el( 'span', 'taxmod-picture-done-first', L.titleImage ) );
+			}
 
+			taste( '↑', L.up, stelle > 0 ).addEventListener( 'click', function () {
+				verschieben( stelle, -1 );
+			} );
+			taste( '↓', L.down, stelle < bilder.length - 1 ).addEventListener( 'click', function () {
+				verschieben( stelle, 1 );
+			} );
+
+			var minus = taste( '−', L.remove, true );
+
+			minus.classList.add( 'taxmod-picture-remove' );
 			ja.type = nein.type = 'button';
+			frage.hidden = true;
 			frage.appendChild( el( 'span', '', fmt( L.removeAsk, bild.title ) ) );
 			frage.appendChild( ja );
 			frage.appendChild( nein );
 
 			minus.addEventListener( 'click', function () {
 				frage.hidden = false;
-				minus.hidden = true;
+				tasten.hidden = true;
 				nein.focus();
 			} );
 			nein.addEventListener( 'click', function () {
 				frage.hidden = true;
-				minus.hidden = false;
+				tasten.hidden = false;
 			} );
 			ja.addEventListener( 'click', function () {
 				var daten = new FormData();
 
 				daten.append( 'action', W.remove );
-				daten.append( W.nonceField, W.nonce );
-				daten.append( 'record', satz );
-				daten.append( 'field', feld );
 				daten.append( 'media', bild.id );
-				( bild.also || [] ).forEach( function ( id ) {
+				// Off the related records only for a picture this page sent there; one that was already here leaves only this record.
+				( frisch[ bild.id ] || [] ).forEach( function ( id ) {
 					daten.append( 'also[]', id );
 				} );
 				zeile.classList.add( 'taxmod-picture-busy' );
-
-				fetch( W.ajax, { method: 'POST', body: daten, credentials: 'same-origin' } ).then( function ( antwort ) {
-					return antwort.json();
-				} ).then( function ( json ) {
-					if ( ! json || ! json.success ) {
-						throw new Error( json && json.data && json.data.message ? json.data.message : L.failed );
-					}
-
-					zeile.remove();
-					sagen( fmt( json.data.deleted ? L.removed : L.unhung, bild.title ), 'ok' );
+				posten( daten ).then( function ( antwort ) {
+					delete frisch[ bild.id ];
+					zeigen( antwort.pictures );
+					sagen( fmt( antwort.deleted ? L.removed : L.unhung, bild.title ), 'ok' );
 				} ).catch( function ( fehler ) {
 					zeile.classList.remove( 'taxmod-picture-busy' );
 					sagen( fehler.message || L.failed, 'bad' );
@@ -565,11 +626,32 @@
 
 			zeile.appendChild( vorschau );
 			zeile.appendChild( text );
-			zeile.appendChild( minus );
+			zeile.appendChild( tasten );
 			zeile.appendChild( frage );
-			liste.insertBefore( zeile, liste.firstChild );
-			zeile.scrollIntoView( { block: 'nearest', behavior: 'smooth' } );
+
+			return zeile;
 		}
+
+		function zeigen( liste2, blick ) {
+			bilder = Array.isArray( liste2 ) ? liste2 : [];
+			liste.textContent = '';
+
+			if ( bilder.length > 0 ) {
+				liste.appendChild( el( 'li', 'taxmod-picture-sent-head', L.onRecord ) );
+			}
+
+			bilder.forEach( function ( bild, stelle ) {
+				var zeile = eintrag( bild, stelle );
+
+				liste.appendChild( zeile );
+
+				if ( blick === bild.id ) {
+					zeile.scrollIntoView( { block: 'nearest', behavior: 'smooth' } );
+				}
+			} );
+		}
+
+		zeigen( bilder );
 
 		function senden( dateien ) {
 			if ( dateien.length === 0 ) {
@@ -611,15 +693,8 @@
 							throw new Error( json && json.data && json.data.message ? json.data.message : L.failed );
 						}
 
-						if ( json.data.renamed ) {
-							var frueher = liste.querySelector( '[data-taxmod-picture-media="' + json.data.renamed.id + '"] .taxmod-picture-done-name' );
-
-							if ( frueher ) {
-								frueher.textContent = json.data.renamed.title;
-							}
-						}
-
-						gesendet( json.data );
+						frisch[ json.data.id ] = json.data.also || [];
+						zeigen( json.data.pictures, json.data.id );
 						sagen( fmt( L.sent, json.data.title ), 'ok' );
 					} );
 				} );
