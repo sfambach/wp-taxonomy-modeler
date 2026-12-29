@@ -16,7 +16,7 @@ namespace Taxmod\Core\Listing;
  * «×» between two numbers is «x», and spaces around it do not count: «1 x 12», «1x12» and «1×12» are the same. His word
  * 2026-11-22: *«wenn ich im filter suche»* — «1 x 12» did not find the Buchsenleiste «1×12».
  *
- * D-NEU (replaces the part of D-1357 by which a term had to stand in one piece): the words of a term may stand in any order —
+ * D-1888 (replaces the part of D-1357 by which a term had to stand in one piece): the words of a term may stand in any order —
  * every word must be in the text, each word with its own «*». His choice 2026-12-29 («Ja, Reihenfolge egal»): «DIP-28 Speicher»
  * did not find «Speicher DIP-28 …». So that a number keeps its unit but not the next word, the space after a number goes only
  * before a unit (at most four letters, or a sign such as «%»): «10 uf» stays «10uf», «28 Speicher» stays two words.
