@@ -1597,7 +1597,7 @@ final class WpdbRecordRepository implements RecordRepository
     }
 
     /**
-     * A «contains» term as SQL: every word of it (Wildcard::words, any order) in some text value of the record — on `$field` only
+     * A «contains» term as SQL: every word of it (Wildcard::typedWords, any order) in some text value of the record — on `$field` only
      * where given — or in an opened confidential value. One EXISTS per word; the confidential values are read once for all words.
      *
      * @param list<int> $ids
@@ -1606,7 +1606,7 @@ final class WpdbRecordRepository implements RecordRepository
     private function everyWord(array $ids, ?int $field, string $term): array
     {
         // *An empty term keeps what it kept before: a record with any text value.*
-        $woerter = Wildcard::words($term) ?: [''];
+        $woerter = Wildcard::typedWords($term) ?: [''];
 
         $texte = $this->confidentialTexts($ids, $field);
         $teile = [];

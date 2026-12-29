@@ -51,7 +51,32 @@ final class Wildcard
      */
     public static function words(string $term): array
     {
-        return array_values(array_filter(preg_split('/[\s\x{00A0}\x{2009}\x{202F}]+/u', trim(self::canonical($term))) ?: [], static fn (string $word): bool => $word !== ''));
+        return self::split(self::canonical($term));
+    }
+
+    /**
+     * The same words as {@see self::words()}, as typed — for SQL, whose spellings start with the typed piece: «µF» alone must
+     * still look for «µF», not only for «uf».
+     *
+     * @return list<string>
+     */
+    public static function typedWords(string $term): array
+    {
+        return self::split(self::glued(strtr($term, ["\u{00D7}" => 'x'])));
+    }
+
+    /** @return list<string> */
+    private static function split(string $text): array
+    {
+        return array_values(array_filter(preg_split('/[\s\x{00A0}\x{2009}\x{202F}]+/u', trim($text)) ?: [], static fn (string $word): bool => $word !== ''));
+    }
+
+    /** «1 x 12» as «1x12», and the space after a number gone before its unit (at most four letters, or a sign). */
+    private static function glued(string $text): string
+    {
+        $text = (string) preg_replace('/(?<=\d)[\s\x{00A0}\x{2009}\x{202F}]*[xX\x{00D7}][\s\x{00A0}\x{2009}\x{202F}]*(?=\d)/u', 'x', $text);
+
+        return (string) preg_replace('/(\d)[\s\x{00A0}\x{2009}\x{202F}]+(?=\p{L}{1,4}(?!\p{L})|[^\p{L}\d\s\x{00A0}\x{2009}\x{202F}])/u', '$1', $text);
     }
 
     private static function holdsWord(string $text, string $word): bool
@@ -94,9 +119,7 @@ final class Wildcard
      */
     public static function canonical(string $text): string
     {
-        $text = strtr(mb_strtolower($text), self::SIGNS);
-        $text = (string) preg_replace('/(?<=\d)[\s\x{00A0}\x{2009}\x{202F}]*[x\x{00D7}][\s\x{00A0}\x{2009}\x{202F}]*(?=\d)/u', 'x', $text);
-        $text = (string) preg_replace('/(\d)[\s\x{00A0}\x{2009}\x{202F}]+(?=\p{L}{1,4}(?!\p{L})|[^\p{L}\d\s\x{00A0}\x{2009}\x{202F}])/u', '$1', $text);
+        $text = self::glued(strtr(mb_strtolower($text), self::SIGNS));
 
         return (string) preg_replace('/(?<=\d),(?=\d)/u', '.', $text);
     }

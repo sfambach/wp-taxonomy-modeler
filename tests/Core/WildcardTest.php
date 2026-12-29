@@ -67,5 +67,7 @@ final class WildcardTest extends TestCase
         self::assertFalse(Wildcard::matches('Kondensator 100 nF', '1 uf'), 'a unit is not split from its number');
         self::assertTrue(Wildcard::matches('Kabel · USB-A', 'usb kabel'));
         self::assertTrue(\Taxmod\Core\Listing\ListView::holdsEveryWord(['Speicher', 'DIP-28'], 'DIP-28 Speicher'), 'across columns too');
+        self::assertSame(['47µF', 'Suchelko'], Wildcard::typedWords('47 µF Suchelko'), 'SQL keeps the typed spelling');
+        self::assertContains('µf', Wildcard::spellings(Wildcard::typedWords('µf')[0]), 'a lone «µf» still looks for «µ»');
     }
 }
