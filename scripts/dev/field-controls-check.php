@@ -134,6 +134,23 @@ check('the multi-line field is drawn as a text area', $note !== 0 && str_contain
 check('a multi-line field keeps its line breaks (offer text)', ($two[$note] ?? null) === "first line\n\nsecond **line**", wp_json_encode($two));
 check('a one-line field stays one line', ($two[$ref['name']] ?? null) === 'one line', wp_json_encode($two));
 
+// 29.12. (project 147787): the text field of a part keeps its kind of text too — a section text kept one line, and a placeholder
+// in angle brackets was taken for a tag.
+$sect = wp_get_ability('taxmod/apply')->execute(['changes' => [
+    ['op' => 'create_node', 'ref' => 'ab', 'name' => '__fc Abschnitt', 'parent' => wp_get_ability('taxmod/read-tree')->execute(['depth' => 1])['root']],
+    ['op' => 'add_field', 'ref' => 'atext', 'node' => '@ab', 'target' => $types[TextType::class]?->id ?? 0, 'name' => '__fc Text'],
+    ['op' => 'set_setting', 'node' => $types[TextType::class]?->id ?? 0, 'field' => '@atext', 'attribute' => 'renderer', 'value' => 'textarea'],
+    ['op' => 'add_field', 'ref' => 'texts', 'node' => $ref['k'], 'target' => '@ab', 'name' => '__fc Abschnittstexte', 'kind' => 'composition', 'multiplicity' => '0..*'],
+]]);
+$sr    = is_array($sect) ? $sect['refs'] : [];
+$sent  = "Anschluss:\r\n- 3V3 → 3,3 V\r\n- GND → GND\r\n\r\ntcp://<IP-der-Bridge>:8888 <b>fett</b><script>x</script>";
+$part  = $sr === [] ? [] : $door->typed($ref['k'], [$sr['texts'] => ['neu' => [$sr['atext'] => $sent]]]);
+$kept  = (string) ($part[$sr['texts'] ?? 0]['neu'][$sr['atext'] ?? 0] ?? '');
+check('a multi-line text inside a part keeps its line breaks (section text)', str_contains($kept, "Anschluss:\n- 3V3 → 3,3 V\n- GND → GND\n\n"), wp_json_encode($part));
+check('a placeholder in angle brackets stays text', str_contains($kept, 'tcp://<IP-der-Bridge>:8888'), $kept);
+check('a real tag is still taken out', ! str_contains($kept, '<b>') && ! str_contains($kept, '<script>'), $kept);
+check('a one-line field keeps a placeholder too', ($door->typed($ref['k'], [$ref['name'] => 'Port <IP-von-HA>'])[$ref['name']] ?? null) === 'Port <IP-von-HA>');
+
 // Stefan 22.12. («Ich kann keine Versandart wählen», «Plus legt nur eine neue Zeile an»): a record list whose target holds no record
 // says so instead of a grey empty line whose «+» only adds another.
 $empty = wp_get_ability('taxmod/apply')->execute(['changes' => [
