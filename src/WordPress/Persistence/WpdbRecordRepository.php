@@ -85,6 +85,28 @@ final class WpdbRecordRepository implements RecordRepository
         )));
     }
 
+    /**
+     * {@see self::textsStartingWith()} for several beginnings in one pass over the value rows.
+     *
+     * @param  list<string> $prefixes
+     * @return list<string>
+     */
+    public function textsStartingWithAny(array $prefixes): array
+    {
+        global $wpdb;
+
+        $prefixes = array_values(array_unique(array_filter($prefixes, static fn (string $p): bool => $p !== '')));
+
+        if ($prefixes === []) {
+            return [];
+        }
+
+        return array_map('strval', Query::column('Texte mit Anfängen lesen', $wpdb->prepare(
+            'SELECT DISTINCT value_text FROM ' . Schema::table('relation_records') . ' WHERE ' . implode(' OR ', array_fill(0, count($prefixes), 'value_text LIKE %s')),
+            ...array_map(static fn (string $p): string => $wpdb->esc_like($p) . '%', $prefixes)
+        )));
+    }
+
     public function byIds(array $ids): array
     {
         global $wpdb;

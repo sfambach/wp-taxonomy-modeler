@@ -2061,6 +2061,8 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
             return [];
         }
 
+        $this->primeMedia($values, $recordId);
+
         // D-1715: the record of a data element itself — its preview, its row in the list of records — shows the decimals it asks for,
         // as the summary and a part below an owner do (Earth r43: «1,1 €» there). 0 stays as stored.
         if ($minDecimals === 0 && $forNode > 0 && $this->resolver !== null && ($eigener = $this->gemerkterKnoten($forNode)) !== null) {
@@ -9976,6 +9978,36 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
 
     /** Ob gerade die Zeilen einer Satztabelle gezeichnet werden (D-878). */
     private bool $inSatztabelle = false;
+
+    /**
+     * Grundlast 29.12. (Prüftor, Earth 39279): the media files these fields show, asked of the library in one call before the fields
+     * are drawn — each media field then answers from what the library knows, instead of one read per picture. Only values already
+     * at hand: the record's rows only where this drawing has read them anyway.
+     *
+     * @param array<int, mixed> $values
+     */
+    private function primeMedia(array $values, int $recordId): void
+    {
+        if ($this->media === null) {
+            return;
+        }
+
+        $ids = [];
+
+        foreach ([...array_values($values), ...array_map(static fn (\Taxmod\Core\Model\RelationRecord $row): TypedValue => $row->value, $this->werteJeSatzGelesen[$recordId] ?? [])] as $value) {
+            foreach (is_array($value) ? $value : [$value] as $one) {
+                $id = $one instanceof TypedValue && is_string($one->text) ? \Taxmod\Core\Model\Type\MediaType::libraryIdOf($one->text) : null;
+
+                if ($id !== null) {
+                    $ids[$id] = true;
+                }
+            }
+        }
+
+        if (count($ids) > 1) {
+            $this->media->filesFor(array_keys($ids));
+        }
+    }
 
     /** @return list<\Taxmod\Core\Model\RelationRecord> */
     private function werteJeSatz(int $recordId): array

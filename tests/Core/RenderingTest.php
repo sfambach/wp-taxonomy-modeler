@@ -233,6 +233,56 @@ final class RenderingTest extends TestCase
     }
 
     #[Test]
+    public function the_media_files_of_the_fields_are_asked_in_one_call(): void
+    {
+        // Grundlast 29.12. (Prüftor): one call for the pictures of a record, not one read per picture.
+        $calls = [];
+        $bibliothek = new class ($calls) implements \Taxmod\Core\Port\MediaLibrary {
+            /** @param list<list<int>> $calls */
+            public function __construct(public array &$calls)
+            {
+            }
+
+            public function filesFor(array $ids): array
+            {
+                $this->calls[] = array_values($ids);
+
+                return [];
+            }
+
+            public function document(string $key): ?\Taxmod\Core\Port\MediaFile
+            {
+                return null;
+            }
+
+            public function postStateOf(string $address): string
+            {
+                return '';
+            }
+        };
+        $rendering = new Rendering(
+            $this->nodes,
+            $this->framework,
+            ShippedRenderers::registry(),
+            $this->typeNodes,
+            new Labels($this->labelStore, 'en_US'),
+            ShippedConverters::registry(),
+            resolver: $this->resolver,
+            relations: $this->relations,
+            records: $this->records,
+            addons: \Taxmod\Core\Addon\ShippedAddons::registry(),
+            media: $bibliothek,
+        );
+        $part  = $this->thing('Part');
+        $front = $this->editor->addField($part->id, $this->type('text')->id, 'front');
+        $back  = $this->editor->addField($part->id, $this->type('text')->id, 'back');
+
+        $rendering->fieldsFor([$front, $back], [$front->id => TypedValue::ofText('media:11'), $back->id => TypedValue::ofText('media:12')], Purpose::Display, 'v');
+
+        self::assertSame([11, 12], $calls[0] ?? null);
+    }
+
+    #[Test]
     public function a_subtype_of_a_type_is_still_that_type(): void
     {
         // ⚠️ A node `Description` under `text` has no `SimpleType` of its own name and stores

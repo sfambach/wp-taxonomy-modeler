@@ -129,7 +129,19 @@ check('a module\'s record form tells the dialog where to create', str_contains($
 $tabled = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [['op' => 'set_setting', 'node' => $ref['h'], 'attribute' => 'renderer', 'value' => 'table']]]);
 check('the test node chooses a table', is_array($tabled), is_wp_error($tabled) ? $tabled->get_error_message() : '');
 $tableEditor = (string) apply_filters(\Taxmod\WordPress\Plugin::RECORD_EDITOR_FILTER, '', $quick, admin_url());
-check('its record is still edited as a form, field under field', str_contains($tableEditor, 'taxmod-form-row') && ! str_contains($tableEditor, '<table class="taxmod-table'), substr($tableEditor, 0, 300));
+// A field of its own may still be a table (a list part such as «Alternative Bezeichnungen» inside its form row): only a table that
+// stands outside every form field would be the record drawn as a table.
+$outside = 0;
+$dom     = new DOMDocument();
+libxml_use_internal_errors(true);
+$dom->loadHTML('<?xml encoding="utf-8"?><div>' . $tableEditor . '</div>');
+libxml_clear_errors();
+
+foreach ((new DOMXPath($dom))->query('//table[contains(concat(" ", normalize-space(@class), " "), " taxmod-table ")][not(ancestor::*[contains(concat(" ", normalize-space(@class), " "), " taxmod-form-field ")])]') ?: [] as $table) {
+    $outside++;
+}
+
+check('its record is still edited as a form, field under field', str_contains($tableEditor, 'taxmod-form-row') && $outside === 0, $outside . ' table(s) outside a form field; ' . substr($tableEditor, 0, 200));
 wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [['op' => 'set_setting', 'node' => $ref['h'], 'attribute' => 'renderer', 'value' => '']]]);
 
 // D-1274: a chooser among a module's field controls brings its dialog body with it, not only a stub for a template that page lacks.

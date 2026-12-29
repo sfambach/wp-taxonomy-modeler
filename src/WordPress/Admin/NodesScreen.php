@@ -1227,9 +1227,13 @@ final class NodesScreen
                 }
             }
 
-            $out = '';
+            $out   = '';
+            $shown = array_slice($media, 0, self::HEAD_PICTURES);
 
-            foreach (array_slice($media, 0, self::HEAD_PICTURES) as $id) {
+            // Grundlast 29.12. (Prüftor, Earth 39279): the head's pictures and their metadata in two reads, not two per picture.
+            _prime_post_caches($shown, false, true);
+
+            foreach ($shown as $id) {
                 $image = (string) wp_get_attachment_image($id, 'medium', false, ['class' => 'taxmod-record-head-image', 'loading' => 'lazy', 'decoding' => 'async']);
                 $url   = (string) wp_get_attachment_url($id);
 
