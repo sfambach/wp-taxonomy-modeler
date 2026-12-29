@@ -116,14 +116,14 @@
 	 * D-1357: «contains», ignoring case, «*» for any characters, every word in any order — the same rule as
 	 * `src/Core/Listing/Wildcard.php`, which the server uses; change both or neither.
 	 */
-	function words( term ) {
+	function searchWords( term ) {
 		return canonical( term ).trim().split( /[\s\u00A0\u2009\u202F]+/ ).filter( function ( word ) {
 			return word !== '';
 		} );
 	}
 
 	function matches( text, term ) {
-		return words( term ).every( function ( word ) {
+		return searchWords( term ).every( function ( word ) {
 			return holdsWord( text, word );
 		} );
 	}
@@ -905,7 +905,7 @@
 			units.forEach( function ( unit ) {
 				// As `ListView::holdsEveryWord()`: each word of the search in some cell, «10k THT» across name and group.
 				var texts = textsOf( unit );
-				var keep = words( needle ).every( function ( word ) {
+				var keep = searchWords( needle ).every( function ( word ) {
 					return texts.some( function ( text ) {
 						return matches( text, word );
 					} );
