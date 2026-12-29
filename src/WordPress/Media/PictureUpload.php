@@ -499,10 +499,22 @@ final class PictureUpload
                 'kind'    => __('Add pictures', 'taxmod'),
                 'name'    => '',
                 'back'    => '',
-                'hint'    => __('This record has no picture list.', 'taxmod'),
                 // G30: the head of the record that was named, if it is one; none for a number that names nothing.
                 'head'    => ['record' => $record, 'code' => false],
-                'details' => '',
+                // On the page itself, not as the title's «?» (where a phone shows nothing).
+                'details' => '<p class="description">' . esc_html__('This record has no picture list.', 'taxmod') . '</p>',
+            ]);
+        }
+
+        // Earth 29.12.: whoever may write data but not upload files saw the form and got «Not allowed.» only after the photo.
+        if (! current_user_can('upload_files')) {
+            return Screen::record(self::PAGE, [
+                'kind'      => __('Add pictures', 'taxmod'),
+                'name'      => $name,
+                'back'      => $screen->recordPage($record),
+                'backLabel' => __('Back to the record', 'taxmod'),
+                'head'      => ['record' => $record, 'code' => false],
+                'details'   => '<p class="description">' . esc_html__('You may not upload files. An administrator can give you the right to upload files.', 'taxmod') . '</p>',
             ]);
         }
 

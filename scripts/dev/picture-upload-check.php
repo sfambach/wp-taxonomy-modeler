@@ -186,6 +186,12 @@ $page = (new PictureUpload($plugin->screen(...)))->page();
 check('the phone page opens with the record\'s head (G30), without the QR code back to itself', str_contains($page, 'class="taxmod-record-head"') && ! str_contains($page, 'taxmod-record-head-code'));
 check('the phone page names the record and carries the mask with record and field', str_contains($page, '__pu Platine V2.0')
     && str_contains($page, 'data-taxmod-picture-record="' . $refs['one'] . '"') && str_contains($page, 'data-taxmod-picture-field="' . $refs['images'] . '"'));
+$noUpload = static fn (array $caps): array => ['upload_files' => false] + $caps;
+add_filter('user_has_cap', $noUpload);
+$refused = (new PictureUpload($plugin->screen(...)))->page();
+remove_filter('user_has_cap', $noUpload);
+check('without the right to upload files the phone page says so instead of offering a form that would fail (Earth 29.12.)', ! str_contains($refused, 'taxmod-picture-phone') && str_contains($refused, 'taxmod-record-head')
+    && str_contains($refused, esc_html__('You may not upload files. An administrator can give you the right to upload files.', 'taxmod')));
 $_GET[\Taxmod\WordPress\Admin\NodesScreen::openRecordArgument()] = (string) $refs['other'];
 $none = (new PictureUpload($plugin->screen(...)))->page();
 check('a record without a picture list gets a hint, no mask', ! str_contains($none, 'taxmod-picture-phone'));
