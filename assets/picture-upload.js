@@ -40,8 +40,15 @@
 		return span.innerHTML;
 	}
 
+	// Prüftor 29.12.: the description field showed its HTML («<a href …»). It now reads «[CC BY 4.0](https://…)» or a bare address,
+	// and becomes a link only when sent (html()).
 	function link( adresse, wort ) {
-		return /^https?:\/\//i.test( adresse ) ? '<a href="' + escape( adresse ) + '" rel="noopener">' + escape( wort || adresse ) + '</a>' : escape( wort || adresse );
+		return /^https?:\/\//i.test( adresse ) && wort && wort !== adresse ? '[' + wort + '](' + adresse + ')' : ( wort || adresse );
+	}
+
+	function html( text ) {
+		return escape( text ).replace( /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" rel="noopener">$1</a>' )
+			.replace( /(^|[\s(])(https?:\/\/[^\s<)]+)/g, '$1<a href="$2" rel="noopener">$2</a>' );
 	}
 
 	function el( tag, klasse, text ) {
@@ -199,10 +206,10 @@
 
 			if ( stand.herkunft === 'foreign' ) {
 				texte.caption = fmt( W.patterns.foreign, titel, fremdWert( 'author' ), fremdWert( 'licence' ) );
-				texte.description = fmt( W.patterns.foreignText, escape( fremdWert( 'author' ) ), escape( fremdWert( 'licence' ) ), link( fremdWert( 'source' ) ) );
+				texte.description = fmt( W.patterns.foreignText, fremdWert( 'author' ), fremdWert( 'licence' ), link( fremdWert( 'source' ) ) );
 			} else {
 				texte.caption = fmt( W.patterns.own, titel, W.kinds[ stand.herkunft ], eigen.author, eigen.site, eigen.licence );
-				texte.description = fmt( W.patterns.ownText, escape( W.kinds[ stand.herkunft ] ), escape( eigen.author ), escape( eigen.site ), link( eigen.licenceUrl, eigen.licence ) );
+				texte.description = fmt( W.patterns.ownText, W.kinds[ stand.herkunft ], eigen.author, eigen.site, link( eigen.licenceUrl, eigen.licence ) );
 			}
 
 			Object.keys( texte ).forEach( function ( k ) {
@@ -252,7 +259,7 @@
 					title: felder.title.value.trim(),
 					alt: felder.alt.value.trim(),
 					caption: felder.caption.value.trim(),
-					description: felder.description.value.trim(),
+					description: html( felder.description.value.trim() ),
 				};
 			},
 			first: function () {

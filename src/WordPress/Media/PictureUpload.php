@@ -540,7 +540,11 @@ final class PictureUpload
         $door->write([['op' => 'set_values', 'record' => (string) $record, 'values' => [(string) $field => ['values' => $rest]]]]);
     }
 
-    /** Whether anything still uses the picture: a record's value, a post's featured image, or a post's content. */
+    /**
+     * Whether anything still uses the picture: a record's value, the site icon or logo, a post's featured image, or a post's
+     * content — an image block or HTML (`wp-image-N`), a block that names it only by `"id":N` or `"ids":[…N…]`, or a gallery
+     * shortcode `ids="…N…"` (Prüftor 29.12.: deleting from the library is final, an undo only brings the reference back).
+     */
     private static function used(int $media): bool
     {
         global $wpdb;
@@ -549,14 +553,52 @@ final class PictureUpload
             return true;
         }
 
+        if ((int) get_option('site_icon') === $media || (int) get_theme_mod('custom_logo') === $media || (int) get_option('custom_logo') === $media) {
+            return true;
+        }
+
         if ((int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->postmeta} WHERE meta_key = '_thumbnail_id' AND meta_value = %s", (string) $media)) > 0) {
             return true;
         }
 
-        return (int) $wpdb->get_var($wpdb->prepare(
-            "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type NOT IN ('revision', 'attachment') AND post_content LIKE %s",
-            '%' . $wpdb->esc_like('wp-image-' . $media) . '%'
-        )) > 0;
+        // The number as it stands in content: a coarse LIKE finds the candidates, the patterns below decide exactly.
+        $contents = $wpdb->get_col($wpdb->prepare(
+            "SELECT post_content FROM {$wpdb->posts} WHERE post_type NOT IN ('revision', 'attachment') AND post_content LIKE %s",
+            '%' . $wpdb->esc_like((string) $media) . '%'
+        ));
+
+        foreach ($contents as $content) {
+            if (self::named((string) $content, $media)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** Whether `$content` names picture `$media`: class wp-image-N, block attribute "id":N or "ids":[…], gallery ids="…". */
+    public static function named(string $content, int $media): bool
+    {
+        $n = (string) $media;
+
+        if (preg_match('/\bwp-image-' . $n . '\b/', $content) === 1 || preg_match('/"id"\s*:\s*' . $n . '(?![0-9])/', $content) === 1) {
+            return true;
+        }
+
+        foreach ([
+            '/"ids"\s*:\s*\[([0-9,\s]*)\]/',
+            '/\[gallery[^\]]*\bids\s*=\s*["\']?([0-9,\s]+)/i',
+        ] as $pattern) {
+            if (preg_match_all($pattern, $content, $found) > 0) {
+                foreach ($found[1] as $list) {
+                    if (in_array($n, array_map('trim', explode(',', $list)), true)) {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        return false;
     }
 
     /**

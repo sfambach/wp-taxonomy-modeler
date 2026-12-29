@@ -173,6 +173,13 @@ $page = wp_insert_post(['post_title' => '__pu Beitrag', 'post_status' => 'draft'
 set_post_thumbnail($page, $plainUpload);
 check('a featured image counts as used (it stays in the library)', $used->invoke(null, $plainUpload) === true);
 wp_delete_post($page, true);
+$named = static fn (string $content): bool => PictureUpload::named($content, 4711);
+check('content names a picture by class, block id, block ids or gallery shortcode', $named('<img class="wp-image-4711">') && $named('<!-- wp:image {"id":4711,"sizeSlug":"large"} -->') && $named('<!-- wp:gallery {"ids":[12,4711]} -->') && $named('[gallery ids="3, 4711,9"]'));
+check('… but not by a longer or shorter number', ! $named('<img class="wp-image-47110">') && ! $named('{"id":47112}') && ! $named('{"ids":[471,14711]}') && ! $named('[gallery ids="47111"]'));
+$icon = get_option('site_icon');
+update_option('site_icon', $plainUpload);
+check('the site icon counts as used', $used->invoke(null, $plainUpload) === true);
+update_option('site_icon', $icon);
 PictureUpload::hang((int) $refs['one'], (int) $refs['images'], $plainUpload, false, '0..*');
 
 // --- the own author (mediathek-urheber, Stefan 2026-12-03: «Foto: Stefan Fambach, fambach.net, Lizenz CC BY 4.0») ---
