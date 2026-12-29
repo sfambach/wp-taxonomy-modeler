@@ -43,7 +43,7 @@ $model   = (new ReflectionMethod($plugin, 'frameworkNodes'))->invoke($plugin)->r
 $default = SettingsScreen::neutralLocale();
 $other   = $default === 'de_DE' ? 'en_US' : 'de_DE';
 
-$built = wp_get_ability('taxmod/apply')->execute(['changes' => [
+$built = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_node', 'ref' => 'l', 'name' => '__ns Länder', 'parent' => $model->id],
     ['op' => 'create_node', 'ref' => 'de', 'name' => '__ns DE', 'parent' => '@l'],
     ['op' => 'create_node', 'ref' => 'fr', 'name' => '__ns FR', 'parent' => '@l'],
@@ -70,6 +70,6 @@ check('nothing asked, nothing read', $door->symbolsOf([]) === []);
 $name = $door->tree($ref['l'], 1)[$ref['de']]['name'] ?? '';
 check('the name in the default language replaced the typed name, the symbol stays', $name === '__ns Germany' && $symbols[$ref['de']] === 'DE', $name);
 
-wp_get_ability('taxmod/apply')->execute(['changes' => [['op' => 'trash_node', 'node' => $ref['l']]]]);
+wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [['op' => 'trash_node', 'node' => $ref['l']]]]);
 
 exit($bad === 0 ? 0 : 1);

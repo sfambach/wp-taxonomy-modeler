@@ -86,7 +86,7 @@ $akt     = (int) ($antwort['data']['act'] ?? 0);
 $da      = static fn (): bool => (int) $GLOBALS['wpdb']->get_var($GLOBALS['wpdb']->prepare('SELECT COUNT(*) FROM ' . Schema::table('node_records') . ' WHERE id = %d', $neu)) === 1;
 $say(($antwort['success'] ?? false) === true && $neu > 0 && $da(), 'der Satz steht am Knoten', (string) json_encode($antwort));
 $say($akt > 0, 'die Antwort nennt seinen Akt');
-$undo = $akt > 0 ? wp_get_ability('taxmod/apply')->execute(['changes' => [['op' => 'undo_act', 'act' => $akt]]]) : new WP_Error('x', 'kein Akt');
+$undo = $akt > 0 ? wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [['op' => 'undo_act', 'act' => $akt]]]) : new WP_Error('x', 'kein Akt');
 $say(! is_wp_error($undo) && ! $da(), 'Undo nimmt den angelegten Satz zurück', is_wp_error($undo) ? $undo->get_error_message() : '');
 
 $anlegen = static function (int $node, string $name) use ($plugin): array {
@@ -105,7 +105,7 @@ $anlegen = static function (int $node, string $name) use ($plugin): array {
 $kontakt = $anlegen((int) $refs['k'], '__cf Deutsche Post');
 $say(($kontakt['success'] ?? false) === true, 'ein Satz entsteht auch unter einem eigenen Hauptast (Kontakt)', (string) json_encode($kontakt));
 if (($kontakt['data']['act'] ?? 0) > 0) {
-    wp_get_ability('taxmod/apply')->execute(['changes' => [['op' => 'undo_act', 'act' => (int) $kontakt['data']['act']]]]);
+    wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [['op' => 'undo_act', 'act' => (int) $kontakt['data']['act']]]]);
 }
 $wert = $anlegen($fw->rootOf(Branch::DataTypes)->id, '__cf nein');
 $say(($wert['success'] ?? true) === false, 'unter einem Rahmenknoten entsteht keiner', (string) json_encode($wert));

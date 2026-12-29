@@ -43,7 +43,7 @@ $plugin = (new ReflectionClass(Plugin::class))->newInstanceWithoutConstructor();
 (new ReflectionProperty($plugin, 'file'))->setValue($plugin, dirname(__DIR__, 2) . '/wp-taxonomy-modeler.php');
 $model = (new ReflectionMethod($plugin, 'frameworkNodes'))->invoke($plugin)->rootOf(Branch::Model);
 $text  = (new WpdbNodeRepository())->byImplementations([TextType::class])[TextType::class] ?? null;
-$apply = static fn (array $changes): mixed => wp_get_ability('taxmod/apply')->execute(['changes' => $changes]);
+$apply = static fn (array $changes): mixed => wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => $changes]);
 $door  = new ModelDoor();
 
 $gebaut = $apply([

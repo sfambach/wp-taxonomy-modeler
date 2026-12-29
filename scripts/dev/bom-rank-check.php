@@ -44,7 +44,7 @@ $model = (new ReflectionMethod($plugin, 'frameworkNodes'))->invoke($plugin)->roo
 
 check('the modeller declares the rank as a number', (ModelDoor::properties()[Plugin::BOM_RANK]['type'] ?? '') === 'number', wp_json_encode(ModelDoor::properties()));
 
-$built = wp_get_ability('taxmod/apply')->execute(['changes' => [
+$built = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_node', 'ref' => 'caps', 'name' => '__br Kondensatoren', 'parent' => $model->id],
     ['op' => 'create_node', 'ref' => 'cap', 'name' => '__br 100n', 'parent' => '@caps'],
     ['op' => 'create_node', 'ref' => 'res', 'name' => '__br Widerstände', 'parent' => $model->id],

@@ -50,7 +50,7 @@ $apply  = wp_get_ability('taxmod/apply');
 [$wert, $einheit] = $door->unitValueFields();
 $units  = (int) get_option(UnitScaffold::NODE_OPTION_PREFIX . 'base_units', 0);
 
-$built = $apply->execute(['changes' => [
+$built = $apply->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_node', 'ref' => 'eur', 'name' => '€', 'parent' => $units, 'class' => 'Unit'],
     ['op' => 'create_node', 'ref' => 'el', 'name' => '__sd Betrag', 'parent' => UnitScaffold::unitValueId(), 'class' => 'UnitValue'],
     ['op' => 'set_list', 'node' => '@el', 'attribute' => 'erlaubte_einheiten', 'members' => ['@eur']],
@@ -73,7 +73,7 @@ check('the amount 1.1 € is stored', is_array($put), wp_json_encode($put));
 $word = static fn (): string => trim((string) ($door->fieldWords([$a], [$field])[$field][$a] ?? ''));
 check('without a setting it reads as stored', str_starts_with($word(), number_format_i18n(1.1, 1)), $word());
 
-$set = $apply->execute(['changes' => [['op' => 'set_setting', 'node' => (int) $r['el'], 'attribute' => 'min_nachkommastellen', 'value' => '2']]]);
+$set = $apply->execute(['dry_run' => false, 'changes' => [['op' => 'set_setting', 'node' => (int) $r['el'], 'attribute' => 'min_nachkommastellen', 'value' => '2']]]);
 check('the data element asks for 2 decimals', is_array($set), is_wp_error($set) ? $set->get_error_message() : '');
 check('the summary reads «1,10 €»', $word() === number_format_i18n(1.1, 2) . ' €' || $word() === number_format_i18n(1.1, 2) . "\u{00A0}€", $word());
 
@@ -89,7 +89,7 @@ check('the page of the data element shows «' . number_format_i18n(1.1, 2) . '»
 check('and nowhere the bare «' . number_format_i18n(1.1, 1) . '»', ! str_contains($html, $short), (string) (strpos($html, $short) === false ? '' : substr($html, max(0, (int) strpos($html, $short) - 200), 300)));
 
 echo "\n== A part at the general unit value, its field pointing at an element below one that asks for 2 ==\n";
-$general = $apply->execute(['changes' => [
+$general = $apply->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_node', 'ref' => 'g', 'name' => '__sd Geld', 'parent' => UnitScaffold::unitValueId(), 'class' => 'UnitValue'],
     ['op' => 'create_node', 'ref' => 'p', 'name' => '__sd Preis', 'parent' => '@g', 'class' => 'UnitValue'],
     ['op' => 'set_setting', 'node' => '@g', 'attribute' => 'min_nachkommastellen', 'value' => '2'],

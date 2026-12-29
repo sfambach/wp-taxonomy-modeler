@@ -118,7 +118,7 @@ $on = $statements(static fn () => $ask($knoten->id));
 $say($on < $off && $on <= 2, 'a kept node costs at most the stamp', "anew {$off}, kept {$on}");
 
 echo "== a field written through the act ==\n";
-$applied = wp_get_ability('taxmod/apply')?->execute(['changes' => [['op' => 'rename_field', 'node' => (string) $knoten->id, 'field' => (string) $feld->id, 'name' => '__ss Titel neu']]]);
+$applied = wp_get_ability('taxmod/apply')?->execute(['dry_run' => false, 'changes' => [['op' => 'rename_field', 'node' => (string) $knoten->id, 'field' => (string) $feld->id, 'name' => '__ss Titel neu']]]);
 $say(is_array($applied) && isset($applied['act']), 'the act renamed the field', is_wp_error($applied) ? $applied->get_error_message() : '');
 $say(Query::modelWrites() > 0, 'the request knows it wrote');
 $names = static fn (mixed $a): array => array_column(is_array($a) ? $a['fields'] : [], 'name');
@@ -143,7 +143,7 @@ $say(in_array('__ss Titel beiseite', $names($ask($knoten->id)), true), 'the next
 
 echo "== every kind of write makes it stale (Prüftor D-1807) ==\n";
 $apply = static function (array $change) use ($say): void {
-    $done = wp_get_ability('taxmod/apply')?->execute(['changes' => [$change]]);
+    $done = wp_get_ability('taxmod/apply')?->execute(['dry_run' => false, 'changes' => [$change]]);
     $say(is_array($done) && isset($done['act']), '  the act ' . $change['op'] . ' ran', is_wp_error($done) ? $done->get_error_message() : '');
 };
 $anew = static function () use ($ask, $knoten, $next): mixed {

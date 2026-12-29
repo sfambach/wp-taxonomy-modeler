@@ -131,6 +131,12 @@ final class ModelAbilities
     // D-1098: a part changing its head is data too — the stock moves a purchase between a requirement and a supplier draft.
     // D-1135: copying a record is data too — the stock copies a material and a storage place.
     // D-1482: making variants changes records only — the stock asks it of its own material list.
+    /**
+     * D-1884: the ops that remove or fold data. A change list holding one of them must say dry_run (true or false) — a forgotten
+     * dry_run wrote a merge live on 29.12.2026 (88150 into 88212), because apply writes when the key is missing.
+     */
+    private const HARD_OPS = ['merge_record', 'remove_record', 'trash_node', 'remove_field', 'merge_field', 'merge_constant', 'dissolve_group', 'drop_unfit_values'];
+
     private const DATA_OPS = ['create_record', 'set_values', 'remove_record', 'make_variants', 'add_variant', 'join_variants', 'release_variants', 'make_group', 'dissolve_group', 'merge_record', 'move_record', 'move_part', 'reorder_values', 'duplicate_record', 'undo_act'];
 
     /** Whether the running change list came through `write-data` — an undo there may only take back record rows (D-1410). */
@@ -249,7 +255,7 @@ final class ModelAbilities
         wp_register_ability('taxmod/apply', [
             'label'               => __('Change the model', 'taxmod'),
             'description'         => __(
-                'Applies a list of changes as one act (one change number, all or nothing). The answer names its change number as "act"; undo_act {act} takes a change back. Ops: create_node, rename_node, trash_node, trash_unused_constant, move_node, add_field, rename_field, remove_field, move_field, retarget_field, convert_to_unit_value, merge_field, create_record, set_values, remove_record, make_variants, add_variant, join_variants, release_variants, merge_record, move_part, reorder_values, duplicate_record, set_kind, set_multiplicity, move_record, set_list, set_label, set_addons, set_setting, hide_field, set_confidential. Fields and rules of one op: taxmod/help {op}. Any op may carry "ref"; later ops use "@ref" in place of an id. Values are typed as on the admin screen. brief: true answers with the count and the refs only. dry_run: true writes nothing: a list of only merge_field answers what each would move (records, both, duplicates); any other list is run whole and rolled back, answering fits, not_asked (module vetoes are not asked), applied, refs, reported, altered (text values stored other than sent: record, field, sent and stored length), not_written (parts a set_values left out, e.g. a unit alone into an empty part: record, field, part, reason; also without dry_run) and the first refusal.',
+                'Applies a list of changes as one act (one change number, all or nothing). The answer names its change number as "act"; undo_act {act} takes a change back. Ops: create_node, rename_node, trash_node, trash_unused_constant, move_node, add_field, rename_field, remove_field, move_field, retarget_field, convert_to_unit_value, merge_field, create_record, set_values, remove_record, make_variants, add_variant, join_variants, release_variants, merge_record, move_part, reorder_values, duplicate_record, set_kind, set_multiplicity, move_record, set_list, set_label, set_addons, set_setting, hide_field, set_confidential. Fields and rules of one op: taxmod/help {op}. Any op may carry "ref"; later ops use "@ref" in place of an id. Values are typed as on the admin screen. brief: true answers with the count and the refs only. dry_run: true writes nothing: a list of only merge_field answers what each would move (records, both, duplicates); any other list is run whole and rolled back, answering fits, not_asked (module vetoes are not asked), applied, refs, reported, altered (text values stored other than sent: record, field, sent and stored length), not_written (parts a set_values left out, e.g. a unit alone into an empty part: record, field, part, reason; also without dry_run) and the first refusal. A list holding merge_record, remove_record, trash_node, remove_field, merge_field, merge_constant, dissolve_group or drop_unfit_values must state dry_run (true or false), else it is refused and nothing is written (D-1884).',
                 'taxmod'
             ),
             'category'            => self::CATEGORY,
@@ -301,12 +307,13 @@ final class ModelAbilities
                     ],
                     'backup'  => ['type' => 'boolean', 'default' => false, 'description' => __('No copy is made per change list; the answer names the nightly full copy (uploads/taxmod-backups, the newest seven kept) and when it was made.', 'taxmod')],
                     'brief'   => ['type' => 'boolean', 'default' => false],
-                    'dry_run' => ['type' => 'boolean', 'default' => false],
+                    // D-1884: no default — a client that fills defaults would send false for a forgotten dry_run.
+                    'dry_run' => ['type' => 'boolean', 'description' => 'Required (true or false) when the list holds merge_record, remove_record, trash_node, remove_field, merge_field, merge_constant, dissolve_group or drop_unfit_values.'],
                 ],
                 'required'   => ['changes'],
                 'additionalProperties' => false,
             ],
-            'execute_callback'    => fn (mixed $input = null) => $this->guarded(fn (): array => $this->apply(is_array($input) ? $input : [])),
+            'execute_callback'    => fn (mixed $input = null) => $this->guarded(fn (): array => $this->apply(self::statedDryRun(is_array($input) ? $input : []))),
             'permission_callback' => $this->allowed(...),
             'meta'                => ['public' => true, 'annotations' => ['readonly' => false, 'destructive' => false, 'idempotent' => false]],
         ]);
@@ -367,7 +374,7 @@ final class ModelAbilities
         wp_register_ability('taxmod/write-data', [
             'label'               => __('Write records', 'taxmod'),
             'description'         => __(
-                'Like taxmod/apply, but only for data: create_record, set_values, remove_record, make_variants, add_variant, join_variants, release_variants, merge_record, move_record, move_part, reorder_values, duplicate_record on user records, and undo_act {act} for a change that wrote records only. Nodes, fields and settings cannot be changed here. One change number, all or nothing; "ref" and "@ref" work as in apply. A value a form validator (shape, syntax) refuses — also a row of a field taking several or a field of a part — refuses the whole list with error taxmod_invalid, its data listing every complaint (validator, key, values, node, field, record). A value outside its range is saved and listed under reported, with the same places (D-1554).',
+                'Like taxmod/apply, but only for data: create_record, set_values, remove_record, make_variants, add_variant, join_variants, release_variants, merge_record, move_record, move_part, reorder_values, duplicate_record on user records, and undo_act {act} for a change that wrote records only. Nodes, fields and settings cannot be changed here. One change number, all or nothing; "ref" and "@ref" work as in apply. A value a form validator (shape, syntax) refuses — also a row of a field taking several or a field of a part — refuses the whole list with error taxmod_invalid, its data listing every complaint (validator, key, values, node, field, record). A value outside its range is saved and listed under reported, with the same places (D-1554). dry_run: true runs the list whole and rolls it back, as in apply; a list holding merge_record, remove_record or dissolve_group must state dry_run (true or false), else it is refused and nothing is written (D-1884).',
                 'taxmod'
             ),
             'category'            => self::CATEGORY,
@@ -418,10 +425,13 @@ final class ModelAbilities
                         ],
                     ],
                 ],
+                    // D-1884: the same dry run as apply — run whole, rolled back, nothing written.
+                    'dry_run' => ['type' => 'boolean', 'description' => 'true writes nothing: the list is run whole and rolled back, answering fits, applied, refs and the first refusal. Required (true or false) when the list holds merge_record, remove_record or dissolve_group.'],
                 'required'   => ['changes'],
                 'additionalProperties' => false,
             ],
-            'execute_callback'    => fn (mixed $input = null) => $this->guarded(fn (): array => $this->apply(is_array($input) ? ['changes' => $input['changes'] ?? null, 'expect' => $input['expect'] ?? null] : [], true)),
+            // D-1884: write-data has its own dry run now; a dry_run sent here was dropped before and the list was written.
+            'execute_callback'    => fn (mixed $input = null) => $this->guarded(fn (): array => $this->apply(self::statedDryRun(is_array($input) ? ['changes' => $input['changes'] ?? null, 'expect' => $input['expect'] ?? null] + (array_key_exists('dry_run', $input) ? ['dry_run' => $input['dry_run']] : []) : []), true)),
             'permission_callback' => $this->allowedToWriteData(...),
             'meta'                => ['public' => true, 'annotations' => ['readonly' => false, 'destructive' => false, 'idempotent' => false]],
         ]);
@@ -1330,6 +1340,36 @@ final class ModelAbilities
         }
 
         throw new \InvalidArgumentException(sprintf('field %d is not a field of node %d or below it.', $field, $nodes[0] ?? 0));
+    }
+
+    /**
+     * D-1884: a change list that removes or folds data must say whether it is a dry run. A missing dry_run used to mean «write»,
+     * and a probe that forgot it merged two records live (29.12.2026). Only the abilities ask this; a file upload is its own act.
+     *
+     * @param array<string, mixed> $input
+     * @return array<string, mixed>
+     */
+    private static function statedDryRun(array $input): array
+    {
+        if (array_key_exists('dry_run', $input) && is_bool($input['dry_run'])) {
+            return $input;
+        }
+
+        $hart = [];
+
+        foreach (is_array($input['changes'] ?? null) ? $input['changes'] : [] as $change) {
+            $op = is_array($change) ? (string) ($change['op'] ?? '') : '';
+
+            if (in_array($op, self::HARD_OPS, true)) {
+                $hart[$op] = true;
+            }
+        }
+
+        if ($hart !== []) {
+            throw new \InvalidArgumentException(sprintf('dry_run must be stated (true or false) for a list holding %s — nothing was written.', implode(', ', array_keys($hart))));
+        }
+
+        return $input;
     }
 
     /**

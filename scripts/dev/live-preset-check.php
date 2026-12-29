@@ -85,7 +85,7 @@ echo "Model\n";
 
 check('the switch «Vorbelegung lebend» is a declared group property', isset(ModelDoor::properties()[LivePresetReads::SWITCH]));
 
-$built = $apply->execute(['changes' => [
+$built = $apply->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_node', 'ref' => 'm', 'name' => '__lp Material', 'parent' => $baum['root']],
     ['op' => 'add_field', 'ref' => 'name', 'node' => '@m', 'target' => $text?->id ?? 0, 'name' => '__lp Name'],
     ['op' => 'add_field', 'ref' => 'farbe', 'node' => '@m', 'target' => $text?->id ?? 0, 'name' => '__lp Farbe'],
@@ -118,22 +118,22 @@ check('nothing of the preset is stored at the material', $stored($ref['a'], $ref
 $values = $fresh()->valuesOf([$ref['a'], $ref['b']]);
 check('valuesOf shows the same as records', ($values[$ref['a']][$ref['name']] ?? []) === ['ZIF socket'] && ($values[$ref['b']][$ref['farbe']] ?? []) === ['schwarz'], wp_json_encode($values));
 
-$answer = $apply->execute(['changes' => [['op' => 'set_values', 'record' => $ref['a'], 'values' => [(string) $ref['farbe'] => 'grün']]]]);
+$answer = $apply->execute(['dry_run' => false, 'changes' => [['op' => 'set_values', 'record' => $ref['a'], 'values' => [(string) $ref['farbe'] => 'grün']]]]);
 check('a value equal to the preset is accepted and stores nothing', ! is_wp_error($answer) && $stored($ref['a'], $ref['farbe']) === 0, $why($answer));
-$answer = $apply->execute(['changes' => [['op' => 'set_values', 'record' => $ref['b'], 'values' => [(string) $ref['farbe'] => 'grün']]]]);
+$answer = $apply->execute(['dry_run' => false, 'changes' => [['op' => 'set_values', 'record' => $ref['b'], 'values' => [(string) $ref['farbe'] => 'grün']]]]);
 check('an own value set back to the preset\'s is no longer stored', ! is_wp_error($answer) && $stored($ref['b'], $ref['farbe']) === 0, $why($answer));
-$apply->execute(['changes' => [['op' => 'set_values', 'record' => $ref['b'], 'values' => [(string) $ref['farbe'] => 'schwarz']]]]);
-$answer = $apply->execute(['changes' => [['op' => 'set_values', 'record' => $ref['b'], 'values' => [(string) $ref['farbe'] => '']]]]);
+$apply->execute(['dry_run' => false, 'changes' => [['op' => 'set_values', 'record' => $ref['b'], 'values' => [(string) $ref['farbe'] => 'schwarz']]]]);
+$answer = $apply->execute(['dry_run' => false, 'changes' => [['op' => 'set_values', 'record' => $ref['b'], 'values' => [(string) $ref['farbe'] => '']]]]);
 $shown  = $fresh()->records($ref['g']);
 check('clearing the own value takes the group value («Gruppenwert übernehmen»)', ! is_wp_error($answer) && ($shown[$ref['b']][$ref['farbe']] ?? []) === ['grün'], $why($answer));
 
-$apply->execute(['changes' => [['op' => 'set_values', 'record' => $ref['d'], 'values' => [(string) $ref['name'] => 'ZIF socket 2']]]]);
+$apply->execute(['dry_run' => false, 'changes' => [['op' => 'set_values', 'record' => $ref['d'], 'values' => [(string) $ref['name'] => 'ZIF socket 2']]]]);
 $shown = $fresh()->records($ref['g']);
 check('a change of the preset shows at every material at once', ($shown[$ref['a']][$ref['name']] ?? []) === ['ZIF socket 2'] && ($shown[$ref['b']][$ref['name']] ?? []) === ['ZIF socket 2'], wp_json_encode($shown));
 
 echo "Rule 2 and 4: switch off\n";
 
-$apply->execute(['changes' => [
+$apply->execute(['dry_run' => false, 'changes' => [
     ['op' => 'set_values', 'record' => $ref['b'], 'values' => [(string) $ref['norm'] => 'own norm']],
     ['op' => 'set_setting', 'node' => $ref['g'], 'attribute' => LivePresetReads::SWITCH, 'value' => '0'],
 ]]);
@@ -141,14 +141,14 @@ $shown = $fresh()->records($ref['g']);
 check('switched off, an editable preset no longer lives', ($shown[$ref['a']][$ref['name']] ?? []) === [] && ($shown[$ref['a']][$ref['farbe']] ?? []) === [], wp_json_encode($shown[$ref['a']] ?? null));
 check('a read-only preset lives regardless of the switch', ($shown[$ref['a']][$ref['norm']] ?? []) === ['DIN'], wp_json_encode($shown[$ref['a']] ?? null));
 check('a read-only preset wins over a stray own value', ($shown[$ref['b']][$ref['norm']] ?? []) === ['DIN'], wp_json_encode($shown[$ref['b']] ?? null));
-$made  = $apply->execute(['changes' => [['op' => 'create_record', 'ref' => 'c', 'node' => $ref['g']]]]);
+$made  = $apply->execute(['dry_run' => false, 'changes' => [['op' => 'create_record', 'ref' => 'c', 'node' => $ref['g']]]]);
 $c     = is_array($made) ? (int) $made['refs']['c'] : 0;
 $shown = $fresh()->records($ref['g']);
 check('switched off, a new material shows only what is stored at it (the copy of D-654, nothing living)', $c > 0 && ($shown[$c][$ref['name']] ?? []) === ($stored($c, $ref['name']) === 1 ? ['ZIF socket 2'] : []), $why($made));
 
 echo "Reads (CD-7)\n";
 
-$apply->execute(['changes' => [['op' => 'set_setting', 'node' => $ref['g'], 'attribute' => LivePresetReads::SWITCH, 'value' => '1']]]);
+$apply->execute(['dry_run' => false, 'changes' => [['op' => 'set_setting', 'node' => $ref['g'], 'attribute' => LivePresetReads::SWITCH, 'value' => '1']]]);
 $fresh()->valuesOf([$ref['a']]);
 LivePresetReads::forget();
 $before = $wpdb->num_queries;
@@ -163,7 +163,7 @@ check('three materials cost no more reads than one', $forThree <= $forOne, "one:
 echo "Groups through write-data (make_group, dissolve_group)\n";
 
 $data   = wp_get_ability('taxmod/write-data');
-$made   = $data->execute(['changes' => [
+$made   = $data->execute(['dry_run' => false, 'changes' => [
     ['op' => 'make_group', 'ref' => 'h', 'parent' => $ref['m'], 'name' => '__lp DIP-Sockel', 'presets' => [(string) $ref['name'] => 'DIP socket']],
     ['op' => 'create_record', 'ref' => 'x', 'node' => '@h'],
 ]]);
@@ -171,18 +171,18 @@ $h      = is_array($made) ? (int) $made['refs']['h'] : 0;
 $x      = is_array($made) ? (int) $made['refs']['x'] : 0;
 $shown  = $fresh()->records($h);
 check('make_group: a new node with the switch on and its preset, one act', $h > 0 && ($shown[$x][$ref['name']] ?? []) === ['DIP socket'], $why($made));
-$answer = $data->execute(['changes' => [['op' => 'dissolve_group', 'node' => $h]]]);
+$answer = $data->execute(['dry_run' => false, 'changes' => [['op' => 'dissolve_group', 'node' => $h]]]);
 check('dissolve_group is refused while the group holds records', is_wp_error($answer) && str_contains($why($answer), 'holds records'), $why($answer));
-$answer = $data->execute(['changes' => [['op' => 'dissolve_group', 'node' => $ref['m']]]]);
+$answer = $data->execute(['dry_run' => false, 'changes' => [['op' => 'dissolve_group', 'node' => $ref['m']]]]);
 check('dissolve_group is refused at a node that is no variant group', is_wp_error($answer) && str_contains($why($answer), 'no variant group'), $why($answer));
-$answer = $data->execute(['changes' => [
+$answer = $data->execute(['dry_run' => false, 'changes' => [
     ['op' => 'move_record', 'record' => $x, 'node' => $ref['m']],
     ['op' => 'set_values', 'record' => $x, 'values' => [(string) $ref['name'] => 'DIP socket']],
     ['op' => 'dissolve_group', 'node' => $h],
 ]]);
 $path   = $fresh()->pathsOf([$h])[$h] ?? [];
 check('dissolve_group: emptied, the group goes to the trash, the record keeps the value', ! is_wp_error($answer) && ! in_array($ref['m'], $path, true) && $stored($x, $ref['name']) === 1, $why($answer));
-$answer = $data->execute(['changes' => [['op' => 'create_node', 'parent' => $ref['m'], 'name' => '__lp no']]]);
+$answer = $data->execute(['dry_run' => false, 'changes' => [['op' => 'create_node', 'parent' => $ref['m'], 'name' => '__lp no']]]);
 check('write-data still refuses a plain create_node', is_wp_error($answer), $why($answer));
 
 echo "The preset record for a module's editor (presetRecordOf)\n";

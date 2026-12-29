@@ -64,7 +64,7 @@ if ($text === null) {
 }
 
 $apply = static function (array $changes): array {
-    $antwort = wp_get_ability('taxmod/apply')->execute(['changes' => $changes]);
+    $antwort = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => $changes]);
 
     if (is_wp_error($antwort)) {
         echo '  FAIL setup refused: ' . $antwort->get_error_message() . "\n";
@@ -105,7 +105,7 @@ $say(is_array($gleich) && ($gleich['matches'][0]['title'] ?? '') === 'Spannungsr
 $say(! in_array((int) $refs['x'], $ids, true), 'a record outside the root is not offered');
 
 // *A removed record is gone, and the check must not offer it.*
-$papierkorb = wp_get_ability('taxmod/apply')->execute(['changes' => [['op' => 'remove_record', 'record' => (int) $refs['t']]]]);
+$papierkorb = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [['op' => 'remove_record', 'record' => (int) $refs['t']]]]);
 $say(! is_wp_error($papierkorb), 'setup: the second LM317T record is removed', is_wp_error($papierkorb) ? $papierkorb->get_error_message() : '');
 $weg = $ask(['values' => [(string) $refs['id'] => 'LM317T']]);
 $say(is_array($weg) && array_column($weg['matches'], 'record') === [(int) $refs['a']], 'neither a removed record nor one in a trashed node is offered', wp_json_encode($weg));

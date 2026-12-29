@@ -51,7 +51,7 @@ $datetime = (new WpdbNodeRepository())->byImplementations([DateTimeType::class])
 $units    = (int) get_option(UnitScaffold::NODE_OPTION_PREFIX . 'base_units', 0);
 $door     = new ModelDoor();
 
-$gebaut = wp_get_ability('taxmod/apply')->execute(['changes' => [
+$gebaut = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_node', 'ref' => 's', 'name' => '__sw Sekunde', 'parent' => $units, 'class' => 'Unit'],
     ['op' => 'set_label', 'node' => '@s', 'role' => 'symbol', 'text' => 's'],
     ['op' => 'create_node', 'ref' => 'min', 'name' => '__sw Minute', 'parent' => $units, 'class' => 'Unit'],

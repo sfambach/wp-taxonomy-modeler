@@ -47,7 +47,7 @@ if ($apply === null || $text === null || $model === 0 || $teile === 0) {
 
 $fehler = 0;
 
-$geruest = $apply->execute(['changes' => [
+$geruest = $apply->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_node', 'ref' => 'h', 'name' => '__te Halter', 'parent' => $model],
     ['op' => 'create_node', 'ref' => 'm', 'name' => '__te Teil', 'parent' => $teile],
     ['op' => 'add_field', 'ref' => 'mt', 'node' => '@m', 'target' => $text->id, 'name' => '__te Wert'],
@@ -76,7 +76,7 @@ $vorher = $teileAm((int) $ref['r'], (int) $ref['komp']);
 printf("  %s der Halter hält einen Pflichtteil (%d)\n", count($vorher) === 1 ? 'ok  ' : 'FAIL', count($vorher));
 $fehler += count($vorher) === 1 ? 0 : 1;
 
-$neu = $apply->execute(['changes' => [
+$neu = $apply->execute(['dry_run' => false, 'changes' => [
     ['op' => 'set_values', 'record' => $ref['r'], 'values' => [(string) $ref['komp'] => ['neu' => [(string) $ref['mt'] => 'eins']]]],
 ]]);
 $nachher = $teileAm((int) $ref['r'], (int) $ref['komp']);
@@ -92,14 +92,14 @@ $wert = $wpdb->get_var($wpdb->prepare(
 printf("  %s der Wert steht im gehaltenen Teil (%s)\n", $wert === 'eins' ? 'ok  ' : 'FAIL', (string) $wert);
 $fehler += $wert === 'eins' ? 0 : 1;
 
-$zweit = $apply->execute(['changes' => [
+$zweit = $apply->execute(['dry_run' => false, 'changes' => [
     ['op' => 'set_values', 'record' => $ref['r'], 'values' => [(string) $ref['komp'] => ['neu' => [(string) $ref['mt'] => 'zwei']]]],
 ]]);
 $gut = is_wp_error($zweit) && $teileAm((int) $ref['r'], (int) $ref['komp']) === $vorher;
 printf("  %s ein zweites «neu» an einem gefüllten Teil wird abgelehnt\n", $gut ? 'ok  ' : 'FAIL');
 $fehler += $gut ? 0 : 1;
 
-$null = $apply->execute(['changes' => [
+$null = $apply->execute(['dry_run' => false, 'changes' => [
     ['op' => 'set_values', 'record' => $ref['r'], 'values' => [(string) $ref['komp'] => ['0' => [(string) $ref['mt'] => 'drei']]]],
 ]]);
 $gut = is_array($null) && $teileAm((int) $ref['r'], (int) $ref['komp']) === $vorher;
@@ -107,7 +107,7 @@ printf("  %s «0» schreibt weiter in den gehaltenen Teil\n", $gut ? 'ok  ' : 'F
 $fehler += $gut ? 0 : 1;
 
 // (4) Eine Stufe tiefer — ein Kopf mit einer Liste von Positionen als Teilen, jede mit einem Pflichtteil.
-$tief = $apply->execute(['changes' => [
+$tief = $apply->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_node', 'ref' => 'k', 'name' => '__te Kopf', 'parent' => $model],
     ['op' => 'create_node', 'ref' => 'p', 'name' => '__te Position', 'parent' => $model],
     ['op' => 'add_field', 'ref' => 'pk', 'node' => '@p', 'target' => $ref['m'], 'name' => '__te Preis', 'kind' => 'composition', 'multiplicity' => '1..1'],
@@ -121,7 +121,7 @@ if (! is_array($tief)) {
 }
 
 $t = $tief['refs'];
-$geschrieben = $apply->execute(['changes' => [
+$geschrieben = $apply->execute(['dry_run' => false, 'changes' => [
     ['op' => 'set_values', 'record' => $t['kr'], 'values' => [(string) $t['liste'] => [
         'p0' => [(string) $t['pk'] => ['0' => [(string) $ref['mt'] => 'fünf']]],
         'p1' => [(string) $t['pk'] => ['neu' => [(string) $ref['mt'] => 'sieben']]],

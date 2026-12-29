@@ -43,7 +43,7 @@ $plugin = (new ReflectionClass(Plugin::class))->newInstanceWithoutConstructor();
 (new ReflectionProperty($plugin, 'file'))->setValue($plugin, dirname(__DIR__, 2) . '/wp-taxonomy-modeler.php');
 $model = (new ReflectionMethod($plugin, 'frameworkNodes'))->invoke($plugin)->rootOf(Branch::Model);
 
-$angelegt = wp_get_ability('taxmod/apply')->execute(['changes' => [['op' => 'create_node', 'name' => '__cs Gruppe', 'parent' => $model->id]]]);
+$angelegt = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [['op' => 'create_node', 'name' => '__cs Gruppe', 'parent' => $model->id]]]);
 $akt      = is_array($angelegt) ? (int) $angelegt['act'] : 0;
 check('a change with a number', $akt > 0);
 
@@ -52,7 +52,7 @@ check('the page lists it', str_contains($seite, '<td>' . $akt . '</td>'));
 check('its row offers «Undo» as a POST form for that number', (bool) preg_match('/<form method="post"[^>]*>.*?name="act" value="' . $akt . '".*?Undo<\/button><\/form>/s', $seite));
 check('the bulk bar offers «Undo»', str_contains($seite, 'value="' . ChangesScreen::ACTION . '">Undo</option>'));
 
-$undo = wp_get_ability('taxmod/apply')->execute(['changes' => [['op' => 'undo_act', 'act' => $akt]]]);
+$undo = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [['op' => 'undo_act', 'act' => $akt]]]);
 $seite = (new ChangesScreen())->render();
 $nummer = is_array($undo) ? (int) $undo['act'] : 0;
 check('taken back, the row says by which change', str_contains($seite, 'taken back by ' . $nummer));

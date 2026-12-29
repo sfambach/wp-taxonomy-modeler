@@ -150,7 +150,7 @@ $write([['op' => 'move_record', 'record' => $saetze[3], 'node' => (string) $a2->
 $next();
 $fresh('a record moved from A to A2: gone from A', $a->id, 'patched');
 $fresh('and in A2', $a2->id, 'full');
-$undo = wp_get_ability('taxmod/apply')->execute(['changes' => [['op' => 'undo_act', 'act' => $akt]]]);
+$undo = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [['op' => 'undo_act', 'act' => $akt]]]);
 $next();
 $fresh('an undo of a value in A brings the old value back', $a->id, 'patched', 'full');
 $say(! is_wp_error($undo), 'the undo was taken', is_wp_error($undo) ? $undo->get_error_message() : '');
@@ -196,7 +196,7 @@ $read($a->id);
 $preset = $door->presetRecordOf($gruppe->id, true);
 $next();
 $fresh('a default record created (live presets of other nodes)', $a->id, 'full');
-$gesetzt = wp_get_ability('taxmod/apply')->execute(['changes' => [['op' => 'set_values', 'record' => $preset, 'values' => [(string) $titel->id => '__cw Vorgabe']]]]);
+$gesetzt = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [['op' => 'set_values', 'record' => $preset, 'values' => [(string) $titel->id => '__cw Vorgabe']]]]);
 $say(! is_wp_error($gesetzt), 'a value written to the default record', is_wp_error($gesetzt) ? $gesetzt->get_error_message() : '');
 $next();
 $fresh('a value of a default record', $a->id, 'full');

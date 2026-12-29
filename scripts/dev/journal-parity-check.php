@@ -52,7 +52,7 @@ $table = Schema::table('changelog');
 $start = (int) $wpdb->get_var("SELECT COALESCE(MAX(id), 0) FROM {$table}");
 
 $apply = static function (array $changes): array {
-    $antwort = wp_get_ability('taxmod/apply')->execute(['changes' => $changes]);
+    $antwort = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => $changes]);
 
     if (is_wp_error($antwort)) {
         fwrite(STDERR, 'apply refused: ' . $antwort->get_error_message() . "\n");

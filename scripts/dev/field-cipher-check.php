@@ -141,7 +141,7 @@ $raw   = static fn (int $record, int $relation): ?string => $wpdb->get_var($wpdb
 
 echo "Model\n";
 
-$built = $apply->execute(['changes' => [
+$built = $apply->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_node', 'ref' => 'k', 'name' => '__fc Kontakt', 'parent' => $tree->execute(['depth' => 1])['root']],
     ['op' => 'add_field', 'ref' => 'name', 'node' => '@k', 'target' => $text?->id ?? 0, 'name' => '__fc Name'],
     ['op' => 'add_field', 'ref' => 'ort', 'node' => '@k', 'target' => $text?->id ?? 0, 'name' => '__fc Ort'],
@@ -162,8 +162,8 @@ $ref = $built['refs'];
 $ownKey = FieldSeal::cipher() === null;
 
 if ($ownKey) {
-    $marked = $apply->execute(['changes' => [['op' => 'set_addons', 'node' => $text->id, 'field' => $ref['name'], 'addons' => [['name' => 'confidential']]]]]);
-    $answer = $apply->execute(['changes' => [['op' => 'create_record', 'ref' => 'x', 'node' => $ref['k'], 'values' => [(string) $ref['name'] => 'ohne Schlüssel']]]]);
+    $marked = $apply->execute(['dry_run' => false, 'changes' => [['op' => 'set_addons', 'node' => $text->id, 'field' => $ref['name'], 'addons' => [['name' => 'confidential']]]]]);
+    $answer = $apply->execute(['dry_run' => false, 'changes' => [['op' => 'create_record', 'ref' => 'x', 'node' => $ref['k'], 'values' => [(string) $ref['name'] => 'ohne Schlüssel']]]]);
     check('without a data key a confidential field is refused, never stored plain', ! is_wp_error($marked) && is_wp_error($answer), $why($answer));
     check('without a key the notice links to the tab', str_contains(\Taxmod\WordPress\Admin\FieldSealNotice::markup(), DataKeyTab::SLUG));
     check('the tab proposes a fresh key', preg_match('/<code>[0-9a-f]{64}<\/code>/', DataKeyTab::credentials()) === 1);
@@ -182,7 +182,7 @@ if ($ownKey) {
     echo "  SKIP the part without a key: a key is set already\n";
 }
 
-$marked = $apply->execute(['changes' => [
+$marked = $apply->execute(['dry_run' => false, 'changes' => [
     ['op' => 'set_addons', 'node' => $text->id, 'field' => $ref['name'], 'addons' => [['name' => 'confidential']]],
     ['op' => 'set_addons', 'node' => $text->id, 'field' => $ref['ort'], 'addons' => [['name' => 'confidential']]],
 ]]);
@@ -191,7 +191,7 @@ check('the number field stays plain', ! FieldSeal::isConfidential($ref['nr']));
 
 echo "Writing\n";
 
-$made = $apply->execute(['changes' => [
+$made = $apply->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_record', 'ref' => 'p', 'node' => $ref['k'], 'values' => [(string) $ref['name'] => 'Erika Mustermann', (string) $ref['ort'] => 'Musterstadt', (string) $ref['nr'] => 'K-4711']],
 ]]);
 $p    = is_array($made) ? (int) $made['refs']['p'] : 0;
@@ -202,7 +202,7 @@ check('the name is stored sealed', FieldCipher::isSealed($name) && ! str_contain
 check('the place is stored sealed', FieldCipher::isSealed((string) $raw($p, $ref['ort'])));
 check('the number is stored plain', $raw($p, $ref['nr']) === 'K-4711');
 
-$changed = $apply->execute(['changes' => [['op' => 'set_values', 'record' => $p, 'values' => [(string) $ref['name'] => 'Erika Musterfrau']]]]);
+$changed = $apply->execute(['dry_run' => false, 'changes' => [['op' => 'set_values', 'record' => $p, 'values' => [(string) $ref['name'] => 'Erika Musterfrau']]]]);
 $act     = (int) ($changed['act'] ?? 0);
 $shadow  = $wpdb->get_col($wpdb->prepare('SELECT value_text FROM ' . Schema::table('relation_records_history') . ' WHERE node_record_id = %d AND relation_id = %d', $p, $ref['name']));
 check('the shadow row of the old name is sealed', $shadow !== [] && array_filter($shadow, static fn ($t): bool => ! FieldCipher::isSealed((string) $t)) === [], wp_json_encode($shadow));
@@ -243,11 +243,11 @@ check('the value lookup finds it', $repo->findByRelationValue($ref['ort'], \Taxm
 
 echo "Undo\n";
 
-$undo    = $apply->execute(['changes' => [['op' => 'undo_act', 'act' => $act]]]);
+$undo    = $apply->execute(['dry_run' => false, 'changes' => [['op' => 'undo_act', 'act' => $act]]]);
 $records = (new ModelDoor())->records($ref['k']);
 check('undo brings the old name back', ! is_wp_error($undo) && ($records[$p][$ref['name']] ?? []) === ['Erika Mustermann'], $why($undo));
 check('after the undo the name is still stored sealed', FieldCipher::isSealed((string) $raw($p, $ref['name'])));
-check('the lock is refused as a value', is_wp_error($apply->execute(['changes' => [['op' => 'set_values', 'record' => $p, 'values' => [(string) $ref['ort'] => FieldSeal::LOCKED]]]])));
+check('the lock is refused as a value', is_wp_error($apply->execute(['dry_run' => false, 'changes' => [['op' => 'set_values', 'record' => $p, 'values' => [(string) $ref['ort'] => FieldSeal::LOCKED]]]])));
 
 echo "Values from before the field became confidential\n";
 
@@ -282,7 +282,7 @@ $hatEine = (int) $wpdb->get_var($wpdb->prepare(
     Confidentiality::SETTING,
     'setting'
 )) > 0;
-$partner = $apply->execute(['changes' => array_merge(
+$partner = $apply->execute(['dry_run' => false, 'changes' => array_merge(
     $hatEine ? [] : [['op' => 'add_field', 'node' => $wurzel, 'target' => $bool?->id ?? 0, 'name' => Confidentiality::SETTING, 'kind' => 'setting']],
     [
         ['op' => 'create_node', 'ref' => 'pa', 'name' => '__fc Partner', 'parent' => $ref['k']],
@@ -298,7 +298,7 @@ if (is_array($partner)) {
     ['pe' => $pe, 'or' => $or, 'ra' => $ra, 'ro' => $ro] = $partner['refs'];
     check('while «Vertraulich» stands at the edge both names are sealed', FieldCipher::isSealed((string) $raw($ra, $ref['name'])) && FieldCipher::isSealed((string) $raw($ro, $ref['name'])));
 
-    $moved = $apply->execute(['changes' => [
+    $moved = $apply->execute(['dry_run' => false, 'changes' => [
         ['op' => 'set_confidential', 'node' => $pe, 'field' => $ref['name'], 'confidential' => true],
         ['op' => 'set_confidential', 'node' => $ref['k'], 'field' => $ref['name'], 'confidential' => true],
         ['op' => 'set_confidential', 'node' => $or, 'field' => $ref['name'], 'confidential' => false],
@@ -328,7 +328,7 @@ if (is_array($partner)) {
     check('the company name is stored plain', $raw($ro, $ref['name']) === 'Muster GmbH');
     check('the person name is still stored sealed', FieldCipher::isSealed((string) $raw($ra, $ref['name'])));
 
-    $again = $apply->execute(['changes' => [
+    $again = $apply->execute(['dry_run' => false, 'changes' => [
         ['op' => 'set_values', 'record' => $ro, 'values' => [(string) $ref['name'] => 'Beispiel AG']],
         ['op' => 'set_values', 'record' => $ra, 'values' => [(string) $ref['name'] => 'Hanna Huber']],
     ]]);
