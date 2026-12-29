@@ -89,8 +89,11 @@ final class PictureUpload
         add_action('wp_ajax_' . self::UPLOAD_ACTION, $self->upload(...));
         add_action('wp_ajax_' . self::HANG_ACTION, $self->hangMore(...));
         add_action('admin_menu', static function () use ($self, $plugin): void {
-            // A page without a menu entry: the QR code links it, nothing else needs to.
-            $hook = add_submenu_page('', __('Add pictures', 'taxmod'), __('Add pictures', 'taxmod'), Rights::WRITE_DATA, self::PAGE, static fn () => print $self->page());
+            // A page without a menu entry: the QR code links it, nothing else needs to. Hung under the modeller's menu, so it has a
+            // parent and a title (an empty parent left admin-header.php without one: «strip_tags(null)», Earth 29.12.); the entry is
+            // taken out only when the menu is drawn — WordPress checks access against the submenu (as Fertigung's BareBoardPage).
+            $hook = add_submenu_page('taxmod', __('Add pictures', 'taxmod'), __('Add pictures', 'taxmod'), Rights::WRITE_DATA, self::PAGE, static fn () => print $self->page());
+            add_action('admin_head', static fn () => remove_submenu_page('taxmod', self::PAGE));
 
             if ($hook !== false) {
                 add_action('admin_print_styles-' . $hook, $plugin->enqueueStyle(...));
@@ -98,7 +101,7 @@ final class PictureUpload
                     $plugin->enqueueScript();
                 });
             }
-        });
+        }, 11); // after the modeller's own menu, so the parent «taxmod» is known
     }
 
     /** The script and its words; the modeller's script loader calls this wherever a record form can stand. */
