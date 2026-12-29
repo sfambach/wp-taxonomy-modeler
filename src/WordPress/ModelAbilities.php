@@ -424,9 +424,9 @@ final class ModelAbilities
                             'additionalProperties' => false,
                         ],
                     ],
-                ],
                     // D-1884: the same dry run as apply — run whole, rolled back, nothing written.
                     'dry_run' => ['type' => 'boolean', 'description' => 'true writes nothing: the list is run whole and rolled back, answering fits, applied, refs and the first refusal. Required (true or false) when the list holds merge_record, remove_record or dissolve_group.'],
+                ],
                 'required'   => ['changes'],
                 'additionalProperties' => false,
             ],

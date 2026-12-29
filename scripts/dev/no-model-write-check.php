@@ -67,6 +67,7 @@ $ausnahmen = [
     // Modell als einen Akt an und nimmt ihn samt Beschriftungen am Ende zurück.*
     'act-rollback-check.php' => 'prüft die eigene Transaktion eines Akts in Kindprozessen; räumt sein Modell per undo_act ab',
     'dry-run-new-node-check.php' => 'prüft den Probelauf mit neuem Knoten in Kindprozessen; räumt sein Modell per undo_act ab',
+    'dry-run-required-check.php' => 'prüft D-1884 (dry_run Pflicht, Probelauf über write-data) in Kindprozessen; räumt sein Modell per undo_act ab',
 ];
 
 /**
