@@ -183,6 +183,7 @@ remove_filter(PictureUpload::ALSO_FILTER, $offer, 10);
 // --- the phone page ---
 $_GET[\Taxmod\WordPress\Admin\NodesScreen::openRecordArgument()] = (string) $refs['one'];
 $page = (new PictureUpload($plugin->screen(...)))->page();
+check('the phone page opens with the record\'s head (G30), without the QR code back to itself', str_contains($page, 'class="taxmod-record-head"') && ! str_contains($page, 'taxmod-record-head-code'));
 check('the phone page names the record and carries the mask with record and field', str_contains($page, '__pu Platine V2.0')
     && str_contains($page, 'data-taxmod-picture-record="' . $refs['one'] . '"') && str_contains($page, 'data-taxmod-picture-field="' . $refs['images'] . '"'));
 $_GET[\Taxmod\WordPress\Admin\NodesScreen::openRecordArgument()] = (string) $refs['other'];
