@@ -16,6 +16,11 @@ namespace Taxmod\Core\Listing;
  * «×» between two numbers is «x», and spaces around it do not count: «1 x 12», «1x12» and «1×12» are the same. His word
  * 2026-11-22: *«wenn ich im filter suche»* — «1 x 12» did not find the Buchsenleiste «1×12».
  *
+ * D-NEU (replaces the part of D-1357 by which a term had to stand in one piece): the words of a term may stand in any order —
+ * every word must be in the text, each word with its own «*». His choice 2026-12-29 («Ja, Reihenfolge egal»): «DIP-28 Speicher»
+ * did not find «Speicher DIP-28 …». So that a number keeps its unit but not the next word, the space after a number goes only
+ * before a unit (at most four letters, or a sign such as «%»): «10 uf» stays «10uf», «28 Speicher» stays two words.
+ *
  * @see docs/NewConcept/90-decision-log.md D-1357, D-1378
  */
 final class Wildcard
@@ -26,18 +31,40 @@ final class Wildcard
     /** At most this many spellings of one piece go into SQL — a term with many numbers stays one short query. */
     private const MOST_SPELLINGS = 48;
 
-    /** Whether `$text` holds `$term`, its pieces between «*» in this order. An empty term matches everything. */
+    /** Whether `$text` holds every word of `$term`, in any order, each word's pieces between «*» in their order. An empty term matches everything. */
     public static function matches(string $text, string $term): bool
     {
+        foreach (self::words($term) as $word) {
+            if (! self::holdsWord($text, $word)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * The words of a term in the search's spelling: «1 x 12» and «10 uf» are one word each, «DIP-28 Speicher» two. SQL ANDs one
+     * LIKE group per word; `assets/list-head.js` splits the same way.
+     *
+     * @return list<string>
+     */
+    public static function words(string $term): array
+    {
+        return array_values(array_filter(preg_split('/[\s\x{00A0}\x{2009}\x{202F}]+/u', trim(self::canonical($term))) ?: [], static fn (string $word): bool => $word !== ''));
+    }
+
+    private static function holdsWord(string $text, string $word): bool
+    {
         // N26 (Plan 2.0): a logic IC type also finds the same function in another family — «74HCT125» finds «74LS125».
-        if (! str_contains($term, '*') && LogicPart::of($term) !== null && LogicPart::inText($text, $term)) {
+        if (! str_contains($word, '*') && LogicPart::of($word) !== null && LogicPart::inText($text, $word)) {
             return true;
         }
 
         $at   = 0;
         $text = self::canonical($text);
 
-        foreach (self::parts($term) as $part) {
+        foreach (self::parts($word) as $part) {
             $part  = self::canonical($part);
             $found = $part === '' ? $at : mb_strpos($text, $part, $at);
 
@@ -62,14 +89,14 @@ final class Wildcard
     }
 
     /**
-     * D-1378: the one spelling a search compares — lower case, «µ» → «u», «Ω» → «ohm», no space between a number and what
-     * follows it, a comma between digits a point. `assets/list-head.js` repeats it.
+     * D-1378: the one spelling a search compares — lower case, «µ» → «u», «Ω» → «ohm», no space between a number and its unit
+     * (at most four letters, or a sign), a comma between digits a point. `assets/list-head.js` repeats it.
      */
     public static function canonical(string $text): string
     {
         $text = strtr(mb_strtolower($text), self::SIGNS);
         $text = (string) preg_replace('/(?<=\d)[\s\x{00A0}\x{2009}\x{202F}]*[x\x{00D7}][\s\x{00A0}\x{2009}\x{202F}]*(?=\d)/u', 'x', $text);
-        $text = (string) preg_replace('/(\d)[\s\x{00A0}\x{2009}\x{202F}]+(?=[^\d\s])/u', '$1', $text);
+        $text = (string) preg_replace('/(\d)[\s\x{00A0}\x{2009}\x{202F}]+(?=\p{L}{1,4}(?!\p{L})|[^\p{L}\d\s\x{00A0}\x{2009}\x{202F}])/u', '$1', $text);
 
         return (string) preg_replace('/(?<=\d),(?=\d)/u', '.', $text);
     }

@@ -159,9 +159,9 @@ final class ListView
      */
     public static function holdsEveryWord(array $texts, string $search): bool
     {
-        // «1 x 12» is one word, as Wildcard reads it.
-        foreach (preg_split('/\s+/u', trim(Wildcard::canonical($search))) ?: [] as $word) {
-            if ($word !== '' && ! self::anyContains($texts, $word)) {
+        // «1 x 12» is one word, «DIP-28 Speicher» two, as Wildcard reads it.
+        foreach (Wildcard::words($search) as $word) {
+            if (! self::anyContains($texts, $word)) {
                 return false;
             }
         }
