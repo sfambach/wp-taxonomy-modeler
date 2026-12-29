@@ -6237,6 +6237,25 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         if ($this->resolver !== null && $this->relations !== null) {
             $d1715Teile = [];
 
+            // Earth r45: the records asked for through a field are its targets — the owner page's preview and list show a unit value
+            // part by its summary, asked of the part alone. They follow that field's target, too. Not where the field is itself among the
+            // fields asked (fieldWords): there the records are its owners, and their parts follow below.
+            foreach ($betroffen as $d1715Feld) {
+                if (in_array($d1715Feld->id, $feldwahl[$d1715Feld->id] ?? [], true)) {
+                    continue;
+                }
+
+                $d1715Wert = $values[$d1715Feld->id] ?? null;
+
+                foreach ([
+                    ...($d1715Wert?->referenceSpace === ReferenceSpace::Record && $d1715Wert->reference !== null ? [(int) $d1715Wert->reference] : []),
+                    ...array_map('intval', $mehrfach[$d1715Feld->id] ?? []),
+                    ...array_map('intval', array_keys($this->gewaehlteJeFeld[$d1715Feld->id] ?? [])),
+                ] as $d1715Teil) {
+                    $d1715Teile[$d1715Feld->id][] = $d1715Teil;
+                }
+            }
+
             foreach ($werte as $d1715Zeilen) {
                 foreach ($d1715Zeilen as $d1715Zeile) {
                     if ($d1715Zeile->value->referenceSpace === ReferenceSpace::Record && $d1715Zeile->value->reference !== null) {

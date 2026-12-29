@@ -107,5 +107,11 @@ check('the owner holds the part stored at the general unit value', in_array((str
 $gw = $g === [] ? '' : trim((string) ($door->fieldWords([$g['b']], [$g['pf']])[$g['pf']][$g['b']] ?? ''));
 check('its word reads «' . number_format_i18n(1.1, 2) . ' €» from the field\'s target', str_starts_with($gw, number_format_i18n(1.1, 2)), $gw);
 
+// Earth r45: the owner's page — the preview of its record and the list of records draw the part by its summary.
+$owner = $g === [] ? '' : $seite((int) $r['n'], (int) $g['b']);
+$bare  = number_format_i18n(1.1, 1) . "\u{00A0}€";
+check('the owner page (preview and list) shows «' . number_format_i18n(1.1, 2) . ' €»', str_contains($owner, number_format_i18n(1.1, 2) . ' €') || str_contains($owner, number_format_i18n(1.1, 2) . "\u{00A0}€"), (string) strlen($owner));
+check('and nowhere «' . number_format_i18n(1.1, 1) . ' €»', ! str_contains($owner, '>' . number_format_i18n(1.1, 1) . ' €<') && ! str_contains($owner, '>' . $bare . '<'), (string) (($i = strpos($owner, number_format_i18n(1.1, 1) . ' €<')) === false ? '' : substr($owner, max(0, $i - 300), 360)));
+
 echo $bad === 0 ? "\nsummary-decimals-check: all green\n" : "\nsummary-decimals-check: $bad failed\n";
 exit($bad === 0 ? 0 : 1);

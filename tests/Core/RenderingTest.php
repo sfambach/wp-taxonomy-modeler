@@ -4316,6 +4316,13 @@ final class RenderingTest extends TestCase
         self::assertSame('1.1 €', $wort(), 'as stored while nothing asks for more');
         (new SettingsEditor($this->settings, $this->nodes, $this->resolver, ShippedRenderers::registry(), ShippedConverters::registry()))->put($geld, \Taxmod\Core\Model\NodeClass\UnitValue::MIN_NACHKOMMASTELLEN, '2');
         self::assertSame('1.10 €', $wort(), 'the field points at «Preis» below «Geldbetrag» 2 — the part at the general unit value follows it');
+
+        // Earth r45: the owner's page — its preview draws the unit value part by its summary, asked of the part alone.
+        $this->resolver->forget();
+        $rendering = new Rendering($this->nodes, new FixedFramework($this->wurzel, $this->nodes->byId($this->wurzel->id + 1), $this->branchRoot, self::INSTALLATION, self::ROLE_IDS, ['units' => $einheiten]), ShippedRenderers::registry(), $this->typeNodes, new Labels($this->labelStore, 'en_US'), ShippedConverters::registry(), resolver: $this->resolver, relations: $this->relations, records: $this->records, addons: \Taxmod\Core\Addon\ShippedAddons::registry());
+        $felder = $this->editor->fieldsOf($brief->id);
+        $html   = \Taxmod\WordPress\Draw\Markup::of($rendering->nodeAsForm($brief, $felder, [$feld->id => TypedValue::ofRecordReference($teil)], Purpose::Display, '', '', \Taxmod\Core\Renderer\Level::Admin, false, '', $rendering->partsOfRecord($satz, $felder), recordId: $satz));
+        self::assertStringContainsString('1.10', $html, 'the preview of the owner shows the part as its field\'s target asks');
     }
 
     /** D-1715 at the data element's own records too: Earth r43 still read «1,1 €» in the preview and the list of records. */
