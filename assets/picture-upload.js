@@ -566,8 +566,22 @@
 			};
 
 			zeile.setAttribute( 'data-taxmod-picture-media', String( bild.id ) );
-			vorschau.src = bild.thumb || '';
+			// Prüftor 29.12.: a picture whose file is missing showed an empty area; it shows a picture sign instead.
+			var platzhalter = function () {
+				var zeichen = el( 'span', 'taxmod-picture-done-missing dashicons dashicons-format-image' );
+
+				zeichen.setAttribute( 'aria-hidden', 'true' );
+				vorschau.replaceWith( zeichen );
+			};
+
 			vorschau.alt = '';
+			vorschau.addEventListener( 'error', platzhalter );
+
+			if ( bild.thumb ) {
+				vorschau.src = bild.thumb;
+			} else {
+				window.setTimeout( platzhalter, 0 );
+			}
 
 			if ( frisch[ bild.id ] ) {
 				text.appendChild( el( 'span', 'dashicons dashicons-yes-alt' ) );

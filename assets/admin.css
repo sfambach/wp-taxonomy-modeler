@@ -4773,6 +4773,16 @@ button[data-taxmod-queued]::after {
 	border-radius: 6px;
 	background: #fff;
 }
+.taxmod-picture-sent .taxmod-picture-done-missing {
+	width: 96px;
+	height: 96px;
+	border-radius: 6px;
+	background: #f0f0f1;
+	color: #a7aaad;
+	font-size: 48px;
+	line-height: 96px;
+	text-align: center;
+}
 .taxmod-picture-sent .taxmod-picture-done-title {
 	min-width: 0;
 	overflow-wrap: anywhere;
