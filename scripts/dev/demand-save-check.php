@@ -65,7 +65,7 @@ $typen  = (new WpdbNodeRepository())->byImplementations([TextType::class, IntTyp
 $text   = $typen[TextType::class]?->id ?? 0;
 $ganz   = $typen[IntType::class]?->id ?? 0;
 $zahl   = $typen[DecimalType::class]?->id ?? 0;
-$apply  = static fn (array $changes): mixed => wp_get_ability('taxmod/apply')->execute(['changes' => $changes]);
+$apply  = static fn (array $changes): mixed => wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => $changes]);
 
 echo "== Wiese ==\n";
 

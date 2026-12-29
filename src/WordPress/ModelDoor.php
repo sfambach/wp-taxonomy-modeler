@@ -2337,7 +2337,7 @@ final class ModelDoor
             throw ModelDoorRefused::because('taxmod/write-data is not available — is the Taxonomy Modeller active?');
         }
 
-        $result = $ability->execute(['changes' => $changes, 'expect' => $expect]);
+        $result = $ability->execute(['changes' => $changes, 'expect' => $expect, 'dry_run' => false]);
 
         if (is_wp_error($result) && $result->get_error_code() === 'taxmod_conflict') {
             $data = $result->get_error_data();
@@ -2488,6 +2488,8 @@ final class ModelDoor
             throw ModelDoorRefused::because($name . ' is not available — is the Taxonomy Modeller active?');
         }
 
+        // D-1884: a door writes for real unless its caller asked for a dry run — said out loud, as the abilities require.
+        $input += in_array($name, ['taxmod/apply', 'taxmod/write-data'], true) ? ['dry_run' => false] : [];
         $result = $ability->execute($input);
 
         if (is_wp_error($result)) {

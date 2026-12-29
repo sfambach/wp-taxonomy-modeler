@@ -28,7 +28,7 @@ $say    = static function (bool $ok, string $what) use (&$failed): void {
     $failed += $ok ? 0 : 1;
 };
 
-$bau = (array) wp_get_ability('taxmod/apply')->execute(['changes' => [
+$bau = (array) wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_node', 'ref' => 'ast', 'name' => '__rv Ast', 'parent' => 402],
     ['op' => 'create_node', 'ref' => 'h', 'name' => '__rv Hersteller', 'parent' => '@ast'],
     ['op' => 'add_field', 'ref' => 'hn', 'node' => '@h', 'name' => '__rv Name', 'target' => 1175, 'kind' => 'composition', 'multiplicity' => '0..1'],
@@ -40,7 +40,7 @@ $bau = (array) wp_get_ability('taxmod/apply')->execute(['changes' => [
     ['op' => 'create_record', 'ref' => 'chip', 'node' => '@t'],
 ]]);
 $ref = static fn (string $name): int => (int) ($bau['refs'][$name] ?? 0);
-wp_get_ability('taxmod/apply')->execute(['changes' => [
+wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [
     ['op' => 'set_values', 'record' => (string) $ref('chip'), 'values' => [(string) $ref('tn') => '__rv NE555', (string) $ref('von') => (string) $ref('ti')]],
 ]]);
 

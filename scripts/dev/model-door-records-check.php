@@ -80,7 +80,7 @@ $baum  = $tree->execute(['depth' => 1]);
 
 echo "Model\n";
 
-$built = $apply->execute(['changes' => [
+$built = $apply->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_node', 'ref' => 'm', 'name' => '__nf Material', 'parent' => $baum['root']],
     ['op' => 'add_field', 'ref' => 'name', 'node' => '@m', 'target' => $text?->id ?? 0, 'name' => '__nf Name'],
     ['op' => 'add_field', 'ref' => 'farbe', 'node' => '@m', 'target' => $text?->id ?? 0, 'name' => '__nf Farbe'],
@@ -131,7 +131,7 @@ $stored = $viaAbility($ref['m']);
 check('records() gives what read-node answers — every record, every stored value (D-1489)', array_keys($whole) == array_keys($stored)
     && $whole[$ref['p']] == $stored[$ref['p']] && $whole[$ref['leer']] === [] && $whole[$ref['nurlang']] == $stored[$ref['nurlang']], wp_json_encode([$whole[$ref['p']] ?? null, $stored[$ref['p']] ?? null]));
 
-$kinds = $apply->execute(['changes' => [
+$kinds = $apply->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_node', 'ref' => 'k', 'name' => '__nf Werte', 'parent' => $baum['root']],
     ['op' => 'add_field', 'ref' => 'zahl', 'node' => '@k', 'target' => 1173, 'name' => '__nf Menge'],
     ['op' => 'add_field', 'ref' => 'ganz', 'node' => '@k', 'target' => 1171, 'name' => '__nf Anzahl'],
@@ -173,7 +173,7 @@ check('a variant shows its parent\'s name (D-1208)', ($whole[$ref['v1']][$ref['n
 check('a «Je Variante» field: the variant\'s own value, and the parent\'s where it has none', ($whole[$ref['v1']][$ref['farbe']] ?? []) === ['weiß'] && ($whole[$ref['v2']][$ref['farbe']] ?? []) === ['blau'], wp_json_encode([$whole[$ref['v1']] ?? null, $whole[$ref['v2']] ?? null]));
 check('the parent link of a variant is there', ($whole[$ref['v1']][$ref['von']] ?? []) === [(string) $ref['p']]);
 
-$hidden = $apply->execute(['changes' => [['op' => 'hide_field', 'node' => $ref['m'], 'field' => $ref['farbe'], 'hidden' => true]]]);
+$hidden = $apply->execute(['dry_run' => false, 'changes' => [['op' => 'hide_field', 'node' => $ref['m'], 'field' => $ref['farbe'], 'hidden' => true]]]);
 
 if (is_wp_error($hidden)) {
     check('a hidden field can be set up', false, $hidden->get_error_message());

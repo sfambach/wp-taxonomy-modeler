@@ -51,7 +51,7 @@ $door   = new ModelDoor();
 $apply  = wp_get_ability('taxmod/apply');
 [$zahl, $einheit] = $door->unitValueFields();
 $units  = (int) get_option(UnitScaffold::NODE_OPTION_PREFIX . 'base_units', 0);
-$built = $apply->execute(['changes' => [
+$built = $apply->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_node', 'ref' => 'eur', 'name' => '__ih Euro', 'parent' => $units, 'class' => 'Unit'],
     ['op' => 'create_node', 'ref' => 'vk', 'name' => '__ih Versandkosten', 'parent' => UnitScaffold::unitValueId(), 'class' => 'UnitValue'],
     ['op' => 'set_list', 'node' => '@vk', 'attribute' => 'erlaubte_einheiten', 'members' => ['@eur']],
@@ -75,7 +75,7 @@ $partOf = static fn (int $record, int $field): int => (int) ($door->valuesOf([$r
 $amount = static fn (int $record, int $field): ?float => $door->amountsOf([$record], [$field])[$record][$field] ?? null;
 
 // *The sale holds its part with the unit only — no amount yet, so the comparison reads nothing there (as live: the preset unit).*
-$apply->execute(['changes' => [['op' => 'set_values', 'record' => $a, 'values' => [(string) $fp => ['0' => [(string) $einheit => (string) $eur]]]]]]);
+$apply->execute(['dry_run' => false, 'changes' => [['op' => 'set_values', 'record' => $a, 'values' => [(string) $fp => ['0' => [(string) $einheit => (string) $eur]]]]]]);
 $held = $partOf($a, $fp);
 check('the sale holds its part with a unit and no amount', $held > 0 && $amount($a, $fp) === null, json_encode($door->valuesOf([$a])));
 check('the order holds none', $partOf($b, $ff) === 0, (string) $partOf($b, $ff));
@@ -83,7 +83,7 @@ check('the order holds none', $partOf($b, $ff) === 0, (string) $partOf($b, $ff))
 $proposal = new OrderProposal('eBay', '__ih-1', ProposalKind::Ordered, currency: 'EUR', shippingCost: '4.5');
 $builder  = static fn (int $field): ChangeListBuilder => new ChangeListBuilder(new TargetModel(0, 0, 0, $zahl, $einheit, ['shipping_cost' => $field], [], ['EUR' => $eur]));
 
-$auf = static fn (int $record, int $field): mixed => $apply->execute(['changes' => $builder($field)->completed(new ExistingOrder($record), $proposal, ['shipping_cost'])]);
+$auf = static fn (int $record, int $field): mixed => $apply->execute(['dry_run' => false, 'changes' => $builder($field)->completed(new ExistingOrder($record), $proposal, ['shipping_cost'])]);
 
 echo "\n== 1. A held part not named as required ==\n";
 $x = $auf($a, $fp);

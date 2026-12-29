@@ -46,7 +46,7 @@ $pruefe = static function (bool $gut, string $was) use (&$fehler): void {
     $fehler += $gut ? 0 : 1;
 };
 
-$geruest = $apply->execute(['changes' => [
+$geruest = $apply->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_node', 'ref' => 'rev', 'name' => '__ra Revision', 'parent' => $model],
     ['op' => 'add_field', 'ref' => 'ver', 'node' => '@rev', 'target' => $text->id, 'name' => '__ra Version', 'multiplicity' => '0..1'],
     ['op' => 'create_record', 'ref' => 'r1', 'node' => '@rev'],

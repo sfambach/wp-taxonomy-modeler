@@ -51,7 +51,7 @@ function actOf(int $act): array
 
 function apply(array $changes): int
 {
-    $answer = wp_get_ability('taxmod/apply')->execute(['changes' => $changes]);
+    $answer = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => $changes]);
 
     return is_array($answer) ? (int) $answer['act'] : 0;
 }
@@ -143,9 +143,9 @@ check('…stamped with the person', $rows[0]['actor_kind'] === 'human');
 check('an option of WordPress itself is not a taxmod setting', ! str_contains(implode('', array_column($rows, 'after_state')), 'blogdescription'));
 update_option('blogdescription', rtrim((string) get_option('blogdescription')));
 
-$undo = wp_get_ability('taxmod/apply')->execute(['changes' => [['op' => 'undo_act', 'act' => $settingAct]]]);
+$undo = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [['op' => 'undo_act', 'act' => $settingAct]]]);
 check('undo puts the setting back', ! is_wp_error($undo) && get_option('taxmod___ca_setting') === 'b' && get_option('taxmod___ca_other', null) === null, is_wp_error($undo) ? $undo->get_error_message() : (string) get_option('taxmod___ca_setting'));
-$redo = wp_get_ability('taxmod/apply')->execute(['changes' => [['op' => 'undo_act', 'act' => is_array($undo) ? (int) ($undo['results'][0]['undone_by'] ?? $undo['act']) : 0]]]);
+$redo = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [['op' => 'undo_act', 'act' => is_array($undo) ? (int) ($undo['results'][0]['undone_by'] ?? $undo['act']) : 0]]]);
 check('…and its undo brings the change again', ! is_wp_error($redo) && get_option('taxmod___ca_setting') === 'c', is_wp_error($redo) ? $redo->get_error_message() : '');
 
 // D-1692 (Earth profile 09.12.): the block stamps are state, not a setting — their write leaves no chronicle row.
@@ -161,7 +161,7 @@ check('a secret setting is journaled without its value', $secret !== '' && ! str
 $secretAct = (int) $wpdb->get_var($wpdb->prepare('SELECT change_group_id FROM ' . Schema::table('changelog') . ' WHERE owner_kind = %s AND owner_id = %d ORDER BY id DESC LIMIT 1', SettingsJournal::KIND, crc32('taxmod___ca_token')));
 SettingsJournal::watching(static fn (): bool => update_option('taxmod___ca_token', 'geheim-456'));
 $secretAct = (int) $wpdb->get_var($wpdb->prepare('SELECT change_group_id FROM ' . Schema::table('changelog') . ' WHERE owner_kind = %s AND owner_id = %d ORDER BY id DESC LIMIT 1', SettingsJournal::KIND, crc32('taxmod___ca_token')));
-$refused = wp_get_ability('taxmod/apply')->execute(['changes' => [['op' => 'undo_act', 'act' => $secretAct]]]);
+$refused = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [['op' => 'undo_act', 'act' => $secretAct]]]);
 check('…and its undo is refused with the reason', is_wp_error($refused) && str_contains($refused->get_error_message(), 'secret'), is_wp_error($refused) ? '' : 'not refused');
 
 // Clean up the check's own traces.
@@ -171,7 +171,7 @@ foreach (['taxmod___ca_setting', 'taxmod___ca_other', 'taxmod___ca_token'] as $o
 foreach ([$person, $ai, $confirmed] as $act) {
     $node = (int) $wpdb->get_var($wpdb->prepare('SELECT owner_id FROM ' . Schema::table('changelog') . " WHERE change_group_id = %d AND owner_kind = 'node' AND what = 'created' LIMIT 1", $act));
     if ($node > 0) {
-        wp_get_ability('taxmod/apply')->execute(['changes' => [['op' => 'park_node', 'node' => $node]]]);
+        wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [['op' => 'park_node', 'node' => $node]]]);
     }
 }
 

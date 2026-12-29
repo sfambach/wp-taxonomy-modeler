@@ -47,7 +47,7 @@ $plugin = (new ReflectionClass(Plugin::class))->newInstanceWithoutConstructor();
 (new ReflectionProperty($plugin, 'file'))->setValue($plugin, dirname(__DIR__, 2) . '/wp-taxonomy-modeler.php');
 $model = (new ReflectionMethod($plugin, 'frameworkNodes'))->invoke($plugin)->rootOf(Branch::Model);
 
-$built = wp_get_ability('taxmod/apply')->execute(['changes' => [
+$built = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_node', 'ref' => 'm', 'name' => '__np Material', 'parent' => $model->id],
     ['op' => 'create_node', 'ref' => 'b', 'name' => '__np Bauteile', 'parent' => '@m'],
     ['op' => 'create_node', 'ref' => 'k', 'name' => '__np Kabel', 'parent' => '@b'],

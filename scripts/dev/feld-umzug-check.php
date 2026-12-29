@@ -46,7 +46,7 @@ $pruefe = static function (bool $gut, string $was) use (&$fehler): void {
     $fehler += $gut ? 0 : 1;
 };
 
-$geruest = $apply->execute(['changes' => [
+$geruest = $apply->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_node', 'ref' => 'alt', 'name' => '__fu Alt', 'parent' => $model],
     ['op' => 'create_node', 'ref' => 'neu', 'name' => '__fu Neu', 'parent' => $model],
     ['op' => 'create_node', 'ref' => 'chip', 'name' => '__fu Chip', 'parent' => '@alt'],
@@ -74,11 +74,11 @@ $wert = static function (int $kante) use ($ref): ?string {
     return $text === null ? null : (string) $text;
 };
 
-$zu = $apply->execute(['changes' => [['op' => 'move_field', 'node' => $ref['alt'], 'field' => $ref['f'], 'to' => $ref['neu']]]]);
+$zu = $apply->execute(['dry_run' => false, 'changes' => [['op' => 'move_field', 'node' => $ref['alt'], 'field' => $ref['f'], 'to' => $ref['neu']]]]);
 $pruefe(is_wp_error($zu), 'move_field is refused while the record still lies under the old node');
 
 // F47 (Stefan 19.12. «verschwinden dürfen sie nicht einfach»): the moved node takes the field with its value along as its own.
-$um = $apply->execute(['changes' => [['op' => 'move_node', 'node' => $ref['chip'], 'parent' => $ref['neu']]]]);
+$um = $apply->execute(['dry_run' => false, 'changes' => [['op' => 'move_node', 'node' => $ref['chip'], 'parent' => $ref['neu']]]]);
 
 global $wpdb;
 
@@ -89,13 +89,13 @@ $eigen = (int) $wpdb->get_var($wpdb->prepare(
 ));
 $pruefe(is_array($um) && $eigen > 0 && $wert($eigen) === 'Z80' && $wert((int) $ref['f']) === null, 'after the node moved, the field comes along as its own and the value stays (F47)');
 
-$folgt = $apply->execute(['changes' => [['op' => 'move_field', 'node' => $ref['alt'], 'field' => $ref['f'], 'to' => $ref['neu']]]]);
+$folgt = $apply->execute(['dry_run' => false, 'changes' => [['op' => 'move_field', 'node' => $ref['alt'], 'field' => $ref['f'], 'to' => $ref['neu']]]]);
 $pruefe(is_array($folgt), 'move_field goes through once no record with a value is left behind');
 
-$zusammen = $apply->execute(['changes' => [['op' => 'merge_field', 'node' => $ref['chip'], 'field' => $eigen, 'into' => $ref['g']]]]);
+$zusammen = $apply->execute(['dry_run' => false, 'changes' => [['op' => 'merge_field', 'node' => $ref['chip'], 'field' => $eigen, 'into' => $ref['g']]]]);
 $pruefe(is_array($zusammen) && $wert((int) $ref['g']) === 'Z80' && $wert($eigen) === null, 'merge_field moves the value onto the other field');
 
-$verweis = $apply->execute(['changes' => [
+$verweis = $apply->execute(['dry_run' => false, 'changes' => [
     ['op' => 'add_field', 'ref' => 'n', 'node' => $ref['neu'], 'target' => $ref['alt'], 'name' => '__fu Nachfolger', 'kind' => 'aggregation', 'multiplicity' => '0..1'],
     ['op' => 'retarget_field', 'node' => $ref['neu'], 'field' => '@n', 'target' => $ref['neu']],
 ]]);

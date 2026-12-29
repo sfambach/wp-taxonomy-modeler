@@ -56,7 +56,7 @@ if ($apply === null || $media === null || $text === null || $model === 0) {
     exit(1);
 }
 
-$geruest = $apply->execute(['changes' => [
+$geruest = $apply->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_node', 'ref' => 'link', 'name' => '__ll Link', 'parent' => $model],
     ['op' => 'add_field', 'ref' => 'adresse', 'node' => '@link', 'target' => $media->id, 'name' => '__ll Adresse', 'multiplicity' => '0..1'],
     ['op' => 'add_field', 'ref' => 'titel', 'node' => '@link', 'target' => $text->id, 'name' => '__ll Beschriftung', 'multiplicity' => '0..1'],
@@ -73,7 +73,7 @@ if (! is_array($geruest)) {
 
 $ref    = $geruest['refs'];
 $satz   = (int) $ref['satz'];
-$teile  = $apply->execute(['changes' => [['op' => 'set_values', 'record' => $satz, 'values' => [(string) $ref['links'] => [
+$teile  = $apply->execute(['dry_run' => false, 'changes' => [['op' => 'set_values', 'record' => $satz, 'values' => [(string) $ref['links'] => [
     'a' => [(string) $ref['adresse'] => 'https://www.fambach.net/__ll-eins/', (string) $ref['titel'] => '__ll Eins'],
     'b' => [(string) $ref['adresse'] => 'https://www.fambach.net/__ll-zwei/', (string) $ref['titel'] => ''],
 ]]]]]);

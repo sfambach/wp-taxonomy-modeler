@@ -47,11 +47,11 @@ global $wpdb;
 $werte = static fn (): int => (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}taxmod_relation_records WHERE node_record_id = %d", $refs['r']));
 
 $apply = wp_get_ability('taxmod/apply');
-$nein  = $apply->execute(['changes' => [['op' => 'set_values', 'record' => (string) $refs['r'], 'values' => [(string) $refs['g'] => 'x']]]]);
+$nein  = $apply->execute(['dry_run' => false, 'changes' => [['op' => 'set_values', 'record' => (string) $refs['r'], 'values' => [(string) $refs['g'] => 'x']]]]);
 $say(is_wp_error($nein) && str_contains($nein->get_error_message(), (string) $refs['g']), 'ein fremdes Feld wird mit seiner Id abgelehnt', is_wp_error($nein) ? $nein->get_error_message() : 'kein Fehler');
 $say($werte() === 0, 'und nichts ist geschrieben');
 
-$ja = $apply->execute(['changes' => [['op' => 'set_values', 'record' => (string) $refs['r'], 'values' => [(string) $refs['f'] => 'x']]]]);
+$ja = $apply->execute(['dry_run' => false, 'changes' => [['op' => 'set_values', 'record' => (string) $refs['r'], 'values' => [(string) $refs['f'] => 'x']]]]);
 $say(! is_wp_error($ja) && $werte() === 1, 'das eigene Feld schreibt wie bisher', is_wp_error($ja) ? $ja->get_error_message() : '');
 
 echo $failed === 0 ? "unknown-field-check: ok\n" : "unknown-field-check: {$failed} FAIL\n";

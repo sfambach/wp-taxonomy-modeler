@@ -82,7 +82,7 @@ check('a stale activation failure is cleared by the next clean load', get_option
     json_encode([get_option(Plugin::ACTIVATION_FAILURE, ''), get_option(Plugin::UP_TO_DATE_OPTION)]));
 check('… and the abilities answer again', ! is_wp_error(wp_get_ability('taxmod/read-tree')?->execute(['depth' => 1]) ?? null));
 
-$built = wp_get_ability('taxmod/apply')->execute(['changes' => [
+$built = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_node', 'ref' => 'a', 'name' => '__tl Auftrag', 'parent' => $model->id],
     ['op' => 'create_record', 'ref' => 'r', 'node' => '@a'],
     ['op' => 'create_record', 'ref' => 'q', 'node' => '@a'],
@@ -183,7 +183,7 @@ check('without a step nothing may start (409)', $none instanceof WP_Error && ($n
 
 echo "\n== 7. Steps, info, follow, remove (Stefan 18.12.) ==\n";
 $step  = 'bau';
-$fresh = wp_get_ability('taxmod/apply')->execute(['changes' => [['op' => 'create_record', 'ref' => 'z', 'node' => $node]]]);
+$fresh = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [['op' => 'create_record', 'ref' => 'z', 'node' => $node]]]);
 $z     = (int) ($fresh['refs']['z'] ?? 0);
 add_filter(TimeEntries::STATUS_FILTER, static function (mixed $given, mixed $record) use (&$step, $z): mixed {
     return (int) $record === $z ? $step : $given;

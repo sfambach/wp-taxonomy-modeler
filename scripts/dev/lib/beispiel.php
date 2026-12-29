@@ -24,7 +24,7 @@ function taxmodBeispiel(array $changes): array
     wp_set_current_user((int) ($admin[0] ?? 1));
 
     $ability = wp_get_ability('taxmod/apply');
-    $antwort = $ability === null ? new WP_Error('taxmod_beispiel', 'taxmod/apply ist nicht registriert') : $ability->execute(['changes' => $changes]);
+    $antwort = $ability === null ? new WP_Error('taxmod_beispiel', 'taxmod/apply ist nicht registriert') : $ability->execute(['dry_run' => false, 'changes' => $changes]);
 
     wp_set_current_user($vorher);
 

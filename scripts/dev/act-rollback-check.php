@@ -42,7 +42,7 @@ wp_set_current_user((int) ($admin[0] ?? 1));
 /** @param array<string, mixed> $input */
 function taxmod_apply(array $input): mixed
 {
-    return wp_get_ability('taxmod/apply')->execute($input);
+    return wp_get_ability('taxmod/apply')->execute($input + ['dry_run' => false]);
 }
 
 /** @param array<string, int> $ids */
