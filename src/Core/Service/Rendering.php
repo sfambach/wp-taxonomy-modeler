@@ -6628,7 +6628,15 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
             }
 
             $vorn  = explode(SummaryRenderer::SEPARATOR, $eigenesWort($halter[$satzId], [], $stufe));
-            $eigen = explode(SummaryRenderer::SEPARATOR, $eigenesWort($satzId, $feldIds, $stufe));
+            $roh   = $eigenesWort($satzId, $feldIds, $stufe);
+
+            // Stefan 29.12.2026 (Koordinator-Wahl): a revision without a word of its own (no version yet) is named by its holder
+            // alone — «A500 HDD · Platine», not «A500 HDD · Rev #147890». The id says nothing; no version is made up.
+            if ($roh === '#' . $satzId) {
+                return implode(SummaryRenderer::SEPARATOR, $vorn);
+            }
+
+            $eigen = explode(SummaryRenderer::SEPARATOR, $roh);
 
             while (count($eigen) > 1 && in_array($eigen[0], $vorn, true)) {
                 array_shift($eigen);
