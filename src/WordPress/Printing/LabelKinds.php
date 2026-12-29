@@ -20,8 +20,36 @@ final class LabelKinds
     /** `(array<string, string> $kinds)`: letter (one of A–Z) → the word for its kind, translated by the module. */
     public const FILTER = 'taxmod_label_kinds';
 
-    /** @return array<string, string> letter → word, only single upper-case letters with a word */
+    /** @var array<string, string>|null what {@see self::all()} answered for {@see self::$keptFor} */
+    private static ?array $kept = null;
+
+    private static string $keptFor = '';
+
+    /**
+     * @return array<string, string> letter → word, only single upper-case letters with a word
+     *
+     * Grundlast 29.12.: every object number on a page asks this (twice per link); the answer is kept per request while the filter
+     * holds the same callbacks and the locale stays.
+     */
     public static function all(): array
+    {
+        global $wp_filter;
+
+        $hook = $wp_filter[self::FILTER] ?? null;
+        $for  = ($hook instanceof \WP_Hook ? spl_object_id($hook) . ':' . array_sum(array_map('count', $hook->callbacks)) : '-')
+            . '|' . (function_exists('determine_locale') ? determine_locale() : '');
+
+        if (self::$kept !== null && self::$keptFor === $for) {
+            return self::$kept;
+        }
+
+        self::$keptFor = $for;
+
+        return self::$kept = self::given();
+    }
+
+    /** @return array<string, string> */
+    private static function given(): array
     {
         $given = apply_filters(self::FILTER, []);
         $kinds = [];
