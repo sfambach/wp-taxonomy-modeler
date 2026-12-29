@@ -6256,7 +6256,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         }
 
         $bezugsWaehrung = $this->referenceCurrency;
-        $eigenesWort = static function (int $satzId, array $feldIds, int $stufe = 0, bool $ohneWahl = false) use (&$wort, &$eigenesWort, $werte, $saetze, $erstesTextfeld, $feldwahlJeKnoten, $textfelderJeKnoten, $knotenNamen, $zeichen, $istPraefix, $istEinheit, $artNamen, $bezugsWaehrung, $ohneAbstand, $dezimal, $verbinder, $rasterJeKnoten, $massJeKnoten, $kantenWahl, $wandler, $wandlerJeTeil, $umrechnungen, $praefixWahl, $trennerJeKnoten): string {
+        $eigenesWort = static function (int $satzId, array $feldIds, int $stufe = 0, bool $ohneWahl = false) use (&$wort, &$eigenesWort, $werte, $saetze, $erstesTextfeld, $feldwahlJeKnoten, $textfelderJeKnoten, $knotenNamen, $zeichen, $istPraefix, $istEinheit, $artNamen, $bezugsWaehrung, $ohneAbstand, $dezimal, $verbinder, $stellen, $rasterJeKnoten, $massJeKnoten, $kantenWahl, $wandler, $wandlerJeTeil, $umrechnungen, $praefixWahl, $trennerJeKnoten): string {
             $teile    = [];
             $beginn   = [];
             $knotenId = ($saetze[$satzId] ?? null)?->nodeId;

@@ -1,0 +1,75 @@
+<?php declare(strict_types=1);
+/**
+ * D-1715 in the summary: a money amount reads «1,10 €», not «1,1 €» — the fewest decimals come from the data element
+ * (`min_nachkommastellen`), never from a module. Earth r42 (29.12.) showed «1,1 €» in the choice of shipping methods.
+ *
+ *     php scripts/dev/summary-decimals-check.php [path/to/wordpress]
+ */
+
+$root = $argv[1] ?? getenv('WP_ROOT') ?: '';
+
+if ($root === '' || ! is_readable($root . '/wp-load.php')) {
+    fwrite(STDERR, "Pass the WordPress folder as the first argument or WP_ROOT.\n");
+    exit(2);
+}
+
+define('WP_USE_THEMES', false);
+
+require $root . '/wp-load.php';
+require __DIR__ . '/lib/no-write.php';
+require dirname(__DIR__, 2) . '/vendor/autoload.php';
+
+use Taxmod\Core\Model\Branch;
+use Taxmod\WordPress\ModelDoor;
+use Taxmod\WordPress\Persistence\UnitScaffold;
+use Taxmod\WordPress\Plugin;
+
+$bad = 0;
+
+function check(string $what, bool $passed, string $detail = ''): void
+{
+    global $bad;
+    echo ($passed ? '  OK   ' : '  FAIL ') . $what . ($passed || $detail === '' ? '' : " — $detail") . "\n";
+    $bad += $passed ? 0 : 1;
+}
+
+$admin = get_users(['role' => 'administrator', 'number' => 1, 'fields' => 'ID']);
+wp_set_current_user((int) ($admin[0] ?? 1));
+
+$plugin = (new ReflectionClass(Plugin::class))->newInstanceWithoutConstructor();
+(new ReflectionProperty($plugin, 'file'))->setValue($plugin, dirname(__DIR__, 2) . '/wp-taxonomy-modeler.php');
+$model  = (new ReflectionMethod($plugin, 'frameworkNodes'))->invoke($plugin)->rootOf(Branch::Model);
+$door   = new ModelDoor();
+$apply  = wp_get_ability('taxmod/apply');
+[$wert, $einheit] = $door->unitValueFields();
+$units  = (int) get_option(UnitScaffold::NODE_OPTION_PREFIX . 'base_units', 0);
+
+$built = $apply->execute(['changes' => [
+    ['op' => 'create_node', 'ref' => 'eur', 'name' => '€', 'parent' => $units, 'class' => 'Unit'],
+    ['op' => 'create_node', 'ref' => 'el', 'name' => '__sd Betrag', 'parent' => UnitScaffold::unitValueId(), 'class' => 'UnitValue'],
+    ['op' => 'set_list', 'node' => '@el', 'attribute' => 'erlaubte_einheiten', 'members' => ['@eur']],
+    ['op' => 'create_node', 'ref' => 'n', 'name' => '__sd Preis', 'parent' => $model->id],
+    ['op' => 'add_field', 'ref' => 'f', 'node' => '@n', 'target' => '@el', 'name' => '__sd Betrag', 'kind' => 'composition', 'multiplicity' => '0..1'],
+    ['op' => 'create_record', 'ref' => 'a', 'node' => '@n'],
+]]);
+
+check('the test model is built', is_array($built), is_wp_error($built) ? $built->get_error_message() : '');
+
+if (! is_array($built)) {
+    exit(1);
+}
+
+$r = $built['refs'];
+[$field, $a] = [(int) $r['f'], (int) $r['a']];
+$put = $door->write([['op' => 'set_values', 'record' => (string) $a, 'values' => [(string) $field => ['neu' => [(string) $wert => '1.1', (string) $einheit => (string) $r['eur']]]]]]);
+check('the amount 1.1 € is stored', is_array($put), wp_json_encode($put));
+
+$word = static fn (): string => trim((string) ($door->fieldWords([$a], [$field])[$field][$a] ?? ''));
+check('without a setting it reads as stored', str_starts_with($word(), number_format_i18n(1.1, 1)), $word());
+
+$set = $apply->execute(['changes' => [['op' => 'set_setting', 'node' => (int) $r['el'], 'attribute' => 'min_nachkommastellen', 'value' => '2']]]);
+check('the data element asks for 2 decimals', is_array($set), is_wp_error($set) ? $set->get_error_message() : '');
+check('the summary reads «1,10 €»', $word() === number_format_i18n(1.1, 2) . ' €' || $word() === number_format_i18n(1.1, 2) . "\u{00A0}€", $word());
+
+echo $bad === 0 ? "\nsummary-decimals-check: all green\n" : "\nsummary-decimals-check: $bad failed\n";
+exit($bad === 0 ? 0 : 1);
