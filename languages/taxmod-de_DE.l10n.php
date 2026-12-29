@@ -1168,6 +1168,7 @@ return [
         'No record named.' => 'Kein Satz angegeben.',
         'This record has no such picture field.' => 'Dieser Satz hat kein solches Bildfeld.',
         'This record has no picture list.' => 'Dieser Satz hat keine Bilderliste.',
+        'You may not upload files. An administrator can give you the right to upload files.' => 'Du darfst keine Dateien hochladen. Ein Administrator kann dir das Recht zum Hochladen geben.',
         'Back to the record' => 'Zurück zum Satz',
     ],
 ];
