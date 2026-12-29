@@ -5,7 +5,9 @@
  * umbauen»): a name the cache could not answer is noted and kept; the next request reads it with the others in one statement and
  * gets the same value; an option that does not exist costs no statement of its own; the switch turns it off.
  *
- *     php scripts/dev/option-primer-check.php
+ *     php scripts/dev/option-primer-check.php [wordpress-folder]
+ *
+ * The folder: the argument, else WP_ROOT, else the first folder above the current one or above this script that holds wp-load.php.
  *
  * ⚠️ *One process in the bracket of `lib/no-write.php`: «the next request» is this one with the options cache emptied.*
  */
@@ -13,7 +15,26 @@
 define('WP_ADMIN', true);
 define('WP_USE_THEMES', false);
 
-require (getenv('WP_ROOT') ?: 'C:/Devel/Wordpress') . '/wp-load.php';
+$root = $argv[1] ?? (getenv('WP_ROOT') ?: '');
+
+foreach ($root === '' ? [getcwd() ?: '', __DIR__] : [] as $dir) {
+    while ($dir !== '' && ! is_readable($dir . '/wp-load.php')) {
+        $up  = dirname($dir);
+        $dir = $up === $dir ? '' : $up;
+    }
+
+    if ($dir !== '') {
+        $root = $dir;
+        break;
+    }
+}
+
+if ($root === '' || ! is_readable($root . '/wp-load.php')) {
+    fwrite(STDERR, "Cannot find wp-load.php. Pass the WordPress folder as the first argument or set WP_ROOT.\n");
+    exit(2);
+}
+
+require $root . '/wp-load.php';
 require __DIR__ . '/lib/no-write.php';
 require dirname(__DIR__, 2) . '/vendor/autoload.php';
 
@@ -89,6 +110,23 @@ $cost = $statements(static function (): void {
 });
 $say($cost === 0 && $GLOBALS['__op_t'] === 'warm', 'the next request reads the transient without a statement of its own', "statements {$cost}");
 delete_transient('__op_kurz');
+
+echo "== the switch comes with the names ==\n";
+$next();
+$cost = $statements(static function (): void {
+    get_option(OptionPrimer::SWITCH, '1');
+});
+$say($cost === 0, 'reading the switch costs no statement of its own', "statements {$cost}");
+
+echo "== kept after the last hooks ==\n";
+// Earth 1.9.25: the page-times ring is read at shutdown PHP_INT_MAX; what it reads alone is learned only when keep() runs after it.
+$late = static function (): void {};
+add_action('shutdown', $late, PHP_INT_MAX);
+OptionPrimer::last();
+$order = array_keys($GLOBALS['wp_filter']['shutdown']->callbacks[PHP_INT_MAX] ?? []);
+$say(end($order) === _wp_filter_build_unique_id('shutdown', [OptionPrimer::class, 'keep'], PHP_INT_MAX), 'keep() runs after every callback of the last priority');
+remove_action('shutdown', $late, PHP_INT_MAX);
+remove_action('shutdown', [OptionPrimer::class, 'keep'], PHP_INT_MAX);
 
 echo "== the list stays short ==\n";
 update_option(OptionPrimer::NAMES, array_map(static fn (int $i): string => '__op_' . $i, range(1, OptionPrimer::MAX)), true);

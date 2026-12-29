@@ -39,26 +39,39 @@ final class OptionPrimer
 
         self::$booted = true;
 
+        // The switch comes with the kept names, not in a statement of its own (Earth 1.9.25: read alone on every call).
+        self::prime();
+
         if (get_option(self::SWITCH, '1') === '0') {
             return;
         }
 
-        self::prime();
         add_filter('pre_option', [self::class, 'note'], PHP_INT_MAX, 2);
         add_filter('query', [self::class, 'heard'], PHP_INT_MAX);
-        add_action('shutdown', [self::class, 'keep'], 2);
+        add_action('shutdown', [self::class, 'last'], PHP_INT_MAX - 1);
     }
 
-    /** Fills the options cache with the kept names in one statement. */
+    /**
+     * `shutdown`: keeps the names after everything else of the request, so what the last hooks read alone is learned too (Earth
+     * 1.9.25: the page-times ring and its switch, read at `shutdown` {@see PHP_INT_MAX}, after the old place of {@see self::keep()}).
+     * Added at the end of the last priority, behind every callback already there.
+     */
+    public static function last(): void
+    {
+        add_action('shutdown', [self::class, 'keep'], PHP_INT_MAX);
+    }
+
+    /** Fills the options cache with the switch and the kept names in one statement. */
     public static function prime(): void
     {
         $names = get_option(self::NAMES, []);
+        $names = is_array($names) ? array_values(array_filter($names, 'is_string')) : [];
 
-        if (is_array($names) && $names !== [] && function_exists('wp_prime_option_caches')) {
+        if (function_exists('wp_prime_option_caches')) {
             self::$priming = true;
 
             try {
-                wp_prime_option_caches(array_values(array_filter($names, 'is_string')));
+                wp_prime_option_caches(array_values(array_unique([self::SWITCH, ...$names])));
             } finally {
                 self::$priming = false;
             }
