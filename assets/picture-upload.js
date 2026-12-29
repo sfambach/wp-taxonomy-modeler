@@ -534,6 +534,9 @@
 			neu.forEach( function ( bild ) {
 				daten.append( 'media[]', bild.id );
 			} );
+			bilder.forEach( function ( bild ) {
+				daten.append( 'shown[]', bild.id );
+			} );
 			liste.classList.add( 'taxmod-picture-busy' );
 			posten( daten ).then( function ( antwort ) {
 				zeigen( antwort.pictures, neu[ ziel ].id );
