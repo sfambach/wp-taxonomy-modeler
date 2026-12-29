@@ -30,6 +30,11 @@ final class WpMediaLibrary implements MediaLibrary
 
     private int $singleReads = 0;
 
+    private int $singleStates = 0;
+
+    /** Whether every own address of the model has been read. */
+    private bool $alleStati = false;
+
     /** Whether every id of the model has been read. */
     private bool $alleGelesen = false;
 
@@ -83,16 +88,14 @@ final class WpMediaLibrary implements MediaLibrary
 
         $address = trim($address);
 
-        // ⚠️ *Nur Adressen des eigenen Rechners vorladen, nicht jeden Datenblatt- und Shop-Link (Ladezeit, Architektur 16.11.).*
-        if ($this->stati === null) {
-            $repository = new WpdbRecordRepository();
-            $vorladen   = [];
+        $this->stati ??= [];
 
-            foreach (self::ownPrefixes() as $praefix) {
-                $vorladen = array_merge($vorladen, $repository->textsStartingWith($praefix));
-            }
-
-            $this->stati = $this->postStates($vorladen);
+        // ⚠️ *Nur Adressen des eigenen Rechners vorladen, nicht jeden Datenblatt- und Shop-Link (Ladezeit, Architektur 16.11.).
+        // Grundlast 29.12. (Earth 39279): das Vorladen las je Anfang (http/https, mit/ohne www) alle Wertzeilen — vier Durchläufe,
+        // 150 ms je Bearbeiten-Ansicht. Wie bei den Dateien: erst einzeln, ab der SINGLE_READS. fremden Adresse alle in einem Durchlauf.*
+        if (! array_key_exists($address, $this->stati) && ! $this->alleStati && ++$this->singleStates > self::SINGLE_READS) {
+            $this->alleStati = true;
+            $this->stati    += $this->postStates((new WpdbRecordRepository())->textsStartingWithAny(self::ownPrefixes()));
         }
 
         if (! array_key_exists($address, $this->stati)) {
