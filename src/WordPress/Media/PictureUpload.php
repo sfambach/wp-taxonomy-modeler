@@ -55,6 +55,9 @@ final class PictureUpload
     /** admin-ajax: «−» at a picture just added on the phone page — off the record (and the related ones), out of the library if unused. */
     public const REMOVE_ACTION = 'taxmod_picture_remove';
 
+    /** admin-ajax: the record's pictures in a new order (Stefan 29.12. «Bilder nach oben, nach unten schieben»); the first is the title picture. */
+    public const ORDER_ACTION = 'taxmod_picture_order';
+
     /** The upload's request field with the texts as JSON, and its nonce field. */
     public const TEXTS_FIELD = 'taxmod_picture';
 
@@ -92,6 +95,7 @@ final class PictureUpload
         add_action('wp_ajax_' . self::UPLOAD_ACTION, $self->upload(...));
         add_action('wp_ajax_' . self::HANG_ACTION, $self->hangMore(...));
         add_action('wp_ajax_' . self::REMOVE_ACTION, $self->remove(...));
+        add_action('wp_ajax_' . self::ORDER_ACTION, $self->order(...));
         add_action('admin_menu', static function () use ($self, $plugin): void {
             // A page without a menu entry: the QR code links it, nothing else needs to. Hung under the modeller's menu, so it has a
             // parent and a title (an empty parent left admin-header.php without one: «strip_tags(null)», Earth 29.12.); the entry is
@@ -192,6 +196,7 @@ final class PictureUpload
             'upload'  => self::UPLOAD_ACTION,
             'hang'    => self::HANG_ACTION,
             'remove'  => self::REMOVE_ACTION,
+            'order'   => self::ORDER_ACTION,
             'field'   => self::TEXTS_FIELD,
             'nonceField' => self::NONCE_FIELD,
             'nonce'   => wp_create_nonce(self::NONCE),
@@ -259,6 +264,11 @@ final class PictureUpload
                 /* translators: %s: picture title */
                 'removeAsk' => __('Remove «%s» from the record and delete it from the media library?', 'taxmod'),
                 'keep'      => __('Keep', 'taxmod'),
+                'up'        => __('Move up', 'taxmod'),
+                'down'      => __('Move down', 'taxmod'),
+                'titleImage' => __('Title picture', 'taxmod'),
+                'onRecord'  => __('Pictures of the record', 'taxmod'),
+                'moved'     => __('Order saved.', 'taxmod'),
                 /* translators: %s: picture title */
                 'removed'   => __('Removed and deleted: %s', 'taxmod'),
                 /* translators: %s: picture title */
@@ -409,6 +419,7 @@ final class PictureUpload
             'also'  => array_values(array_map('absint', (array) wp_unslash($_POST['also'] ?? []))),
             // The picture that carried the title bare and is now «… 1», so the page can say so.
             'renamed' => $renamed > 0 ? ['id' => $renamed, 'title' => (string) get_post_field('post_title', $renamed, 'raw')] : null,
+            'pictures' => self::pictures($record, $field),
         ]);
     }
 
@@ -515,7 +526,72 @@ final class PictureUpload
 
         $deleted = current_user_can('delete_post', $media) && ! self::used($media) && wp_delete_attachment($media, true) !== false;
 
-        wp_send_json_success(['deleted' => $deleted]);
+        wp_send_json_success(['deleted' => $deleted, 'pictures' => self::pictures($record, $field)]);
+    }
+
+    /**
+     * admin-ajax POST: the record's pictures in the order given (`media[]`) — only the same pictures the field holds, in a list
+     * field; the first is the title picture (D-1205). One write.
+     */
+    public function order(): void
+    {
+        if (! current_user_can('upload_files') || ! current_user_can(Rights::WRITE_DATA)) {
+            wp_send_json_error(['message' => __('Not allowed.', 'taxmod')], 403);
+        }
+
+        check_ajax_referer(self::NONCE, self::NONCE_FIELD);
+
+        $record = absint($_POST['record'] ?? 0);
+        $field  = absint($_POST['field'] ?? 0);
+        $door   = new ModelDoor();
+        $node   = $door->nodesOf([$record])[$record] ?? 0;
+        $fields = $node > 0 ? $door->fields($node) : [];
+        $kind   = (string) ($fields[$field]['multiplicity'] ?? '');
+
+        if (! isset($fields[$field]) || $fields[$field]['type'] !== SimpleType::Media->value || (! str_ends_with($kind, '*') && ! str_ends_with($kind, 'n'))) {
+            wp_send_json_error(['message' => __('This record has no such picture field.', 'taxmod')], 400);
+        }
+
+        $held  = array_values(array_filter(array_map('strval', $door->valuesOf([$record])[$record][$field] ?? []), static fn (string $one): bool => $one !== ''));
+        $asked = array_map(static fn ($id): string => 'media:' . absint($id), (array) wp_unslash($_POST['media'] ?? []));
+        $same  = $held;
+        $want  = $asked;
+        sort($same);
+        sort($want);
+
+        if ($same !== $want) {
+            wp_send_json_error(['message' => __('The pictures changed meanwhile; please reload the page.', 'taxmod')], 409);
+        }
+
+        try {
+            if ($asked !== $held) {
+                $door->write([['op' => 'set_values', 'record' => (string) $record, 'values' => [(string) $field => ['values' => $asked]]]]);
+            }
+        } catch (\Throwable $e) {
+            wp_send_json_error(['message' => $e->getMessage()], 500);
+        }
+
+        wp_send_json_success(['pictures' => self::pictures($record, $field)]);
+    }
+
+    /**
+     * The record's pictures in the field's order, for the phone page's list.
+     *
+     * @return list<array{id: int, title: string, thumb: string}>
+     */
+    public static function pictures(int $record, int $field): array
+    {
+        $list = [];
+
+        foreach ((new ModelDoor())->valuesOf([$record])[$record][$field] ?? [] as $raw) {
+            $id = str_starts_with((string) $raw, 'media:') ? (int) substr((string) $raw, 6) : 0;
+
+            if ($id > 0 && get_post_type($id) === 'attachment') {
+                $list[] = ['id' => $id, 'title' => (string) get_post_field('post_title', $id, 'raw'), 'thumb' => (string) wp_get_attachment_image_url($id, 'medium')];
+            }
+        }
+
+        return $list;
     }
 
     /** `media:<id>` out of the record's picture field; a single field that held it is emptied. One write, only when it held it. */
@@ -739,6 +815,8 @@ final class PictureUpload
             'data-taxmod-picture-field'  => (string) $field,
             'data-taxmod-picture-name'   => $name,
             'data-taxmod-picture-own'    => (string) wp_json_encode(self::own() + ['also' => $this->also($record)]),
+            // Stefan 29.12. «wenn schon Bilder da sind, sollen die unten auch angezeigt werden».
+            'data-taxmod-picture-list'   => (string) wp_json_encode(self::pictures($record, $field)),
         ]) . '</div>';
 
         return Screen::record(self::PAGE, [

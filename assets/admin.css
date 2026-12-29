@@ -4739,9 +4739,32 @@ button[data-taxmod-queued]::after {
 	align-items: center;
 	margin: 12px 0 0;
 	padding: 8px;
-	border: 1px solid #00a32a;
+	border: 1px solid #dcdcde;
 	border-radius: 8px;
+	background: #fff;
+}
+.taxmod-picture-sent .taxmod-picture-done.is-new {
+	border-color: #00a32a;
 	background: #edfaef;
+}
+.taxmod-picture-sent .taxmod-picture-sent-head {
+	margin: 16px 0 0;
+	font-weight: 600;
+}
+.taxmod-picture-sent .taxmod-picture-done-first {
+	display: block;
+	margin-top: 4px;
+	color: #2271b1;
+	font-size: 13px;
+	font-weight: 600;
+}
+.taxmod-picture-sent .taxmod-picture-done-keys {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+.taxmod-picture-sent .taxmod-picture-done-keys[hidden] {
+	display: none;
 }
 .taxmod-picture-sent .taxmod-picture-done img {
 	width: 96px;
@@ -4758,7 +4781,7 @@ button[data-taxmod-queued]::after {
 .taxmod-picture-sent .taxmod-picture-done-title .dashicons {
 	color: #00a32a;
 }
-.wp-core-ui .taxmod-picture-sent .button.taxmod-picture-remove {
+.wp-core-ui .taxmod-picture-sent .button.taxmod-picture-key {
 	min-width: 44px;
 	min-height: 44px;
 	font-size: 22px;
@@ -4771,7 +4794,6 @@ button[data-taxmod-queued]::after {
 	align-items: center;
 	gap: 8px;
 }
-.taxmod-picture-sent .taxmod-picture-ask[hidden],
-.taxmod-picture-sent .taxmod-picture-remove[hidden] {
+.taxmod-picture-sent .taxmod-picture-ask[hidden] {
 	display: none;
 }
