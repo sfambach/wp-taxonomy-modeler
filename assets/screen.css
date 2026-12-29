@@ -384,6 +384,9 @@
 /* Stefan 2026-12-18: the head of every record page — the text left (at most 70 %), the pictures directly right of it, one row 64 px
    high, each shown whole (Materialkopf 12.12.); what does not fit drops out. */
 .taxmod-page .taxmod-record-head {
+	/* Stefan 29.12. «wenn der Barcode vergrößert ist, ist er hinter den Buttons»: the edge panels' `.taxmod-record-head` (admin.css)
+	 * faded this head to 70 % — its pictures pale, and the enlarged QR code see-through over the bar below. The page head is whole. */
+	opacity: 1;
 	display: flex;
 	gap: 16px;
 	align-items: flex-start;
@@ -489,6 +492,10 @@
 @media (max-width: 782px) {
 	.taxmod-page .taxmod-record-head-code {
 		margin-left: 0;
+	}
+	/* On a narrow screen the code stands at the left under the pictures: it grows to the right, not out of the page. */
+	.taxmod-page .taxmod-record-head-code .taxmod-qr {
+		transform-origin: top left;
 	}
 }
 
