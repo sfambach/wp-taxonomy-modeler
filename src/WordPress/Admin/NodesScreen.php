@@ -850,7 +850,7 @@ final class NodesScreen
             $roh = $submitted[$relation->id] ?? null;
 
             if ($relation->kind === RelationKind::Composition && is_array($roh) && ! isset($roh['values'])) {
-                $filled = self::typedParts($roh);
+                $filled = $this->typedParts($roh, $relation->toNodeId);
 
                 if ($filled !== []) {
                     $parts[$relation->id] = $filled;
@@ -937,23 +937,33 @@ final class NodesScreen
      * @param array<int|string, mixed> $byPart
      * @return array<string, array<int, string|array<string, mixed>>>
      */
-    private static function typedParts(array $byPart, int $depth = 0): array
+    private function typedParts(array $byPart, int $partNode, int $depth = 0): array
     {
-        $out = [];
+        $out   = [];
+        $inner = [];
 
-        foreach ($depth > 3 ? [] : $byPart as $partKey => $inner) {
-            if (! is_array($inner)) {
+        // 29.12. (project 147787, the section texts of a post): a part's text field kept one line whatever its renderer — every list,
+        // table and code line of a section text ran into one. Each inner field keeps its kind of text, as at the record (D-1735).
+        foreach ($depth > 3 || $partNode <= 0 ? [] : $this->editor->fieldsOf($partNode) as $relation) {
+            $inner[$relation->id] = $relation;
+        }
+
+        foreach ($depth > 3 ? [] : $byPart as $partKey => $innerValues) {
+            if (! is_array($innerValues)) {
                 continue;
             }
 
             $filled = [];
 
-            foreach ($inner as $relationId => $one) {
+            foreach ($innerValues as $relationId => $one) {
                 if (absint($relationId) === 0) {
                     continue;
                 }
 
-                $value = is_array($one) ? (isset($one['values']) ? [] : self::typedParts($one, $depth + 1)) : self::typedText((string) $one);
+                $field = $inner[absint($relationId)] ?? null;
+                $value = is_array($one)
+                    ? (isset($one['values']) ? [] : $this->typedParts($one, $field?->toNodeId ?? 0, $depth + 1))
+                    : ($field === null ? self::typedText((string) $one) : $this->typedFor($field, (string) $one));
 
                 if ($value !== '' && $value !== []) {
                     $filled[absint($relationId)] = $value;
@@ -10623,8 +10633,31 @@ final class NodesScreen
      */
     private static function typedText(string $raw): string
     {
-        return trim(str_replace('&lt;', '<', self::keepingOctets(wp_unslash($raw), 'sanitize_text_field')));
+        return trim(str_replace('&lt;', '<', self::keepingOctets(self::keepingPlaceholders(wp_unslash($raw)), 'sanitize_text_field')));
     }
+
+    /**
+     * A placeholder in angle brackets is text, not a tag: «tcp://<IP-der-Bridge>:8888» was stored as «tcp://:8888» (29.12., project
+     * 147787). Only a word that names no HTML element and carries no attribute (no «=», no quotes) is kept; its «<» goes through the
+     * filter as «&lt;» and comes back as «<» with the others. A real tag such as «<b>» is still taken out.
+     */
+    private static function keepingPlaceholders(string $text): string
+    {
+        return (string) preg_replace_callback('/<([\p{L}\p{N}][\p{L}\p{N} ._:\/-]*)>/u', static function (array $m): string {
+            $name = strtolower((string) preg_split('/[\s\/]/', $m[1])[0]);
+
+            return in_array($name, self::HTML_ELEMENTS, true) ? $m[0] : '&lt;' . $m[1] . '>';
+        }, $text);
+    }
+
+    /** The element names a placeholder may not take: what WordPress and a browser would read as a tag. */
+    private const HTML_ELEMENTS = ['a', 'abbr', 'address', 'area', 'article', 'aside', 'audio', 'b', 'base', 'bdi', 'bdo', 'blockquote', 'body', 'br',
+        'button', 'canvas', 'caption', 'cite', 'code', 'col', 'colgroup', 'data', 'datalist', 'dd', 'del', 'details', 'dfn', 'dialog', 'div', 'dl',
+        'dt', 'em', 'embed', 'fieldset', 'figcaption', 'figure', 'footer', 'form', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'head', 'header', 'hr',
+        'html', 'i', 'iframe', 'img', 'input', 'ins', 'kbd', 'label', 'legend', 'li', 'link', 'main', 'map', 'mark', 'math', 'menu', 'meta',
+        'meter', 'nav', 'noscript', 'object', 'ol', 'optgroup', 'option', 'output', 'p', 'param', 'picture', 'pre', 'progress', 'q', 'rp', 'rt',
+        'ruby', 's', 'samp', 'script', 'section', 'select', 'slot', 'small', 'source', 'span', 'strong', 'style', 'sub', 'summary', 'sup', 'svg',
+        'table', 'tbody', 'td', 'template', 'textarea', 'tfoot', 'th', 'thead', 'time', 'title', 'tr', 'track', 'u', 'ul', 'var', 'video', 'wbr'];
 
     /**
      * Sanitises a text but keeps its percent-encoded octets.
@@ -10655,7 +10688,7 @@ final class NodesScreen
             // D-1735: a multi-line field (textarea, code) keeps its line breaks; every other text stays one line.
             return $this->rendering->isMultiline($relation)
                 // A browser sends a text area's breaks as \r\n; stored is one kind of break, \n.
-                ? trim(str_replace(["\r\n", "\r", '&lt;'], ["\n", "\n", '<'], self::keepingOctets(wp_unslash($raw), 'sanitize_textarea_field')))
+                ? trim(str_replace(["\r\n", "\r", '&lt;'], ["\n", "\n", '<'], self::keepingOctets(self::keepingPlaceholders(wp_unslash($raw)), 'sanitize_textarea_field')))
                 : self::typedText($raw);
         }
 
