@@ -3,6 +3,7 @@
  * D-1715 in the summary: a money amount reads «1,10 €», not «1,1 €» — the fewest decimals come from the data element
  * (`min_nachkommastellen`), never from a module. Earth r42 (29.12.) showed «1,1 €» in the choice of shipping methods.
  *
+ * A part stored at the general unit value follows the target of its field (Earth r44: Kompaktbrief 87121 → part at 4232).
  * The data element's own records too — its preview and its list of records (Earth r43, 29.12.).
  *
  *     php scripts/dev/summary-decimals-check.php [path/to/wordpress]
@@ -83,6 +84,23 @@ $html  = $seite((int) $r['el'], $a);
 $short = '>' . number_format_i18n(1.1, 1) . '<';
 check('the page of the data element shows «' . number_format_i18n(1.1, 2) . '»', str_contains($html, number_format_i18n(1.1, 2)), (string) strlen($html));
 check('and nowhere the bare «' . number_format_i18n(1.1, 1) . '»', ! str_contains($html, $short), (string) (strpos($html, $short) === false ? '' : substr($html, max(0, (int) strpos($html, $short) - 200), 300)));
+
+echo "\n== A part at the general unit value, its field pointing at an element below one that asks for 2 ==\n";
+$general = $apply->execute(['changes' => [
+    ['op' => 'create_node', 'ref' => 'g', 'name' => '__sd Geld', 'parent' => UnitScaffold::unitValueId(), 'class' => 'UnitValue'],
+    ['op' => 'create_node', 'ref' => 'p', 'name' => '__sd Preis', 'parent' => '@g', 'class' => 'UnitValue'],
+    ['op' => 'set_setting', 'node' => '@g', 'attribute' => 'min_nachkommastellen', 'value' => '2'],
+    ['op' => 'add_field', 'ref' => 'pf', 'node' => (string) $r['n'], 'target' => '@p', 'name' => '__sd Preis', 'kind' => 'composition', 'multiplicity' => '0..1'],
+    ['op' => 'create_record', 'ref' => 'part', 'node' => (string) UnitScaffold::unitValueId(), 'values' => [(string) $wert => '1.1', (string) $einheit => (string) $r['eur']]],
+    ['op' => 'create_record', 'ref' => 'b', 'node' => (string) $r['n']],
+]]);
+check('the general part and its owner are built', is_array($general), is_wp_error($general) ? $general->get_error_message() : '');
+$g    = is_array($general) ? array_map('intval', (array) $general['refs']) : [];
+$link = $g === [] ? null : $door->write([['op' => 'set_values', 'record' => (string) $g['b'], 'values' => [(string) $g['pf'] => (string) $g['part']]]]);
+$held = $g === [] ? [] : ($door->valuesOf([$g['b']])[$g['b']][$g['pf']] ?? []);
+check('the owner holds the part stored at the general unit value', in_array((string) ($g['part'] ?? -1), array_map('strval', (array) $held), true), wp_json_encode([$link, $held]));
+$gw = $g === [] ? '' : trim((string) ($door->fieldWords([$g['b']], [$g['pf']])[$g['pf']][$g['b']] ?? ''));
+check('its word reads «' . number_format_i18n(1.1, 2) . ' €» from the field\'s target', str_starts_with($gw, number_format_i18n(1.1, 2)), $gw);
 
 echo $bad === 0 ? "\nsummary-decimals-check: all green\n" : "\nsummary-decimals-check: $bad failed\n";
 exit($bad === 0 ? 0 : 1);
