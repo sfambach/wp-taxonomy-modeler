@@ -26,8 +26,8 @@ $logic = preg_match('/var FAMILIES = .*?function logicPart\( word \) \{.*?\n\t\}
 
 // ⚠️ *Mit `canonical()`, die `matches()` seit D-1378 ruft (eine Schreibweise für Einheiten). Ohne sie brach node mit «canonical is not
 // defined» ab und die Zusage war rot, ohne dass die Leiste falsch suchte — gemessen im Grenzlauf 2026-11-17 (D-1427).*
-// *Since every word counts on its own (Stefan 2026-12-29), `matches()` also calls `words()` and `holdsWord()`.*
-$wordsOf = preg_match('/function words\( term \) \{.*?\n\t\}\n/s', $script, $w) === 1 && preg_match('/function holdsWord\( text, term \) \{.*?\n\t\}\n/s', $script, $h) === 1
+// *Since every word counts on its own (Stefan 2026-12-29), `matches()` also calls `searchWords()` and `holdsWord()`.*
+$wordsOf = preg_match('/function searchWords\( term \) \{.*?\n\t\}\n/s', $script, $w) === 1 && preg_match('/function holdsWord\( text, term \) \{.*?\n\t\}\n/s', $script, $h) === 1
     ? $w[0] . $h[0] : '';
 
 if (preg_match('/function canonical\( text \) \{.*?\n\t\}\n/s', $script, $c) === 1
@@ -58,7 +58,14 @@ if (is_array($cases) && is_file($root . '/vendor/autoload.php')) {
     }
 }
 
+// Earth 29.12.: `var words` (the translations) overwrote the hoisted `function words()` in the same scope — every list with a
+// search term broke. No name may stand both as a `var` and as a `function` at the script's top level.
+preg_match_all('/^\t(?:var|let|const) (\w+)\b/m', $script, $vars);
+preg_match_all('/^\tfunction (\w+)\s*\(/m', $script, $funcs);
+$shadowed = array_values(array_intersect($vars[1], $funcs[1]));
+
 $claims = [
+    'no top-level name is both a variable and a function' . ($shadowed === [] ? '' : ' (' . implode(', ', $shadowed) . ')') => $shadowed === [],
     'the script stands'                                  => $script !== '',
     'it finds every list by its class'                   => str_contains($script, "'table.taxmod-list'"),
     'it filters the whole table'                         => str_contains($script, 'taxmod-list-head-search'),
