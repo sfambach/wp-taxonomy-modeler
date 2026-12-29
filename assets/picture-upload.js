@@ -458,17 +458,22 @@
 
 		var m = maske( tafel, ort.getAttribute( 'data-taxmod-picture-name' ) || '', eigen );
 
-		[ [ 'camera', L.camera, true ], [ 'gallery', L.gallery, false ] ].forEach( function ( art ) {
-			var label = el( 'label', 'button taxmod-picture-big', art[ 1 ] );
+		// Stefan 29.12. «Aus Galerie öffnet auch Kamera oder Datei»: the camera button goes straight to the camera (capture); the other
+		// one asks for picture types by name, not `image/*`, so a phone offers its picture choice rather than camera or files.
+		[ [ 'camera', L.camera, true, 'dashicons-camera' ], [ 'gallery', L.gallery, false, 'dashicons-format-gallery' ] ].forEach( function ( art ) {
+			var label = el( 'label', 'button taxmod-picture-big' + ( art[ 2 ] ? ' button-primary' : '' ) );
 			var datei = el( 'input' );
 
+			label.appendChild( el( 'span', 'dashicons ' + art[ 3 ] ) );
+			label.appendChild( document.createTextNode( ' ' + art[ 1 ] ) );
 			datei.type = 'file';
-			datei.accept = 'image/*';
 			datei.hidden = true;
 
 			if ( art[ 2 ] ) {
+				datei.accept = 'image/*';
 				datei.setAttribute( 'capture', 'environment' );
 			} else {
+				datei.accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/gif';
 				datei.multiple = true;
 			}
 
@@ -480,7 +485,84 @@
 			} );
 			label.appendChild( datei );
 			knoepfe.appendChild( label );
+
+			if ( ! art[ 2 ] ) {
+				knoepfe.appendChild( el( 'span', 'taxmod-picture-hint', L.galleryHint ) );
+			}
 		} );
+
+		// Stefan 29.12. «die Rückmeldung ist noch dürftig … ein Minus»: each picture added stands below, large, with a tick and «−».
+		function gesendet( bild ) {
+			var zeile  = el( 'li', 'taxmod-picture-done' );
+
+			zeile.setAttribute( 'data-taxmod-picture-media', String( bild.id ) );
+			var vorschau = el( 'img' );
+			var text   = el( 'span', 'taxmod-picture-done-title' );
+			var minus  = el( 'button', 'button taxmod-picture-remove' );
+			var frage  = el( 'span', 'taxmod-picture-ask' );
+
+			vorschau.src = bild.thumb || '';
+			vorschau.alt = '';
+			text.appendChild( el( 'span', 'dashicons dashicons-yes-alt' ) );
+			text.appendChild( el( 'span', 'taxmod-picture-done-name', bild.title ) );
+			minus.type = 'button';
+			minus.textContent = '−';
+			minus.setAttribute( 'aria-label', L.remove + ': ' + bild.title );
+			minus.title = L.remove;
+			frage.hidden = true;
+
+			var ja   = el( 'button', 'button', L.remove );
+			var nein = el( 'button', 'button', L.keep );
+
+			ja.type = nein.type = 'button';
+			frage.appendChild( el( 'span', '', fmt( L.removeAsk, bild.title ) ) );
+			frage.appendChild( ja );
+			frage.appendChild( nein );
+
+			minus.addEventListener( 'click', function () {
+				frage.hidden = false;
+				minus.hidden = true;
+				nein.focus();
+			} );
+			nein.addEventListener( 'click', function () {
+				frage.hidden = true;
+				minus.hidden = false;
+			} );
+			ja.addEventListener( 'click', function () {
+				var daten = new FormData();
+
+				daten.append( 'action', W.remove );
+				daten.append( W.nonceField, W.nonce );
+				daten.append( 'record', satz );
+				daten.append( 'field', feld );
+				daten.append( 'media', bild.id );
+				( bild.also || [] ).forEach( function ( id ) {
+					daten.append( 'also[]', id );
+				} );
+				zeile.classList.add( 'taxmod-picture-busy' );
+
+				fetch( W.ajax, { method: 'POST', body: daten, credentials: 'same-origin' } ).then( function ( antwort ) {
+					return antwort.json();
+				} ).then( function ( json ) {
+					if ( ! json || ! json.success ) {
+						throw new Error( json && json.data && json.data.message ? json.data.message : L.failed );
+					}
+
+					zeile.remove();
+					sagen( fmt( json.data.deleted ? L.removed : L.unhung, bild.title ), 'ok' );
+				} ).catch( function ( fehler ) {
+					zeile.classList.remove( 'taxmod-picture-busy' );
+					sagen( fehler.message || L.failed, 'bad' );
+				} );
+			} );
+
+			zeile.appendChild( vorschau );
+			zeile.appendChild( text );
+			zeile.appendChild( minus );
+			zeile.appendChild( frage );
+			liste.insertBefore( zeile, liste.firstChild );
+			zeile.scrollIntoView( { block: 'nearest', behavior: 'smooth' } );
+		}
 
 		function senden( dateien ) {
 			if ( dateien.length === 0 ) {
@@ -522,7 +604,15 @@
 							throw new Error( json && json.data && json.data.message ? json.data.message : L.failed );
 						}
 
-						liste.appendChild( el( 'li', '', fmt( L.sent, json.data.title ) ) );
+						if ( json.data.renamed ) {
+							var frueher = liste.querySelector( '[data-taxmod-picture-media="' + json.data.renamed.id + '"] .taxmod-picture-done-name' );
+
+							if ( frueher ) {
+								frueher.textContent = json.data.renamed.title;
+							}
+						}
+
+						gesendet( json.data );
 						sagen( fmt( L.sent, json.data.title ), 'ok' );
 					} );
 				} );

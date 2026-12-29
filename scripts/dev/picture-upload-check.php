@@ -151,6 +151,30 @@ check('the title picture goes first, another one last (D-1205)', $values() === [
 PictureUpload::hang((int) $refs['one'], (int) $refs['images'], $with, false, '0..*');
 check('a picture hung again is not doubled', $values() === ['media:' . $plainUpload, 'media:' . $with], implode(',', $values()));
 
+// --- Stefan 29.12.: the same title twice gets a counter, the first becomes «… 1» ---
+$number = new ReflectionMethod(PictureUpload::class, 'number');
+$_POST[PictureUpload::TEXTS_FIELD] = wp_slash((string) wp_json_encode(['title' => $texts['title'], 'caption' => $texts['caption']]));
+$renamed = $number->invoke(null, (int) $refs['one'], (int) $refs['images']);
+$asked   = json_decode((string) wp_unslash($_POST[PictureUpload::TEXTS_FIELD]), true);
+check('a title the record\'s pictures already carry gets the next number', ($asked['title'] ?? '') === $texts['title'] . ' 2' && str_starts_with((string) ($asked['caption'] ?? ''), $texts['title'] . ' 2'), (string) ($asked['title'] ?? ''));
+check('… and the one that carried it bare becomes «… 1», caption too', $renamed === $with && get_post_field('post_title', $with, 'raw') === $texts['title'] . ' 1' && str_starts_with((string) get_post_field('post_excerpt', $with, 'raw'), $texts['title'] . ' 1 '));
+$_POST[PictureUpload::TEXTS_FIELD] = wp_slash((string) wp_json_encode(['title' => '__pu anders']));
+check('a title no picture carries stays as it is', $number->invoke(null, (int) $refs['one'], (int) $refs['images']) === 0 && json_decode((string) wp_unslash($_POST[PictureUpload::TEXTS_FIELD]), true)['title'] === '__pu anders');
+unset($_POST[PictureUpload::TEXTS_FIELD]);
+
+// --- Stefan 29.12. «−»: off the record; out of the library only when nothing else uses it ---
+$used   = new ReflectionMethod(PictureUpload::class, 'used');
+$unhang = new ReflectionMethod(PictureUpload::class, 'unhang');
+check('a picture on a record counts as used', $used->invoke(null, $plainUpload) === true);
+$unhang->invoke(null, (int) $refs['one'], (int) $refs['images'], $plainUpload, '0..*');
+check('«−» takes it off the record and keeps the rest', $values() === ['media:' . $with], implode(',', $values()));
+check('… and then nothing uses it', $used->invoke(null, $plainUpload) === false);
+$page = wp_insert_post(['post_title' => '__pu Beitrag', 'post_status' => 'draft']);
+set_post_thumbnail($page, $plainUpload);
+check('a featured image counts as used (it stays in the library)', $used->invoke(null, $plainUpload) === true);
+wp_delete_post($page, true);
+PictureUpload::hang((int) $refs['one'], (int) $refs['images'], $plainUpload, false, '0..*');
+
 // --- the own author (mediathek-urheber, Stefan 2026-12-03: «Foto: Stefan Fambach, fambach.net, Lizenz CC BY 4.0») ---
 $own       = new ReflectionMethod(PictureUpload::class, 'own');
 $names     = [get_user_meta(1, 'first_name', true), get_user_meta(1, 'last_name', true), get_option(PictureUpload::AUTHOR_OPTION, null)];
