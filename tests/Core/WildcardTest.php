@@ -53,4 +53,21 @@ final class WildcardTest extends TestCase
         self::assertContains('1 x 12', Wildcard::spellings('1x12'));
         self::assertTrue(Wildcard::matches('Box', 'x'), 'an x not between numbers stays an x');
     }
+
+    #[Test]
+    public function the_words_of_a_term_stand_in_any_order(): void
+    {
+        self::assertTrue(Wildcard::matches('Speicher DIP-28 27C256', 'DIP-28 Speicher'), 'his case 2026-12-29');
+        self::assertTrue(Wildcard::matches('Spannungsregler TO-220', 'TO-220 Regler'));
+        self::assertFalse(Wildcard::matches('Speicher DIP-28', 'DIP-28 SOIC'), 'every word must be there');
+        self::assertSame(['dip-28', 'speicher'], Wildcard::words('DIP-28 Speicher'), 'a number does not take the next word');
+        self::assertSame(['10uf', '16v'], Wildcard::words('10 uF  16 V'), 'a number keeps its unit');
+        self::assertSame(['4.7kohm'], Wildcard::words('4,7 kΩ'));
+        self::assertSame(['1x12'], Wildcard::words('1 x 12'));
+        self::assertFalse(Wildcard::matches('Kondensator 100 nF', '1 uf'), 'a unit is not split from its number');
+        self::assertTrue(Wildcard::matches('Kabel · USB-A', 'usb kabel'));
+        self::assertTrue(\Taxmod\Core\Listing\ListView::holdsEveryWord(['Speicher', 'DIP-28'], 'DIP-28 Speicher'), 'across columns too');
+        self::assertSame(['47µF', 'Suchelko'], Wildcard::typedWords('47 µF Suchelko'), 'SQL keeps the typed spelling');
+        self::assertContains('µf', Wildcard::spellings(Wildcard::typedWords('µf')[0]), 'a lone «µf» still looks for «µ»');
+    }
 }
