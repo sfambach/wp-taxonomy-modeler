@@ -3,6 +3,8 @@
  * D-1715 in the summary: a money amount reads «1,10 €», not «1,1 €» — the fewest decimals come from the data element
  * (`min_nachkommastellen`), never from a module. Earth r42 (29.12.) showed «1,1 €» in the choice of shipping methods.
  *
+ * The data element's own records too — its preview and its list of records (Earth r43, 29.12.).
+ *
  *     php scripts/dev/summary-decimals-check.php [path/to/wordpress]
  */
 
@@ -70,6 +72,17 @@ check('without a setting it reads as stored', str_starts_with($word(), number_fo
 $set = $apply->execute(['changes' => [['op' => 'set_setting', 'node' => (int) $r['el'], 'attribute' => 'min_nachkommastellen', 'value' => '2']]]);
 check('the data element asks for 2 decimals', is_array($set), is_wp_error($set) ? $set->get_error_message() : '');
 check('the summary reads «1,10 €»', $word() === number_format_i18n(1.1, 2) . ' €' || $word() === number_format_i18n(1.1, 2) . "\u{00A0}€", $word());
+
+/** The modeller's page of the data element with its record in the preview — the preview and the list of records. */
+$seite = static function (int $node, int $record) use ($plugin): string {
+    $_GET = ['page' => 'taxmod-nodes', 'taxmod_node' => (string) $node, 'taxmod_preview_record' => (string) $record];
+
+    return (string) $plugin->screen()->render();
+};
+$html  = $seite((int) $r['el'], $a);
+$short = '>' . number_format_i18n(1.1, 1) . '<';
+check('the page of the data element shows «' . number_format_i18n(1.1, 2) . '»', str_contains($html, number_format_i18n(1.1, 2)), (string) strlen($html));
+check('and nowhere the bare «' . number_format_i18n(1.1, 1) . '»', ! str_contains($html, $short), (string) (strpos($html, $short) === false ? '' : substr($html, max(0, (int) strpos($html, $short) - 200), 300)));
 
 echo $bad === 0 ? "\nsummary-decimals-check: all green\n" : "\nsummary-decimals-check: $bad failed\n";
 exit($bad === 0 ? 0 : 1);
