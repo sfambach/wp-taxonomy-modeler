@@ -26,6 +26,9 @@ use Taxmod\Core\Model\Branch;
 use Taxmod\WordPress\ModelDoor;
 use Taxmod\WordPress\Persistence\UnitScaffold;
 use Taxmod\WordPress\Plugin;
+use Taxmod\Core\Model\RelationRecord;
+use Taxmod\Core\Model\TypedValue;
+use Taxmod\WordPress\Persistence\WpdbRecordRepository;
 
 $bad = 0;
 
@@ -96,7 +99,9 @@ $general = $apply->execute(['changes' => [
 ]]);
 check('the general part and its owner are built', is_array($general), is_wp_error($general) ? $general->get_error_message() : '');
 $g    = is_array($general) ? array_map('intval', (array) $general['refs']) : [];
-$link = $g === [] ? null : $door->write([['op' => 'set_values', 'record' => (string) $g['b'], 'values' => [(string) $g['pf'] => (string) $g['part']]]]);
+// The shape on the site: the part lies at the general unit value, the field points below «Geldbetrag». No op links a part like that
+// (set_values creates its parts at the target), so the reference is written as the store holds it.
+$link = $g === [] ? null : (new WpdbRecordRepository())->putValue(RelationRecord::direct($g['b'], $g['pf'], TypedValue::ofRecordReference($g['part'])));
 $held = $g === [] ? [] : ($door->valuesOf([$g['b']])[$g['b']][$g['pf']] ?? []);
 check('the owner holds the part stored at the general unit value', in_array((string) ($g['part'] ?? -1), array_map('strval', (array) $held), true), wp_json_encode([$link, $held]));
 $gw = $g === [] ? '' : trim((string) ($door->fieldWords([$g['b']], [$g['pf']])[$g['pf']][$g['b']] ?? ''));
