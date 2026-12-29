@@ -23,7 +23,10 @@ final class RecordReviews
     {
         global $wpdb;
 
-        if ($record > 0) {
+        // ⚠️ *Grundlast 29.12. (Earth, Livedaten): every save cleared the mark, also where none stood, and a DELETE on a model table
+        // counts as a write beside the records ({@see ShapeSnapshots::endOfRequest()}): the next page made the shape snapshot anew
+        // (+109 statements, 80 ms on Earth, seconds live). Only a mark that stands is deleted.*
+        if ($record > 0 && self::among([$record]) !== []) {
             $wpdb->delete(Schema::table('record_reviews'), ['node_record_id' => $record], ['%d']);
         }
     }

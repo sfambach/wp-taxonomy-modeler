@@ -11,9 +11,12 @@ use Taxmod\WordPress\Persistence\WpdbRecordRepository;
 /**
  * Die eine Stelle, an der eine gespeicherte Mediathek-Id (`media:<Id>`) nach WordPress gefragt wird ([D-865](../../docs/NewConcept/90-decision-log.md)).
  *
- * ⚠️ **Einmal alles, nicht einmal je Bild** (`CD-7`). *Beim ersten Aufruf liest sie jede Id, die irgendein Wert im Modell trägt, und
- * füllt den Zwischenspeicher von WordPress für alle zugleich; danach beantworten `wp_get_attachment_url()` und
- * `wp_get_attachment_image_url()` aus dem Speicher. Eine Seite mit vierzig Bildern kostet so eine Handvoll Abfragen, nicht vierzig.*
+ * ⚠️ **Erst nur, was gefragt ist; ab der {@see self::SINGLE_READS}. Einzelfrage einmal alles** (`CD-7`). *Eine Datensatzseite fragt eine
+ * Handvoll Bilder: die liest sie einzeln, in zwei Abfragen je Frage. Erst wer öfter fragt (eine Liste mit Titelbild je Zeile), liest jede
+ * Id, die irgendein Wert im Modell trägt, und füllt den Zwischenspeicher von WordPress für alle zugleich; danach beantworten
+ * `wp_get_attachment_url()` und `wp_get_attachment_image_url()` aus dem Speicher. Grundlast 29.12. (Earth, Livedaten): das «alles» —
+ * ein Durchlauf über alle Wertzeilen (`LIKE 'media:%'`, 228 000 Zeilen) samt allen Medien-Posts — kostete jede Bearbeiten-Ansicht
+ * 150 ms, live ein Vielfaches.*
  *
  * @see \Taxmod\Core\Port\MediaLibrary
  */
@@ -22,13 +25,33 @@ final class WpMediaLibrary implements MediaLibrary
     /** @var array<int, MediaFile|null>|null Id ⇒ Datei; `null` als Wert heisst: gefragt, keine da. */
     private ?array $bekannt = null;
 
+    /** Single reads before the library reads every id of the model at once (a list asks one picture per row). */
+    public const SINGLE_READS = 8;
+
+    private int $singleReads = 0;
+
+    /** Whether every id of the model has been read. */
+    private bool $alleGelesen = false;
+
     /** @var array<string, string>|null Adresse ⇒ Statuswort eines eigenen Beitrags (D-1413); leer heisst veröffentlicht oder fremd. */
     private ?array $stati = null;
 
     public function filesFor(array $ids): array
     {
-        if ($this->bekannt === null) {
-            $this->bekannt = $this->alle();
+        $this->bekannt ??= [];
+        $fehlen = array_values(array_filter(array_unique(array_map('intval', $ids)), fn (int $id): bool => $id > 0 && ! array_key_exists($id, $this->bekannt)));
+
+        if ($fehlen !== []) {
+            if (! $this->alleGelesen && ++$this->singleReads > self::SINGLE_READS) {
+                $this->alleGelesen = true;
+                $this->bekannt    += $this->alle();
+                $fehlen            = array_values(array_filter($fehlen, fn (int $id): bool => ! array_key_exists($id, $this->bekannt)));
+            }
+
+            // *Eine Id, die noch in keinem gespeicherten Wert stand (frisch in der Maske gewählt), oder eine der wenigen einer Seite.*
+            if ($fehlen !== []) {
+                $this->bekannt += array_replace(array_fill_keys($fehlen, null), $this->lesen($fehlen));
+            }
         }
 
         $antwort = [];
@@ -36,13 +59,6 @@ final class WpMediaLibrary implements MediaLibrary
         foreach ($ids as $id) {
             if (isset($this->bekannt[$id])) {
                 $antwort[$id] = $this->bekannt[$id];
-            } elseif (! array_key_exists($id, $this->bekannt)) {
-                // *Eine Id, die noch in keinem gespeicherten Wert stand — frisch in der Maske gewählt. Selten, darum einzeln.*
-                $this->bekannt += $this->lesen([$id]);
-
-                if (isset($this->bekannt[$id])) {
-                    $antwort[$id] = $this->bekannt[$id];
-                }
             }
         }
 

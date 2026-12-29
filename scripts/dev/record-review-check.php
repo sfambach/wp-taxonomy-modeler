@@ -141,6 +141,12 @@ $door = new ModelDoor();
 $door->markForReview([$ref['alt']]);
 check('a module marks a record it made with what it could derive', RecordReviews::among([$ref['alt']]) === [$ref['alt']]);
 RecordReviews::clear($ref['alt']);
+check('clearing the mark removes it', RecordReviews::among([$ref['alt']]) === []);
+
+// Grundlast 29.12.: a save of a record without a mark writes nothing beside the records, so the shape snapshot stays.
+$beside = \Taxmod\WordPress\Persistence\Query::recordWrites()['beside'];
+RecordReviews::clear($ref['alt']);
+check('clearing where no mark stands writes nothing', \Taxmod\WordPress\Persistence\Query::recordWrites()['beside'] === $beside);
 
 // D-1276: values sent with create_record are written, not dropped while the call says «applied».
 $made  = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [['op' => 'create_record', 'ref' => 'withvals', 'node' => $ref['h'], 'values' => [(string) $ref['name'] => 'Made at once', (string) $ref['maker'] => (string) $ref['alt']]]]]);
