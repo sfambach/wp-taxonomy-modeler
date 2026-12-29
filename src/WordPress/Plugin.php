@@ -396,7 +396,9 @@ final class Plugin
                 is_array($head['pictures'] ?? null) ? array_values(array_map('intval', $head['pictures'])) : [],
                 $facts,
                 is_string($head['line'] ?? null) ? $head['line'] : '',
-                is_string($head['text'] ?? null) ? $head['text'] : ''
+                is_string($head['text'] ?? null) ? $head['text'] : '',
+                // D-1860: the phone page itself needs no code that leads to it.
+                ($head['code'] ?? true) !== false
             );
         }, 10, 3);
 

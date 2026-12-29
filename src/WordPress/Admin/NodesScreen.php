@@ -1060,8 +1060,9 @@ final class NodesScreen
      *                                                  drawn a second time (R9 2.0: an order's derived «Status» over the stored one)
      * @param string                            $line           escaped HTML in place of «Nr. · path»; '' draws that
      * @param string                            $text           escaped HTML below the facts (a description, chips …)
+     * @param bool                              $code           the QR code to the phone page (D-1860); off on that page itself
      */
-    public function recordHead(int $recordId, array $pictureRecords = [], array $facts = [], string $line = '', string $text = ''): string
+    public function recordHead(int $recordId, array $pictureRecords = [], array $facts = [], string $line = '', string $text = '', bool $code = true): string
     {
         $satz   = $recordId > 0 ? $this->data->find($recordId) : null;
         $fields = $satz === null ? [] : $this->rendering->headFieldsOf($satz->nodeId);
@@ -1099,7 +1100,7 @@ final class NodesScreen
             . $text . '</div>';
 
         // Stefan 2026-12-28 («Das wäre dann was für den Seitenkopf»): a QR code that opens the picture upload on the phone.
-        $code = $satz !== null && $this->pictureField($recordId) > 0 ? \Taxmod\WordPress\Media\PictureUpload::headCode($recordId) : '';
+        $code = $code && $satz !== null && $this->pictureField($recordId) > 0 ? \Taxmod\WordPress\Media\PictureUpload::headCode($recordId) : '';
 
         // Before the pictures in the markup (a module reads the pictures box up to the head's end), drawn last by the stylesheet.
         return $html . $code . $pictures . '</div>';

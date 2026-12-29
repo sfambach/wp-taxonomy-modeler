@@ -497,6 +497,8 @@ final class PictureUpload
                 'name'    => '',
                 'back'    => '',
                 'hint'    => __('This record has no picture list.', 'taxmod'),
+                // G30: the head of the record that was named, if it is one; none for a number that names nothing.
+                'head'    => ['record' => $record, 'code' => false],
                 'details' => '',
             ]);
         }
@@ -514,6 +516,9 @@ final class PictureUpload
             'name'      => $name,
             'back'      => $screen->recordPage($record),
             'backLabel' => __('Back to the record', 'taxmod'),
+            // G30 (design night check 2026-12-29): the record's head as on every record page — which thing the photos go to,
+            // with the pictures it already has; without the QR code, which would only lead back here.
+            'head'      => ['record' => $record, 'code' => false],
             // The masthead shortens a long name to «…» on a phone; the name stands whole above the mask.
             'details'   => Screen::title($name, 'taxmod-picture-phone-name') . $mask,
         ]);
