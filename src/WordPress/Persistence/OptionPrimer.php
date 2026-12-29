@@ -28,6 +28,9 @@ final class OptionPrimer
     /** @var array<string, true> read one by one in this request */
     private static array $missed = [];
 
+    /** While this class primes: its own statement teaches nothing. */
+    private static bool $priming = false;
+
     public static function boot(): void
     {
         if (self::$booted || ! function_exists('add_filter') || ! self::wanted()) {
@@ -42,6 +45,7 @@ final class OptionPrimer
 
         self::prime();
         add_filter('pre_option', [self::class, 'note'], PHP_INT_MAX, 2);
+        add_filter('query', [self::class, 'heard'], PHP_INT_MAX);
         add_action('shutdown', [self::class, 'keep'], 2);
     }
 
@@ -51,8 +55,40 @@ final class OptionPrimer
         $names = get_option(self::NAMES, []);
 
         if (is_array($names) && $names !== [] && function_exists('wp_prime_option_caches')) {
-            wp_prime_option_caches(array_values(array_filter($names, 'is_string')));
+            self::$priming = true;
+
+            try {
+                wp_prime_option_caches(array_values(array_filter($names, 'is_string')));
+            } finally {
+                self::$priming = false;
+            }
         }
+    }
+
+    /**
+     * `query`: a transient asks WordPress to prime its value and its timeout together ({@see get_transient()}), past `pre_option`,
+     * so {@see self::note()} never saw them. Grundlast 29.12. (live page times, Modeller 1.9.24): 42 such statements of the form
+     * «options by name» on every material page, at about 1 ms each. The names of such a statement are noted like a missed read.
+     */
+    public static function heard(string $sql): string
+    {
+        global $wpdb;
+
+        if (self::$priming || ! isset($wpdb->options) || ! str_starts_with(ltrim($sql), 'SELECT option_name, option_value FROM ' . $wpdb->options . ' WHERE option_name IN (')) {
+            return $sql;
+        }
+
+        if (preg_match_all("/'((?:[^'\\\\]|\\\\.)*)'/", $sql, $found) > 0) {
+            foreach ($found[1] as $name) {
+                $name = stripslashes($name);
+
+                if ($name !== self::NAMES && $name !== '') {
+                    self::$missed[$name] = true;
+                }
+            }
+        }
+
+        return $sql;
     }
 
     /** `pre_option`: notes a name the cache cannot answer — WordPress then reads it alone. Changes nothing. */

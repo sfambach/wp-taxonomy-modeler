@@ -75,6 +75,21 @@ $wpdb->update($wpdb->options, ['option_value' => 'zwei'], ['option_name' => '__o
 $next();
 $say(get_option('__op_wert') === 'zwei', 'the next request reads the value of its own time');
 
+echo "== a transient ==\n";
+// Grundlast 29.12.: get_transient() primes its value and timeout itself, past pre_option; the primer learns them from that statement.
+set_transient('__op_kurz', 'warm', HOUR_IN_SECONDS);
+$next();
+get_transient('__op_kurz');
+OptionPrimer::keep();
+$kept = get_option(OptionPrimer::NAMES, []);
+$say(is_array($kept) && in_array('_transient___op_kurz', $kept, true) && in_array('_transient_timeout___op_kurz', $kept, true), 'a transient read is noted with its timeout');
+$next();
+$cost = $statements(static function (): void {
+    $GLOBALS['__op_t'] = get_transient('__op_kurz');
+});
+$say($cost === 0 && $GLOBALS['__op_t'] === 'warm', 'the next request reads the transient without a statement of its own', "statements {$cost}");
+delete_transient('__op_kurz');
+
 echo "== the list stays short ==\n";
 update_option(OptionPrimer::NAMES, array_map(static fn (int $i): string => '__op_' . $i, range(1, OptionPrimer::MAX)), true);
 (new ReflectionProperty(OptionPrimer::class, 'missed'))->setValue(null, ['__op_neu' => true]);
