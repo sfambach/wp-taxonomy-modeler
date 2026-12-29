@@ -4286,6 +4286,38 @@ final class RenderingTest extends TestCase
         self::assertSame('1.10 €', $wort(), '«Geldbetrag» asks for 2 decimals, the summary shows them');
     }
 
+    /** D-1715 at the field's target: Earth r44 — the Kompaktbrief's price part lies at the general unit value, its field points at «Preis». */
+    #[Test]
+    public function a_part_at_the_general_unit_value_shows_the_decimals_of_its_fields_target(): void
+    {
+        $einheiten = $this->editor->createNode('Base units', $this->branchRoot['constants']->id);
+        $euro      = $this->editor->createNode('€', $einheiten->id, \Taxmod\Core\Model\NodeClass\Unit::class);
+        $allgemein = $this->editor->createNode('Einheitenwert', $this->branchRoot['compositions']->id, \Taxmod\Core\Model\NodeClass\UnitValue::class);
+        $betrag    = $this->editor->addField($allgemein->id, $this->type('Decimal')->id, 'wert');
+        $einheit   = $this->editor->addField($allgemein->id, $einheiten->id, 'einheit', RelationKind::Aggregation);
+        $geld      = $this->editor->createNode('Geldbetrag', $allgemein->id, \Taxmod\Core\Model\NodeClass\UnitValue::class);
+        $preisWert = $this->editor->createNode('Preis', $geld->id, \Taxmod\Core\Model\NodeClass\UnitValue::class);
+        $brief     = $this->thing('Briefprodukt');
+        $feld      = $this->editor->addField($brief->id, $preisWert->id, 'Preis');
+
+        $teil = $this->records->add(new NodeRecord(0, $allgemein->id, 1, '2026-12-29 10:00:00', RecordType::User));
+        $this->records->putValue(RelationRecord::direct($teil, $betrag->id, TypedValue::ofDecimal('1.1')));
+        $this->records->putValue(RelationRecord::direct($teil, $einheit->id, TypedValue::ofReference($euro->id)));
+        $satz = $this->records->add(new NodeRecord(0, $brief->id, 1, '2026-12-29 10:00:00', RecordType::User));
+        $this->records->putValue(RelationRecord::direct($satz, $feld->id, TypedValue::ofRecordReference($teil)));
+
+        $wort = function () use ($einheiten, $feld, $satz): ?string {
+            $this->resolver->forget();
+            $rendering = new Rendering($this->nodes, new FixedFramework($this->wurzel, $this->nodes->byId($this->wurzel->id + 1), $this->branchRoot, self::INSTALLATION, self::ROLE_IDS, ['units' => $einheiten]), ShippedRenderers::registry(), $this->typeNodes, new Labels($this->labelStore, 'en_US'), ShippedConverters::registry(), resolver: $this->resolver, relations: $this->relations, records: $this->records, addons: \Taxmod\Core\Addon\ShippedAddons::registry());
+
+            return $rendering->summaryTextsOf([['relation' => $feld, 'records' => [$satz], 'fields' => [$feld->id]]])[$feld->id][$satz] ?? null;
+        };
+
+        self::assertSame('1.1 €', $wort(), 'as stored while nothing asks for more');
+        (new SettingsEditor($this->settings, $this->nodes, $this->resolver, ShippedRenderers::registry(), ShippedConverters::registry()))->put($geld, \Taxmod\Core\Model\NodeClass\UnitValue::MIN_NACHKOMMASTELLEN, '2');
+        self::assertSame('1.10 €', $wort(), 'the field points at «Preis» below «Geldbetrag» 2 — the part at the general unit value follows it');
+    }
+
     /** D-1715 at the data element's own records too: Earth r43 still read «1,1 €» in the preview and the list of records. */
     #[Test]
     public function a_data_elements_own_record_shows_the_decimals_it_asks_for(): void

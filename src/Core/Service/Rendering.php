@@ -6230,6 +6230,34 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
             }
         }
 
+        // D-1715 at the field's target (Earth r44, 29.12.): a part stored at the general unit value («Einheitenwert» 4232) still shows the
+        // decimals of the element its field points at («Preis» → «Geldbetrag» 2). The field that holds the part says it, not the part's node.
+        $stellenJeSatz = [];
+
+        if ($this->resolver !== null && $this->relations !== null) {
+            $d1715Teile = [];
+
+            foreach ($werte as $d1715Zeilen) {
+                foreach ($d1715Zeilen as $d1715Zeile) {
+                    if ($d1715Zeile->value->referenceSpace === ReferenceSpace::Record && $d1715Zeile->value->reference !== null) {
+                        $d1715Teile[$d1715Zeile->relationId][] = (int) $d1715Zeile->value->reference;
+                    }
+                }
+            }
+
+            $d1715Felder = $d1715Teile === [] ? [] : $this->relations->byIds(array_keys($d1715Teile));
+            $d1715Ziele  = $this->gemerkteKnoten(array_map(static fn (Relation $f): int => $f->toNodeId, array_values($d1715Felder)));
+
+            foreach ($d1715Felder as $d1715Feld) {
+                $d1715Ziel = $d1715Ziele[$d1715Feld->toNodeId] ?? null;
+                $d1715Zahl = $d1715Ziel === null ? 0 : $this->resolver->minDecimalsOf($d1715Ziel, $d1715Feld);
+
+                foreach ($d1715Zahl === 0 ? [] : $d1715Teile[$d1715Feld->id] ?? [] as $d1715Teil) {
+                    $stellenJeSatz[$d1715Teil] = max($stellenJeSatz[$d1715Teil] ?? 0, $d1715Zahl);
+                }
+            }
+        }
+
         // ⚠️ *Gemessen live am 2026-12-02 (0.2.292): 195 der 199 Kapazitäten liegen nicht am Knoten «Kapazität (elektrisch)», auf den das
         // Feld zeigt — der Konverter wird darum am Ziel des Feldes gelesen, das den Teil hält, und erst dann am Knoten des Teils.*
         $zielJeFeld = [];
@@ -6262,7 +6290,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         }
 
         $bezugsWaehrung = $this->referenceCurrency;
-        $eigenesWort = static function (int $satzId, array $feldIds, int $stufe = 0, bool $ohneWahl = false) use (&$wort, &$eigenesWort, $werte, $saetze, $erstesTextfeld, $feldwahlJeKnoten, $textfelderJeKnoten, $knotenNamen, $zeichen, $istPraefix, $istEinheit, $artNamen, $bezugsWaehrung, $ohneAbstand, $dezimal, $verbinder, $stellen, $rasterJeKnoten, $massJeKnoten, $kantenWahl, $wandler, $wandlerJeTeil, $umrechnungen, $praefixWahl, $trennerJeKnoten): string {
+        $eigenesWort = static function (int $satzId, array $feldIds, int $stufe = 0, bool $ohneWahl = false) use (&$wort, &$eigenesWort, $werte, $saetze, $erstesTextfeld, $feldwahlJeKnoten, $textfelderJeKnoten, $knotenNamen, $zeichen, $istPraefix, $istEinheit, $artNamen, $bezugsWaehrung, $ohneAbstand, $dezimal, $verbinder, $stellen, $stellenJeSatz, $rasterJeKnoten, $massJeKnoten, $kantenWahl, $wandler, $wandlerJeTeil, $umrechnungen, $praefixWahl, $trennerJeKnoten): string {
             $teile    = [];
             $beginn   = [];
             $knotenId = ($saetze[$satzId] ?? null)?->nodeId;
@@ -6339,7 +6367,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                         $roh      = $v->decimal ?? (string) $v->int;
                         $zahl     = str_contains($roh, '.') ? rtrim(rtrim($roh, '0'), '.') : $roh;
                         $roheZahlen[] = $zahl;
-                        $zahlen[]     = DecimalText::shown($v->decimal === null ? $zahl : DecimalText::padded($zahl, $stellen[$knotenId ?? 0] ?? 0), $dezimal);
+                        $zahlen[]     = DecimalText::shown($v->decimal === null ? $zahl : DecimalText::padded($zahl, max($stellenJeSatz[$satzId] ?? 0, $stellen[$knotenId ?? 0] ?? 0)), $dezimal);
                     } elseif (! $v->isAReference()) {
                         $sonst[] = $v->rawValue();
                     }
