@@ -472,13 +472,14 @@ final class WpdbChangelog implements Changelog
     }
 
     /**
-     * Prüftor 29.12. (way back from the changelog, never from a store beside the model): the latest act that set a value of
-     * field `$relation` on each record, read for {@see \Taxmod\WordPress\ModelDoor::valueSetInAct()} — with the value before
-     * (null: the field was empty) and after, when, and who confirmed it ({@see ChangeActor::confirming()}). A record without such an
-     * entry in an act is left out.
+     * Prüftor 29.12. (way back from the changelog, never from a store beside the model): the latest act that set or appended a
+     * value of field `$relation` on each record, read for {@see \Taxmod\WordPress\ModelDoor::valueSetInAct()}. `how` says which:
+     * `set` replaced the value (`before` is the one replaced, null: the field was empty), `appended` put values beside the ones a
+     * list field had (Earth 29.12.: a «Teilenummer» list field logs «value appended», DataEntry) — `values` are all that act
+     * wrote into the field, so a way back takes only those away. `after` is the last of them. A record without either is left out.
      *
      * @param list<int> $records
-     * @return array<int, array{act: int, at: string, before: ?string, after: ?string, confirmed_by: ?int}> record → its latest setting
+     * @return array<int, array{act: int, at: string, how: 'set'|'appended', before: ?string, after: ?string, values: list<string>, confirmed_by: ?int}> record → its latest setting
      */
     public static function valuesSetInActs(array $records, int $relation): array
     {
@@ -492,8 +493,8 @@ final class WpdbChangelog implements Changelog
 
         $table = Schema::table('changelog');
         $rows  = Query::rows('Wert-Akte von Saetzen lesen', $wpdb->prepare(
-            "SELECT owner_id, change_group_id, at, before_state, after_state, confirmed_by FROM {$table}
-             WHERE owner_kind = 'record_value' AND what = 'value set' AND change_group_id IS NOT NULL
+            "SELECT owner_id, change_group_id, what, at, before_state, after_state, confirmed_by FROM {$table}
+             WHERE owner_kind = 'record_value' AND what IN ('value set', 'value appended') AND change_group_id IS NOT NULL
                AND owner_id IN (" . implode(',', array_fill(0, count($records), '%d')) . ')
              ORDER BY id DESC',
             ...$records
@@ -502,14 +503,25 @@ final class WpdbChangelog implements Changelog
 
         foreach ($rows ?: [] as $row) {
             $record = (int) $row['owner_id'];
+            $act    = (int) $row['change_group_id'];
             $after  = FrozenState::parse(FieldSeal::openState($row['after_state']));
 
-            if (isset($out[$record]) || $after === null || (int) $after->field('relation') !== $relation) {
+            if ($after === null || (int) $after->field('relation') !== $relation) {
+                continue;
+            }
+
+            if (isset($out[$record])) {
+                // Read newest first: the earlier values the same act appended join its list, in the order they were written.
+                if ($out[$record]['act'] === $act && $out[$record]['how'] === 'appended' && $row['what'] === 'value appended') {
+                    array_unshift($out[$record]['values'], (string) $after->field('value'));
+                }
+
                 continue;
             }
 
             $before       = FrozenState::parse(FieldSeal::openState($row['before_state']));
-            $out[$record] = ['act' => (int) $row['change_group_id'], 'at' => (string) $row['at'], 'before' => $before?->field('value'), 'after' => $after->field('value'),
+            $out[$record] = ['act' => $act, 'at' => (string) $row['at'], 'how' => $row['what'] === 'value appended' ? 'appended' : 'set',
+                'before' => $before?->field('value'), 'after' => $after->field('value'), 'values' => [(string) $after->field('value')],
                 'confirmed_by' => $row['confirmed_by'] === null ? null : (int) $row['confirmed_by']];
         }
 

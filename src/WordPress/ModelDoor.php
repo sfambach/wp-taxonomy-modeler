@@ -2426,11 +2426,12 @@ final class ModelDoor
     }
 
     /**
-     * Prüftor 29.12.: the latest act that set field `$field` on each record, from the changelog — so a module's way back finds
-     * what one of its acts wrote into a field (e.g. a maker number taken over) without a store of its own.
+     * Prüftor 29.12.: the latest act that set or appended field `$field` on each record, from the changelog — so a module's way
+     * back finds what one of its acts wrote into a field (e.g. a maker number taken over) without a store of its own. `how`
+     * `appended` (a list field): `values` are what the act put beside the others, and only they are to be taken away.
      *
      * @param list<int> $records
-     * @return array<int, array{act: int, at: string, before: ?string, after: ?string, confirmed_by: ?int}> record → act, when, value before (null: empty) and after, who confirmed it
+     * @return array<int, array{act: int, at: string, how: 'set'|'appended', before: ?string, after: ?string, values: list<string>, confirmed_by: ?int}> record → act, when, how, value before (null: empty) and after, what it wrote, who confirmed it
      */
     public static function valueSetInAct(array $records, int $field): array
     {
