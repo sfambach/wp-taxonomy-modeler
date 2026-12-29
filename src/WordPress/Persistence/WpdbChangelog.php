@@ -470,4 +470,49 @@ final class WpdbChangelog implements Changelog
 
         return $out;
     }
+
+    /**
+     * Prüftor 29.12. (way back from the changelog, never from a store beside the model): the latest act that set a value of
+     * field `$relation` on each record, read for {@see \Taxmod\WordPress\ModelDoor::valueSetInAct()} — with the value before
+     * (null: the field was empty) and after, when, and who confirmed it ({@see ChangeActor::confirming()}). A record without such an
+     * entry in an act is left out.
+     *
+     * @param list<int> $records
+     * @return array<int, array{act: int, at: string, before: ?string, after: ?string, confirmed_by: ?int}> record → its latest setting
+     */
+    public static function valuesSetInActs(array $records, int $relation): array
+    {
+        global $wpdb;
+
+        $records = array_values(array_unique(array_filter(array_map('intval', $records), static fn (int $id): bool => $id > 0)));
+
+        if ($records === [] || $relation <= 0) {
+            return [];
+        }
+
+        $table = Schema::table('changelog');
+        $rows  = Query::rows('Wert-Akte von Saetzen lesen', $wpdb->prepare(
+            "SELECT owner_id, change_group_id, at, before_state, after_state, confirmed_by FROM {$table}
+             WHERE owner_kind = 'record_value' AND what = 'value set' AND change_group_id IS NOT NULL
+               AND owner_id IN (" . implode(',', array_fill(0, count($records), '%d')) . ')
+             ORDER BY id DESC',
+            ...$records
+        ));
+        $out = [];
+
+        foreach ($rows ?: [] as $row) {
+            $record = (int) $row['owner_id'];
+            $after  = FrozenState::parse(FieldSeal::openState($row['after_state']));
+
+            if (isset($out[$record]) || $after === null || (int) $after->field('relation') !== $relation) {
+                continue;
+            }
+
+            $before       = FrozenState::parse(FieldSeal::openState($row['before_state']));
+            $out[$record] = ['act' => (int) $row['change_group_id'], 'at' => (string) $row['at'], 'before' => $before?->field('value'), 'after' => $after->field('value'),
+                'confirmed_by' => $row['confirmed_by'] === null ? null : (int) $row['confirmed_by']];
+        }
+
+        return $out;
+    }
 }

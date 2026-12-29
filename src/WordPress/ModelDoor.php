@@ -2425,6 +2425,31 @@ final class ModelDoor
         return Persistence\WpdbChangelog::createdInActs($records);
     }
 
+    /**
+     * Prüftor 29.12.: the latest act that set field `$field` on each record, from the changelog — so a module's way back finds
+     * what one of its acts wrote into a field (e.g. a maker number taken over) without a store of its own.
+     *
+     * @param list<int> $records
+     * @return array<int, array{act: int, at: string, before: ?string, after: ?string, confirmed_by: ?int}> record → act, when, value before (null: empty) and after, who confirmed it
+     */
+    public static function valueSetInAct(array $records, int $field): array
+    {
+        return Persistence\WpdbChangelog::valuesSetInActs($records, $field);
+    }
+
+    /**
+     * Prüftor 29.12.: `$work` writes as confirmed by the signed-in person — e.g. «Übernehmen» of an AI proposal; the changelog names
+     * them (`confirmed_by`), so a way back can tell such an act from other writes without a store of its own.
+     *
+     * @template T
+     * @param callable(): T $work
+     * @return T
+     */
+    public static function confirming(callable $work): mixed
+    {
+        return Persistence\ChangeActor::confirming(get_current_user_id(), $work);
+    }
+
     /** D-1629: the number of the act running now inside {@see inAct()}, once something in it was written; null outside or before. */
     public static function actNow(): ?int
     {
