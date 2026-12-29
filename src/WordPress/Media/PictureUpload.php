@@ -559,7 +559,10 @@ final class PictureUpload
         sort($same);
         sort($want);
 
-        if ($same !== $want) {
+        // Earth 29.12.: a second tab that only changed the order was overwritten silently; the page sends the order it showed.
+        $shown = array_map(static fn ($id): string => 'media:' . absint($id), (array) wp_unslash($_POST['shown'] ?? []));
+
+        if ($same !== $want || $shown !== $held) {
             wp_send_json_error(['message' => __('The pictures changed meanwhile; please reload the page.', 'taxmod')], 409);
         }
 
