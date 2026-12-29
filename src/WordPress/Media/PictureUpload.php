@@ -52,6 +52,9 @@ final class PictureUpload
     public const HANG_ACTION = 'taxmod_picture_hang';
     public const UPLOAD_ACTION = 'taxmod_picture_upload';
 
+    /** admin-ajax: «−» at a picture just added on the phone page — off the record (and the related ones), out of the library if unused. */
+    public const REMOVE_ACTION = 'taxmod_picture_remove';
+
     /** The upload's request field with the texts as JSON, and its nonce field. */
     public const TEXTS_FIELD = 'taxmod_picture';
 
@@ -88,6 +91,7 @@ final class PictureUpload
         add_action('wp_ajax_' . self::CONTEXT_ACTION, $self->context(...));
         add_action('wp_ajax_' . self::UPLOAD_ACTION, $self->upload(...));
         add_action('wp_ajax_' . self::HANG_ACTION, $self->hangMore(...));
+        add_action('wp_ajax_' . self::REMOVE_ACTION, $self->remove(...));
         add_action('admin_menu', static function () use ($self, $plugin): void {
             // A page without a menu entry: the QR code links it, nothing else needs to. Hung under the modeller's menu, so it has a
             // parent and a title (an empty parent left admin-header.php without one: «strip_tags(null)», Earth 29.12.); the entry is
@@ -187,6 +191,7 @@ final class PictureUpload
             'context' => self::CONTEXT_ACTION,
             'upload'  => self::UPLOAD_ACTION,
             'hang'    => self::HANG_ACTION,
+            'remove'  => self::REMOVE_ACTION,
             'field'   => self::TEXTS_FIELD,
             'nonceField' => self::NONCE_FIELD,
             'nonce'   => wp_create_nonce(self::NONCE),
@@ -199,6 +204,8 @@ final class PictureUpload
                 ['word' => __('Bottom', 'taxmod'), 'alt' => __('bottom view', 'taxmod')],
                 ['word' => __('Side', 'taxmod'), 'alt' => __('side view', 'taxmod')],
                 ['word' => __('Detail', 'taxmod'), 'alt' => __('detail', 'taxmod')],
+                // Stefan 29.12.: «da könnte man noch Beutel hinzufügen».
+                ['word' => __('Bag', 'taxmod'), 'alt' => __('in its bag', 'taxmod')],
                 ['word' => __('Render', 'taxmod'), 'alt' => __('rendering', 'taxmod'), 'origin' => 'render'],
             ],
             'origins' => [
@@ -240,12 +247,22 @@ final class PictureUpload
                 'title'     => __('Title', 'taxmod'),
                 'alt'       => __('Alt text', 'taxmod'),
                 'caption'   => __('Caption', 'taxmod'),
-                'description' => __('Description', 'taxmod'),
+                // Stefan 29.12. «das ist die Lizenz, ne?»: the description holds author and licence (with its link).
+                'description' => __('Description (author and licence)', 'taxmod'),
                 'upload'    => __('Upload file', 'taxmod'),
                 'library'   => __('Choose from media library', 'taxmod'),
                 'cancel'    => __('Cancel', 'taxmod'),
                 'camera'    => __('Take photo', 'taxmod'),
-                'gallery'   => __('From gallery', 'taxmod'),
+                'gallery'   => __('Choose pictures', 'taxmod'),
+                'galleryHint' => __('Gallery or files; several at once.', 'taxmod'),
+                'remove'    => __('Remove', 'taxmod'),
+                /* translators: %s: picture title */
+                'removeAsk' => __('Remove «%s» from the record and delete it from the media library?', 'taxmod'),
+                'keep'      => __('Keep', 'taxmod'),
+                /* translators: %s: picture title */
+                'removed'   => __('Removed and deleted: %s', 'taxmod'),
+                /* translators: %s: picture title */
+                'unhung'    => __('Removed from the record: %s. It stays in the media library, it is used elsewhere.', 'taxmod'),
                 'loading'   => __('Reading the record …', 'taxmod'),
                 'sending'   => __('Uploading …', 'taxmod'),
                 /* translators: %s: picture title */
@@ -370,6 +387,8 @@ final class PictureUpload
         require_once ABSPATH . 'wp-admin/includes/file.php';
         require_once ABSPATH . 'wp-admin/includes/media.php';
 
+        $renamed = self::number($record, $field);
+
         $id = media_handle_upload('file', 0);
 
         if (is_wp_error($id)) {
@@ -383,7 +402,161 @@ final class PictureUpload
             wp_send_json_error(['message' => $e->getMessage()], 500);
         }
 
-        wp_send_json_success(['id' => (int) $id, 'title' => (string) get_post_field('post_title', (int) $id, 'raw')]);
+        wp_send_json_success([
+            'id'    => (int) $id,
+            'title' => (string) get_post_field('post_title', (int) $id, 'raw'),
+            'thumb' => (string) wp_get_attachment_image_url((int) $id, 'medium'),
+            'also'  => array_values(array_map('absint', (array) wp_unslash($_POST['also'] ?? []))),
+            // The picture that carried the title bare and is now «… 1», so the page can say so.
+            'renamed' => $renamed > 0 ? ['id' => $renamed, 'title' => (string) get_post_field('post_title', $renamed, 'raw')] : null,
+        ]);
+    }
+
+    /**
+     * Stefan 29.12. «beim Titel, wenn ich mehrere mache … einen Zähler, 1 ist das erste»: a title the record's pictures already
+     * carry gets the next number; the one that carried it bare becomes «… 1». Different views need no number. Rewrites the
+     * request's texts before {@see applyTexts()} reads them.
+     */
+    private static function number(int $record, int $field): int
+    {
+        $texts = json_decode((string) wp_unslash($_POST[self::TEXTS_FIELD] ?? ''), true);
+        $base  = is_array($texts) ? sanitize_text_field((string) ($texts['title'] ?? '')) : '';
+
+        if ($base === '') {
+            return 0;
+        }
+
+        $bare = 0;
+        $high = 0;
+
+        foreach ((new ModelDoor())->valuesOf([$record])[$record][$field] ?? [] as $raw) {
+            $media = str_starts_with((string) $raw, 'media:') ? (int) substr((string) $raw, 6) : 0;
+            $title = $media > 0 ? (string) get_post_field('post_title', $media, 'raw') : '';
+
+            if ($title === $base) {
+                $bare = $media;
+                $high = max($high, 1);
+            } elseif (preg_match('/^' . preg_quote($base, '/') . ' (\d+)$/u', $title, $m) === 1) {
+                $high = max($high, (int) $m[1]);
+            }
+        }
+
+        if ($high === 0) {
+            return 0;
+        }
+
+        if ($bare > 0) {
+            self::retitle($bare, $base, $base . ' 1');
+        }
+
+        $texts['title'] = $base . ' ' . ($high + 1);
+
+        if (str_starts_with((string) ($texts['caption'] ?? ''), $base)) {
+            $texts['caption'] = $texts['title'] . substr((string) $texts['caption'], strlen($base));
+        }
+
+        $_POST[self::TEXTS_FIELD] = $_REQUEST[self::TEXTS_FIELD] = wp_slash((string) wp_json_encode($texts));
+
+        return $bare;
+    }
+
+    /** Title (and the caption that starts with it) of a picture from `$from` to `$to`. */
+    private static function retitle(int $media, string $from, string $to): void
+    {
+        $caption = (string) get_post_field('post_excerpt', $media, 'raw');
+
+        wp_update_post(wp_slash([
+            'ID'           => $media,
+            'post_title'   => $to,
+            'post_name'    => sanitize_title($to),
+            'post_excerpt' => str_starts_with($caption, $from) ? $to . substr($caption, strlen($from)) : $caption,
+        ]));
+    }
+
+    /**
+     * admin-ajax POST, «−» on the phone page (Stefan 29.12. «wenn man es löscht, löscht man es aber auch aus der Galerie raus»):
+     * capability → nonce → the picture leaves the record's field and the related records named in `also[]` (only those
+     * {@see also()} offers); it is deleted from the media library only when nothing else uses it — no record, no post (featured
+     * image or content) — and the person may delete it. Otherwise it stays there and the answer says so.
+     */
+    public function remove(): void
+    {
+        if (! current_user_can('upload_files') || ! current_user_can(Rights::WRITE_DATA)) {
+            wp_send_json_error(['message' => __('Not allowed.', 'taxmod')], 403);
+        }
+
+        check_ajax_referer(self::NONCE, self::NONCE_FIELD);
+
+        $record = absint($_POST['record'] ?? 0);
+        $field  = absint($_POST['field'] ?? 0);
+        $media  = absint($_POST['media'] ?? 0);
+        $door   = new ModelDoor();
+        $node   = $door->nodesOf([$record])[$record] ?? 0;
+        $fields = $node > 0 ? $door->fields($node) : [];
+
+        if ($media <= 0 || get_post_type($media) !== 'attachment' || ! isset($fields[$field]) || $fields[$field]['type'] !== SimpleType::Media->value) {
+            wp_send_json_error(['message' => __('This record has no such picture field.', 'taxmod')], 400);
+        }
+
+        $asked = array_map('absint', (array) wp_unslash($_POST['also'] ?? []));
+
+        try {
+            self::unhang($record, $field, $media, $fields[$field]['multiplicity']);
+
+            foreach ($this->also($record) as $one) {
+                if (in_array($one['record'], $asked, true)) {
+                    $other = $door->nodesOf([$one['record']])[$one['record']] ?? 0;
+                    self::unhang($one['record'], $one['field'], $media, $other > 0 ? ($door->fields($other)[$one['field']]['multiplicity'] ?? '') : '');
+                }
+            }
+        } catch (\Throwable $e) {
+            wp_send_json_error(['message' => $e->getMessage()], 500);
+        }
+
+        $deleted = current_user_can('delete_post', $media) && ! self::used($media) && wp_delete_attachment($media, true) !== false;
+
+        wp_send_json_success(['deleted' => $deleted]);
+    }
+
+    /** `media:<id>` out of the record's picture field; a single field that held it is emptied. One write, only when it held it. */
+    private static function unhang(int $record, int $field, int $media, string $multiplicity): void
+    {
+        $door  = new ModelDoor();
+        $value = 'media:' . $media;
+        $held  = array_values(array_filter($door->valuesOf([$record])[$record][$field] ?? [], static fn ($one): bool => (string) $one !== ''));
+
+        if (! in_array($value, $held, true)) {
+            return;
+        }
+
+        $rest = array_values(array_filter($held, static fn (string $one): bool => $one !== $value));
+
+        if (! str_ends_with($multiplicity, '*') && ! str_ends_with($multiplicity, 'n')) {
+            $door->write([['op' => 'set_values', 'record' => (string) $record, 'values' => [(string) $field => '']]]);
+
+            return;
+        }
+
+        $door->write([['op' => 'set_values', 'record' => (string) $record, 'values' => [(string) $field => ['values' => $rest]]]]);
+    }
+
+    /** Whether anything still uses the picture: a record's value, a post's featured image, or a post's content. */
+    private static function used(int $media): bool
+    {
+        global $wpdb;
+
+        if (in_array('media:' . $media, (new \Taxmod\WordPress\Persistence\WpdbRecordRepository())->textsStartingWith('media:' . $media), true)) {
+            return true;
+        }
+
+        if ((int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->postmeta} WHERE meta_key = '_thumbnail_id' AND meta_value = %s", (string) $media)) > 0) {
+            return true;
+        }
+
+        return (int) $wpdb->get_var($wpdb->prepare(
+            "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type NOT IN ('revision', 'attachment') AND post_content LIKE %s",
+            '%' . $wpdb->esc_like('wp-image-' . $media) . '%'
+        )) > 0;
     }
 
     /**

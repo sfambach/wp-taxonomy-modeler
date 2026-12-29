@@ -4722,5 +4722,56 @@ button[data-taxmod-queued]::after {
 }
 .taxmod-picture-sent {
 	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.taxmod-picture-take .taxmod-picture-big .dashicons {
+	vertical-align: middle;
+	width: 24px;
+	height: 24px;
+	font-size: 24px;
+}
+/* Stefan 29.12.: each picture just added, large, with a tick and «−» — newest first, right under the buttons. */
+.taxmod-picture-sent .taxmod-picture-done {
+	display: grid;
+	grid-template-columns: 96px 1fr auto;
+	gap: 8px 12px;
+	align-items: center;
+	margin: 12px 0 0;
+	padding: 8px;
+	border: 1px solid #00a32a;
+	border-radius: 8px;
+	background: #edfaef;
+}
+.taxmod-picture-sent .taxmod-picture-done img {
+	width: 96px;
+	height: 96px;
+	object-fit: cover;
+	border-radius: 6px;
+	background: #fff;
+}
+.taxmod-picture-sent .taxmod-picture-done-title {
+	min-width: 0;
+	overflow-wrap: anywhere;
+	font-size: 15px;
+}
+.taxmod-picture-sent .taxmod-picture-done-title .dashicons {
 	color: #00a32a;
+}
+.wp-core-ui .taxmod-picture-sent .button.taxmod-picture-remove {
+	min-width: 44px;
+	min-height: 44px;
+	font-size: 22px;
+	line-height: 1;
+}
+.taxmod-picture-sent .taxmod-picture-ask {
+	grid-column: 1 / -1;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+.taxmod-picture-sent .taxmod-picture-ask[hidden],
+.taxmod-picture-sent .taxmod-picture-remove[hidden] {
+	display: none;
 }
