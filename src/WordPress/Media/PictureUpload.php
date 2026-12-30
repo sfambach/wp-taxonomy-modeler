@@ -628,7 +628,7 @@ final class PictureUpload
     {
         global $wpdb;
 
-        if (in_array('media:' . $media, (new \Taxmod\WordPress\Persistence\WpdbRecordRepository())->textsStartingWith('media:' . $media), true)) {
+        if ((new ModelDoor())->holdsText('media:' . $media)) {
             return true;
         }
 

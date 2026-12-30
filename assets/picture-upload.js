@@ -468,7 +468,8 @@
 		// Stefan 29.12. «Aus Galerie öffnet auch Kamera oder Datei»: the camera button goes straight to the camera (capture); the other
 		// one asks for picture types by name, not `image/*`, so a phone offers its picture choice rather than camera or files.
 		[ [ 'camera', L.camera, true, 'dashicons-camera' ], [ 'gallery', L.gallery, false, 'dashicons-format-gallery' ] ].forEach( function ( art ) {
-			var label = el( 'label', 'button taxmod-picture-big' + ( art[ 2 ] ? ' button-primary' : '' ) );
+			// D-1683: a filled blue button only on a row; both page buttons look alike, the icon tells them apart.
+			var label = el( 'label', 'button taxmod-picture-big' );
 			var datei = el( 'input' );
 
 			label.appendChild( el( 'span', 'dashicons ' + art[ 3 ] ) );
