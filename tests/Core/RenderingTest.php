@@ -3047,7 +3047,7 @@ final class RenderingTest extends TestCase
 
     /** ⚠️ *D-955: neben «Part» die Datenblätter des Bauteils — eine Spalte aus dem verwiesenen Satz, und eine Quelle mit Adresse ist ein Link.* */
     #[Test]
-    public function a_table_shows_chosen_fields_of_the_referenced_record_and_a_source_links_to_its_address(): void
+    public function a_table_shows_chosen_fields_of_the_referenced_record_and_a_source_is_a_symbol_linking_to_its_address(): void
     {
         $quelle   = $this->thing('Quelle');
         $name     = $this->editor->addField($quelle->id, $this->type('Text')->id, 'name');
@@ -3086,7 +3086,8 @@ final class RenderingTest extends TestCase
         self::assertStringContainsString('LM7905', $gezeigt, 'der Verweis selbst');
         self::assertStringContainsString('>Quellen<', $gezeigt, 'eine Spalte mit dem Namen des Feldes');
         self::assertMatchesRegularExpression('/>Part<.*>Anzahl<.*>Quellen</s', $gezeigt, 'am Ende der Zeile');
-        self::assertMatchesRegularExpression('/href="https:\/\/example\.com\/lm79\.pdf"[^>]*>Datenblatt LM7905</', $gezeigt, 'die Quelle führt zu ihrer Adresse');
+        self::assertMatchesRegularExpression('/<a class="taxmod-media taxmod-media-symbol" href="https:\/\/example\.com\/lm79\.pdf" title="Datenblatt LM7905" aria-label="Datenblatt LM7905"/', $gezeigt, 'D-xxxx: die Quelle ist ein Symbol mit ihrem Namen als Titel und führt zu ihrer Adresse');
+        self::assertStringNotContainsString('>Datenblatt LM7905<', $gezeigt, 'D-xxxx: der Name steht nicht als Text in der Zeile');
     }
 
     /** ⚠️ *D-955: die Sammeltabelle für Leser — Sätze ohne Akte zeigen keine leeren Formulare und keine Aktspalte.* */

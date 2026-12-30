@@ -821,8 +821,10 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                     $werte[$zeileWert->relationId] ??= $zeileWert->value;
                 }
 
+                // D-xxxx: a linked medium of the referenced record stands as a small symbol — the datasheet beside «Part», his word
+                // «einfach so ein Symbol dahin machen … dann nimmt das nicht viel Platz weg». No value, no symbol.
                 foreach ($this->fieldsFor($spalten, $werte, Purpose::Display, '', $locale, $level, false, recordId: $satz) as $spalte) {
-                    $hinten[] = $spalte;
+                    $hinten[] = $spalte->showing(self::asSymbols($spalte->result->piece));
                 }
             }
 
@@ -830,6 +832,27 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         }
 
         return $zeilen;
+    }
+
+    /**
+     * A linked medium as a symbol, inside a list too; any other piece stays as it is (D-xxxx).
+     */
+    private static function asSymbols(?\Taxmod\Core\Description\Describes $piece): ?\Taxmod\Core\Description\Describes
+    {
+        if ($piece instanceof \Taxmod\Core\Description\MediaLink) {
+            return $piece->asSymbol();
+        }
+
+        if ($piece instanceof \Taxmod\Core\Description\ShownList) {
+            return new \Taxmod\Core\Description\ShownList(
+                array_map(static fn (\Taxmod\Core\Description\Describes $teil): \Taxmod\Core\Description\Describes => $teil instanceof \Taxmod\Core\Description\MediaLink ? $teil->asSymbol() : $teil, $piece->items),
+                $piece->media,
+                $piece->pictures,
+                $piece->count,
+            );
+        }
+
+        return $piece;
     }
 
     private function gemerkteSaetze(array $ids): array
