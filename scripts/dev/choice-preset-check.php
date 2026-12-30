@@ -236,6 +236,30 @@ if (is_array($wide)) {
     $seen    = $follower($ref['a'], $w['width']);
     $offered = implode(' | ', $seen['options']);
     check('the width offers only what DIP-18 allows', $seen['found'] && str_contains($offered, '__cp schmal') && str_contains($offered, '__cp breit') && ! str_contains($offered, '__cp mittel'), wp_json_encode($seen));
+
+    // Earth r84 (1.9.35): one allowed width is fixed — shown, not offered, not posted; another is refused, naming the value.
+    $one = $apply->execute(['dry_run' => false, 'changes' => [
+        ['op' => 'create_record', 'ref' => 't', 'node' => $ref['to220'], 'record_type' => 'default', 'values' => [(string) $w['formwidths'] => ['values' => [(string) $w['middle']]]]],
+        ['op' => 'create_record', 'ref' => 'c', 'node' => $ref['m'], 'values' => [(string) $ref['bauform'] => (string) $ref['to220']]],
+    ]]);
+    check('TO-220 allows one width only', is_array($one), $why($one));
+
+    if (is_array($one)) {
+        $seen = $follower((int) $one['refs']['c'], $w['width']);
+        check('one allowed width is shown, not offered', $seen['found'] && $seen['writable'] === 0 && str_contains($seen['text'] . implode(' ', $seen['options']), '__cp mittel') && ! str_contains(implode(' ', $seen['options']), '__cp breit'), wp_json_encode($seen));
+        $answer = $apply->execute(['dry_run' => false, 'changes' => [['op' => 'set_values', 'record' => $one['refs']['c'], 'values' => [(string) $w['width'] => (string) $w['broad']]]]]);
+        check('another width is refused, naming the one allowed', is_wp_error($answer) && str_contains($why($answer), '__cp mittel'), $why($answer));
+
+        // The refusal on the module's page: in German, with the value, at the editor (Earth r84: only in the address, in English).
+        switch_to_locale('de_DE');
+        $words = sprintf(__('«%1$s» follows the chosen value of another field: only %2$s is possible here. Nothing was saved.', 'taxmod'), '__cp Breite', '«__cp mittel»');
+        restore_previous_locale();
+        $_GET['taxmod_message'] = rawurlencode($words);
+        $_GET['taxmod_message'] = rawurldecode($_GET['taxmod_message']);
+        $page = (string) apply_filters(\Taxmod\WordPress\Plugin::RECORD_EDITOR_FILTER, '', (int) $one['refs']['c'], admin_url('admin.php?page=taxmod'), []);
+        unset($_GET['taxmod_message']);
+        check('the refusal stands on the page, in German, naming the value', str_contains($words, 'Nichts wurde gespeichert') && str_contains($page, 'taxmod-toast-bad') && str_contains($page, '__cp mittel» möglich'), $words);
+    }
 }
 
 echo "Unit value (the Polzahl of the live model is one)\n";
