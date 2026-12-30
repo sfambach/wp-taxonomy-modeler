@@ -21,7 +21,15 @@
 }
 
 /* Vergleich (D-920): der Hauptsatz farbig hervorgehoben, die Vergleichsspalten treten zurück. */
-.taxmod-record-block .taxmod-comparison-wrap {
+.taxmod-record-block .taxmod-comparison-wrap,
+.taxmod-record-block .taxmod-table-scroll {
+	overflow-x: auto;
+}
+
+/* Breite Tabellen (Positionen, Quellen …) laufen auf dem Handy nicht aus dem Bild, sondern rollen im Beitrag
+   (Design-Durchgang 30.12.2026: 20 Projektbeiträge bis 485 px zu breit). Ohne Skript rollt der ganze Abschnitt. */
+.taxmod-record-block .taxmod-complex-block {
+	max-width: 100%;
 	overflow-x: auto;
 }
 
