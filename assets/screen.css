@@ -969,6 +969,29 @@
 .taxmod-page .taxmod-steps li.taxmod-steps-ends {
 	min-width: 140px;
 }
+/* Stefan 30.12.2026 («sehr gequetscht … bei den Halbpfeilen»): the stacked ends hold word and number side by side in half the
+ * height — they take more room than a stage, not less. */
+.taxmod-page .taxmod-steps ol > li.taxmod-steps-ends {
+	flex: 1 1 160px;
+	min-width: 150px;
+}
+/* The room comes from the boxes before and after and from the stages' least width; the bar stays one row where it was one. */
+.taxmod-page .taxmod-steps ol > li:not(.taxmod-steps-ends):not(.taxmod-steps-lead):not(.taxmod-steps-total) {
+	min-width: 84px;
+}
+.taxmod-page .taxmod-steps ol > li.taxmod-steps-lead,
+.taxmod-page .taxmod-steps ol > li.taxmod-steps-total {
+	flex-basis: 100px;
+	min-width: 88px;
+}
+.taxmod-page .taxmod-steps-ends .taxmod-step {
+	padding: 2px 14px 2px 24px;
+}
+/* Stefan 30.12.2026 («die Zahl ist immer noch so an den rechten Rand gequetscht»): where the stack ends in an arrow (a stage
+ * follows), the number keeps clear of the arrow's tip (18 px) like a stage's word does. */
+.taxmod-page .taxmod-steps-ends:has(+ li:not(.taxmod-steps-total)) .taxmod-step {
+	padding-right: 30px;
+}
 .taxmod-page .taxmod-steps li.taxmod-steps-lead,
 .taxmod-page .taxmod-steps li.taxmod-steps-total {
 	flex: 0 1 120px;
@@ -1446,3 +1469,17 @@ span.taxmod-link-list-link {
 .taxmod-presets p { margin: 0.25em 0; }
 .taxmod-presets .taxmod-preset-own { display: inline-flex; align-items: center; gap: 0.25em; margin-right: 0.75em; }
 .taxmod-presets .taxmod-acts { display: inline-flex; }
+/* Stefan 30.12.2026 («die Pfeile sollten immer rechts sein»): a sortable head's word may wrap, its sort arrows stay to its right. */
+.taxmod-page :is(th.sortable, th.sorted) > a {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+}
+.taxmod-page :is(th.sortable, th.sorted) > a > span:not(.sorting-indicators) {
+	min-width: 0;
+	float: none;
+}
+.taxmod-page :is(th.sortable, th.sorted) > a > .sorting-indicators {
+	flex: 0 0 auto;
+	float: none;
+}

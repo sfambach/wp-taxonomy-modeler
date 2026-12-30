@@ -94,6 +94,7 @@ final class ModelAbilities
         'set_values' => '{record, values: {relation_id or @ref: text or @ref, or {values: [text, ...]} or a plain list for a field taking several (a list of exactly one for a field taking one; any other list is refused), or {part key: {inner relation_id: text}} for parts — key \"0\" fills the part the record already holds there, any other non-numeric key adds a new part; a list of record ids is refused there, an existing part joins with move_part}, own_value?, record_type?, locale?}',
         'undo_act' => '{act} — takes back change number act (the "act" of an earlier answer) as a new change: what it created is removed, what it changed or deleted gets its state from before, labels their text. Refused, naming the change, if another change wrote the same data since — take that back first; nothing is undone in part. Through write-data only a change that wrote records alone (D-1410)',
         'remove_record' => '{record} — removes the record with its own parts, nested ones included; refused while a record outside it references one of its parts, naming who',
+        'reorder_nodes'  => '{node, members: [child node ids]} — stores the order of a node\'s children as listed (as the up/down arrows would, e.g. «DIP-6 … DIP-48» in a list of package forms); members must name exactly the node\'s children, each once',
         'reorder_values' => '{record, field, order: [record or node ids]} — stores the references the field holds in this order (e.g. pin rows by pin number); order must name exactly what the field holds, each once (D-1404)',
         'move_part' => '{part, to, field} — hangs a part held through field onto another record\'s list of the same field, keeping its id',
         'set_kind' => '{node, field, kind} — switches a field the node owns between aggregation and composition, the values stay',
@@ -255,7 +256,7 @@ final class ModelAbilities
         wp_register_ability('taxmod/apply', [
             'label'               => __('Change the model', 'taxmod'),
             'description'         => __(
-                'Applies a list of changes as one act (one change number, all or nothing). The answer names its change number as "act"; undo_act {act} takes a change back. Ops: create_node, rename_node, trash_node, trash_unused_constant, move_node, add_field, rename_field, remove_field, move_field, retarget_field, convert_to_unit_value, merge_field, create_record, set_values, remove_record, make_variants, add_variant, join_variants, release_variants, merge_record, move_part, reorder_values, duplicate_record, set_kind, set_multiplicity, move_record, set_list, set_label, set_addons, set_setting, hide_field, set_confidential. Fields and rules of one op: taxmod/help {op}. Any op may carry "ref"; later ops use "@ref" in place of an id. Values are typed as on the admin screen. brief: true answers with the count and the refs only. dry_run: true writes nothing: a list of only merge_field answers what each would move (records, both, duplicates); any other list is run whole and rolled back, answering fits, not_asked (module vetoes are not asked), applied, refs, reported, altered (text values stored other than sent: record, field, sent and stored length), not_written (parts a set_values left out, e.g. a unit alone into an empty part: record, field, part, reason; also without dry_run) and the first refusal. A list holding merge_record, remove_record, trash_node, remove_field, merge_field, merge_constant, dissolve_group or drop_unfit_values must state dry_run (true or false), else it is refused and nothing is written (D-1884).',
+                'Applies a list of changes as one act (one change number, all or nothing). The answer names its change number as "act"; undo_act {act} takes a change back. Ops: create_node, rename_node, trash_node, trash_unused_constant, move_node, reorder_nodes, add_field, rename_field, remove_field, move_field, retarget_field, convert_to_unit_value, merge_field, create_record, set_values, remove_record, make_variants, add_variant, join_variants, release_variants, merge_record, move_part, reorder_values, duplicate_record, set_kind, set_multiplicity, move_record, set_list, set_label, set_addons, set_setting, hide_field, set_confidential. Fields and rules of one op: taxmod/help {op}. Any op may carry "ref"; later ops use "@ref" in place of an id. Values are typed as on the admin screen. brief: true answers with the count and the refs only. dry_run: true writes nothing: a list of only merge_field answers what each would move (records, both, duplicates); any other list is run whole and rolled back, answering fits, not_asked (module vetoes are not asked), applied, refs, reported, altered (text values stored other than sent: record, field, sent and stored length), not_written (parts a set_values left out, e.g. a unit alone into an empty part: record, field, part, reason; also without dry_run) and the first refusal. A list holding merge_record, remove_record, trash_node, remove_field, merge_field, merge_constant, dissolve_group or drop_unfit_values must state dry_run (true or false), else it is refused and nothing is written (D-1884).',
                 'taxmod'
             ),
             'category'            => self::CATEGORY,
@@ -269,7 +270,7 @@ final class ModelAbilities
                         'items'    => [
                             'type'       => 'object',
                             'properties' => [
-                                'op'          => ['type' => 'string', 'enum' => ['create_node', 'rename_node', 'set_class', 'trash_node', 'trash_unused_constant', 'move_node', 'add_field', 'rename_field', 'remove_field', 'move_field', 'merge_field', 'merge_constant', 'retarget_field', 'convert_to_unit_value', 'drop_unfit_values', 'create_record', 'set_values', 'remove_record', 'make_variants', 'add_variant', 'join_variants', 'release_variants', 'make_group', 'dissolve_group', 'merge_record', 'move_record', 'move_part', 'reorder_values', 'duplicate_record', 'set_kind', 'set_multiplicity', 'set_list', 'set_setting', 'hide_field', 'set_confidential', 'set_label', 'set_addons', 'undo_act']],
+                                'op'          => ['type' => 'string', 'enum' => ['create_node', 'rename_node', 'set_class', 'trash_node', 'trash_unused_constant', 'move_node', 'reorder_nodes', 'add_field', 'rename_field', 'remove_field', 'move_field', 'merge_field', 'merge_constant', 'retarget_field', 'convert_to_unit_value', 'drop_unfit_values', 'create_record', 'set_values', 'remove_record', 'make_variants', 'add_variant', 'join_variants', 'release_variants', 'make_group', 'dissolve_group', 'merge_record', 'move_record', 'move_part', 'reorder_values', 'duplicate_record', 'set_kind', 'set_multiplicity', 'set_list', 'set_setting', 'hide_field', 'set_confidential', 'set_label', 'set_addons', 'undo_act']],
                                 'act'         => ['type' => 'integer', 'minimum' => 1],
                                 'ref'         => ['type' => 'string', 'pattern' => '^[A-Za-z0-9_-]+$'],
                                 'name'        => ['type' => 'string'],
@@ -1663,6 +1664,31 @@ final class ModelAbilities
                 // ⚠️ *Built so a currency can hang under «Base units» without a hand in the admin (D-928).*
                 // D-155, F47: inherited fields with values in the branch come along as the node's own fields — nothing disappears.
                 return $screen->moveKeepingFields($at('node'), $this->node($at('parent'))->id)->id;
+
+            case 'reorder_nodes':
+                // The order a choice list shows is the children's sort_order (D-581); a list grown over time stands in the order
+                // it was made (DIP-18 after «radial RM 2 mm»). Same write as the arrows, one per child whose place changes.
+                $parentId = $at('node');
+                $kinder   = $editor->childrenOf($parentId);
+                $children = array_map(static fn ($n): int => $n->id, $kinder);
+                $order    = array_map(fn (mixed $m): int => $this->resolve($m, $refs, 'members'), is_array($change['members'] ?? null) ? $change['members'] : []);
+
+                if (count($order) !== count(array_unique($order)) || array_diff($children, $order) !== [] || array_diff($order, $children) !== []) {
+                    throw new \InvalidArgumentException('reorder_nodes needs members naming exactly the children of the node, each once.');
+                }
+
+                // ⚠️ *One place per parent (key `one_place`): first every child to a free place behind the list, then to its own.*
+                $frei = max(array_map(static fn ($n): int => $n->sortOrder, $kinder) ?: [0]) + 1;
+
+                foreach ($order as $place => $child) {
+                    $editor->reorder($child, $frei + $place);
+                }
+
+                foreach ($order as $place => $child) {
+                    $editor->reorder($child, $place);
+                }
+
+                return $parentId;
 
             case 'add_field':
                 $target = $this->node($at('target'));

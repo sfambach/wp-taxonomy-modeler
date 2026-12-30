@@ -70,10 +70,20 @@ $check('Earth r66: on the framed page the bar wraps onto a second row instead of
 $check('Earth r67: a tile with a form keeps it inside (wider column, form and button wrap)', str_contains($screen, '.taxmod-tiles:has(.taxmod-tile-actions form)')
     && (bool) preg_match('/\.taxmod-tile-actions > form \{[^}]*flex-wrap: wrap;/', $screen)
     && (bool) preg_match('/\.taxmod-tile-actions \.button\.button:not\(\.taxmod-icon-button\):not\(\.button-link\) \{[^}]*white-space: normal;/', $screen));
+// Stefan 30.12.2026 («gequetscht … bei den Halbpfeilen»): the stacked ends get more room than a stage, taken from lead, total and stages.
+$check('Stefan 30.12.: the stacked ends are wider than a stage (basis 160 px, at least 150 px)', (bool) preg_match('/ol > li\.taxmod-steps-ends \{[^}]*flex: 1 1 160px;[^}]*min-width: 150px;/', $screen)
+    && (bool) preg_match('/\.taxmod-steps-ends:has\(\+ li:not\(\.taxmod-steps-total\)\) \.taxmod-step \{[^}]*padding-right: 30px;/', $screen));
 $open = ListPage::steps($steps, 'x', $url, [], ['x', 'All']);
 $check('open, it is marked like a stage', str_contains($open, 'taxmod-step is-active" href="https://example.test/?tab=x" aria-current="step"'));
 $status = ListPage::steps($steps, 'a', null, [], ['x', 'All', 8]);
 $check('as a record\'s status (no links), there is no «Alle»', ! str_contains($status, '>All<'));
+$kilo = static fn (int $n): string => (string) preg_replace('/.*<span class="taxmod-step-label">All<\/span>(<span[^>]*>[^<]*<\/span>).*/s', '$1', StatusBar::process($steps, 'a', $url, [], ['x', 'All', $n]));
+// Stefan 30.12.2026 «Bei Archiv könnte man es mit 2K abkürzen».
+$check('Stefan 30.12.: the thousands sign goes through the text domain (AR-2)', str_contains((string) file_get_contents(dirname(__DIR__, 2) . '/src/WordPress/Admin/StatusBar.php'), "sprintf(__('%sK', 'taxmod')")
+    && (include dirname(__DIR__, 2) . '/languages/taxmod-de_DE.l10n.php')['messages']['%sK'] === '%sK');
+$check('Stefan 30.12.: a count from 1000 on stands as thousands, the full number in its tooltip',
+    $kilo(2036) === '<span class="taxmod-step-count" title="' . number_format_i18n(2036) . '">2K</span>' && $kilo(1536) === '<span class="taxmod-step-count" title="' . number_format_i18n(1536) . '">' . number_format_i18n(1.5, 1) . 'K</span>'
+    && $kilo(20000) === '<span class="taxmod-step-count" title="' . number_format_i18n(20000) . '">20K</span>' && $kilo(999) === '<span class="taxmod-step-count">999</span>');
 
 echo $failed === 0 ? "steps-check: all claims hold\n" : "steps-check: {$failed} FAIL\n";
 exit($failed === 0 ? 0 : 1);

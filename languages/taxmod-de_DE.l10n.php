@@ -7,6 +7,7 @@ return [
     'plural-forms'       => 'nplurals=2; plural=(n != 1);',
     'messages'           => [
         'Scan or search …' => 'Scannen oder suchen …',
+        '%sK' => '%sK',
         'Scanned «%s» into the field' => '«%s» ins Feld übernommen',
         '«%s» fits no record in this field' => '«%s» passt zu keinem Eintrag in diesem Feld',
         'Awin shops' => 'Awin-Shops',
@@ -156,6 +157,7 @@ return [
         'lies below'     => 'liegt unter',
         '%1$d entry with %2$d values goes to the shadow when this becomes a setting.'    => '%1$d Eintrag mit %2$d Werten geht in den Schatten, wenn dies eine Einstellung wird.' . "\0" . '%1$d Einträge mit %2$d Werten gehen in den Schatten, wenn dies eine Einstellung wird.',
         '%1$d of %2$d'                                                                   => '%1$d von %2$d',
+        '%1$d of %2$d on this page'                                                      => '%1$d von %2$d auf dieser Seite',
         '%1$d records with %2$d values removed for good. The node was already gone; its changelog entries stay.' => '%1$d Sätze mit %2$d Werten endgültig entfernt. Der Knoten war schon weg; seine Protokolleinträge bleiben.',
         '%1$s %2$d ms / %3$d queries'                                                    => '%1$s %2$d ms / %3$d Abfragen',
         '%1$s · %2$d orders of one purchase%3$s'                                         => '%1$s · %2$d Bestellungen eines Kaufs%3$s',

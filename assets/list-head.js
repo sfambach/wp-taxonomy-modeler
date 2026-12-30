@@ -214,7 +214,33 @@
 
 		var marked = cell.querySelector( '[data-taxmod-sort]' );
 
-		return ( marked ? marked.getAttribute( 'data-taxmod-sort' ) : cell.textContent ).replace( /\s+/g, ' ' ).trim();
+		return marked ? marked.getAttribute( 'data-taxmod-sort' ).replace( /\s+/g, ' ' ).trim() : spaced( cell );
+	}
+
+	/**
+	 * Earth r82 (30.12.): a cell's text with a space where a line breaks — «10<br><span>2 gebucht</span>» read «102 gebucht».
+	 */
+	function spaced( cell ) {
+		var copy = cell.cloneNode( true );
+
+		copy.querySelectorAll( 'br' ).forEach( function ( br ) {
+			br.replaceWith( ' ' );
+		} );
+		copy.querySelectorAll( 'div, p, li, ul, ol, table, tr, td, th' ).forEach( function ( block ) {
+			block.append( ' ' );
+		} );
+
+		return copy.textContent.replace( /\s+/g, ' ' ).trim();
+	}
+
+	/**
+	 * Earth r81 (30.12.): what the cell shows, without the sort value a date cell carries («2026-12-30» behind «30. Dezember 2026»)
+	 * — the head's own filter row reads what one sees as well, «Dezember» and «30.12.» find the date.
+	 */
+	function shownText( unit, index ) {
+		var cell = unit.rows[ 0 ].cells[ index ];
+
+		return cell ? spaced( cell ) : '';
 	}
 
 	/** A date (2026-11-07, 07.11.2026, with a time or not) or a number (1.234,5 · 12 Stk · #42) as a number; else null. */
@@ -296,25 +322,81 @@
 		return m ? parseFloat( m[ 0 ].replace( /\.(?=\d{3}(?!\d))/g, '' ).replace( ',', '.' ) ) : null;
 	}
 
-	function filterMatches( text, term, number ) {
+	var MONTHS = { januar: 1, january: 1, jan: 1, februar: 2, february: 2, feb: 2, 'märz': 3, maerz: 3, march: 3, 'mär': 3, mar: 3, april: 4, apr: 4,
+		mai: 5, may: 5, juni: 6, june: 6, jun: 6, juli: 7, july: 7, jul: 7, august: 8, aug: 8, september: 9, sept: 9, sep: 9,
+		oktober: 10, october: 10, okt: 10, oct: 10, november: 11, nov: 11, dezember: 12, december: 12, dez: 12, dec: 12 };
+
+	/**
+	 * Stefan 30.12. («Auf 30. Dezember … das scheint nicht zu klappen»): a date written out («30. Dezember 2026») is also read as
+	 * «30.12.2026» and «30.12.26», day and month with and without a leading zero, so the head's own filter finds it by «30.12.».
+	 */
+	function datesOf( text ) {
+		var out = [];
+		var iso = text.match( /^(\d{4})-(\d{2})-(\d{2})/ );
+
+		if ( iso ) {
+			text = +iso[ 3 ] + '. ' + [ 'januar', 'februar', 'märz', 'april', 'mai', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'dezember' ][ +iso[ 2 ] - 1 ] + ' ' + iso[ 1 ];
+		}
+
+		text.replace( /(\d{1,2})\.?\s+([A-Za-zÄÖÜäöü]+)\.?\s*(\d{4})?/g, function ( all, day, name, year ) {
+			var month = MONTHS[ name.toLowerCase() ];
+
+			if ( month ) {
+				var pad = function ( n ) {
+					return ( n < 10 ? '0' : '' ) + n;
+				};
+				[ String( +day ), pad( +day ) ].forEach( function ( d ) {
+					[ String( month ), pad( month ) ].forEach( function ( m ) {
+						out.push( d + '.' + m + '.' + ( year || '' ) );
+
+						if ( year ) {
+							out.push( d + '.' + m + '.' + year.slice( 2 ) );
+						}
+					} );
+				} );
+			}
+
+			return all;
+		} );
+
+		return out;
+	}
+
+	function filterMatches( text, term, number, own ) {
 		term = term.trim();
 
 		if ( term === '' ) {
 			return true;
 		}
 
-		var range = number ? rangeOf( term ) : null;
+		// Only the head's own row reads dates: a server box keeps the core's `FilterTerm`, the same rows here and there.
+		var textual = function () {
+			return matches( text, term ) || ( !! own && /^\d{1,2}\.\d{1,2}\.(\d{2}|\d{4})?$/.test( term ) && datesOf( text ).some( function ( date ) {
+				return date.indexOf( term ) === 0;
+			} ) );
+		};
+		// Earth r82 (30.12.): the head's own row has no names, so no column was known as a number and «>5», «1-2» found nothing.
+		// There a range is tried on a cell that starts with a number, and the words as before where it does not hold.
+		var range = number || own ? rangeOf( term ) : null;
 
 		if ( ! range ) {
-			return matches( text, term );
+			return textual();
 		}
 
 		var value = numberOf( text );
 
 		if ( value === null ) {
-			return false;
+			return !! own && textual();
 		}
 
+		if ( own ) {
+			return inRange( value, range ) || textual();
+		}
+
+		return inRange( value, range );
+	}
+
+	function inRange( value, range ) {
 		switch ( range[ 0 ] ) {
 			case '>': return value > range[ 1 ];
 			case '<': return value < range[ 1 ];
@@ -369,10 +451,21 @@
 		return parent && parent.classList.contains( 'taxmod-table-scroll' ) ? parent : table;
 	}
 
+	/**
+	 * Stefan 30.12. («oben die Toolbar zweizeilig mittlerweile wieder», Eingebucht): a form with nothing to see — hidden fields and
+	 * a default button only, as the receipt form between its bar and its list — stands between the bar and the list without
+	 * parting them; the head took it for «no bar» and drew a second one below.
+	 */
+	function unseen( node ) {
+		return node.tagName === 'FORM' && Array.prototype.every.call( node.children, function ( child ) {
+			return child.hidden || ( child.tagName === 'INPUT' && child.type === 'hidden' ) || child.getAttribute( 'aria-hidden' ) === 'true';
+		} );
+	}
+
 	function precedingNav( table ) {
 		var above = frame( table ).previousElementSibling;
 
-		while ( above && ( above.tagName === 'STYLE' || above.tagName === 'SCRIPT' ) ) {
+		while ( above && ( above.tagName === 'STYLE' || above.tagName === 'SCRIPT' || unseen( above ) ) ) {
 			above = above.previousElementSibling;
 		}
 
@@ -494,8 +587,14 @@
 		var menu = nav ? nav.querySelector( '.taxmod-columns .taxmod-columns-panel' ) : null;
 		var actions = nav ? null : element( 'div', 'alignleft actions' );
 
+		// Stefan 30.12. («oben die Toolbar zweizeilig mittlerweile wieder»): where the head draws the menu «Columns» itself, «Group
+		// by» goes into that menu as into the server's — the choice beside it in the bar pushed the bar into a second row.
+		var ownMenu = ! menu && nav && columns.length > 1;
+
 		if ( menu ) {
 			menu.prepend( groupLabel );
+		} else if ( ownMenu ) {
+			// Put into the panel below, once it is drawn.
 		} else if ( nav ) {
 			// Architecture gate 19.11.: in the bar the word is not left standing beside the choice — it goes into the choice itself.
 			groupLabel.textContent = '';
@@ -541,6 +640,10 @@
 			var chooser = element( 'details', 'taxmod-columns alignleft actions' );
 			var panel = element( 'div', 'taxmod-columns-panel' );
 			chooser.appendChild( element( 'summary', 'button', word( 'columns', 'Columns' ) ) );
+
+			if ( ownMenu ) {
+				panel.appendChild( groupLabel );
+			}
 			columns.forEach( function ( column ) {
 				var box = element( 'input' );
 				var line = element( 'label', 'taxmod-block taxmod-nowrap' );
@@ -846,9 +949,12 @@
 		function draw() {
 			var narrowing = local();
 			var needle = narrowing && search ? search.value.trim() : '';
-			var active = narrowing ? filters.filter( function ( input ) {
-				return input.value.trim() !== '';
-			} ) : [];
+			// Stefan 30.12. («Der Kopffilter scheint allgemein nicht mehr zu funktionieren»): the head's own filter row (no name,
+			// the server never hears of it) narrows the drawn rows always — it was left out whenever the page had a search of the
+			// server's and was not marked complete, that is on nearly every list. The server's boxes (`f[…]`) only where it answers.
+			var active = filters.filter( function ( input ) {
+				return input.value.trim() !== '' && ( narrowing || ! input.name );
+			} );
 			var units = all.slice();
 			var byPage = typeof state.sort === 'number' && ! state.fromServer && columns.some( function ( c ) {
 				return c.index === state.sort && ( ! c.server || complete );
@@ -910,7 +1016,10 @@
 						return matches( text, word );
 					} );
 				} ) && active.every( function ( input ) {
-					return filterMatches( cellText( unit, +input.dataset.column ), input.value, numbers[ input.name ] || false );
+					var column = +input.dataset.column;
+
+					return filterMatches( cellText( unit, column ), input.value, numbers[ input.name ] || false, ! input.name )
+						|| ( ! input.name && filterMatches( shownText( unit, column ), input.value, false, true ) );
 				} );
 
 				if ( groupBy !== null ) {
@@ -980,7 +1089,10 @@
 			}
 
 			table.classList.toggle( 'taxmod-list-grouped', groupBy !== null );
-			count.textContent = shown === all.length ? said : word( 'count', '%1$d of %2$d' ).replace( '%1$d', shown ).replace( '%2$d', all.length );
+			// Stefan 30.12.: a list of several pages says that the head's own filter narrows this page only.
+			var onePage = ! nav || ! nav.querySelector( '.pagination-links' ) || complete;
+			count.textContent = shown === all.length ? said : word( onePage ? 'count' : 'countPage', onePage ? '%1$d of %2$d' : '%1$d of %2$d on this page' )
+				.replace( '%1$d', shown ).replace( '%2$d', all.length );
 		}
 
 		if ( bar ) {
