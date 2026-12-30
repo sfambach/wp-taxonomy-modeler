@@ -1,6 +1,6 @@
 <?php declare(strict_types=1);
 /**
- * A field follows the node chosen in another field (D-NNNN, Polzahl aus der Bauform): the chosen node's `default` record holds the value
+ * A field follows the node chosen in another field (D-1909, Polzahl aus der Bauform): the chosen node's `default` record holds the value
  * in a field of the same data element; one value is fixed at the record, several are the only ones allowed, none leaves the field free.
  *
  *     php scripts/dev/choice-preset-check.php [path/to/wordpress]

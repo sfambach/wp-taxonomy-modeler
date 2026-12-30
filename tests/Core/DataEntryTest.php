@@ -158,7 +158,7 @@ final class DataEntryTest extends TestCase
         self::assertSame([], array_values(array_filter($this->records->valuesOf($satz->id), static fn (RelationRecord $r): bool => ! $r->isPreset())), 'back to the group value: the own row went');
     }
 
-    /** D-NNNN (Polzahl aus der Bauform): a value the chosen node fixes is the only one the field takes; several allowed are the only ones. */
+    /** D-1909 (Polzahl aus der Bauform): a value the chosen node fixes is the only one the field takes; several allowed are the only ones. */
     #[Test]
     public function what_the_chosen_node_fixes_or_allows_is_the_only_value_the_field_takes(): void
     {
