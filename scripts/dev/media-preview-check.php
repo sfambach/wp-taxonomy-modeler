@@ -76,11 +76,20 @@ $bibliothek = new WpMediaLibrary();
 $einzeln    = $bibliothek->filesFor([$id])[$id] ?? null;
 $pruefe($einzeln !== null && $scans === 0, 'a few pictures are read alone, without a scan of all media values');
 
-for ($i = 1; $i <= WpMediaLibrary::SINGLE_READS + 2; $i++) {
+// The first question above was one of them.
+for ($i = 1; $i < WpMediaLibrary::SINGLE_READS; $i++) {
     $bibliothek->filesFor([PHP_INT_MAX - $i]);
 }
 
-$pruefe($scans === 1, 'past SINGLE_READS asks every media id is read once, all at once');
+// Earth r68: the pictures of a list asked together, after SINGLE_READS single questions, are read as asked, without the scan.
+$bibliothek->filesFor([PHP_INT_MAX - 100, PHP_INT_MAX - 101, PHP_INT_MAX - 102]);
+$pruefe($scans === 0, 'a question for several pictures together reads those, even after SINGLE_READS single ones');
+
+for ($i = 1; $i <= 2; $i++) {
+    $bibliothek->filesFor([PHP_INT_MAX - 200 - $i]);
+}
+
+$pruefe($scans === 1, 'past SINGLE_READS single asks every media id is read once, all at once');
 $pruefe(($bibliothek->filesFor([$id])[$id] ?? null)?->url === $einzeln?->url, 'a known picture still answers after that');
 remove_filter('query', $zaehle);
 
