@@ -31,6 +31,7 @@ require __DIR__ . '/lib/no-write.php';
 require dirname(__DIR__, 2) . '/vendor/autoload.php';
 
 use Taxmod\WordPress\Admin\ListPage;
+use Taxmod\WordPress\Admin\StatusBar;
 
 $failed = 0;
 $check  = static function (string $claim, bool $holds) use (&$failed): void {
@@ -56,6 +57,11 @@ $beside = ListPage::steps($steps, 'c', $url, [['y', 'Beside', 1]], ['x', 'All', 
 $check('D-1530: tabs beside the process follow after «Alle»', strpos($beside, 'taxmod-steps-total') < strpos($beside, 'taxmod-steps-beside'));
 $css = (string) file_get_contents(dirname(__DIR__, 2) . '/assets/admin.css');
 $check('D-1530: «Alle» has straight edges and a frame, no arrow', preg_match('/\.taxmod-steps-total \.taxmod-step \{[^}]*border: 1px solid[^}]*clip-path: none;/', $css) === 1);
+$lead = StatusBar::process($steps, 'm', $url, [], ['x', 'All', 8], ['m', 'Minimum']);
+// Stefan 30.12.2026 «Mindestbestand … als erstes Kästchen ohne Pfeil, so wie alle, nur davor».
+$check('Stefan 30.12.: a feeding view stands as a box before the first stage, marked when open', str_contains($lead, '<ol><li class="taxmod-steps-total taxmod-steps-lead"><a class="taxmod-step is-active" href="https://example.test/?tab=m" aria-current="step"><span class="taxmod-step-label">Minimum</span></a></li><li><a class="taxmod-step" href="https://example.test/?tab=a">'));
+$check('Stefan 30.12.: without it the row starts with the first stage as before', str_contains(StatusBar::process($steps, 'a', $url), '<ol><li><a class="taxmod-step is-active"'));
+$check('Stefan 30.12.: the stage after it starts straight', preg_match('/\.taxmod-steps li\.taxmod-steps-lead \+ li:not\(\.taxmod-steps-ends\) > \.taxmod-step \{[^}]*clip-path: polygon\(0 0, calc\(100% - 16px\) 0, 100% 50%, calc\(100% - 16px\) 100%, 0 100%\);/', $css) === 1);
 $open = ListPage::steps($steps, 'x', $url, [], ['x', 'All']);
 $check('open, it is marked like a stage', str_contains($open, 'taxmod-step is-active" href="https://example.test/?tab=x" aria-current="step"'));
 $status = ListPage::steps($steps, 'a', null, [], ['x', 'All', 8]);
