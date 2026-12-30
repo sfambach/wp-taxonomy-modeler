@@ -259,6 +259,39 @@ final class InboxTable
     }
 
     /**
+     * Stefan 30.12.2026 (the mailbox's column «Gehört zu»): the rows a source filed with one of these values under an evidence key —
+     * the mail source's Message-IDs — each with its order and how far it got. Read only.
+     *
+     * @param list<string> $values
+     * @return array<string, list<array{platform: string, number: string, status: string}>> value → its rows, in the order filed
+     */
+    public function byEvidence(string $source, string $key, array $values): array
+    {
+        global $wpdb;
+
+        $values = array_values(array_unique(array_filter(array_map('strval', $values))));
+
+        if ($values === []) {
+            return [];
+        }
+
+        $likes = implode(' OR ', array_fill(0, count($values), 'evidence LIKE %s'));
+        $args  = array_map(static fn (string $value): string => '%' . $wpdb->esc_like(trim((string) wp_json_encode($value), '"')) . '%', $values);
+        $found = [];
+
+        // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- only placeholders are joined in; every value is prepared.
+        foreach ($wpdb->get_results($wpdb->prepare('SELECT platform, order_number, status, evidence FROM ' . InboxSchema::table() . " WHERE source = %s AND ({$likes}) ORDER BY id ASC", $source, ...$args), ARRAY_A) ?: [] as $row) {
+            $value = (string) (((array) json_decode((string) ($row['evidence'] ?? ''), true))[$key] ?? '');
+
+            if (in_array($value, $values, true)) {
+                $found[$value][] = ['platform' => (string) $row['platform'], 'number' => (string) $row['order_number'], 'status' => (string) $row['status']];
+            }
+        }
+
+        return $found;
+    }
+
+    /**
      * Open rows grouped by order (InboxGrouping), so the review page shows one order once.
      *
      * @return list<non-empty-list<array<string, mixed>>> `mixed` because these are database rows

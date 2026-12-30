@@ -311,5 +311,12 @@ $pruefe(InboxTable::byHand($wieder) && ! InboxScreen::takeable($wieder), 'reopen
 $pruefe((new InboxScreen($tisch))->settle($wieder, new \Taxmod\WordPress\Import\ModelGateway(\Taxmod\WordPress\Import\Targets::load()), new \Taxmod\Core\Import\Intake(\Taxmod\WordPress\Import\Duties::load(), [])) === false && $tisch->openRows([$frage3]) !== [], 'reopened by hand: the run leaves it open although a newer step was taken');
 $tisch->close($frage3, \Taxmod\Core\Import\InboxStatus::Discarded);
 
+// Stefan 30.12.2026 (mailbox «Gehört zu»): the rows a mail was filed as, found by its Message-ID in the evidence.
+$mailRow = $tisch->add('__ib', new IncomingProposal(new OrderProposal('__Shop', 'M-30122026', ProposalKind::Other, source: '__ib', externalId: 'm30'), ['message_id' => '<m30@check.example>']), $neu);
+$gefunden = $tisch->byEvidence('__ib', 'message_id', ['<m30@check.example>', '<nobody@check.example>']);
+$pruefe(($gefunden['<m30@check.example>'] ?? []) === [['platform' => '__Shop', 'number' => 'M-30122026', 'status' => 'open']] && ! isset($gefunden['<nobody@check.example>']) && $tisch->byEvidence('__ib', 'message_id', []) === [],
+    'byEvidence: a mail\'s Message-ID finds its row with order and state, an unknown one nothing');
+$tisch->close($mailRow, \Taxmod\Core\Import\InboxStatus::Discarded);
+
 echo $fehler === 0 ? "all green\n" : "{$fehler} failed\n";
 exit($fehler === 0 ? 0 : 1);
