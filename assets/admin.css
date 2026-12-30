@@ -3113,6 +3113,17 @@ fieldset.taxmod-read-only {
     color: #646970;
 }
 
+/* Stefan 30.12.: a hint of the use about a hit (another Bauform) — warning ink, it blocks nothing. */
+.taxmod-browse-note {
+    display: block;
+    font-size: 12px;
+    color: #b32d2e;
+}
+
+.taxmod-browse-record.is-taken .taxmod-browse-note {
+    color: #fff;
+}
+
 .taxmod-browse-record.is-taken .taxmod-browse-where,
 .taxmod-browse-record.is-taken .taxmod-browse-quantity {
     color: #fff;
@@ -3148,6 +3159,18 @@ fieldset.taxmod-read-only {
     gap: 1em;
     padding: .6em 1em;
     border-top: 1px solid #dcdcde;
+}
+
+/* Stefan 30.12.: the quantity a use books stands left in the foot, its buttons stay right. */
+.taxmod-browse-amount {
+    display: inline-flex;
+    align-items: center;
+    gap: .4em;
+    margin-right: auto;
+}
+
+.taxmod-browse-amount[hidden] {
+    display: none;
 }
 
 .taxmod-browse-record.is-taken {
@@ -3485,6 +3508,19 @@ pre.taxmod-code {
 .taxmod-steps-total .taxmod-step.is-active {
 	border-color: #2271b1;
 	background: #2271b1;
+}
+/* Stefan 30.12.2026 «Mindestbestand … als erstes Kästchen ohne Pfeil, so wie alle, nur davor»: a view that feeds the process is a
+ * box like «Alle» before the first stage; that stage starts straight, as if it were the first. */
+.taxmod-steps li.taxmod-steps-lead {
+	margin: 0 24px 0 0;
+}
+.taxmod-steps li.taxmod-steps-lead > .taxmod-step {
+	padding-left: 20px;
+	clip-path: none;
+}
+.taxmod-steps li.taxmod-steps-lead + li:not(.taxmod-steps-ends) > .taxmod-step {
+	padding-left: 16px;
+	clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 50%, calc(100% - 16px) 100%, 0 100%);
 }
 
 /* D-1202: a bulk action that asks opens its dialog from the choice; its own opener is not shown. */

@@ -45,6 +45,12 @@ final class InboxScreen
     public const ORPHAN_DAYS_OPTION = 'taxmod_import_orphan_days';
     public const ORPHAN_DAYS_DEFAULT = 7;
     public const PAGE = \Taxmod\WordPress\Plugin::INBOX_PAGE;
+
+    /**
+     * Stefan 28.12.2026 (card «Ja, wie im Bild»): the inbox inside the logistics frame, the page a click on «Einkauf & Wareneingang
+     * › Eingang» opens. Its own slug: the stock never takes the modeller's own pages (taxmod-inbox) as module pages.
+     */
+    public const LOGISTICS_SLUG = 'taxmod-posteingang';
     public const TAKE = 'taxmod_inbox_take';
     public const TAKE_BOX = 'taxmod_inbox_take_box';
     public const DISCARD = 'taxmod_inbox_discard';
@@ -73,6 +79,41 @@ final class InboxScreen
         }
 
         return \Taxmod\WordPress\Admin\Screen::list(__('Inbox', 'taxmod'), [['html' => $this->content()]]);
+    }
+
+    /**
+     * The logistics pages (filter taxmod_logistics_pages of the stock): the inbox heads the group «Eingang» of «Einkauf & Wareneingang».
+     *
+     * @param mixed $pages what the filter holds so far; a list of pages
+     * @return list<array<string, mixed>>
+     */
+    public static function registerInLogistics(mixed $pages): array
+    {
+        $pages   = is_array($pages) ? $pages : [];
+        $pages[] = [
+            'slug'       => self::LOGISTICS_SLUG,
+            'label'      => __('Inbox', 'taxmod'),
+            'area'       => 'purchasing',
+            'path'       => [__('Inbox', 'taxmod')],
+            'head'       => true,
+            'position'   => 10,
+            'capability' => InboxRights::PURCHASE,
+            'render'     => static fn (): string => (new self())->render(),
+        ];
+
+        return $pages;
+    }
+
+    /**
+     * The page the inbox is drawn on now — its own, or the logistics frame's — so a page link stays there.
+     *
+     * @return array<string, string>
+     */
+    private static function here(): array
+    {
+        $module = sanitize_text_field(wp_unslash((string) ($_GET['module'] ?? '')));
+
+        return $module === self::LOGISTICS_SLUG ? ['page' => sanitize_key((string) ($_GET['page'] ?? '')), 'module' => $module] : ['page' => self::PAGE];
     }
 
     /** What the page shows below its heading: the sources, then the orders waiting. */
@@ -142,7 +183,7 @@ final class InboxScreen
         }
 
         // D-1545: only one page of boxes is drawn; drawing a box is what costs.
-        $paged = ListPage::paged('inbox', InboxBundles::of($described), static fn (array $change): string => add_query_arg(array_filter($change + ['page' => self::PAGE], static fn (string $value): bool => $value !== ''), admin_url('admin.php')));
+        $paged = ListPage::paged('inbox', InboxBundles::of($described), static fn (array $change): string => add_query_arg(array_filter($change + self::here(), static fn (string $value): bool => $value !== ''), admin_url('admin.php')));
         $html .= Bar::bulk(self::BULK_FORM, self::DISCARD_SELECTED, [self::TAKE_SELECTED => __('Take', 'taxmod'), self::DISCARD_SELECTED => __('Discard', 'taxmod')], $count,
             pages: $paged['pages']);
 

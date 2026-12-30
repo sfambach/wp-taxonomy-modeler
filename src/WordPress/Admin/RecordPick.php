@@ -12,6 +12,9 @@ use Taxmod\Core\Renderer\SummaryRenderer;
  */
 final class RecordPick
 {
+    /** Stefan 30.12.: {@see self::browseButton()} takes a quantity, shown in the dialog's foot and sent with the chosen stock. */
+    public const BROWSE_QUANTITY = true;
+
     private static bool $wordsDrawn = false;
 
     /**
@@ -67,13 +70,15 @@ final class RecordPick
      * «Aus Bestand wählen». What is chosen reaches the use as the events `taxmod-record-stock` and `taxmod-browse-ok` on its root.
      *
      * @param list<string>          $chips  the criteria the dialog opens with, each removable
-     * @param array<string, string> $browse search, branch, ok, choose, title — as {@see self::remote()}; term: the search word it opens with
+     * @param array<string, string> $browse search, branch, ok, choose, title — as {@see self::remote()}; term: the search word it opens with;
+     *                                      quantity, quantity-word, unit: a use that books a quantity shows it prefilled beside its button
+     *                                      and gets it with the stock as `detail.quantity` ({@see self::BROWSE_QUANTITY})
      */
     public static function browseButton(string $label, array $chips = [], array $browse = [], string $tooltip = ''): string
     {
         $data = '';
 
-        foreach (array_intersect_key($browse, array_flip(['search', 'branch', 'ok', 'choose', 'title', 'term'])) as $key => $value) {
+        foreach (array_intersect_key($browse, array_flip(['search', 'branch', 'ok', 'choose', 'title', 'term', 'quantity', 'quantity-word', 'unit'])) as $key => $value) {
             $data .= ' data-' . ($key === 'search' || $key === 'branch' ? 'record-' . $key : 'browse-' . $key) . '="' . esc_attr($value) . '"';
         }
 

@@ -3046,7 +3046,9 @@ function taxmodSayBad( text ) {
 			+ '<span class="taxmod-browse-chips" hidden></span>'
 			+ '<span class="taxmod-browse-field"><span class="dashicons dashicons-search" aria-hidden="true"></span><input type="search" class="taxmod-browse-filter" autocomplete="off"></span>'
 			+ '<div class="taxmod-browse-columns"><div class="taxmod-browse-nodes"></div><div class="taxmod-browse-list"></div></div>'
-			+ '<div class="taxmod-browse-foot" hidden><button type="button" class="button button-primary taxmod-browse-ok"></button>'
+			+ '<div class="taxmod-browse-foot" hidden><label class="taxmod-browse-amount" hidden><span class="taxmod-browse-amount-word"></span>'
+			+ '<input type="number" class="small-text taxmod-browse-amount-value" min="0" step="any"><span class="taxmod-browse-amount-unit"></span></label>'
+			+ '<button type="button" class="button button-primary taxmod-browse-ok"></button>'
 			+ '<button type="button" class="button taxmod-browse-cancel"></button></div></div>';
 		dialog.querySelector( '.taxmod-browse-title' ).textContent = worte ? ( worte.getAttribute( 'data-browse-title' ) || '' ) : '';
 		// D-804/K2 (Nacht-Review 12.12. D7): *«Abbrechen» neben dem Knopf, wie in jedem Dialog.*
@@ -3497,6 +3499,8 @@ function taxmodSayBad( text ) {
 
 		var schicken = baumAbschicken && baumAbschicken.wahl === fuer ? baumAbschicken : null;
 		var statisch = dialog.getAttribute( 'data-mode' ) === 'static';
+		var mengeFeld = dialog.querySelector( '.taxmod-browse-amount' );
+		var menge    = mengeFeld && ! mengeFeld.hidden ? mengeFeld.querySelector( '.taxmod-browse-amount-value' ).value : null;
 
 		baumZu();
 
@@ -3514,7 +3518,8 @@ function taxmodSayBad( text ) {
 				thing: parseInt( bestand.getAttribute( 'data-thing' ), 10 ),
 				place: parseInt( bestand.getAttribute( 'data-place' ), 10 ),
 				word: bestand.getAttribute( 'data-word' ) || '',
-				path: bestand.getAttribute( 'data-path' ) || ''
+				path: bestand.getAttribute( 'data-path' ) || '',
+				quantity: menge
 			} } ) );
 
 			if ( fuer.getAttribute( 'data-browse-ok' ) ) {
@@ -3580,6 +3585,16 @@ function taxmodSayBad( text ) {
 				menge.className = 'taxmod-browse-quantity';
 				menge.textContent = satz.quantity + ( satz.unit ? ' ' + satz.unit : '' );
 				knopf.appendChild( menge );
+			}
+
+			// Stefan 30.12. «ist die falsche sicherung»: *ein Hinweis des Einsatzes zum Treffer (z. B. andere Bauform) steht in der Zeile; er
+			// sperrt nichts.*
+			if ( satz.note ) {
+				var hinweis = document.createElement( 'span' );
+
+				hinweis.className = 'taxmod-browse-note';
+				hinweis.textContent = satz.note;
+				knopf.appendChild( hinweis );
 			}
 
 			liste.appendChild( knopf );
@@ -3677,7 +3692,25 @@ function taxmodSayBad( text ) {
 
 		fuss.hidden = false;
 		fuss.querySelector( '.taxmod-browse-ok' ).textContent = ok;
+		baumMenge( dialog );
 		baumGewaehlt( dialog, null );
+	}
+
+	// Stefan 30.12. «Wie viel Stück würde er hier denn ins Gebinde buchen? … Da sollten wir eine Zahl angeben»: *ein Einsatz, der
+	// eine Menge bucht, nennt sie vorbelegt (data-browse-quantity); sie steht im Fuß neben seinem Knopf und reist mit dem Bestand.*
+	function baumMenge( dialog ) {
+		var feld  = dialog.querySelector( '.taxmod-browse-amount' );
+		var menge = baumFuer ? baumFuer.getAttribute( 'data-browse-quantity' ) : null;
+
+		feld.hidden = menge === null;
+
+		if ( menge === null ) {
+			return;
+		}
+
+		feld.querySelector( '.taxmod-browse-amount-word' ).textContent = baumFuer.getAttribute( 'data-browse-quantity-word' ) || '';
+		feld.querySelector( '.taxmod-browse-amount-unit' ).textContent = baumFuer.getAttribute( 'data-browse-unit' ) || '';
+		feld.querySelector( '.taxmod-browse-amount-value' ).value = menge;
 	}
 
 	// *Die Wahl im Dialog: höchstens ein Satz oder ein Bestand ist markiert; der Knopf ist nur mit einer Wahl frei.*
