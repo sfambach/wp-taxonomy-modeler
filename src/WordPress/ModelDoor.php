@@ -2432,6 +2432,20 @@ final class ModelDoor
     }
 
     /**
+     * Stefan 30.12. (Bedarf «Änderungen»): the latest acts that touched these records, newest first, with their rows — so a module
+     * lists a record's changes in its own words and offers «Undo» ({@see \Taxmod\WordPress\Admin\ChangesScreen::undoButton()}).
+     * `entries`: per row the record, `record` (created/moved/removed) or `record_value` (a value set, appended, cleared …), the
+     * field (relation id, 0 for a record row) and the raw value before and after (null: none).
+     *
+     * @param list<int> $records
+     * @return list<array{act: int, at: string, by_user: ?int, actor_kind: ?string, undone_by: ?int, entries: list<array{record: int, kind: string, what: string, relation: int, before: ?string, after: ?string}>}>
+     */
+    public static function actsOf(array $records, int $limit = 30): array
+    {
+        return Persistence\WpdbChangelog::actsOfRecords($records, $limit);
+    }
+
+    /**
      * Prüftor 29.12.: the latest act that set or appended field `$field` on each record, from the changelog — so a module's way
      * back finds what one of its acts wrote into a field (e.g. a maker number taken over) without a store of its own. `how`
      * `appended` (a list field): `values` are what the act put beside the others, and only they are to be taken away.

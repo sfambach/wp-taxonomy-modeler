@@ -59,5 +59,26 @@ check('taken back, the row says by which change', str_contains($seite, 'taken ba
 check('and offers no second undo', ! preg_match('/name="act" value="' . $akt . '"/', $seite));
 check('the undo has its own row with «Undo»', (bool) preg_match('/name="act" value="' . $nummer . '"/', $seite));
 
+// Stefan 30.12. (Bedarf «Änderungen»): a module lists the acts of a record and its parts, with their rows, and offers the same «Undo».
+global $wpdb;
+$text  = (int) $wpdb->get_var($wpdb->prepare("SELECT id FROM {$wpdb->prefix}taxmod_nodes_named WHERE name = %s AND parent_node_id = 408", 'Text'));
+$satz  = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [
+    ['op' => 'create_node', 'name' => '__cs Satzart', 'parent' => $model->id, 'ref' => 'art'],
+    ['op' => 'add_field', 'node' => '@art', 'target' => $text, 'name' => 'Notiz', 'ref' => 'feld'],
+    ['op' => 'create_record', 'node' => '@art', 'ref' => 'satz'],
+]]);
+$refs  = is_array($satz) ? $satz['refs'] : [];
+$wert  = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [['op' => 'set_values', 'record' => (string) ($refs['satz'] ?? 0), 'values' => [(string) ($refs['feld'] ?? 0) => 'eins']]]]);
+$akte  = \Taxmod\WordPress\ModelDoor::actsOf([(int) ($refs['satz'] ?? 0)]);
+$erster = $akte[0] ?? [];
+check('actsOf: the newest act of the record first', ($erster['act'] ?? 0) === (is_array($wert) ? (int) $wert['act'] : -1), wp_json_encode($erster));
+$zeile = array_values(array_filter($erster['entries'] ?? [], static fn (array $e): bool => $e['kind'] === 'record_value'))[0] ?? [];
+check('its row names the field and the value after', ($zeile['relation'] ?? 0) === (int) ($refs['feld'] ?? -1) && ($zeile['after'] ?? '') === 'eins', wp_json_encode($zeile));
+check('the act that created it follows, with its «record created» row', in_array('record created', array_column($akte[1]['entries'] ?? [], 'what'), true));
+check('actsOf of nothing is empty', \Taxmod\WordPress\ModelDoor::actsOf([]) === []);
+check('undoButton posts the act to the same action', str_contains(ChangesScreen::undoButton(42), 'name="act" value="42"') && str_contains(ChangesScreen::undoButton(42), 'value="' . ChangesScreen::ACTION . '"'));
+wp_set_current_user(0);
+check('undoButton is empty for whoever may not undo', ChangesScreen::undoButton(42) === '');
+
 echo $bad === 0 ? "\nAll checks passed.\n" : "\n{$bad} failed.\n";
 exit($bad === 0 ? 0 : 1);
