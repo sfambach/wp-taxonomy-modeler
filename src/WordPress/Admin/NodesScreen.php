@@ -507,6 +507,8 @@ final class NodesScreen
         return '<div class="taxmod-preview-side taxmod-record-editor" id="taxmod-preview-edit" data-taxmod-picture-record="' . $recordId . '">'
             // A22: on a module's page the refused save comes back here — the same dialog, and «anyway» comes back here too.
             . $this->conflictDialog($knoten->id, $returnTo)
+            // Earth r84: a refused save comes back to the module's page — its words stand here, not only in the address.
+            . $this->refusalOnModulePage()
             // A22, D-089: who else has this record open — advisory only.
             . EditPresence::notice($recordId)
             . self::reviewNote($recordId)
@@ -10504,6 +10506,12 @@ final class NodesScreen
             // the domain's own words, so it survives the redirect rather than being replaced by
             // a generic failure the person cannot act on.
             $message = $error->getMessage();
+
+            // D-1909 (Earth r84): a value the chosen node does not allow, said in the person's language with the value.
+            if ($error instanceof \Taxmod\Core\Exception\NotYetStorable && $error->choiceSays !== null) {
+                /* translators: 1: the field, e.g. «Breite»; 2: what is allowed, e.g. «mittel». */
+                $message = sprintf(__('«%1$s» follows the chosen value of another field: only %2$s is possible here. Nothing was saved.', 'taxmod'), $error->choiceSays['attribute'], $error->choiceSays['allowed']);
+            }
         } catch (\InvalidArgumentException) {
             $message = __('Unknown action.', 'taxmod');
         } finally {
@@ -11305,6 +11313,18 @@ final class NodesScreen
             $formular,
             __('Show the current state', 'taxmod')
         );
+    }
+
+    /** The refusal of the last act on a module's page (D-1909, Earth r84): the module draws no notice of its own. */
+    private function refusalOnModulePage(): string
+    {
+        if (! isset($_GET['taxmod_message'])) {
+            return '';
+        }
+
+        $message = sanitize_text_field(wp_unslash($_GET['taxmod_message']));
+
+        return $message === '' || $message === 'ok' ? '' : '<div class="taxmod-toast taxmod-toast-bad" role="alert">' . esc_html($message) . '</div>';
     }
 
     private function notice(): string

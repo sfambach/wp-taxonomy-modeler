@@ -742,13 +742,13 @@ final class DataEntry
         // D-1909 (Polzahl aus der Bauform): what the chosen node fixes or allows is the only thing this field can hold.
         if (! $this->derived && ! $value->isNothing()) {
             if ($preset !== [] && $preset[0]->fixed && ! \Taxmod\Core\Model\LivePresets::says($preset, $value, $locale)) {
-                throw NotYetStorable::thatChoiceSaysOtherwise($relation->name, $preset[0]->value->describe());
+                throw NotYetStorable::thatChoiceSaysOtherwise($relation->name, $this->wordsOfAllowed([$preset[0]->value]));
             }
 
             $allowed = $preset === [] ? $this->records->allowedByChoiceOf($recordId, $relation->id) : [];
 
             if ($allowed !== [] && ! \Taxmod\Core\Model\LivePresets::allows($allowed, $value)) {
-                throw NotYetStorable::thatChoiceSaysOtherwise($relation->name, implode(' / ', array_map(static fn (TypedValue $one): string => $one->describe(), $allowed)));
+                throw NotYetStorable::thatChoiceSaysOtherwise($relation->name, $this->wordsOfAllowed($allowed));
             }
         }
 
@@ -3068,5 +3068,26 @@ final class DataEntry
         }
 
         return true;
+    }
+
+    /**
+     * D-1909: what the chosen node allows, in words — a node by its name (Earth r84: «only (a reference) is possible here»).
+     *
+     * @param list<TypedValue> $values
+     */
+    private function wordsOfAllowed(array $values): string
+    {
+        $nodes = array_values(array_filter(array_map(
+            static fn (TypedValue $one): ?int => $one->referenceSpace === \Taxmod\Core\Model\ReferenceSpace::Node ? $one->reference : null,
+            $values
+        )));
+        $named = $nodes === [] ? [] : $this->nodes->byIds($nodes);
+
+        return implode(' / ', array_map(
+            static fn (TypedValue $one): string => $one->referenceSpace === \Taxmod\Core\Model\ReferenceSpace::Node && isset($named[$one->reference])
+                ? '«' . $named[$one->reference]->name . '»'
+                : $one->describe(),
+            $values
+        ));
     }
 }

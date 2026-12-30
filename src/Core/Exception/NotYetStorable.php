@@ -100,12 +100,22 @@ final class NotYetStorable extends DomainError
     /** D-1909 (Polzahl aus der Bauform): the node chosen in another field fixes this value, or allows only some. */
     public static function thatChoiceSaysOtherwise(string $attribute, string $allowed): self
     {
-        return new self(sprintf(
+        $error = new self(sprintf(
             '«%s» follows the chosen value of another field: only %s is possible here.',
             $attribute,
             $allowed
         ));
+        $error->choiceSays = ['attribute' => $attribute, 'allowed' => $allowed];
+
+        return $error;
     }
+
+    /**
+     * D-1909 (Earth r84): the field and what the chosen node allows, so the page can say it in its own language (`CD-10`).
+     *
+     * @var array{attribute: string, allowed: string}|null
+     */
+    public ?array $choiceSays = null;
 
     public static function thatFieldHasSeveralValues(string $attribute, int $anzahl): self
     {

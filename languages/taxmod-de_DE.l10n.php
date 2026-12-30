@@ -1188,5 +1188,6 @@ return [
         'This record has no picture list.' => 'Dieser Satz hat keine Bilderliste.',
         'You may not upload files. An administrator can give you the right to upload files.' => 'Du darfst keine Dateien hochladen. Ein Administrator kann dir das Recht zum Hochladen geben.',
         'Back to the record' => 'Zurück zum Satz',
+        '«%1$s» follows the chosen value of another field: only %2$s is possible here. Nothing was saved.' => '«%1$s» richtet sich nach dem gewählten Wert eines anderen Felds: Hier ist nur %2$s möglich. Nichts wurde gespeichert.',
     ],
 ];

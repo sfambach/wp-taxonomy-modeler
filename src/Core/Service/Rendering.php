@@ -2488,6 +2488,11 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                 $feldwahl = $this->valueOptionsOf($gefolgt > 0 ? (int) (($values[$gefolgt] ?? null)?->int ?? 0) : 0);
             }
 
+            // D-1909 (Earth r84): the one node the chosen node allows is read, not chosen — no list, nothing posted.
+            $festGewaehlt = isset($festDurchWahl[$relation->id]) && $istWahl && $value->referenceSpace === ReferenceSpace::Node && $value->reference !== null
+                ? RenderResult::described(new \Taxmod\Core\Description\ShownValue($this->gemerkterKnoten($value->reference)?->name ?? ''))
+                : null;
+
             $context = new RenderContext(
                 purpose: $purpose,
                 value: $value,
@@ -2496,7 +2501,8 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                 level: $level,
                 // ⚠️ *Ein gerechnetes Feld wird gezeigt, nicht getippt (D-885, D-888) — sonst stünde eine Eingabe da, die beim nächsten
                 // Schreiben überschrieben wird.*
-                editable: $editable && ! $gerechnet,
+                // D-1909: what the chosen node fixes is shown, not chosen (Earth r84: one allowed width stayed a choice of all).
+                editable: $editable && ! $gerechnet && ! isset($festDurchWahl[$relation->id]),
                 fieldName: $fieldPrefix === '' ? '' : $fieldPrefix . '[' . $relation->id . ']',
                 type: $type,
                 surroundings: new Surroundings(
@@ -2606,12 +2612,12 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                 // wird, und daneben die Felder des Gewaehlten (D-583: "einfach rechts davon
                 // anhaengen finde ich am schoensten"). Vorher ersetzte der Abstieg den Kasten,
                 // und der Renderer liess sich nicht mehr wechseln.
-                $feldLink ?? ($tiefer === null
+                $feldLink ?? $festGewaehlt ?? ($tiefer === null
                     // ⚠️ *Das Ziel wird nur für einen Wähler-Renderer nachgeschlagen — sonst wäre es eine Abfrage je Feld (CD-7).*
                     // ⚠️ *Auch ein Auswahlfeld bietet nur die erlaubten an (D-783): in «Abmessung» stand an der Einheit `choice`, und es bot
                     // die Gruppen «With prefix / Without prefix» statt «m» an — sein Befund: «das auswahlfeld wird nicht richtig gerendert» (D-1140).*
                     ? (($renderer instanceof ChooserRenderer || ($renderer instanceof ChoiceRenderer && (isset($allowedChoices[$relation->id]) || $relation->id === ($this->praefixFolge['prefix'] ?? 0)))
-                        ? $this->chooserMarkup($this->gemerkterKnoten($relation->toNodeId), $renderer, $context->settings, $value, $context->fieldName, $formId, $locale, $level, ...$this->followingPrefix($relation->id, $allowedChoices[$relation->id] ?? null), required: $relation->multiplicity->requiresOne(), wurzeln: $this->wurzelnAt[$relation->id] ?? [], clearable: $editable && ! $relation->multiplicity->requiresOne() && ! $relation->multiplicity->allowsMany(), chooses: $relation->label(), growsUnder: $context->surroundings->growsUnder, growsField: $relation->id, editable: $editable)
+                        ? $this->chooserMarkup($this->gemerkterKnoten($relation->toNodeId), $renderer, $context->settings, $value, $context->fieldName, $formId, $locale, $level, ...$this->followingPrefix($relation->id, $allowedChoices[$relation->id] ?? null), required: $relation->multiplicity->requiresOne(), wurzeln: $this->wurzelnAt[$relation->id] ?? [], clearable: $editable && ! $relation->multiplicity->requiresOne() && ! $relation->multiplicity->allowsMany(), chooses: $relation->label(), growsUnder: $context->surroundings->growsUnder, growsField: $relation->id, editable: $context->editable)
                         : null) ?? $renderer->render($relation, $context))
                     : $this->chosenAndItsFields($relation, $type, $renderer, $context, $tiefer['result'])),
                 // Carried for the **layout**: R75 puts read-only values first, as context rather
