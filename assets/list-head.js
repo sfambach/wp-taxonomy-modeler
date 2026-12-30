@@ -369,10 +369,21 @@
 		return parent && parent.classList.contains( 'taxmod-table-scroll' ) ? parent : table;
 	}
 
+	/**
+	 * Stefan 30.12. («oben die Toolbar zweizeilig mittlerweile wieder», Eingebucht): a form with nothing to see — hidden fields and
+	 * a default button only, as the receipt form between its bar and its list — stands between the bar and the list without
+	 * parting them; the head took it for «no bar» and drew a second one below.
+	 */
+	function unseen( node ) {
+		return node.tagName === 'FORM' && Array.prototype.every.call( node.children, function ( child ) {
+			return child.hidden || ( child.tagName === 'INPUT' && child.type === 'hidden' ) || child.getAttribute( 'aria-hidden' ) === 'true';
+		} );
+	}
+
 	function precedingNav( table ) {
 		var above = frame( table ).previousElementSibling;
 
-		while ( above && ( above.tagName === 'STYLE' || above.tagName === 'SCRIPT' ) ) {
+		while ( above && ( above.tagName === 'STYLE' || above.tagName === 'SCRIPT' || unseen( above ) ) ) {
 			above = above.previousElementSibling;
 		}
 
@@ -494,8 +505,14 @@
 		var menu = nav ? nav.querySelector( '.taxmod-columns .taxmod-columns-panel' ) : null;
 		var actions = nav ? null : element( 'div', 'alignleft actions' );
 
+		// Stefan 30.12. («oben die Toolbar zweizeilig mittlerweile wieder»): where the head draws the menu «Columns» itself, «Group
+		// by» goes into that menu as into the server's — the choice beside it in the bar pushed the bar into a second row.
+		var ownMenu = ! menu && nav && columns.length > 1;
+
 		if ( menu ) {
 			menu.prepend( groupLabel );
+		} else if ( ownMenu ) {
+			// Put into the panel below, once it is drawn.
 		} else if ( nav ) {
 			// Architecture gate 19.11.: in the bar the word is not left standing beside the choice — it goes into the choice itself.
 			groupLabel.textContent = '';
@@ -541,6 +558,10 @@
 			var chooser = element( 'details', 'taxmod-columns alignleft actions' );
 			var panel = element( 'div', 'taxmod-columns-panel' );
 			chooser.appendChild( element( 'summary', 'button', word( 'columns', 'Columns' ) ) );
+
+			if ( ownMenu ) {
+				panel.appendChild( groupLabel );
+			}
 			columns.forEach( function ( column ) {
 				var box = element( 'input' );
 				var line = element( 'label', 'taxmod-block taxmod-nowrap' );
@@ -846,9 +867,12 @@
 		function draw() {
 			var narrowing = local();
 			var needle = narrowing && search ? search.value.trim() : '';
-			var active = narrowing ? filters.filter( function ( input ) {
-				return input.value.trim() !== '';
-			} ) : [];
+			// Stefan 30.12. («Der Kopffilter scheint allgemein nicht mehr zu funktionieren»): the head's own filter row (no name,
+			// the server never hears of it) narrows the drawn rows always — it was left out whenever the page had a search of the
+			// server's and was not marked complete, that is on nearly every list. The server's boxes (`f[…]`) only where it answers.
+			var active = filters.filter( function ( input ) {
+				return input.value.trim() !== '' && ( narrowing || ! input.name );
+			} );
 			var units = all.slice();
 			var byPage = typeof state.sort === 'number' && ! state.fromServer && columns.some( function ( c ) {
 				return c.index === state.sort && ( ! c.server || complete );

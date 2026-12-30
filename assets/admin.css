@@ -3523,6 +3523,11 @@ pre.taxmod-code {
 	clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 50%, calc(100% - 16px) 100%, 0 100%);
 }
 
+/* Stefan 30.12. («Toolbar zweizeilig»): the asking actions' holders show nothing in the bar, so they take no room in its one row. */
+.taxmod-bulk-asks > .alignleft.actions {
+	padding-right: 0;
+}
+
 /* D-1202: a bulk action that asks opens its dialog from the choice; its own opener is not shown. */
 .taxmod-bulk-asks > .alignleft > .taxmod-chooser > .taxmod-dialog-open,
 .taxmod-bulk-asks > .taxmod-chooser > .taxmod-dialog-open {
