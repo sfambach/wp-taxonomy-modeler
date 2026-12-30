@@ -66,6 +66,10 @@ $check('Stefan 30.12.: the stage after it starts straight', preg_match('/\.taxmo
 $screen = (string) file_get_contents(dirname(__DIR__, 2) . '/assets/screen.css');
 preg_match_all('/\.taxmod-page \.taxmod-steps ol \{[^}]*flex-wrap: (\w+);/', $screen, $wraps);
 $check('Earth r66: on the framed page the bar wraps onto a second row instead of being cut off', end($wraps[1]) === 'wrap' && str_contains($screen, 'padding-right: 6px;'));
+// Earth r67 (30.12.2026): a tile with a form («Diese Bestellung abrufen») gets a wider column and lets its form and button wrap.
+$check('Earth r67: a tile with a form keeps it inside (wider column, form and button wrap)', str_contains($screen, '.taxmod-tiles:has(.taxmod-tile-actions form)')
+    && (bool) preg_match('/\.taxmod-tile-actions > form \{[^}]*flex-wrap: wrap;/', $screen)
+    && (bool) preg_match('/\.taxmod-tile-actions \.button\.button:not\(\.taxmod-icon-button\):not\(\.button-link\) \{[^}]*white-space: normal;/', $screen));
 $open = ListPage::steps($steps, 'x', $url, [], ['x', 'All']);
 $check('open, it is marked like a stage', str_contains($open, 'taxmod-step is-active" href="https://example.test/?tab=x" aria-current="step"'));
 $status = ListPage::steps($steps, 'a', null, [], ['x', 'All', 8]);
