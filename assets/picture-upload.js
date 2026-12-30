@@ -1,7 +1,7 @@
 /**
  * Picture upload with its texts filled in (Stefan 2026-12-28): «+ media library» at a picture list of a record form asks the view and
  * the origin first, then opens the media library on «Upload»; the phone page the record head's QR code leads to shows the same
- * mask with camera and gallery. Title «name - view», alt text, caption and description are composed here from the patterns the
+ * mask with one button for camera and gallery. Title «name - view», alt text, caption and description are composed here from the patterns the
  * server gives (PictureUpload::words) and stay editable; the server stores what is sent.
  *
  * The record editor's media button is handled by admin.js; this script steps in before it (capture) and lets it run afterwards,
@@ -465,39 +465,27 @@
 
 		var m = maske( tafel, ort.getAttribute( 'data-taxmod-picture-name' ) || '', eigen );
 
-		// Stefan 29.12. «Aus Galerie öffnet auch Kamera oder Datei»: the camera button goes straight to the camera (capture); the other
-		// one asks for picture types by name, not `image/*`, so a phone offers its picture choice rather than camera or files.
-		[ [ 'camera', L.camera, true, 'dashicons-camera' ], [ 'gallery', L.gallery, false, 'dashicons-format-gallery' ] ].forEach( function ( art ) {
-			// D-1683: a filled blue button only on a row; both page buttons look alike, the icon tells them apart.
-			var label = el( 'label', 'button taxmod-picture-big' );
-			var datei = el( 'input' );
+		// Stefan 30.12. «Foto aufnehmen und Bild auswählen haben auf PC und Handy die gleiche Funktion»: one button. It asks for picture
+		// types by name (not `image/*`) and sets no `capture`, so a phone offers camera and gallery in its own choice, a PC the file
+		// dialog; several at once.
+		var label = el( 'label', 'button taxmod-picture-big' );
+		var datei = el( 'input' );
 
-			label.appendChild( el( 'span', 'dashicons ' + art[ 3 ] ) );
-			label.appendChild( document.createTextNode( ' ' + art[ 1 ] ) );
-			datei.type = 'file';
-			datei.hidden = true;
+		label.appendChild( el( 'span', 'dashicons dashicons-camera' ) );
+		label.appendChild( document.createTextNode( ' ' + L.choose ) );
+		datei.type = 'file';
+		datei.hidden = true;
+		datei.accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/gif';
+		datei.multiple = true;
+		datei.addEventListener( 'change', function () {
+			var dateien = Array.prototype.slice.call( datei.files || [] );
 
-			if ( art[ 2 ] ) {
-				datei.accept = 'image/*';
-				datei.setAttribute( 'capture', 'environment' );
-			} else {
-				datei.accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/gif';
-				datei.multiple = true;
-			}
-
-			datei.addEventListener( 'change', function () {
-				var dateien = Array.prototype.slice.call( datei.files || [] );
-
-				datei.value = '';
-				senden( dateien );
-			} );
-			label.appendChild( datei );
-			knoepfe.appendChild( label );
-
-			if ( ! art[ 2 ] ) {
-				knoepfe.appendChild( el( 'span', 'taxmod-picture-hint', L.galleryHint ) );
-			}
+			datei.value = '';
+			senden( dateien );
 		} );
+		label.appendChild( datei );
+		knoepfe.appendChild( label );
+		knoepfe.appendChild( el( 'span', 'taxmod-picture-hint', L.chooseHint ) );
 
 		// Stefan 29.12.: the record's pictures stand below in their order — those already there and each one just added (large, with a
 		// tick, «die Rückmeldung ist noch dürftig»), each with «−» and «↑ ↓» («Bilder nach oben, nach unten schieben»); the first is

@@ -94,7 +94,9 @@ async function login( context ) {
 	const phone = await login( await browser.newContext( { ...devices[ 'iPhone 13' ] } ) );
 	await phone.goto( base + '/wp-admin/admin.php?page=taxmod-picture&taxmod_open_record=' + record );
 	await phone.waitForSelector( '.taxmod-picture-view' );
-	say( await phone.locator( '.taxmod-picture-phone input[type=file][capture]' ).count() === 1, 'the phone page offers the camera' );
+	// Stefan 30.12.: one button; without `capture` the phone's own choice offers camera and gallery.
+	say( await phone.locator( '.taxmod-picture-phone input[type=file]' ).count() === 1 && await phone.locator( '.taxmod-picture-phone input[type=file][capture]' ).count() === 0, 'the phone page has one picture button (camera and gallery in the phone\'s choice)' );
+	say( await phone.locator( '.taxmod-picture-phone input[type=file][multiple]' ).count() === 1, '… taking several at once' );
 	await phone.locator( '.taxmod-picture-view' ).nth( 2 ).click();
 	if ( related !== '' ) {
 		say( await phone.locator( '.taxmod-picture-mask input[type=checkbox][value="' + related + '"]:checked' ).count() === 1, 'the phone mask offers the related record, ticked' );
