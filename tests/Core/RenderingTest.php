@@ -5211,5 +5211,16 @@ final class RenderingTest extends TestCase
         self::assertStringContainsString('https://example.org/?p=13506', $beides, 'die Adresse des Beitrags ist der Link');
         self::assertStringNotContainsString('Beiträge', $beides);
         self::assertSame([[$quellen], []], $merge->merge([$quellen, $beitraege], []), 'ohne Beiträge fällt nur der leere Abschnitt weg');
+
+        // Stefan 2026-12-30: a module adds the project's original page and repository after the posts.
+        [$felder, $teile] = $merge->merge([$quellen, $beitraege], $this->rendering->partsOfRecord($satz, [$quellen, $beitraege]), [
+            ['label' => 'sfambach/mceblaster @ v0.1', 'address' => 'https://github.com/sfambach/mceblaster/tree/v0.1', 'category' => 0],
+            ['label' => 'ohne Adresse', 'address' => '', 'category' => 0],
+        ]);
+        $mehr = \Taxmod\WordPress\Draw\Markup::of($this->rendering->nodeAsForm($revision, $felder, [], Purpose::Display, '', recordParts: $teile, recordId: $satz));
+
+        self::assertSame(3, substr_count($mehr, '<tr class="taxmod-table-row">'), 'Beitrag, Repo, Quelle — die Zeile ohne Adresse fällt weg');
+        self::assertLessThan(strpos($mehr, 'Gerberdateien rev0.1'), strpos($mehr, 'sfambach/mceblaster @ v0.1'), 'nach dem Beitrag, vor den eigenen Quellen');
+        self::assertLessThan(strpos($mehr, 'sfambach/mceblaster @ v0.1'), strpos($mehr, 'MCE-Blaster'), 'der Beitrag zuerst');
     }
 }

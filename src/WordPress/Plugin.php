@@ -63,6 +63,9 @@ final class Plugin
     /** `apply_filters(RECORD_EDITOR_FILTER, '', $recordId, $returnTo, $toolbar, $roots)`: the record's edit form for a module's page (D-1025); `$toolbar` = the module's own button groups (escaped HTML), placed after «Save» in the one toolbar (D-1308); `$roots` = relation id → the roots its choice offers, from the module's structure setting (D-1546). */
     public const RECORD_EDITOR_FILTER = 'taxmod_record_editor';
 
+    /** `apply_filters(RECORD_SOURCES_FILTER, [], $recordId)`: rows a module adds to «Quellen» in the record view, after the own posts — `[['label' => string, 'address' => string, 'category' => int (a node of the source categories, 0 none)], …]` (Stefan 2026-12-30). */
+    public const RECORD_SOURCES_FILTER = 'taxmod_record_view_sources';
+
     /** `apply_filters(RECORD_VIEW_FILTER, '', $recordId, $hostUrl, $part)`: the record as a reader sees it (`$part` 'record'), or which records point at it ('referrers'), for a module's page; a referenced record links to the module that keeps it, else to `$hostUrl` with `taxmod_open_record` (D-1666). */
     public const RECORD_VIEW_FILTER = 'taxmod_record_view';
 

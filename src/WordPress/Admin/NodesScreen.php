@@ -1021,7 +1021,18 @@ final class NodesScreen
         $merge = $postsAmongSources ? \Taxmod\Core\Service\PostsAmongSources::fromRoles(\Taxmod\WordPress\Roles::current()) : null;
 
         if ($merge !== null) {
-            [$gezeigte, $teile] = $merge->merge($gezeigte, $teile);
+            // A module's own rows after the posts (Stefan 2026-12-30: the original page and our repository at a revision).
+            $mehr = array_values(array_filter(
+                (array) apply_filters(\Taxmod\WordPress\Plugin::RECORD_SOURCES_FILTER, [], $recordId),
+                static fn (mixed $one): bool => is_array($one) && is_string($one['address'] ?? null)
+            ));
+            $mehr = array_map(static fn (array $one): array => [
+                'label'    => sanitize_text_field((string) ($one['label'] ?? '')),
+                'address'  => esc_url_raw((string) $one['address']),
+                'category' => absint($one['category'] ?? 0),
+            ], $mehr);
+
+            [$gezeigte, $teile] = $merge->merge($gezeigte, $teile, $mehr);
         }
 
         return \Taxmod\WordPress\Draw\Markup::of(($links === null ? $this->rendering : $this->rendering->withRecordLinks($links))->nodeAsForm(

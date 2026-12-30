@@ -52,11 +52,14 @@ final class PostsAmongSources
     }
 
     /**
+     * A module adds rows of its own after the posts (`$more`, e. g. the project's original page and repository at a revision).
+     *
      * @param  list<Relation>                                                                        $shown the fields drawn
      * @param  array<int, list<array{id: int, nodeId: int, werte: array<int, TypedValue>, teile: array}>> $parts relation id → parts
+     * @param  list<array{label: string, address: string, category: int}>                            $more  rows a module adds
      * @return array{0: list<Relation>, 1: array<int, list<array{id: int, nodeId: int, werte: array<int, TypedValue>, teile: array}>>}
      */
-    public function merge(array $shown, array $parts): array
+    public function merge(array $shown, array $parts, array $more = []): array
     {
         $sources = null;
         $posts   = false;
@@ -66,26 +69,24 @@ final class PostsAmongSources
             $posts   = $posts || $relation->id === $this->posts;
         }
 
-        if ($sources === null || ! $posts) {
+        if ($sources === null || (! $posts && $more === [])) {
             return [$shown, $parts];
         }
 
         $rows = [];
 
-        foreach ($parts[$this->posts] ?? [] as $part) {
+        foreach ($posts ? $parts[$this->posts] ?? [] : [] as $part) {
             $address = trim((string) ($part['werte'][$this->address] ?? TypedValue::nothing())->text);
-
-            if ($address === '') {
-                continue;
-            }
-
             $caption = trim((string) ($part['werte'][$this->caption] ?? TypedValue::nothing())->text);
-            $rows[]  = ['id' => $part['id'], 'nodeId' => $sources->toNodeId, 'werte' => [
-                $this->label    => TypedValue::ofText($caption !== '' ? $caption : $address),
-                $this->website  => TypedValue::ofText($address),
-                $this->category => TypedValue::ofReference($this->ownPost),
-            ], 'teile' => []];
+            $rows[]  = $this->row((int) $part['id'], $sources, $caption, $address, $this->ownPost);
         }
+
+        // A drawn row needs an id; the added rows are no records, so they count down from 0 and never meet a record id.
+        foreach (array_values($more) as $i => $one) {
+            $rows[] = $this->row(-1 - $i, $sources, trim((string) $one['label']), trim((string) $one['address']), (int) $one['category']);
+        }
+
+        $rows = array_values(array_filter($rows));
 
         unset($parts[$this->posts]);
 
@@ -94,5 +95,18 @@ final class PostsAmongSources
         }
 
         return [array_values(array_filter($shown, fn (Relation $relation): bool => $relation->id !== $this->posts)), $parts];
+    }
+
+    /** @return ?array{id: int, nodeId: int, werte: array<int, TypedValue>, teile: array} null without an address */
+    private function row(int $id, Relation $sources, string $label, string $address, int $category): ?array
+    {
+        if ($address === '') {
+            return null;
+        }
+
+        $werte = [$this->label => TypedValue::ofText($label !== '' ? $label : $address), $this->website => TypedValue::ofText($address)];
+        $category > 0 && $werte[$this->category] = TypedValue::ofReference($category);
+
+        return ['id' => $id, 'nodeId' => $sources->toNodeId, 'werte' => $werte, 'teile' => []];
     }
 }
