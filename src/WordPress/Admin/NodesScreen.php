@@ -6915,19 +6915,9 @@ final class NodesScreen
             return;
         }
 
-        // Grundlast 30.12. (Earth, picture upload at a record with 18 pictures): one picture added at the end rewrote the whole
-        // list, 18 inserts and 19 chronicle rows for one new value. What stands unchanged in front stays; only the new tail is added.
-        $vorne = count($vorher) < count($werte);
+        $this->data->clear($recordId, $relation->id);
 
-        foreach ($vorher as $stelle => $zeile) {
-            $vorne = $vorne && $zeile->value->equals($werte[$stelle]);
-        }
-
-        if (! $vorne) {
-            $this->data->clear($recordId, $relation->id);
-        }
-
-        foreach ($vorne ? array_slice($werte, count($vorher)) : $werte as $wert) {
+        foreach ($werte as $wert) {
             $this->data->appendValue($recordId, $relation->id, $wert);
         }
     }
