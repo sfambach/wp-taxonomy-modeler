@@ -7,6 +7,7 @@ return [
     'plural-forms'       => 'nplurals=2; plural=(n != 1);',
     'messages'           => [
         'Scan or search …' => 'Scannen oder suchen …',
+        '%sK' => '%sK',
         'Scanned «%s» into the field' => '«%s» ins Feld übernommen',
         '«%s» fits no record in this field' => '«%s» passt zu keinem Eintrag in diesem Feld',
         'Awin shops' => 'Awin-Shops',
