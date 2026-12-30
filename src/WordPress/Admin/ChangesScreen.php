@@ -179,11 +179,7 @@ final class ChangesScreen
             ? sprintf(/* translators: %s: change number */ __('taken back by %s', 'taxmod'), $act['undone_by'])
             : '';
         // *A plain POST form (D-1408 updates the page in place); taken back already, the row offers nothing — its undo is the newer row.*
-        $button = $act['undone_by'] !== null ? '' : '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" class="taxmod-inline">'
-            . '<input type="hidden" name="action" value="' . esc_attr(self::ACTION) . '">'
-            . '<input type="hidden" name="act" value="' . esc_attr((string) (int) $act['act']) . '">'
-            . wp_nonce_field(self::ACTION, '_wpnonce', true, false)
-            . ListPage::button(__('Undo', 'taxmod')) . '</form>';
+        $button = $act['undone_by'] !== null ? '' : self::undoButton((int) $act['act']);
 
         return ListPage::row(self::FORM, (string) $act['act'], [
             esc_html((string) $act['act']),
@@ -196,7 +192,25 @@ final class ChangesScreen
         ], $button, '');
     }
 
-    private static function notice(): string
+    /**
+     * Stefan 30.12. (Bedarf «Änderungen»): «Undo» for one act as a module's change list draws it — the same POST, guard and answer as
+     * this page's rows, back to the page it was pressed on. '' for whoever may not undo.
+     */
+    public static function undoButton(int $act): string
+    {
+        if ($act <= 0 || ! current_user_can(\Taxmod\WordPress\Rights::CONFIGURE)) {
+            return '';
+        }
+
+        return '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" class="taxmod-inline">'
+            . '<input type="hidden" name="action" value="' . esc_attr(self::ACTION) . '">'
+            . '<input type="hidden" name="act" value="' . esc_attr((string) $act) . '">'
+            . wp_nonce_field(self::ACTION, '_wpnonce', true, false)
+            . ListPage::button(__('Undo', 'taxmod'), icon: 'undo') . '</form>';
+    }
+
+    /** The message after «Undo» — public, so a module's change list shows it on its own page too (Stefan 30.12.). */
+    public static function notice(): string
     {
         $undone = sanitize_text_field(wp_unslash((string) ($_GET['taxmod_undone'] ?? '')));
 
