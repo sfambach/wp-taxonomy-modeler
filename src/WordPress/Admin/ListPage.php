@@ -1640,7 +1640,7 @@ final class ListPage
             $rows   .= '<tr class="taxmod-timelog-step' . ($here ? ' taxmod-timelog-current' : '') . ($entries === [] && ! $here ? ' taxmod-timelog-idle' : '') . '">'
                 . '<th scope="row">' . $toggle . esc_html($kinds[$kind] ?? $kind) . '</th><td class="taxmod-timelog-time">' . $cell . '</td><td class="taxmod-timelog-acts">' . $button . '</td>'
                 . '<td class="taxmod-timelog-note"><span class="description">' . $count . '</span></td></tr>'
-                . self::timeLogEntries($kind, $entries, $clock, $now);
+                . self::timeLogEntries($record, $kind, $entries, $clock, $now);
 
             if ($here) {
                 $rows .= '<tr class="taxmod-timelog-current taxmod-timelog-add"><th scope="row"><label for="taxmod-timelog-' . $record . '">'
@@ -1660,12 +1660,12 @@ final class ListPage
     }
 
     /**
-     * The entries of one step under its row, closed until ▸ opens them: when, who, how long, its info; 🗑 at each one no settlement
-     * has taken (Rückweg an der Zeile, D-1611), «settled» at the others.
+     * The entries of one step under its row, closed until ▸ opens them: when, who, how long, its info; a new duration with ✓ and 🗑 at
+     * each one no settlement has taken (Rückweg an der Zeile, D-1611) or whose module still allows it, «settled» beside a settled one.
      *
      * @param list<array<string, mixed>> $entries oldest first
      */
-    private static function timeLogEntries(string $kind, array $entries, \Taxmod\Core\Service\Duration $clock, string $now): string
+    private static function timeLogEntries(int $record, string $kind, array $entries, \Taxmod\Core\Service\Duration $clock, string $now): string
     {
         $rows = '';
 
@@ -1680,8 +1680,12 @@ final class ListPage
                 $clock->shown($seconds) . ($runs ? ' ' . __('running', 'taxmod') : '') . ($entry['start'] === null ? ' ' . __('(by hand)', 'taxmod') : ''),
                 (string) ($entry['info'] ?? ''),
             ], static fn (string $part): bool => $part !== '');
-            $act     = $entry['settled'] !== 0 ? '<span class="description">' . esc_html__('settled', 'taxmod') . '</span>'
-                : self::iconButton('trash', __('Remove this time', 'taxmod'), name: 'timelog', value: 'remove', attributes: ['data-taxmod-timelog-entry' => (string) $entry['id']]);
+            // Stefan 2026-12-30 «löschen oder reduzieren wenn der preis zu hoch ist»: a settled entry too, while its module allows it.
+            $edit    = ! $runs && \Taxmod\WordPress\TimeEntries::mayEdit($record, $entry);
+            $act     = ($entry['settled'] !== 0 ? '<span class="description">' . esc_html__('settled', 'taxmod') . '</span> ' : '')
+                . (! $edit ? '' : '<input type="text" class="taxmod-timelog-change" size="8" value="' . esc_attr($clock->shown($seconds)) . '" aria-label="' . esc_attr__('New duration', 'taxmod') . '"> '
+                    . self::iconButton('yes', __('Change this time', 'taxmod'), name: 'timelog', value: 'change', attributes: ['data-taxmod-timelog-entry' => (string) $entry['id']]) . ' '
+                    . self::iconButton('trash', __('Remove this time', 'taxmod'), name: 'timelog', value: 'remove', attributes: ['data-taxmod-timelog-entry' => (string) $entry['id']]));
             $rows   .= '<tr class="taxmod-timelog-entry" data-taxmod-timelog-of="' . esc_attr($kind) . '" hidden><td colspan="4">' . esc_html(implode(' · ', $parts)) . ' ' . $act . '</td></tr>';
         }
 
