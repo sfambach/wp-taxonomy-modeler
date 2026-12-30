@@ -8,7 +8,8 @@
  * - the head's own filter row narrows the drawn rows (it was ignored whenever the server's search stood on the page);
  * - a form with nothing to see between the bar and the list (the receipt form) does not make the head draw a second bar;
  * - «Group by» stands in the head's own menu «Columns», not beside it in the bar;
- * - a date written out («30. Dezember 2026») is found by «30.12.», and a list of several pages says the filter narrows this page.
+ * - a date written out («30. Dezember 2026») is found by «30.12.», and a list of several pages says the filter narrows this page;
+ * - ranges («>15», «1-25») work in the own row, and a cell's lines are read apart (Earth r82).
  *
  * Needs WordPress (markup helpers, stylesheets) and node with playwright.
  *
@@ -47,7 +48,7 @@ $bar  = ListPage::bulkBar('b', 'taxmod-check', ['print' => 'Etiketten drucken'],
     ListPage::searchBox('f', '', 'Bestellung, Händler …', ['page' => 'taxmod-check']), '<span class="pagination-links">1 von 2</span>');
 $rows = '';
 
-foreach ([['AP0010', 'Widerstand', '10', '30. Dezember 2026'], ['AP0020', 'Kondensator', '20', '3. Dezember 2026'], ['XY0030', 'Diode', '30', '30. November 2026']] as $i => $cells) {
+foreach ([['AP0010', 'Widerstand', '10<br><span class="description">2 gebucht</span>', '30. Dezember 2026'], ['AP0020', 'Kondensator', '20', '3. Dezember 2026'], ['XY0030', 'Diode', '30', '30. November 2026']] as $i => $cells) {
     // Earth r81: a date cell as the modules draw it, its sort value (ISO) on an inner element, the written form shown.
     $iso    = ['30. Dezember 2026' => '2026-12-30', '3. Dezember 2026' => '2026-12-03', '30. November 2026' => '2026-11-30'][$cells[3]];
     $cells[3] = '<span data-taxmod-sort="' . $iso . '">' . $cells[3] . '</span>';
@@ -105,6 +106,14 @@ const { chromium } = require('playwright');
   out.month = await shown();
   await page.fill('tr.taxmod-filter-row-client input >> nth=3', '30.12.2026');
   out.full = await shown();
+  await page.fill('tr.taxmod-filter-row-client input >> nth=3', '');
+  // Earth r82: ranges in the own row, and a cell's lines read apart («10», «2 gebucht» — not «102 gebucht»).
+  const qty = async term => { await page.fill('tr.taxmod-filter-row-client input >> nth=2', term); return shown(); };
+  out.more = await qty('>15');
+  out.span = await qty('1-25');
+  out.glued = await qty('102');
+  out.line = await qty('2 gebucht');
+  await qty('');
   console.log(JSON.stringify(out));
   await browser.close();
 })().catch(e => { console.log(JSON.stringify({ error: String(e) })); });
@@ -124,6 +133,10 @@ check('… and «03.12.2026» as «3. Dezember 2026»', ($m['datePadded'] ?? 0) 
 check('… and the written form as before', ($m['dateWord'] ?? 0) === 1, ($m['dateWord'] ?? '?') . ' rows');
 check('… «Dezember» finds both December dates (cell with an ISO sort value)', ($m['month'] ?? 0) === 2, ($m['month'] ?? '?') . ' rows');
 check('… «30.12.2026» finds one', ($m['full'] ?? 0) === 1, ($m['full'] ?? '?') . ' rows');
+check('«>15» in a number column finds 20 and 30 (own row, Earth r82)', ($m['more'] ?? 0) === 2, ($m['more'] ?? '?') . ' rows');
+check('«1-25» finds 10 and 20', ($m['span'] ?? 0) === 2, ($m['span'] ?? '?') . ' rows');
+check('a cell\'s lines are read apart: «102» finds nothing, «2 gebucht» finds its row', ($m['glued'] ?? 1) === 0 && ($m['line'] ?? 0) === 1,
+    sprintf('«102» %s, «2 gebucht» %s', $m['glued'] ?? '?', $m['line'] ?? '?'));
 check('a list of several pages says the filter narrows this page', str_contains((string) ($m['countPage'] ?? ''), 'on this page'), (string) ($m['countPage'] ?? ''));
 
 if (getenv('TAXMOD_KEEP') === false) {

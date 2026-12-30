@@ -51,9 +51,12 @@ if (is_array($cases) && is_file($root . '/vendor/autoload.php')) {
     if ($parity && trim((string) shell_exec('command -v node')) !== ''
         && preg_match('/function canonical\( text \) \{.*?\n\t\}\n/s', $script, $c) === 1
         && preg_match('/function matches\( text, term \) \{.*?\n\t\}\n/s', $script, $m) === 1
-        && preg_match('/var NUMBER = .*?function filterMatches\( text, term, number \) \{.*?\n\t\}\n/s', $script, $f) === 1
+        // Since #1109 filterMatches() takes a fourth parameter (`own`) and calls inRange(); the old pattern no longer matched, and
+        // the parity was skipped without a word (Earth r82, 30.12.).
+        && preg_match('/var NUMBER = .*?function filterMatches\( text, term, number(?:, own)? \) \{.*?\n\t\}\n/s', $script, $f) === 1
+        && preg_match('/function inRange\( value, range \) \{.*?\n\t\}\n/s', $script, $r) === 1
     ) {
-        $js     = $c[0] . $logic . $wordsOf . $m[0] . $f[0] . 'console.log(JSON.stringify(' . json_encode($cases) . '.map(function(c){return filterMatches(c[0],c[1],c[2]);})))';
+        $js     = $c[0] . $logic . $wordsOf . $m[0] . $f[0] . $r[0] . 'console.log(JSON.stringify(' . json_encode($cases) . '.map(function(c){return filterMatches(c[0],c[1],c[2]);})))';
         $parity = trim((string) shell_exec('node -e ' . escapeshellarg($js) . ' 2>&1')) === json_encode($php);
     }
 }
