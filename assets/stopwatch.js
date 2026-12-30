@@ -151,7 +151,8 @@
 
         var block = button.closest('.taxmod-timelog');
         var error = block.querySelector('.taxmod-duration-error');
-        var typed = block.querySelector('input.taxmod-timelog-typed');
+        // Stefan 2026-12-30: ✓ at an entry sends the duration of its own line.
+        var typed = button.value === 'change' ? button.closest('tr').querySelector('input.taxmod-timelog-change') : block.querySelector('input.taxmod-timelog-typed');
         var info = block.querySelector('input.taxmod-timelog-info');
 
         event.preventDefault();
@@ -192,6 +193,13 @@
         // Enter in the info only keeps the form where it is; the info goes with the next ▶, ⏸ or «add».
         if (event.key === 'Enter' && event.target.closest('.taxmod-timelog input.taxmod-timelog-info')) {
             event.preventDefault();
+
+            return;
+        }
+
+        if (event.key === 'Enter' && event.target.closest('.taxmod-timelog input.taxmod-timelog-change')) {
+            event.preventDefault();
+            event.target.closest('tr').querySelector('button[name="timelog"][value="change"]').click();
 
             return;
         }

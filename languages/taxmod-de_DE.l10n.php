@@ -98,6 +98,9 @@ return [
         '(by hand)' => '(von Hand)',
         'settled' => 'abgerechnet',
         'Remove this time' => 'Diese Zeit entfernen',
+        'Change this time' => 'Diese Zeit ändern',
+        'New duration' => 'Neue Dauer',
+        'This time is running; stop it first.' => 'Diese Zeit läuft; erst anhalten.',
         'This time is settled; it can only go with the storno of its settlement.' => 'Diese Zeit ist abgerechnet; sie geht nur mit dem Storno ihrer Abrechnung.',
         'Running, counted when stopped' => 'Läuft, gezählt beim Anhalten',
         // D-1610: the tree in two sizes, the tree acts a host allows, and the data view of a node.
