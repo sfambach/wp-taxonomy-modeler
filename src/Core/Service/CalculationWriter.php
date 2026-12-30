@@ -224,7 +224,16 @@ final class CalculationWriter
         }
 
         $weiter = [...$this->verweiserMitVia($this->amZielEinesVia($betroffen)), ...$this->zieleUeberFrom($betroffen)];
-        $verweiser = array_values(array_unique(array_filter($weiter, static fn (int $id): bool => ! isset($gesehen[$id]))));
+        // Material 141433 (Stefan 30.12., «Wert» 94 € for 40 × 0,235 €): a receipt converting packs writes the purchase and creates
+        // its lot in one act — both reckoned in this stage, the lot from the values read before it, so from the purchase's old
+        // Einstandspreis (2,35 € per pack). A referrer reckoned in this very stage is reckoned once more in the next when this stage
+        // changed a value; one seen in an earlier stage still ends a circle.
+        $nochmal   = $geaendert > 0 ? array_fill_keys($betroffen, true) : [];
+        $verweiser = array_values(array_unique(array_filter($weiter, static fn (int $id): bool => ! isset($gesehen[$id]) || isset($nochmal[$id]))));
+
+        foreach ($verweiser as $id) {
+            unset($gesehen[$id]);
+        }
 
         return $verweiser === [] ? $geaendert : $geaendert + $this->refreshStufe($verweiser, $stufe + 1, $gesehen);
     }
