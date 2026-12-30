@@ -24,11 +24,11 @@ namespace Taxmod\Core\Model;
  */
 final class LivePresets
 {
-    /** D-NNNN: the field setting naming the field whose chosen node gives a field its value ({@see NodeClass\NodeAttributes::$folgt_auswahl}). */
+    /** D-1909: the field setting naming the field whose chosen node gives a field its value ({@see NodeClass\NodeAttributes::$folgt_auswahl}). */
     public const FOLLOWS = 'folgt_auswahl';
 
     /**
-     * D-NNNN (Polzahl aus der Bauform): what the node chosen in another field says about a field of the same record.
+     * D-1909 (Polzahl aus der Bauform): what the node chosen in another field says about a field of the same record.
      *
      * ```mermaid
      * flowchart LR

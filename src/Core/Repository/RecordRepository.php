@@ -125,7 +125,7 @@ interface RecordRepository
     public function livePresetsOf(array $recordIds): array;
 
     /**
-     * D-NNNN (Polzahl aus der Bauform): the values the node chosen in another field allows on this field of the record — empty where
+     * D-1909 (Polzahl aus der Bauform): the values the node chosen in another field allows on this field of the record — empty where
      * it says nothing or fixes one value (a fixed value comes with {@see self::livePresetsOf()}, its row marked `fixed`).
      *
      * @return list<\Taxmod\Core\Model\TypedValue>

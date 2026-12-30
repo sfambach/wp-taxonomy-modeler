@@ -49,7 +49,7 @@ final class LivePresetReads
 
     private static int $shape = -1;
 
-    /** @var array<int, int>|null D-NNNN: field → the field whose chosen node it follows; null until read (per model shape) */
+    /** @var array<int, int>|null D-1909: field → the field whose chosen node it follows; null until read (per model shape) */
     private static ?array $follows = null;
 
     /** Whether a node's preset can live (switch on, or a read-only field preset) — the other half of {@see self::anythingLives()}. */
@@ -58,11 +58,17 @@ final class LivePresetReads
     /** @var array<int, array{from: int, to: int}> relation → its owner and its target, read where a chosen node is asked */
     private static array $ends = [];
 
-    /** @var array<int, array<int, true>> D-NNNN: record → the fields its chosen node fixes (as last asked) */
+    /** @var array<int, array<int, true>> D-1909: record → the fields its chosen node fixes (as last asked) */
     private static array $fixed = [];
 
-    /** @var array<int, array<int, list<\Taxmod\Core\Model\TypedValue>>> D-NNNN: record → field → the values its chosen node allows */
+    /** @var array<int, array<int, list<\Taxmod\Core\Model\TypedValue>>> D-1909: record → field → the values its chosen node allows */
     private static array $allowed = [];
+
+    /**
+     * @var array<int, int> D-1909: followed field → the node chosen on the screen but not saved yet (0: chosen empty), as `assets/live.js`
+     *      asks for a follower anew (D-1551); only a drawing of that request reads it.
+     */
+    private static array $unsaved = [];
 
     /** Whether any preset can live at all — false costs every later read nothing (CD-7); null until asked. */
     private static ?bool $anything = null;
@@ -92,7 +98,7 @@ final class LivePresetReads
     {
         self::watchShape();
 
-        // One short read decides both: a live preset, or a field that follows a chosen node (D-NNNN).
+        // One short read decides both: a live preset, or a field that follows a chosen node (D-1909).
         if (! self::anythingLives()) {
             return [];
         }
@@ -188,7 +194,7 @@ final class LivePresetReads
     }
 
     /**
-     * D-NNNN (Polzahl aus der Bauform): lays over `$out` what the node chosen in another field says ({@see LivePresets::fromChoice()}):
+     * D-1909 (Polzahl aus der Bauform): lays over `$out` what the node chosen in another field says ({@see LivePresets::fromChoice()}):
      * a fixed value joins the record's presets marked `fixed`, allowed values are kept for {@see self::allowedAt()}. A read-only preset of
      * the record's own group stays first.
      *
@@ -229,6 +235,21 @@ final class LivePresetReads
             foreach ($sources as $source) {
                 if (! isset($shown[$id][$source]) && isset($out[$id][$source])) {
                     $shown[$id][$source] = $out[$id][$source];
+                }
+            }
+        }
+
+        // D-1909: a node chosen on the screen and not saved yet stands for the stored one — the follower is drawn as it will be.
+        foreach ($users as $id) {
+            foreach (self::$unsaved as $source => $node) {
+                if (! in_array($source, $sources, true)) {
+                    continue;
+                }
+
+                unset($shown[$id][$source]);
+
+                if ($node > 0) {
+                    $shown[$id][$source] = [new RelationRecord($id, $source, '', \Taxmod\Core\Model\TypedValue::ofReference($node))];
                 }
             }
         }
@@ -298,7 +319,17 @@ final class LivePresetReads
     }
 
     /**
-     * D-NNNN: the values a record's chosen node allows on a field — empty where it says nothing or fixes one ({@see self::forRecords()}
+     * D-1909: the nodes chosen on the screen and not saved yet, by the field they were chosen in ({@see self::$unsaved}).
+     *
+     * @param array<int, int> $chosen field → node, 0 for a choice emptied
+     */
+    public static function chooseUnsaved(array $chosen): void
+    {
+        self::$unsaved = $chosen;
+    }
+
+    /**
+     * D-1909: the values a record's chosen node allows on a field — empty where it says nothing or fixes one ({@see self::forRecords()}
      * asked for the record before).
      *
      * @return list<\Taxmod\Core\Model\TypedValue>
@@ -309,7 +340,7 @@ final class LivePresetReads
     }
 
     /**
-     * D-NNNN: field → the field whose chosen node it follows, from the setting {@see LivePresets::FOLLOWS} at the fields; one short
+     * D-1909: field → the field whose chosen node it follows, from the setting {@see LivePresets::FOLLOWS} at the fields; one short
      * read per model shape.
      *
      * @return array<int, int>

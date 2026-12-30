@@ -739,7 +739,7 @@ final class DataEntry
         // record follows the node again (rule 3 of the build brief, «gleicher Wert wie Knoten = nichts speichern»).
         $preset = $this->derived || $value->isNothing() ? [] : ($this->records->livePresetsOf([$recordId])[$recordId][$relation->id] ?? []);
 
-        // D-NNNN (Polzahl aus der Bauform): what the chosen node fixes or allows is the only thing this field can hold.
+        // D-1909 (Polzahl aus der Bauform): what the chosen node fixes or allows is the only thing this field can hold.
         if (! $this->derived && ! $value->isNothing()) {
             if ($preset !== [] && $preset[0]->fixed && ! \Taxmod\Core\Model\LivePresets::says($preset, $value, $locale)) {
                 throw NotYetStorable::thatChoiceSaysOtherwise($relation->name, $preset[0]->value->describe());

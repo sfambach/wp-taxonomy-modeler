@@ -13,6 +13,7 @@ use Taxmod\Core\Model\Branch;
 use Taxmod\Core\Model\Identity;
 use Taxmod\Core\Renderer\Renderable;
 use Taxmod\Core\Model\EdgeColumn;
+use Taxmod\Core\Model\LivePresets;
 use Taxmod\Core\Model\Multiplicity;
 use Taxmod\Core\Model\Node;
 use Taxmod\Core\Model\NodeRecord;
@@ -2149,6 +2150,14 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         // ⚠️ *Text aus Textschritten, für alle Felder dieses Blocks in einem Zug ([D-1641](../../../docs/NewConcept/90-decision-log.md), `CD-7`).*
         $gebildet = $recordId !== 0 ? $this->gebildeteTexte($relations, $values) : [];
         $festDurchWahl = $recordId > 0 && $purpose === Purpose::Edit && $editable ? $this->festDurchWahl($recordId) : [];
+        // D-1909: the fields here that follow another field's chosen node — their setting stands at the use site.
+        $folgend = [];
+
+        foreach ($recordId > 0 && $purpose === Purpose::Edit && $editable ? $relations : [] as $eine) {
+            if ((($resolved[$eine->id][LivePresets::FOLLOWS] ?? null)?->value->reference ?? 0) > 0) {
+                $folgend[$eine->id] = true;
+            }
+        }
         $fields   = [];
         // ⚠️ *Ein Verweis auf einen Satz mit Farbwert zeigt dessen Kästchen ([D-1635](../../../docs/NewConcept/90-decision-log.md)) — aus den schon gelesenen Sätzen.*
         $farbeJeSatz = $this->farbwerteDerSaetze(array_merge(
@@ -2262,7 +2271,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                 $settings[EdgeColumn::READ_ONLY] = new ResolvedSetting(EdgeColumn::READ_ONLY, TypedValue::ofBool(true), $relation->id, true);
             }
 
-            // D-NNNN (Polzahl aus der Bauform): what the chosen node fixes is shown, never typed.
+            // D-1909 (Polzahl aus der Bauform): what the chosen node fixes is shown, never typed.
             if (isset($festDurchWahl[$relation->id])) {
                 $settings[EdgeColumn::READ_ONLY] = new ResolvedSetting(EdgeColumn::READ_ONLY, TypedValue::ofBool(true), $relation->id, true);
             }
@@ -2293,6 +2302,19 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
 
                 if ($purpose === Purpose::Edit && ($gewaehlt === null || $gewaehlt->isNothing()) && $vorgabe !== null && isset($moeglich[$vorgabe])) {
                     $gewaehlt = TypedValue::ofReference($vorgabe);
+                }
+            }
+
+            // D-1909: the node chosen in the field this one follows allows only some values — only those are offered.
+            if ($istWahl && $moeglich !== [] && isset($folgend[$relation->id]) && $this->records !== null) {
+                $erlaubt = array_values(array_filter(array_map(
+                    static fn (TypedValue $one): ?int => $one->referenceSpace === ReferenceSpace::Node ? $one->reference : null,
+                    $this->records->allowedByChoiceOf($recordId, $relation->id)
+                )));
+
+                if ($erlaubt !== []) {
+                    $moeglich = array_intersect_key($moeglich, array_flip($erlaubt));
+                    $allowedChoices[$relation->id] = array_map('intval', array_keys($moeglich));
                 }
             }
 
@@ -5412,7 +5434,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
      * @return array<int, ?string> relation id → text; `null`: not composable (a named field is empty)
      */
     /**
-     * D-NNNN (Polzahl aus der Bauform): the fields of a record whose value the node chosen in another field fixes — one read through the
+     * D-1909 (Polzahl aus der Bauform): the fields of a record whose value the node chosen in another field fixes — one read through the
      * presets the record's values were read with (CD-7).
      *
      * @return array<int, true>

@@ -22,6 +22,24 @@ final class ChosenValue
         return array_key_exists($field, $all) ? $all[$field] : null;
     }
 
+    /**
+     * D-1909: the single nodes chosen, by the field they were chosen in — the field is the last `[…]` of the name; an emptied choice is 0.
+     *
+     * @return array<int, int>
+     */
+    public static function nodesByField(): array
+    {
+        $out = [];
+
+        foreach (self::all() as $name => $value) {
+            if (is_string($value) && preg_match('/\[(\d+)\]$/', $name, $feld) === 1 && ($value === '' || ctype_digit($value))) {
+                $out[(int) $feld[1]] = (int) $value;
+            }
+        }
+
+        return $out;
+    }
+
     /** @return array<string, string|list<string>> */
     public static function all(): array
     {

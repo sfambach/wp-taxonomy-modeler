@@ -272,6 +272,9 @@ final class Plugin
         // Every selection list alphabetical unless switched off under Configuration; the locale is known from `init` on.
         add_action('init', static fn () => \Taxmod\WordPress\Draw\SelectMarkup::sortAlphabetically(\Taxmod\WordPress\Admin\SettingsScreen::sortsChoices(), determine_locale()), 0);
 
+        // D-1909: a node chosen on the screen and not saved yet, as `assets/live.js` asks for a follower anew (D-1551) — drawn, never written.
+        add_action('init', static fn () => Persistence\LivePresetReads::chooseUnsaved(Admin\ChosenValue::nodesByField()), 0);
+
         // ⚠️ *Der Eingang der Import-Module (D-952, D-953): Tabelle, Seite «Inbox», Reiter «Import», Takt.*
         ImportWiring::boot($file);
         // D-1623: what wakes the scheduled jobs — page views, a server cron, or both.

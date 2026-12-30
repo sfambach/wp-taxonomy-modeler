@@ -4,6 +4,7 @@ namespace Taxmod\Core\Renderer;
 
 use Taxmod\Core\Description\FormView;
 use Taxmod\Core\Model\Identity;
+use Taxmod\Core\Model\LivePresets;
 use Taxmod\Core\Model\Node;
 use Taxmod\Core\Model\Relation;
 use Taxmod\Core\Model\SimpleType;
@@ -76,7 +77,7 @@ final class FormRenderer extends RendererNode
             }
 
             $usedRelations = [...$usedRelations, ...$part->result->usedRelations];
-            $rows      = [...$rows, ...$this->row($part, $context->surroundings->addable)];
+            $rows      = [...$rows, ...$this->row($part, $context->surroundings->addable, $context->purpose === Purpose::Edit)];
         }
 
         // ⚠️ *Für Leser fällt eine leere Zeile weg (Stefan 05.12.2026, Beitrag 10732: «Herkunft», «Oberfläche» … standen leer da);
@@ -156,7 +157,7 @@ final class FormRenderer extends RendererNode
      */
     /** @return list<array{name: string, field: ?\Taxmod\Core\Description\Describes, hint: string}> */
     /** @param array<int, bool> $addable D-1571: relation id → empty (true) or holding a value (false) */
-    private function row(RenderedField $part, array $addable = []): array
+    private function row(RenderedField $part, array $addable = [], bool $editing = false): array
     {
         $stueck = $part->result->piece();
 
@@ -170,6 +171,12 @@ final class FormRenderer extends RendererNode
         }
 
         $line = ['name' => $part->relation->name, 'field' => $stueck, 'hint' => $part->hint];
+        // D-1909: a field that follows the node chosen in another field is drawn anew when that choice changes (D-1551).
+        $folgt = $editing ? ($part->siteSettings[LivePresets::FOLLOWS] ?? null)?->value->reference : null;
+
+        if ($folgt !== null && $folgt > 0) {
+            $line += ['follows' => (int) $folgt, 'follower' => $part->relation->id];
+        }
 
         return [isset($addable[$part->relation->id]) ? $line + ['relation' => $part->relation->id, 'addable' => $addable[$part->relation->id]] : $line];
     }
