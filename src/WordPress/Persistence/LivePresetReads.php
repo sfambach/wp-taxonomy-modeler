@@ -49,6 +49,18 @@ final class LivePresetReads
 
     private static int $shape = -1;
 
+    /** @var array<int, int>|null D-NNNN: field → the field whose chosen node it follows; null until read (per model shape) */
+    private static ?array $follows = null;
+
+    /** @var array<int, array{from: int, to: int}> relation → its owner and its target, read where a chosen node is asked */
+    private static array $ends = [];
+
+    /** @var array<int, array<int, true>> D-NNNN: record → the fields its chosen node fixes (as last asked) */
+    private static array $fixed = [];
+
+    /** @var array<int, array<int, list<\Taxmod\Core\Model\TypedValue>>> D-NNNN: record → field → the values its chosen node allows */
+    private static array $allowed = [];
+
     /** Whether any preset can live at all — false costs every later read nothing (CD-7); null until asked. */
     private static ?bool $anything = null;
 
@@ -73,11 +85,14 @@ final class LivePresetReads
      * @param array<int, int>  $nodeOf    record → node where the caller knows it (all user records)
      * @return array<int, array<int, list<RelationRecord>>>
      */
-    public static function forRecords(array $recordIds, array $nodeOf = []): array
+    public static function forRecords(array $recordIds, array $nodeOf = [], ?array $own = null): array
     {
         self::watchShape();
 
-        if (! self::anythingLives()) {
+        $follows = self::follows();
+        $lives   = self::anythingLives();
+
+        if (! $lives && $follows === []) {
             return [];
         }
 
@@ -103,12 +118,23 @@ final class LivePresetReads
 
         $paths = self::pathsOf(array_keys($nodes));
         $owners = array_values(array_unique(array_merge(...array_values($paths))));
+
+        if (! $lives) {
+            $out = [];
+            self::fromChoices($recordIds, $paths, $follows, $own, $out);
+
+            return $out;
+        }
+
         self::readPresets($owners);
 
         $withPresets = array_values(array_filter($owners, static fn (int $node): bool => (self::$presets[$node] ?? []) !== []));
 
         if ($withPresets === []) {
-            return [];
+            $out = [];
+            self::fromChoices($recordIds, $paths, $follows, $own, $out);
+
+            return $out;
         }
 
         $fields = [];
@@ -152,7 +178,203 @@ final class LivePresetReads
             }
         }
 
+        self::fromChoices($recordIds, $paths, $follows, $own, $out);
+
         return $out;
+    }
+
+    /**
+     * D-NNNN (Polzahl aus der Bauform): lays over `$out` what the node chosen in another field says ({@see LivePresets::fromChoice()}):
+     * a fixed value joins the record's presets marked `fixed`, allowed values are kept for {@see self::allowedAt()}. A read-only preset of
+     * the record's own group stays first.
+     *
+     * @param list<int>                                    $recordIds
+     * @param array<int, list<int>>                        $paths   record node → its path
+     * @param array<int, int>                              $follows field → followed field
+     * @param array<int, list<RelationRecord>>|null        $own     record → its own rows, where the caller has them
+     * @param array<int, array<int, list<RelationRecord>>> $out
+     */
+    private static function fromChoices(array $recordIds, array $paths, array $follows, ?array $own, array &$out): void
+    {
+        foreach ($recordIds as $id) {
+            unset(self::$fixed[$id], self::$allowed[$id]);
+        }
+
+        if ($follows === []) {
+            return;
+        }
+
+        $sources = array_values(array_unique(array_values($follows)));
+        $users   = array_values(array_filter($recordIds, static fn (int $id): bool => (self::$records[$id]['user'] ?? false) === true));
+
+        if ($users === []) {
+            return;
+        }
+
+        // What each record shows on a followed field: its own row, else its group's live preset.
+        $shown = [];
+        $own ??= self::rowsOn($users, $sources);
+
+        foreach ($users as $id) {
+            foreach ($own[$id] ?? [] as $row) {
+                if (in_array($row->relationId, $sources, true)) {
+                    $shown[$id][$row->relationId][] = $row;
+                }
+            }
+
+            foreach ($sources as $source) {
+                if (! isset($shown[$id][$source]) && isset($out[$id][$source])) {
+                    $shown[$id][$source] = $out[$id][$source];
+                }
+            }
+        }
+
+        $chosen = [];
+
+        foreach ($shown as $fields) {
+            foreach ($fields as $rows) {
+                foreach ($rows as $row) {
+                    if ($row->value->referenceSpace === \Taxmod\Core\Model\ReferenceSpace::Node && $row->value->reference !== null) {
+                        $chosen[(int) $row->value->reference] = true;
+                    }
+                }
+            }
+        }
+
+        if ($chosen === []) {
+            return;
+        }
+
+        $chosenPaths = self::pathsOf(array_keys($chosen));
+        self::readPresets(array_values(array_unique(array_merge(...array_values($chosenPaths)))));
+
+        $presetFields = [];
+
+        foreach ($chosenPaths as $path) {
+            foreach ($path as $owner) {
+                foreach (array_keys(self::$presets[$owner] ?? []) as $field) {
+                    $presetFields[$field] = true;
+                }
+            }
+        }
+
+        self::readEnds(array_merge(array_keys($follows), array_keys($presetFields)));
+
+        $targetOf = array_map(static fn (array $ends): int => $ends['to'], self::$ends);
+
+        foreach ($users as $id) {
+            if (! isset($shown[$id])) {
+                continue;
+            }
+
+            $path       = $paths[self::$records[$id]['node']] ?? [];
+            $fieldsHere = [];
+
+            foreach (array_keys($follows) as $field) {
+                if (in_array(self::$ends[$field]['from'] ?? 0, $path, true)) {
+                    $fieldsHere[$field] = true;
+                }
+            }
+
+            $said = LivePresets::fromChoice($id, $follows, $targetOf, $fieldsHere, $shown[$id], $chosenPaths, self::$presets);
+
+            foreach ($said['fixed'] as $field => $rows) {
+                if (isset($out[$id][$field]) && (self::$readOnly[$field] ?? false)) {
+                    continue;
+                }
+
+                $out[$id][$field]         = $rows;
+                self::$fixed[$id][$field] = true;
+            }
+
+            foreach ($said['allowed'] as $field => $values) {
+                self::$allowed[$id][$field] = $values;
+            }
+        }
+    }
+
+    /**
+     * D-NNNN: the values a record's chosen node allows on a field — empty where it says nothing or fixes one ({@see self::forRecords()}
+     * asked for the record before).
+     *
+     * @return list<\Taxmod\Core\Model\TypedValue>
+     */
+    public static function allowedAt(int $recordId, int $field): array
+    {
+        return self::$allowed[$recordId][$field] ?? [];
+    }
+
+    /**
+     * D-NNNN: field → the field whose chosen node it follows, from the setting {@see LivePresets::FOLLOWS} at the fields; one short
+     * read per model shape.
+     *
+     * @return array<int, int>
+     */
+    private static function follows(): array
+    {
+        global $wpdb;
+
+        if (self::$follows === null) {
+            self::$follows = [];
+
+            foreach (Query::rows('Felder lesen, die einer Auswahl folgen', $wpdb->prepare(
+                'SELECT relation_id, wert_kante_id FROM ' . Schema::table('settings_value') . ' WHERE attribut = %s AND relation_id IS NOT NULL AND wert_kante_id IS NOT NULL AND aktiv = 1',
+                LivePresets::FOLLOWS
+            )) as $row) {
+                self::$follows[(int) $row['relation_id']] = (int) $row['wert_kante_id'];
+            }
+        }
+
+        return self::$follows;
+    }
+
+    /**
+     * The rows of these records on these fields, in one read.
+     *
+     * @param list<int> $records
+     * @param list<int> $fields
+     * @return array<int, list<RelationRecord>>
+     */
+    private static function rowsOn(array $records, array $fields): array
+    {
+        global $wpdb;
+
+        $out = [];
+
+        foreach (Query::rows('Gewaehlte Knoten fuer abgeleitete Felder lesen', $wpdb->prepare(
+            'SELECT id, node_record_id, relation_id, locale, position, value_int, value_decimal, value_text, value_date, value_ref, value_ref_kind, value_precision FROM '
+            . Schema::table('relation_records') . ' WHERE relation_id IN (' . implode(',', array_fill(0, count($fields), '%d')) . ') AND node_record_id IN ('
+            . implode(',', array_fill(0, count($records), '%d')) . ')',
+            ...$fields,
+            ...$records
+        )) as $row) {
+            $out[(int) $row['node_record_id']][] = WpdbRecordRepository::rowOf($row);
+        }
+
+        return $out;
+    }
+
+    /** @param list<int> $relations */
+    private static function readEnds(array $relations): void
+    {
+        global $wpdb;
+
+        $missing = array_values(array_unique(array_filter($relations, static fn (int $id): bool => ! isset(self::$ends[$id]))));
+
+        if ($missing === []) {
+            return;
+        }
+
+        foreach ($missing as $id) {
+            self::$ends[$id] = ['from' => 0, 'to' => 0];
+        }
+
+        foreach (Query::rows('Besitzer und Ziel von Feldern lesen', $wpdb->prepare(
+            'SELECT id, from_node_id, to_node_id FROM ' . Schema::table('relations') . ' WHERE id IN (' . implode(',', array_fill(0, count($missing), '%d')) . ')',
+            ...$missing
+        )) as $row) {
+            self::$ends[(int) $row['id']] = ['from' => (int) $row['from_node_id'], 'to' => (int) $row['to_node_id']];
+        }
     }
 
     /**
@@ -164,25 +386,25 @@ final class LivePresetReads
      */
     public static function shownOf(array $own, array $nodeOf = []): array
     {
-        $presets = self::forRecords(array_keys($own), $nodeOf);
+        $presets = self::forRecords(array_keys($own), $nodeOf, $own);
 
         if ($presets === []) {
             return $own;
         }
 
-        $readOnly = self::$readOnly;
+        $readOnly = array_filter(self::$readOnly);
 
         foreach ($presets as $record => $fields) {
-            $own[$record] = LivePresets::shown($own[$record] ?? [], $fields, array_filter($readOnly));
+            $own[$record] = LivePresets::shown($own[$record] ?? [], $fields, $readOnly + (self::$fixed[$record] ?? []));
         }
 
         return $own;
     }
 
     /** Whether a field that has a live preset is read-only — known once {@see self::forRecords()} read its presets. */
-    public static function isReadOnly(int $field): bool
+    public static function isReadOnly(int $field, int $recordId = 0): bool
     {
-        return self::$readOnly[$field] ?? false;
+        return (self::$readOnly[$field] ?? false) || isset(self::$fixed[$recordId][$field]);
     }
 
     /** A `default` record was written, or a record of unknown kind: the presets are read again. */
@@ -228,6 +450,10 @@ final class LivePresetReads
         self::$switchOwn = [];
         self::$readOnly = [];
         self::$anything = null;
+        self::$follows  = null;
+        self::$ends     = [];
+        self::$fixed    = [];
+        self::$allowed  = [];
         ++self::$generation;
     }
 
@@ -254,6 +480,8 @@ final class LivePresetReads
 
         if ($shape !== self::$shape) {
             self::$shape     = $shape;
+            self::$follows   = null;
+            self::$ends      = [];
             self::$paths     = [];
             self::$switchOn  = null;
             self::$switchOwn = [];

@@ -125,6 +125,14 @@ interface RecordRepository
     public function livePresetsOf(array $recordIds): array;
 
     /**
+     * D-NNNN (Polzahl aus der Bauform): the values the node chosen in another field allows on this field of the record — empty where
+     * it says nothing or fixes one value (a fixed value comes with {@see self::livePresetsOf()}, its row marked `fixed`).
+     *
+     * @return list<\Taxmod\Core\Model\TypedValue>
+     */
+    public function allowedByChoiceOf(int $recordId, int $relationId): array;
+
+    /**
      * Die Werte aller Sätze eines Knotens, aber nur in den genannten Feldern — **eine Abfrage** (`CD-7`,
      * [D-1486](../../../docs/NewConcept/90-decision-log.md)).
      *

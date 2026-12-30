@@ -2148,6 +2148,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         $saetze   = $this->summariesOf($relations, $values, $resolved, $purpose, $types, $ownerValues, $mehrfach);
         // ⚠️ *Text aus Textschritten, für alle Felder dieses Blocks in einem Zug ([D-1641](../../../docs/NewConcept/90-decision-log.md), `CD-7`).*
         $gebildet = $recordId !== 0 ? $this->gebildeteTexte($relations, $values) : [];
+        $festDurchWahl = $recordId > 0 && $purpose === Purpose::Edit && $editable ? $this->festDurchWahl($recordId) : [];
         $fields   = [];
         // ⚠️ *Ein Verweis auf einen Satz mit Farbwert zeigt dessen Kästchen ([D-1635](../../../docs/NewConcept/90-decision-log.md)) — aus den schon gelesenen Sätzen.*
         $farbeJeSatz = $this->farbwerteDerSaetze(array_merge(
@@ -2258,6 +2259,11 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
             $gerechnet = $recordId !== 0 && ($type === SimpleType::Summary || $this->zusammengesetztHier($relation, $forNode));
 
             if ($gerechnet) {
+                $settings[EdgeColumn::READ_ONLY] = new ResolvedSetting(EdgeColumn::READ_ONLY, TypedValue::ofBool(true), $relation->id, true);
+            }
+
+            // D-NNNN (Polzahl aus der Bauform): what the chosen node fixes is shown, never typed.
+            if (isset($festDurchWahl[$relation->id])) {
                 $settings[EdgeColumn::READ_ONLY] = new ResolvedSetting(EdgeColumn::READ_ONLY, TypedValue::ofBool(true), $relation->id, true);
             }
 
@@ -5405,6 +5411,25 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
      * @param  array<int, TypedValue> $values
      * @return array<int, ?string> relation id → text; `null`: not composable (a named field is empty)
      */
+    /**
+     * D-NNNN (Polzahl aus der Bauform): the fields of a record whose value the node chosen in another field fixes — one read through the
+     * presets the record's values were read with (CD-7).
+     *
+     * @return array<int, true>
+     */
+    private function festDurchWahl(int $recordId): array
+    {
+        $out = [];
+
+        foreach ($this->records?->livePresetsOf([$recordId])[$recordId] ?? [] as $field => $rows) {
+            if (($rows[0] ?? null)?->fixed === true) {
+                $out[(int) $field] = true;
+            }
+        }
+
+        return $out;
+    }
+
     private function gebildeteTexte(array $relations, array $values): array
     {
         $schritte = $this->resolver?->textStepsAt($relations) ?? [];

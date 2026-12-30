@@ -303,6 +303,13 @@ final class WpdbRecordRepository implements RecordRepository
         return LivePresetReads::forRecords($recordIds);
     }
 
+    public function allowedByChoiceOf(int $recordId, int $relationId): array
+    {
+        LivePresetReads::forRecords([$recordId]);
+
+        return LivePresetReads::allowedAt($recordId, $relationId);
+    }
+
     /**
      * One row of `relation_records` as the core knows it — for a reader of the same table beside this one.
      *
@@ -536,7 +543,7 @@ final class WpdbRecordRepository implements RecordRepository
 
         foreach (LivePresetReads::forRecords(array_keys($nachSatz), array_fill_keys(array_keys($nachSatz), $nodeId)) as $satz => $felder) {
             foreach ($felder as $feld => $zeilen) {
-                if (LivePresetReads::isReadOnly($feld) || ! isset($nachSatz[$satz][$feld])) {
+                if (LivePresetReads::isReadOnly($feld, $satz) || ! isset($nachSatz[$satz][$feld])) {
                     $nachSatz[$satz][$feld] = array_map(static fn (RelationRecord $z): string => $z->value->rawValue(), $zeilen);
                 }
             }

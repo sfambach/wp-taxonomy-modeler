@@ -57,6 +57,11 @@ final class RelationRecord
          * value the record holds itself. Such a row has no id and is never written.
          */
         public readonly int $presetFrom = 0,
+        /**
+         * D-NNNN (Polzahl aus der Bauform): the value comes from the node chosen in another field of the record (its `default`
+         * record) and is the only one it allows — the field shows it and cannot be typed. Only with {@see self::$presetFrom}.
+         */
+        public readonly bool $fixed = false,
     ) {
     }
 
