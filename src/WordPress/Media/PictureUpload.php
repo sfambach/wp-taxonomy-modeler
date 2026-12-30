@@ -90,6 +90,8 @@ final class PictureUpload
     {
         $self = new self($screen);
 
+        // Stefan 30.12. «Später nachrechnen»: the other image sizes after the answer, never missing in a post.
+        LaterSizes::boot();
         add_action('add_attachment', [self::class, 'applyTexts']);
         add_action('wp_ajax_' . self::CONTEXT_ACTION, $self->context(...));
         add_action('wp_ajax_' . self::UPLOAD_ACTION, $self->upload(...));
@@ -399,7 +401,7 @@ final class PictureUpload
 
         $renamed = self::number($record, $field);
 
-        $id = media_handle_upload('file', 0);
+        $id = LaterSizes::around(static fn () => media_handle_upload('file', 0));
 
         if (is_wp_error($id)) {
             wp_send_json_error(['message' => $id->get_error_message()], 400);
