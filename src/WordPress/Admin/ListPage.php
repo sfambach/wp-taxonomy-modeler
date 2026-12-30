@@ -2162,6 +2162,8 @@ final class ListPage
             . 'var b=document.createElement("button");b.type="button";b.className="button button-small";b.textContent=' . $retry . ';'
             . 'b.onclick=function(){delete el.dataset.state;load(el)};el.append(p," ",b)}).finally(function(){running--;next()})}'
             . 'function load(el){if(el.dataset.state){return}el.dataset.state="loading";queue.push(el);next()}'
+            // Stefan 30.12. (print preview): a module may start a lazy part before it opens — the print dialog when the pointer rests on its button.
+            . 'window.taxmodListLoad=load;'
             . 'window.taxmodListShow=function(b,show){var row=b.closest("tr"),d=row.nextElementSibling;if(!d||!d.classList.contains("taxmod-list-details")){return}'
             . 'if(show===undefined){show=d.hidden}d.hidden=!show;b.setAttribute("aria-expanded",String(show));row.classList.toggle("taxmod-list-open",show);'
             . 'if(show){d.querySelectorAll(".taxmod-list-lazy").forEach(load)}};'
