@@ -166,8 +166,9 @@ final class EdgeDrawer implements Drawer
             $piece instanceof RecordChoice => self::recordChoice($piece),
             $piece instanceof RecordBrowser => $this->recordBrowser($piece),
             $piece instanceof RecordPicker => $this->recordPicker($piece),
-            $piece instanceof FixedUnit  => '<span class="taxmod-unit-fixed">' . self::e($piece->sign) . '</span><input type="hidden" name="' . self::e($piece->name) . '" value="' . $piece->unit . '"'
-                . ($piece->form === '' ? '' : ' form="' . self::e($piece->form) . '"') . '>',
+            // D-1909: without a name the sign is only shown (a part that is not typed into), and nothing is posted.
+            $piece instanceof FixedUnit  => '<span class="taxmod-unit-fixed">' . self::e($piece->sign) . '</span>' . ($piece->name === '' ? ''
+                : '<input type="hidden" name="' . self::e($piece->name) . '" value="' . $piece->unit . '"' . ($piece->form === '' ? '' : ' form="' . self::e($piece->form) . '"') . '>'),
             $piece instanceof InheritedMark => '<em class="taxmod-inherited"' . ($piece->word === '' ? '' : ' title="' . self::e($piece->word) . '"') . '>↑</em>',
             $piece instanceof Words      => self::e($piece->text),
             $piece instanceof PartAdd    => '<div class="taxmod-part-add">' . ($piece->add === null ? '' : $this->draw($piece->add)) . ($piece->several === null ? '' : $this->draw($piece->several)) . '</div>',
@@ -790,7 +791,7 @@ final class EdgeDrawer implements Drawer
     }
 
     /**
-     * @param array{name: string, field: ?Describes, hint: string, relation?: int, addable?: bool} $zeile
+     * @param array{name: string, field: ?Describes, hint: string, relation?: int, addable?: bool, follows?: int, follower?: int} $zeile
      * @param array<string, string> $words D-1571: `remove` names the ✕ of an optional field
      */
     private function formLine(array $zeile, array $words = []): string
@@ -814,7 +815,23 @@ final class EdgeDrawer implements Drawer
 
         return '<div class="taxmod-form-row"' . ($optional ? ' data-taxmod-optional="' . (int) $zeile['relation'] . '"' . ($zeile['addable'] ? ' hidden' : '') : '') . '>'
             . '<span class="taxmod-form-label">' . self::e($zeile['name']) . '</span>'
-            . '<span class="taxmod-form-field">' . $inhalt . '</span>' . HintMarkup::icon($zeile['hint']) . '</div>';
+            . self::formField($inhalt, $zeile) . HintMarkup::icon($zeile['hint']) . '</div>';
+    }
+
+    /**
+     * D-1909: a field that follows another field's chosen node carries that field for `assets/live.js` (D-1551): once a Bauform is
+     * chosen, the page is asked again with the choice, and this part is put in place — fixed, narrowed or free, before any save.
+     *
+     * @param array{follows?: int, follower?: int} $zeile
+     */
+    private static function formField(string $inhalt, array $zeile): string
+    {
+        if (! isset($zeile['follows'], $zeile['follower'])) {
+            return '<span class="taxmod-form-field">' . $inhalt . '</span>';
+        }
+
+        return '<span class="taxmod-form-field" id="taxmod-follows-' . (int) $zeile['follower'] . '" data-taxmod-follows="' . (int) $zeile['follows'] . '">'
+            . $inhalt . '</span>';
     }
 
     /** D-1571: «+ Festlegung» — the standard choice of the empty optional fields with the standard «+» beside it (D-1511 rule 3). */

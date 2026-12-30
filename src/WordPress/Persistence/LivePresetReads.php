@@ -64,6 +64,12 @@ final class LivePresetReads
     /** @var array<int, array<int, list<\Taxmod\Core\Model\TypedValue>>> D-1909: record → field → the values its chosen node allows */
     private static array $allowed = [];
 
+    /**
+     * @var array<int, int> D-1909: followed field → the node chosen on the screen but not saved yet (0: chosen empty), as `assets/live.js`
+     *      asks for a follower anew (D-1551); only a drawing of that request reads it.
+     */
+    private static array $unsaved = [];
+
     /** Whether any preset can live at all — false costs every later read nothing (CD-7); null until asked. */
     private static ?bool $anything = null;
 
@@ -233,6 +239,21 @@ final class LivePresetReads
             }
         }
 
+        // D-1909: a node chosen on the screen and not saved yet stands for the stored one — the follower is drawn as it will be.
+        foreach ($users as $id) {
+            foreach (self::$unsaved as $source => $node) {
+                if (! in_array($source, $sources, true)) {
+                    continue;
+                }
+
+                unset($shown[$id][$source]);
+
+                if ($node > 0) {
+                    $shown[$id][$source] = [new RelationRecord($id, $source, '', \Taxmod\Core\Model\TypedValue::ofReference($node))];
+                }
+            }
+        }
+
         $chosen = [];
 
         foreach ($shown as $fields) {
@@ -295,6 +316,16 @@ final class LivePresetReads
                 self::$allowed[$id][$field] = $values;
             }
         }
+    }
+
+    /**
+     * D-1909: the nodes chosen on the screen and not saved yet, by the field they were chosen in ({@see self::$unsaved}).
+     *
+     * @param array<int, int> $chosen field → node, 0 for a choice emptied
+     */
+    public static function chooseUnsaved(array $chosen): void
+    {
+        self::$unsaved = $chosen;
     }
 
     /**

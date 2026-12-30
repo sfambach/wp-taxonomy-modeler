@@ -13,6 +13,7 @@ use Taxmod\Core\Model\Branch;
 use Taxmod\Core\Model\Identity;
 use Taxmod\Core\Renderer\Renderable;
 use Taxmod\Core\Model\EdgeColumn;
+use Taxmod\Core\Model\LivePresets;
 use Taxmod\Core\Model\Multiplicity;
 use Taxmod\Core\Model\Node;
 use Taxmod\Core\Model\NodeRecord;
@@ -2149,6 +2150,18 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         // ⚠️ *Text aus Textschritten, für alle Felder dieses Blocks in einem Zug ([D-1641](../../../docs/NewConcept/90-decision-log.md), `CD-7`).*
         $gebildet = $recordId !== 0 ? $this->gebildeteTexte($relations, $values) : [];
         $festDurchWahl = $recordId > 0 && $purpose === Purpose::Edit && $editable ? $this->festDurchWahl($recordId) : [];
+        // D-1909: the fields here that follow another field's chosen node — their setting stands at the use site.
+        $folgend = [];
+
+        foreach ($recordId > 0 && $purpose === Purpose::Edit && $editable ? $relations : [] as $eine) {
+            // ⚠️ *Resolved for the screen the setting reads as the field's name; the field itself comes from the resolver.*
+            $ziel   = isset($resolved[$eine->id][LivePresets::FOLLOWS]) ? $this->gemerkterKnoten($eine->toNodeId) : null;
+            $quelle = $ziel === null ? null : $this->resolver?->relationAt($ziel, LivePresets::FOLLOWS, $eine);
+
+            if ($quelle !== null) {
+                $folgend[$eine->id] = $quelle;
+            }
+        }
         $fields   = [];
         // ⚠️ *Ein Verweis auf einen Satz mit Farbwert zeigt dessen Kästchen ([D-1635](../../../docs/NewConcept/90-decision-log.md)) — aus den schon gelesenen Sätzen.*
         $farbeJeSatz = $this->farbwerteDerSaetze(array_merge(
@@ -2293,6 +2306,19 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
 
                 if ($purpose === Purpose::Edit && ($gewaehlt === null || $gewaehlt->isNothing()) && $vorgabe !== null && isset($moeglich[$vorgabe])) {
                     $gewaehlt = TypedValue::ofReference($vorgabe);
+                }
+            }
+
+            // D-1909: the node chosen in the field this one follows allows only some values — only those are offered.
+            if ($istWahl && $moeglich !== [] && isset($folgend[$relation->id]) && $this->records !== null) {
+                $erlaubt = array_values(array_filter(array_map(
+                    static fn (TypedValue $one): ?int => $one->referenceSpace === ReferenceSpace::Node ? $one->reference : null,
+                    $this->records->allowedByChoiceOf($recordId, $relation->id)
+                )));
+
+                if ($erlaubt !== []) {
+                    $moeglich = array_intersect_key($moeglich, array_flip($erlaubt));
+                    $allowedChoices[$relation->id] = array_map('intval', array_keys($moeglich));
                 }
             }
 
@@ -2557,7 +2583,8 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
             // das wäre die dritte Stufe, «expand» (D-106).*
             $tiefer = ($onlySettingParts && ! $relation->isSetting()) || ($renderer instanceof SummaryRenderer && ! $verweisTabelle)
                 ? null
-                : $this->partBelow($relation, $type, $purpose, $fieldPrefix, $locale, $level, $editable, $formId, $tiefe, $unterbau, $values, $gesehen, $parts[$relation->id] ?? [], $forNode, $settings, $verweisTabelle);
+                // D-1909: what the chosen node fixes is the node's own part — shown, never typed into (it would change the node's value).
+                : $this->partBelow($relation, $type, $purpose, $fieldPrefix, $locale, $level, $editable && ! isset($festDurchWahl[$relation->id]), $formId, $tiefe, $unterbau, $values, $gesehen, $parts[$relation->id] ?? [], $forNode, $settings, $verweisTabelle);
 
             if ($tiefer === null) {
                 // ⚠️ **Mehrfach heisst Zeilen, gleich welcher Art das Feld ist** ([D-842](../../../docs/NewConcept/90-decision-log.md)) — *sein
@@ -2584,7 +2611,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                     // ⚠️ *Auch ein Auswahlfeld bietet nur die erlaubten an (D-783): in «Abmessung» stand an der Einheit `choice`, und es bot
                     // die Gruppen «With prefix / Without prefix» statt «m» an — sein Befund: «das auswahlfeld wird nicht richtig gerendert» (D-1140).*
                     ? (($renderer instanceof ChooserRenderer || ($renderer instanceof ChoiceRenderer && (isset($allowedChoices[$relation->id]) || $relation->id === ($this->praefixFolge['prefix'] ?? 0)))
-                        ? $this->chooserMarkup($this->gemerkterKnoten($relation->toNodeId), $renderer, $context->settings, $value, $context->fieldName, $formId, $locale, $level, ...$this->followingPrefix($relation->id, $allowedChoices[$relation->id] ?? null), required: $relation->multiplicity->requiresOne(), wurzeln: $this->wurzelnAt[$relation->id] ?? [], clearable: $editable && ! $relation->multiplicity->requiresOne() && ! $relation->multiplicity->allowsMany(), chooses: $relation->label(), growsUnder: $context->surroundings->growsUnder, growsField: $relation->id)
+                        ? $this->chooserMarkup($this->gemerkterKnoten($relation->toNodeId), $renderer, $context->settings, $value, $context->fieldName, $formId, $locale, $level, ...$this->followingPrefix($relation->id, $allowedChoices[$relation->id] ?? null), required: $relation->multiplicity->requiresOne(), wurzeln: $this->wurzelnAt[$relation->id] ?? [], clearable: $editable && ! $relation->multiplicity->requiresOne() && ! $relation->multiplicity->allowsMany(), chooses: $relation->label(), growsUnder: $context->surroundings->growsUnder, growsField: $relation->id, editable: $editable)
                         : null) ?? $renderer->render($relation, $context))
                     : $this->chosenAndItsFields($relation, $type, $renderer, $context, $tiefer['result'])),
                 // Carried for the **layout**: R75 puts read-only values first, as context rather
@@ -2600,7 +2627,11 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                 $tiefer['rowActs'] ?? [],
                 $tiefer['after'] ?? null,
                 // ⚠️ *Was an der Stelle selbst eingestellt ist, reist mit den Zeilen (D-999).*
-                array_filter($resolved[$relation->id] ?? [], static fn (mixed $s): bool => $s instanceof ResolvedSetting && $s->setHere)
+                [
+                    ...array_filter($resolved[$relation->id] ?? [], static fn (mixed $s): bool => $s instanceof ResolvedSetting && $s->setHere),
+                    // D-1909: the followed field as itself, for the form that marks the follower (D-1551).
+                    ...(isset($folgend[$relation->id]) ? [LivePresets::FOLLOWS => new ResolvedSetting(LivePresets::FOLLOWS, TypedValue::ofRelationReference($folgend[$relation->id]), $relation->id, true)] : []),
+                ]
             );
         }
 
@@ -7828,7 +7859,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
      * @param array<string, ResolvedSetting> $settings Die aufgelösten Angaben der Stelle — darunter `dialog` und `display_size` des Wählers.
      */
     /** @param list<int> $wurzeln the roots the choice offers (D-1546); empty is the whole target */
-    private function chooserMarkup(?Node $target, Renderer $renderer, array $settings, TypedValue $value, string $fieldName, string $formId, string $locale, Level $level, ?array $erlaubt = null, bool $required = false, array $wurzeln = [], bool $clearable = false, string $chooses = '', int $growsUnder = 0, int $growsField = 0, array $unitPrefixes = [], string $prefixFollows = ''): ?RenderResult
+    private function chooserMarkup(?Node $target, Renderer $renderer, array $settings, TypedValue $value, string $fieldName, string $formId, string $locale, Level $level, ?array $erlaubt = null, bool $required = false, array $wurzeln = [], bool $clearable = false, string $chooses = '', int $growsUnder = 0, int $growsField = 0, array $unitPrefixes = [], string $prefixFollows = '', bool $editable = true): ?RenderResult
     {
         if ($target === null || ! ($renderer instanceof ChooserRenderer || ($renderer instanceof ChoiceRenderer && $erlaubt !== null))) {
             return null;
@@ -7839,7 +7870,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         // ⚠️ **Nur die erlaubten, wo der Teil sie nennt** (D-783) — *erlaubte Einheiten am Feld, erlaubte Präfixe an der Einheit.*
         // *Eine leere Liste, die der Teil **nennt**, heisst «nichts zu wählen» — der Präfix einer Einheit ohne Präfix.*
         if ($erlaubt !== null) {
-            return $erlaubt === [] ? RenderResult::nothing() : $this->allowedChoiceMarkup($target, $erlaubt, $gewaehlt, $fieldName, $formId, $locale, $level, $settings, $required, $unitPrefixes, $prefixFollows);
+            return $erlaubt === [] ? RenderResult::nothing() : $this->allowedChoiceMarkup($target, $erlaubt, $gewaehlt, $fieldName, $formId, $locale, $level, $settings, $required, $unitPrefixes, $prefixFollows, $editable);
         }
 
         // ⚠️ **Ein Verweis auf den Typ «Node reference» selbst ist unbeschränkt: der ganze Baum, als Dialog** ([D-740](../../../docs/NewConcept/90-decision-log.md)) —
@@ -8998,7 +9029,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         return $aus;
     }
 
-    private function allowedChoiceMarkup(Node $target, array $erlaubt, ?int $gewaehlt, string $fieldName, string $formId, string $locale, Level $level, array $settings, bool $required = false, array $unitPrefixes = [], string $prefixFollows = ''): RenderResult
+    private function allowedChoiceMarkup(Node $target, array $erlaubt, ?int $gewaehlt, string $fieldName, string $formId, string $locale, Level $level, array $settings, bool $required = false, array $unitPrefixes = [], string $prefixFollows = '', bool $editable = true): RenderResult
     {
         $ids    = $gewaehlt === null || in_array($gewaehlt, $erlaubt, true) ? $erlaubt : [...$erlaubt, $gewaehlt];
         $knoten = $this->gemerkteKnoten($ids);
@@ -9037,7 +9068,8 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         // nebeneinander sprengten die Zeile (D-1140).*
         $zeichen = $this->gemerkterWahlName($einzig, $settings, $target, $locale) ?? $options[$einzig];
 
-        $fest = RenderResult::described(new \Taxmod\Core\Description\FixedUnit($zeichen, $fieldName, $einzig, $formId));
+        // D-1909: shown, not editable (a part the chosen node fixes), the sign goes without its hidden field — nothing to post.
+        $fest = RenderResult::described(new \Taxmod\Core\Description\FixedUnit($zeichen, $editable ? $fieldName : '', $einzig, $formId));
 
         return $auswahl->showing($fest->piece());
     }

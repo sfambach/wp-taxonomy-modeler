@@ -91,7 +91,7 @@ $built = $apply->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_node', 'ref' => 'dip18', 'name' => '__cp DIP-18', 'parent' => '@forms', 'class' => 'Constant'],
     ['op' => 'create_node', 'ref' => 'to220', 'name' => '__cp TO-220', 'parent' => '@forms', 'class' => 'Constant'],
     ['op' => 'create_record', 'ref' => 'd18', 'node' => '@dip18', 'record_type' => 'default', 'values' => ['@formpins' => '18']],
-    ['op' => 'create_node', 'ref' => 'm', 'name' => '__cp Sockel', 'parent' => $baum['root']],
+    ['op' => 'create_node', 'ref' => 'm', 'name' => '__cp Sockel', 'parent' => 402],
     ['op' => 'add_field', 'ref' => 'bauform', 'node' => '@m', 'target' => '@forms', 'name' => '__cp Bauform', 'kind' => 'aggregation'],
     ['op' => 'add_field', 'ref' => 'polzahl', 'node' => '@m', 'target' => $text?->id ?? 0, 'name' => '__cp Polzahl', 'kind' => 'aggregation'],
     ['op' => 'set_setting', 'node' => $text?->id ?? 0, 'field' => '@polzahl', 'attribute' => LivePresets::FOLLOWS, 'value' => '@bauform'],
@@ -153,6 +153,116 @@ $before = $wpdb->num_queries;
 (new ModelDoor())->valuesOf([$ref['a'], $ref['b']]);
 $forTwo = $wpdb->num_queries - $before;
 check('two materials cost no more reads than one', $forTwo <= $forOne, "one: $forOne, two: $forTwo");
+
+echo "Form (follower drawn anew, D-1551)\n";
+
+// The follower's part of the record editor: its controls that would post a Polzahl, and its text.
+$follower = static function (int $record, int $field) use ($fresh): array {
+    $fresh();
+    $html = (string) apply_filters(\Taxmod\WordPress\Plugin::RECORD_EDITOR_FILTER, '', $record, admin_url('admin.php?page=taxmod'), []);
+    $doc  = new DOMDocument();
+    libxml_use_internal_errors(true);
+    $doc->loadHTML('<?xml encoding="utf-8"?><body>' . $html . '</body>');
+    libxml_clear_errors();
+    $part = $doc->getElementById('taxmod-follows-' . $field);
+
+    if ($part === null) {
+        return ['found' => false, 'follows' => '', 'writable' => 0, 'text' => '', 'values' => [], 'options' => []];
+    }
+
+    $writable = 0;
+    $options  = [];
+    $values   = [];
+
+    foreach (['input', 'select', 'textarea'] as $tag) {
+        foreach ($part->getElementsByTagName($tag) as $control) {
+            $locked = false;
+
+            for ($up = $control->parentNode; $up instanceof DOMElement; $up = $up->parentNode) {
+                $locked = $locked || ($up->tagName === 'fieldset' && $up->hasAttribute('disabled'));
+            }
+
+            $values[] = $control->getAttribute('value');
+
+            if (! $locked && $control->getAttribute('name') !== '' && $control->getAttribute('type') !== 'hidden' && ! $control->hasAttribute('readonly') && ! $control->hasAttribute('disabled')) {
+                $writable++;
+            }
+        }
+    }
+
+    foreach ($part->getElementsByTagName('option') as $option) {
+        $options[] = trim($option->textContent);
+    }
+
+    foreach ($part->getElementsByTagName('label') as $label) {
+        $options[] = trim($label->textContent);
+    }
+
+    return ['found' => true, 'follows' => $part->getAttribute('data-taxmod-follows'), 'writable' => $writable, 'text' => trim($part->textContent), 'values' => $values, 'options' => $options];
+};
+
+$seen = $follower($ref['a'], $ref['polzahl']);
+check('the record editor marks the Polzahl as following the Bauform', $seen['found'] && $seen['follows'] === (string) $ref['bauform'], wp_json_encode($seen));
+check('fixed by DIP-18, it shows the value and offers nothing to type', $seen['writable'] === 0 && ($seen['text'] === '19' || in_array('19', $seen['values'], true)), wp_json_encode($seen));
+
+LivePresetReads::chooseUnsaved([$ref['bauform'] => $ref['to220']]);
+$seen = $follower($ref['a'], $ref['polzahl']);
+check('TO-220 chosen on the screen, not saved: the Polzahl can be typed', $seen['writable'] > 0, wp_json_encode($seen));
+
+LivePresetReads::chooseUnsaved([$ref['bauform'] => 0]);
+$seen = $follower($ref['b'], $ref['polzahl']);
+check('the Bauform emptied on the screen: the Polzahl is free', $seen['writable'] > 0, wp_json_encode($seen));
+LivePresetReads::chooseUnsaved([]);
+check('what was chosen on the screen was never stored', (int) $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM ' . $wpdb->prefix . 'taxmod_relation_records WHERE node_record_id IN (%d, %d) AND relation_id = %d AND value_ref = %d', $ref['a'], $ref['b'], $ref['bauform'], $ref['to220'])) === 0);
+
+// Several values: only those are offered.
+$wide = $apply->execute(['dry_run' => false, 'changes' => [
+    ['op' => 'create_node', 'ref' => 'widths', 'name' => '__cp Breiten', 'parent' => (int) get_option('taxmod_branch_constants_id'), 'class' => 'Choice'],
+    ['op' => 'create_node', 'ref' => 'narrow', 'name' => '__cp schmal', 'parent' => '@widths', 'class' => 'Constant'],
+    ['op' => 'create_node', 'ref' => 'broad', 'name' => '__cp breit', 'parent' => '@widths', 'class' => 'Constant'],
+    ['op' => 'create_node', 'ref' => 'middle', 'name' => '__cp mittel', 'parent' => '@widths', 'class' => 'Constant'],
+    ['op' => 'add_field', 'ref' => 'formwidths', 'node' => $ref['forms'], 'target' => '@widths', 'name' => '__cp Breiten der Bauform', 'kind' => 'aggregation', 'multiplicity' => '0..*'],
+    ['op' => 'add_field', 'ref' => 'width', 'node' => $ref['m'], 'target' => '@widths', 'name' => '__cp Breite', 'kind' => 'aggregation', 'multiplicity' => '0..1'],
+    ['op' => 'set_setting', 'node' => '@widths', 'field' => '@width', 'attribute' => LivePresets::FOLLOWS, 'value' => (string) $ref['bauform']],
+    // *The test branch draws node references with «reference»; a choice draws its options.*
+    ['op' => 'set_setting', 'node' => '@widths', 'field' => '@width', 'attribute' => 'renderer', 'value' => 'choice'],
+]]);
+check('a list of widths, two of them at DIP-18', is_array($wide), $why($wide));
+
+if (is_array($wide)) {
+    $w      = $wide['refs'];
+    $answer = $apply->execute(['dry_run' => false, 'changes' => [['op' => 'set_values', 'record' => $ref['d18'], 'values' => [(string) $w['formwidths'] => ['values' => [(string) $w['narrow'], (string) $w['broad']]]]]]]);
+    check('the widths stand at DIP-18', ! is_wp_error($answer), $why($answer));
+    $seen    = $follower($ref['a'], $w['width']);
+    $offered = implode(' | ', $seen['options']);
+    check('the width offers only what DIP-18 allows', $seen['found'] && str_contains($offered, '__cp schmal') && str_contains($offered, '__cp breit') && ! str_contains($offered, '__cp mittel'), wp_json_encode($seen));
+}
+
+echo "Unit value (the Polzahl of the live model is one)\n";
+
+// The chosen node's value is its own part: shown, never typed into — a posted part key would change the Bauform for every material.
+$door = new ModelDoor();
+[$uvWert, $uvEinheit] = (new ReflectionMethod($door, 'unitValueFields'))->invoke($door);
+$uv = $apply->execute(['dry_run' => false, 'changes' => [
+    ['op' => 'create_node', 'ref' => 'pol', 'name' => '__cp polig', 'parent' => (int) get_option(\Taxmod\WordPress\Persistence\UnitScaffold::NODE_OPTION_PREFIX . 'base_units', 0), 'class' => 'Unit'],
+    ['op' => 'create_node', 'ref' => 'pz', 'name' => '__cp Polzahl-Wert', 'parent' => \Taxmod\WordPress\Persistence\UnitScaffold::unitValueId(), 'class' => 'UnitValue'],
+    ['op' => 'set_list', 'node' => '@pz', 'attribute' => 'erlaubte_einheiten', 'members' => ['@pol']],
+    ['op' => 'add_field', 'ref' => 'fpz', 'node' => $ref['forms'], 'target' => '@pz', 'name' => '__cp Polzahl-Wert der Bauform', 'kind' => 'composition', 'multiplicity' => '0..1'],
+    ['op' => 'add_field', 'ref' => 'mpz', 'node' => $ref['m'], 'target' => '@pz', 'name' => '__cp Polzahl-Wert', 'kind' => 'composition', 'multiplicity' => '0..1'],
+    ['op' => 'set_setting', 'node' => '@pz', 'field' => '@mpz', 'attribute' => LivePresets::FOLLOWS, 'value' => (string) $ref['bauform']],
+]]);
+check('a unit-value Polzahl at the Bauform and at the material', is_array($uv), $why($uv));
+
+if (is_array($uv)) {
+    $u      = $uv['refs'];
+    $answer = $apply->execute(['dry_run' => false, 'changes' => [['op' => 'set_values', 'record' => $ref['d18'], 'values' => [(string) $u['fpz'] => ['neu' => [(string) $uvWert => '18', (string) $uvEinheit => (string) $u['pol']]]]]]]);
+    check('DIP-18 holds 18 polig', ! is_wp_error($answer), $why($answer));
+    $part = (int) ($fresh()->valuesOf([(int) $ref['d18']])[(int) $ref['d18']][(int) $u['fpz']][0] ?? 0);
+    $seen = $follower($ref['a'], (int) $u['mpz']);
+    check('the material shows 18 polig and offers nothing to type', $seen['found'] && $seen['writable'] === 0 && str_contains($seen['text'], '18'), wp_json_encode($seen));
+    $html = (string) apply_filters(\Taxmod\WordPress\Plugin::RECORD_EDITOR_FILTER, '', $ref['a'], admin_url('admin.php?page=taxmod'), []);
+    check('no control of the form names the Bauform\'s own part', $part > 0 && ! str_contains($html, '[' . $u['mpz'] . '][' . $part . ']'), "part $part");
+}
 
 echo "\n$ok ok, $bad failed\n";
 exit($bad === 0 ? 0 : 1);
