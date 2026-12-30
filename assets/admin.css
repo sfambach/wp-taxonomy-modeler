@@ -3528,6 +3528,14 @@ pre.taxmod-code {
 	padding-right: 0;
 }
 
+/* Earth r83: at 782 px and less WordPress hides `.tablenav.top .actions`; an asking action's holder shows nothing but its
+ * dialog, which then opened inside a hidden box («Ausbuchen …» at 390 px). The holder steps aside, its dialog stays reachable. */
+@media screen and (max-width: 782px) {
+	.tablenav.top .taxmod-bulk-asks > .alignleft.actions {
+		display: contents;
+	}
+}
+
 /* D-1202: a bulk action that asks opens its dialog from the choice; its own opener is not shown. */
 .taxmod-bulk-asks > .alignleft > .taxmod-chooser > .taxmod-dialog-open,
 .taxmod-bulk-asks > .taxmod-chooser > .taxmod-dialog-open {
