@@ -1155,6 +1155,12 @@ final class ModelDoor
         return $out;
     }
 
+    /** Whether any record holds exactly the text `$text` (e.g. `media:<id>` — is the picture still in use). */
+    public function holdsText(string $text): bool
+    {
+        return $text !== '' && in_array($text, (new WpdbRecordRepository())->textsStartingWith($text), true);
+    }
+
     /**
      * Only these records with their values, in one query — for a few records of a node too large to read whole. A variant
      * comes with the values it shows (D-1208).
