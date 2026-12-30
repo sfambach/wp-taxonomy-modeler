@@ -77,7 +77,7 @@ check('der Typknoten Datum ist da', $datum !== null);
 
 echo "Speichern (D-932)\n";
 
-$ergebnis = $apply?->execute(['changes' => [
+$ergebnis = $apply?->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_node', 'ref' => 'k', 'name' => '__dp Karte', 'parent' => is_array($baum) ? $baum['root'] : 0],
     ['op' => 'add_field', 'ref' => 'f', 'node' => '@k', 'target' => $datum?->id ?? 0, 'name' => '__dp Erschienen', 'multiplicity' => '0..1'],
     ['op' => 'create_record', 'ref' => 'jahr', 'node' => '@k'],

@@ -43,7 +43,7 @@ $pruefe = static function (bool $gut, string $was) use (&$fehler): void {
     $fehler += $gut ? 0 : 1;
 };
 
-$geruest = $apply->execute(['changes' => [
+$geruest = $apply->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_node', 'ref' => 'g', 'name' => '__nc Gruppe', 'parent' => $model],
     ['op' => 'create_node', 'ref' => 'a', 'name' => '__nc Kabel', 'parent' => '@g'],
     ['op' => 'create_node', 'ref' => 'b', 'name' => '__nc Verbotenes', 'parent' => '@g'],

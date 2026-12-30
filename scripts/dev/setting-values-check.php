@@ -46,7 +46,7 @@ $text  = (new WpdbNodeRepository())->byImplementations([TextType::class])[TextTy
 $apply = wp_get_ability('taxmod/apply');
 $why   = static fn (mixed $answer): string => is_wp_error($answer) ? $answer->get_error_message() : '';
 
-$built = $apply->execute(['changes' => [
+$built = $apply->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_node', 'ref' => 'm', 'name' => '__sv Material', 'parent' => $model->id],
     ['op' => 'create_node', 'ref' => 'h', 'name' => '__sv Hardware', 'parent' => '@m'],
     ['op' => 'create_node', 'ref' => 's', 'name' => '__sv Soundkarte', 'parent' => '@h'],
@@ -69,7 +69,7 @@ $door = new ModelDoor();
 $empty = $door->settingValuesOf($all, [$sections, $prefix]);
 check('nothing set: every node and edge asked is answered with an empty list', $empty === array_fill_keys($all, [$sections => [], $prefix => []]), wp_json_encode($empty));
 
-$set = $apply->execute(['changes' => [
+$set = $apply->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_record', 'node' => $m, 'record_type' => 'settings', 'values' => [(string) $sections => ['values' => ['A', 'B']], (string) $prefix => 'HW']],
     ['op' => 'create_record', 'node' => $s, 'record_type' => 'settings', 'values' => [(string) $sections => ['values' => ['C']]]],
 ]]);
@@ -91,7 +91,7 @@ check('nothing asked, nothing answered', $door->settingValuesOf([], [$sections])
 $queries = $GLOBALS['wpdb']->num_queries;
 (new ModelDoor())->settingValuesOf($all, [$sections, $prefix]);
 $four = $GLOBALS['wpdb']->num_queries - $queries;
-$more = $apply->execute(['changes' => array_map(static fn (int $i): array => ['op' => 'create_node', 'ref' => 'c' . $i, 'name' => '__sv Kind ' . $i, 'parent' => $s], range(1, 8))]);
+$more = $apply->execute(['dry_run' => false, 'changes' => array_map(static fn (int $i): array => ['op' => 'create_node', 'ref' => 'c' . $i, 'name' => '__sv Kind ' . $i, 'parent' => $s], range(1, 8))]);
 $many = array_merge($all, is_array($more) ? array_map('intval', array_values($more['refs'])) : []);
 $queries = $GLOBALS['wpdb']->num_queries;
 $deep    = (new ModelDoor())->settingValuesOf($many, [$sections, $prefix]);
@@ -102,7 +102,7 @@ check('a node made below Soundkarte inherits its list', ($deep[end($many)][$sect
 $ancestor = $door->propertiesOf($all, 'np_unknown');
 check('group properties beside it are unchanged', $ancestor === array_fill_keys($all, null), wp_json_encode($ancestor));
 
-$gone = $apply->execute(['changes' => [['op' => 'trash_node', 'node' => $m]]]);
+$gone = $apply->execute(['dry_run' => false, 'changes' => [['op' => 'trash_node', 'node' => $m]]]);
 check('the test nodes are put away', is_array($gone), $why($gone));
 
 echo $bad === 0 ? "\nall green\n" : "\n$bad failed\n";

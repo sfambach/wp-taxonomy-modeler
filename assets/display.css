@@ -33,3 +33,9 @@ details.taxmod-page-block.taxmod-page-block-folded { margin-top: 1em !important;
 .taxmod-bands { display: inline-block; padding: 0 .3em; border-radius: .5em; background: #e8d7b5; vertical-align: middle; }
 .taxmod-band { display: inline-block; width: .45em; height: 1.1em; margin: 0 .12em; vertical-align: middle; border: 1px solid #8c8f94; background: var(--taxmod-band); }
 
+
+/* D-1890: a linked medium drawn as a symbol (datasheet beside a parts-list row). */
+.taxmod-media-symbol {
+	text-decoration: none;
+	white-space: nowrap;
+}

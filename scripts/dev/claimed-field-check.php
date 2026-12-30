@@ -43,7 +43,7 @@ $plugin = (new ReflectionClass(Plugin::class))->newInstanceWithoutConstructor();
 $model = (new ReflectionMethod($plugin, 'frameworkNodes'))->invoke($plugin)->rootOf(Branch::Model);
 $text  = (new WpdbNodeRepository())->byImplementations([TextType::class])[TextType::class] ?? null;
 
-$built = wp_get_ability('taxmod/apply')->execute(['changes' => [
+$built = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_node', 'ref' => 'n', 'name' => '__cf Platz', 'parent' => $model->id],
     ['op' => 'create_node', 'ref' => 'sub', 'name' => '__cf Unterplatz', 'parent' => '@n'],
     ['op' => 'add_field', 'ref' => 'kind', 'node' => '@n', 'target' => $text?->id ?? 0, 'name' => '__cf Art'],

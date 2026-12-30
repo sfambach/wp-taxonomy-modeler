@@ -51,7 +51,7 @@ $apply   = wp_get_ability('taxmod/apply');
 [$wert, $einheit] = $door->unitValueFields();
 $units   = (int) get_option(UnitScaffold::NODE_OPTION_PREFIX . 'base_units', 0);
 
-$built = $apply->execute(['changes' => [
+$built = $apply->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_node', 'ref' => 'st', 'name' => '__cu Stück', 'parent' => $units, 'class' => 'Unit'],
     ['op' => 'create_node', 'ref' => 'm', 'name' => '__cu Meter', 'parent' => $units, 'class' => 'Unit'],
     ['op' => 'create_node', 'ref' => 'el', 'name' => '__cu Menge', 'parent' => UnitScaffold::unitValueId(), 'class' => 'UnitValue'],
@@ -76,14 +76,14 @@ $plain   = static fn (): array => array_map(static fn (array $values): array => 
 
 echo "\n== 1. dry_run ==\n";
 $before = $plain();
-$dry    = $apply->execute(['changes' => [$convert], 'dry_run' => true]);
+$dry    = $apply->execute(['dry_run' => false, 'changes' => [$convert], 'dry_run' => true]);
 check('dry_run fits', is_array($dry) && ! empty($dry['fits']), json_encode($dry));
 check('and writes nothing', $plain() === $before && (new WpdbRelationRepository())->byId($field)?->toNodeId === $decimal?->id, json_encode($plain()));
 
 echo "\n== 2. Convert ==\n";
 global $wpdb;
 $statements = $wpdb->num_queries;
-$done = $apply->execute(['changes' => [$convert]]);
+$done = $apply->execute(['dry_run' => false, 'changes' => [$convert]]);
 $statements = $wpdb->num_queries - $statements;
 // Measured 03.12.: 97 statements a number while every put woke the follow-up — live 4 950 numbers ran past 60 s. Now about 17.
 check('the conversion writes its parts without a follow-up per value (statements for 2 numbers)', $statements < 100, (string) $statements);
@@ -105,11 +105,11 @@ check('unitValueParts names number and unit of each part', ($held[$partIds[0]]['
     && ($held[$partIds[1]]['unit'] ?? 0) === (int) $r['m'] && ($held[$partIds[1]]['number'] ?? '') === '-2.5', json_encode($held));
 
 echo "\n== 3. Refused ==\n";
-$again = $apply->execute(['changes' => [$convert]]);
+$again = $apply->execute(['dry_run' => false, 'changes' => [$convert]]);
 check('a field holding parts is not converted again', is_wp_error($again));
 
 echo "\n== 4. Undo ==\n";
-$undone = $apply->execute(['changes' => [['op' => 'undo_act', 'act' => (int) $done['act']]]]);
+$undone = $apply->execute(['dry_run' => false, 'changes' => [['op' => 'undo_act', 'act' => (int) $done['act']]]]);
 check('undo_act takes it back', is_array($undone), is_wp_error($undone) ? $undone->get_error_message() : '');
 check('undo brings back the plain numbers', $plain() === $before, json_encode([$plain(), $before]));
 check('and the field points at the number again', (new WpdbRelationRepository())->byId($field)?->toNodeId === $decimal?->id);

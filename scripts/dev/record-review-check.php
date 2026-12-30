@@ -55,7 +55,7 @@ $plugin = (new ReflectionClass(\Taxmod\WordPress\Plugin::class))->newInstanceWit
 $model = (new ReflectionMethod($plugin, 'frameworkNodes'))->invoke($plugin)->rootOf(Branch::Model);
 
 $text  = (new WpdbNodeRepository())->byImplementations([TextType::class])[TextType::class] ?? null;
-$built = wp_get_ability('taxmod/apply')->execute(['changes' => [
+$built = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_node', 'ref' => 'h', 'name' => '__rv Hersteller', 'parent' => $model->id],
     ['op' => 'add_field', 'ref' => 'name', 'node' => '@h', 'target' => $text?->id ?? 0, 'name' => '__rv Name', 'kind' => 'composition', 'multiplicity' => '1..1'],
     ['op' => 'create_record', 'ref' => 'alt', 'node' => '@h'],
@@ -126,11 +126,23 @@ $editor = (string) apply_filters(\Taxmod\WordPress\Plugin::RECORD_EDITOR_FILTER,
 check('a module\'s record form tells the dialog where to create', str_contains($editor, 'data-record-create='), substr($editor, -200));
 
 // D-1278: a node that chose a table for showing its records still gets a form when one of them is edited in a module.
-$tabled = wp_get_ability('taxmod/apply')->execute(['changes' => [['op' => 'set_setting', 'node' => $ref['h'], 'attribute' => 'renderer', 'value' => 'table']]]);
+$tabled = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [['op' => 'set_setting', 'node' => $ref['h'], 'attribute' => 'renderer', 'value' => 'table']]]);
 check('the test node chooses a table', is_array($tabled), is_wp_error($tabled) ? $tabled->get_error_message() : '');
 $tableEditor = (string) apply_filters(\Taxmod\WordPress\Plugin::RECORD_EDITOR_FILTER, '', $quick, admin_url());
-check('its record is still edited as a form, field under field', str_contains($tableEditor, 'taxmod-form-row') && ! str_contains($tableEditor, '<table class="taxmod-table'), substr($tableEditor, 0, 300));
-wp_get_ability('taxmod/apply')->execute(['changes' => [['op' => 'set_setting', 'node' => $ref['h'], 'attribute' => 'renderer', 'value' => '']]]);
+// A field of its own may still be a table (a list part such as «Alternative Bezeichnungen» inside its form row): only a table that
+// stands outside every form field would be the record drawn as a table.
+$outside = 0;
+$dom     = new DOMDocument();
+libxml_use_internal_errors(true);
+$dom->loadHTML('<?xml encoding="utf-8"?><div>' . $tableEditor . '</div>');
+libxml_clear_errors();
+
+foreach ((new DOMXPath($dom))->query('//table[contains(concat(" ", normalize-space(@class), " "), " taxmod-table ")][not(ancestor::*[contains(concat(" ", normalize-space(@class), " "), " taxmod-form-field ")])]') ?: [] as $table) {
+    $outside++;
+}
+
+check('its record is still edited as a form, field under field', str_contains($tableEditor, 'taxmod-form-row') && $outside === 0, $outside . ' table(s) outside a form field; ' . substr($tableEditor, 0, 200));
+wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [['op' => 'set_setting', 'node' => $ref['h'], 'attribute' => 'renderer', 'value' => '']]]);
 
 // D-1274: a chooser among a module's field controls brings its dialog body with it, not only a stub for a template that page lacks.
 $controls = (array) apply_filters(\Taxmod\WordPress\Plugin::FIELD_CONTROLS_FILTER, [], $ref['h'], [$ref['maker']], 'rv', 'rv-form');
@@ -141,27 +153,33 @@ $door = new ModelDoor();
 $door->markForReview([$ref['alt']]);
 check('a module marks a record it made with what it could derive', RecordReviews::among([$ref['alt']]) === [$ref['alt']]);
 RecordReviews::clear($ref['alt']);
+check('clearing the mark removes it', RecordReviews::among([$ref['alt']]) === []);
+
+// Grundlast 29.12.: a save of a record without a mark writes nothing beside the records, so the shape snapshot stays.
+$beside = \Taxmod\WordPress\Persistence\Query::recordWrites()['beside'];
+RecordReviews::clear($ref['alt']);
+check('clearing where no mark stands writes nothing', \Taxmod\WordPress\Persistence\Query::recordWrites()['beside'] === $beside);
 
 // D-1276: values sent with create_record are written, not dropped while the call says «applied».
-$made  = wp_get_ability('taxmod/apply')->execute(['changes' => [['op' => 'create_record', 'ref' => 'withvals', 'node' => $ref['h'], 'values' => [(string) $ref['name'] => 'Made at once', (string) $ref['maker'] => (string) $ref['alt']]]]]);
+$made  = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [['op' => 'create_record', 'ref' => 'withvals', 'node' => $ref['h'], 'values' => [(string) $ref['name'] => 'Made at once', (string) $ref['maker'] => (string) $ref['alt']]]]]);
 $given = is_array($made) ? (new ModelDoor())->valuesOf([(int) $made['refs']['withvals']]) : [];
 check('create_record writes the values sent with it', str_contains(wp_json_encode($given), 'Made at once'), is_wp_error($made) ? $made->get_error_message() : wp_json_encode($given));
 if (is_array($made)) {
-    wp_get_ability('taxmod/apply')->execute(['changes' => [['op' => 'remove_record', 'record' => (int) $made['refs']['withvals']]]]);
+    wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [['op' => 'remove_record', 'record' => (int) $made['refs']['withvals']]]]);
 }
 
 $pointing = $door->referrersOf([$ref['alt'], $ref['kid']]);
 check('the door names who points at a record, through any field', $pointing === [$ref['alt'] => [$ref['kid']]], wp_json_encode($pointing));
 
 // D-1270: removing a record empties only a row that owns it; a row that merely points at it stays.
-$removed = wp_get_ability('taxmod/apply')->execute(['changes' => [['op' => 'remove_record', 'record' => $ref['alt']]]]);
+$removed = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [['op' => 'remove_record', 'record' => $ref['alt']]]]);
 check('a record another points at by aggregation can be removed', is_array($removed), is_wp_error($removed) ? $removed->get_error_message() : '');
 check('the pointing row is left as it was', ($door->referrersOf([$ref['alt']])[$ref['alt']] ?? []) === [$ref['kid']], wp_json_encode($door->referrersOf([$ref['alt']])));
 
 // D-1280: an empty unit-value part has no word in the record block (Lager «Technische Daten»), not its number.
 global $wpdb;
 $unitValueNode = (int) $wpdb->get_var($wpdb->prepare('SELECT id FROM ' . $wpdb->prefix . 'taxmod_nodes WHERE klasse = %s ORDER BY id LIMIT 1', \Taxmod\Core\Model\NodeClass\UnitValue::class));
-$withPart      = $unitValueNode === 0 ? null : wp_get_ability('taxmod/apply')->execute(['changes' => [
+$withPart      = $unitValueNode === 0 ? null : wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [
     ['op' => 'add_field', 'ref' => 'amount', 'node' => $ref['h'], 'target' => $unitValueNode, 'name' => '__rv Amount', 'kind' => 'composition', 'multiplicity' => '0..1'],
     ['op' => 'create_record', 'ref' => 'emptyPart', 'node' => $unitValueNode],
 ]]);
@@ -199,7 +217,7 @@ check('the full form saved', $saved === 'Quick Maker GmbH', $saved);
 check('after one save it no longer needs a review', RecordReviews::among([$quick]) === []);
 
 // D-1281: a record whose chosen summary fields are empty is called by its name, not «#<id>».
-wp_get_ability('taxmod/apply')->execute(['changes' => [['op' => 'set_list', 'node' => $ref['h'], 'attribute' => 'summary_fields', 'members' => [$ref['maker']]]]]);
+wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [['op' => 'set_list', 'node' => $ref['h'], 'attribute' => 'summary_fields', 'members' => [$ref['maker']]]]]);
 $found = wp_get_ability('taxmod/query')->execute(['node' => $ref['h'], 'where' => [['field' => $ref['name'], 'op' => 'eq', 'value' => 'Quick Maker GmbH']]]);
 $word  = (string) (is_array($found) ? ($found['records'][0]['word'] ?? '') : '');
 // The name it falls back to is the record's own «Bezeichnung» (the field every model node inherits), which the quick dialog
@@ -208,7 +226,7 @@ $word  = (string) (is_array($found) ? ($found['records'][0]['word'] ?? '') : '')
 check('empty summary fields fall back to the name', $word === 'Quick Maker', wp_json_encode($found));
 
 // D-1281: also when the node asked about has no choice of its own and the choice sits at the record's node below it (query on a parent branch).
-$below = wp_get_ability('taxmod/apply')->execute(['changes' => [
+$below = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_node', 'ref' => 'branch', 'name' => '__rv Branch', 'parent' => $model->id],
     ['op' => 'add_field', 'ref' => 'bname', 'node' => '@branch', 'name' => 'Label', 'target' => $text?->id ?? 0, 'kind' => 'composition', 'multiplicity' => '0..1'],
     ['op' => 'add_field', 'ref' => 'bnote', 'node' => '@branch', 'name' => 'Note', 'target' => $text?->id ?? 0, 'kind' => 'composition', 'multiplicity' => '0..1'],
@@ -222,19 +240,19 @@ check('a choice at the record\'s own node falls back to the name too', (string) 
 // D-1288: who points at a record, before it is removed; and what a computed field is made of.
 $refs = wp_get_ability('taxmod/referrers')->execute(['records' => [(int) $ref['alt']]]);
 check('referrers name the record pointing at it', in_array((int) $ref['kid'], array_column($refs['referrers'][(int) $ref['alt']] ?? [], 'record'), true), wp_json_encode($refs));
-$setl = wp_get_ability('taxmod/apply')->execute(['changes' => [['op' => 'set_list', 'node' => $ref['h'], 'field' => $ref['name'], 'attribute' => 'summary_fields', 'members' => [$ref['name']]]]]);
+$setl = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [['op' => 'set_list', 'node' => $ref['h'], 'field' => $ref['name'], 'attribute' => 'summary_fields', 'members' => [$ref['name']]]]]);
 $read     = wp_get_ability('taxmod/read-node')->execute(['node' => $ref['h'], 'records' => false]);
 $composed = array_values(array_filter(is_array($read) ? $read['fields'] : [], static fn (array $f): bool => $f['relation_id'] === (int) $ref['name']))[0]['composed_of'] ?? null;
 check('read-node says what a computed field is made of', $composed === [(int) $ref['name']], wp_json_encode([$setl, $composed]));
 
-$wahl  = wp_get_ability('taxmod/apply')->execute(['changes' => [
+$wahl  = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_node', 'ref' => 'w', 'name' => '__rv Arten', 'parent' => $model->id, 'class' => 'Choice'],
     ['op' => 'create_node', 'ref' => 'k', 'name' => '__rv Verbrauch', 'parent' => '@w', 'class' => 'Constant'],
     ['op' => 'set_class', 'node' => '@k', 'class' => 'Choice'],
     ['op' => 'create_node', 'ref' => 'u', 'name' => '__rv Verlust', 'parent' => '@k', 'class' => 'Constant'],
 ]]);
 check('set_class lets a constant take sub-kinds (D-1297)', is_array($wahl) && (new WpdbNodeRepository())->byId((int) $wahl['refs']['k'])->klasse === \Taxmod\Core\Model\NodeClass\Choice::class, is_wp_error($wahl) ? $wahl->get_error_message() : '');
-$zurueck = is_array($wahl) ? wp_get_ability('taxmod/apply')->execute(['changes' => [['op' => 'set_class', 'node' => (int) $wahl['refs']['k'], 'class' => 'Gibtsnicht']]]) : null;
+$zurueck = is_array($wahl) ? wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [['op' => 'set_class', 'node' => (int) $wahl['refs']['k'], 'class' => 'Gibtsnicht']]]) : null;
 check('set_class refuses an unknown class', is_wp_error($zurueck), wp_json_encode($zurueck));
 
 $editor = (string) apply_filters(\Taxmod\WordPress\Plugin::RECORD_EDITOR_FILTER, '', (int) $ref['kid'], '/x', [['<a class="button" id="__rv-modul">Etikett</a>']]);

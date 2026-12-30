@@ -51,7 +51,7 @@ use Taxmod\WordPress\Persistence\WpdbRelationRepository;
  */
 final class Plugin
 {
-    public const VERSION     = '1.9.10';
+    public const VERSION     = '1.9.28';
 
     /**
      * `apply_filters(UNDO_VETO_FILTER, null, $act, $removed, $restored)`: a module refuses to take back change `$act` — `$removed` the
@@ -62,6 +62,9 @@ final class Plugin
 
     /** `apply_filters(RECORD_EDITOR_FILTER, '', $recordId, $returnTo, $toolbar, $roots)`: the record's edit form for a module's page (D-1025); `$toolbar` = the module's own button groups (escaped HTML), placed after «Save» in the one toolbar (D-1308); `$roots` = relation id → the roots its choice offers, from the module's structure setting (D-1546). */
     public const RECORD_EDITOR_FILTER = 'taxmod_record_editor';
+
+    /** `apply_filters(RECORD_SOURCES_FILTER, [], $recordId)`: rows a module adds to «Quellen» in the record view, after the own posts — `[['label' => string, 'address' => string, 'category' => int (a node of the source categories, 0 none)], …]` (Stefan 2026-12-30). */
+    public const RECORD_SOURCES_FILTER = 'taxmod_record_view_sources';
 
     /** `apply_filters(RECORD_VIEW_FILTER, '', $recordId, $hostUrl, $part)`: the record as a reader sees it (`$part` 'record'), or which records point at it ('referrers'), for a module's page; a referenced record links to the module that keeps it, else to `$hostUrl` with `taxmod_open_record` (D-1666). */
     public const RECORD_VIEW_FILTER = 'taxmod_record_view';
@@ -175,6 +178,9 @@ final class Plugin
     /** The live building block (D-1340): a form marked `data-taxmod-live` swaps one area instead of loading the page. */
     /** The camera scan beside a scannable input (assets/scan.js, Stefan 2026-12-18). */
     public const SCAN_SCRIPT = 'taxmod-scan';
+
+    /** The scan field in the head (assets/head-scan.js, Stefan 2026-12-28). */
+    public const HEAD_SCAN_SCRIPT = 'taxmod-head-scan';
 
     public const LIVE_SCRIPT = 'taxmod-live';
 
@@ -393,7 +399,9 @@ final class Plugin
                 is_array($head['pictures'] ?? null) ? array_values(array_map('intval', $head['pictures'])) : [],
                 $facts,
                 is_string($head['line'] ?? null) ? $head['line'] : '',
-                is_string($head['text'] ?? null) ? $head['text'] : ''
+                is_string($head['text'] ?? null) ? $head['text'] : '',
+                // D-1860: the phone page itself needs no code that leads to it.
+                ($head['code'] ?? true) !== false
             );
         }, 10, 3);
 
@@ -1119,6 +1127,10 @@ final class Plugin
                 'wrong'    => __('Not a code for this field: %s', 'taxmod'),
             ],
         ]) . ';', 'before');
+        // Stefan 2026-12-28: the scan field in the head — hand scanner without a click, process fields first ({@see HeadScan}).
+        wp_enqueue_script(self::HEAD_SCAN_SCRIPT, plugins_url('assets/head-scan.js', $base), ['taxmod-messages'],
+            (string) (@filemtime($this->path('assets/head-scan.js')) ?: self::VERSION), true);
+        wp_add_inline_script(self::HEAD_SCAN_SCRIPT, 'window.taxmodHeadScan=' . wp_json_encode(['words' => \Taxmod\WordPress\Admin\HeadScan::words()]) . ';', 'before');
         wp_add_inline_script(self::LIVE_SCRIPT, 'window.taxmodLiveWords=' . wp_json_encode([
             'loading' => __('Loading …', 'taxmod'),
             'saving'  => __('Saving …', 'taxmod'),

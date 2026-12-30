@@ -821,8 +821,10 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                     $werte[$zeileWert->relationId] ??= $zeileWert->value;
                 }
 
+                // D-1890: a linked medium of the referenced record stands as a small symbol — the datasheet beside «Part», his word
+                // «einfach so ein Symbol dahin machen … dann nimmt das nicht viel Platz weg». No value, no symbol.
                 foreach ($this->fieldsFor($spalten, $werte, Purpose::Display, '', $locale, $level, false, recordId: $satz) as $spalte) {
-                    $hinten[] = $spalte;
+                    $hinten[] = $spalte->showing(self::asSymbols($spalte->result->piece));
                 }
             }
 
@@ -830,6 +832,27 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         }
 
         return $zeilen;
+    }
+
+    /**
+     * A linked medium as a symbol, inside a list too; any other piece stays as it is (D-1890).
+     */
+    private static function asSymbols(?\Taxmod\Core\Description\Describes $piece): ?\Taxmod\Core\Description\Describes
+    {
+        if ($piece instanceof \Taxmod\Core\Description\MediaLink) {
+            return $piece->asSymbol();
+        }
+
+        if ($piece instanceof \Taxmod\Core\Description\ShownList) {
+            return new \Taxmod\Core\Description\ShownList(
+                array_map(static fn (\Taxmod\Core\Description\Describes $teil): \Taxmod\Core\Description\Describes => $teil instanceof \Taxmod\Core\Description\MediaLink ? $teil->asSymbol() : $teil, $piece->items),
+                $piece->media,
+                $piece->pictures,
+                $piece->count,
+            );
+        }
+
+        return $piece;
     }
 
     private function gemerkteSaetze(array $ids): array
@@ -2059,6 +2082,14 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
     ): array {
         if ($relations === []) {
             return [];
+        }
+
+        $this->primeMedia($values, $recordId);
+
+        // D-1715: the record of a data element itself — its preview, its row in the list of records — shows the decimals it asks for,
+        // as the summary and a part below an owner do (Earth r43: «1,1 €» there). 0 stays as stored.
+        if ($minDecimals === 0 && $forNode > 0 && $this->resolver !== null && ($eigener = $this->gemerkterKnoten($forNode)) !== null) {
+            $minDecimals = $this->resolver->minDecimalsOf($eigener);
         }
 
         // ⚠️ **The abort, and it is the descent's job rather than a renderer's**
@@ -6224,6 +6255,53 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
             }
         }
 
+        // D-1715 at the field's target (Earth r44, 29.12.): a part stored at the general unit value («Einheitenwert» 4232) still shows the
+        // decimals of the element its field points at («Preis» → «Geldbetrag» 2). The field that holds the part says it, not the part's node.
+        $stellenJeSatz = [];
+
+        if ($this->resolver !== null && $this->relations !== null) {
+            $d1715Teile = [];
+
+            // Earth r45: the records asked for through a field are its targets — the owner page's preview and list show a unit value
+            // part by its summary, asked of the part alone. They follow that field's target, too. Not where the field is itself among the
+            // fields asked (fieldWords): there the records are its owners, and their parts follow below.
+            foreach ($betroffen as $d1715Feld) {
+                if (in_array($d1715Feld->id, $feldwahl[$d1715Feld->id] ?? [], true)) {
+                    continue;
+                }
+
+                $d1715Wert = $values[$d1715Feld->id] ?? null;
+
+                foreach ([
+                    ...($d1715Wert?->referenceSpace === ReferenceSpace::Record && $d1715Wert->reference !== null ? [(int) $d1715Wert->reference] : []),
+                    ...array_map('intval', $mehrfach[$d1715Feld->id] ?? []),
+                    ...array_map('intval', array_keys($this->gewaehlteJeFeld[$d1715Feld->id] ?? [])),
+                ] as $d1715Teil) {
+                    $d1715Teile[$d1715Feld->id][] = $d1715Teil;
+                }
+            }
+
+            foreach ($werte as $d1715Zeilen) {
+                foreach ($d1715Zeilen as $d1715Zeile) {
+                    if ($d1715Zeile->value->referenceSpace === ReferenceSpace::Record && $d1715Zeile->value->reference !== null) {
+                        $d1715Teile[$d1715Zeile->relationId][] = (int) $d1715Zeile->value->reference;
+                    }
+                }
+            }
+
+            $d1715Felder = $d1715Teile === [] ? [] : $this->relations->byIds(array_keys($d1715Teile));
+            $d1715Ziele  = $this->gemerkteKnoten(array_map(static fn (Relation $f): int => $f->toNodeId, array_values($d1715Felder)));
+
+            foreach ($d1715Felder as $d1715Feld) {
+                $d1715Ziel = $d1715Ziele[$d1715Feld->toNodeId] ?? null;
+                $d1715Zahl = $d1715Ziel === null ? 0 : $this->resolver->minDecimalsOf($d1715Ziel, $d1715Feld);
+
+                foreach ($d1715Zahl === 0 ? [] : $d1715Teile[$d1715Feld->id] ?? [] as $d1715Teil) {
+                    $stellenJeSatz[$d1715Teil] = max($stellenJeSatz[$d1715Teil] ?? 0, $d1715Zahl);
+                }
+            }
+        }
+
         // ⚠️ *Gemessen live am 2026-12-02 (0.2.292): 195 der 199 Kapazitäten liegen nicht am Knoten «Kapazität (elektrisch)», auf den das
         // Feld zeigt — der Konverter wird darum am Ziel des Feldes gelesen, das den Teil hält, und erst dann am Knoten des Teils.*
         $zielJeFeld = [];
@@ -6256,7 +6334,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         }
 
         $bezugsWaehrung = $this->referenceCurrency;
-        $eigenesWort = static function (int $satzId, array $feldIds, int $stufe = 0, bool $ohneWahl = false) use (&$wort, &$eigenesWort, $werte, $saetze, $erstesTextfeld, $feldwahlJeKnoten, $textfelderJeKnoten, $knotenNamen, $zeichen, $istPraefix, $istEinheit, $artNamen, $bezugsWaehrung, $ohneAbstand, $dezimal, $verbinder, $rasterJeKnoten, $massJeKnoten, $kantenWahl, $wandler, $wandlerJeTeil, $umrechnungen, $praefixWahl, $trennerJeKnoten): string {
+        $eigenesWort = static function (int $satzId, array $feldIds, int $stufe = 0, bool $ohneWahl = false) use (&$wort, &$eigenesWort, $werte, $saetze, $erstesTextfeld, $feldwahlJeKnoten, $textfelderJeKnoten, $knotenNamen, $zeichen, $istPraefix, $istEinheit, $artNamen, $bezugsWaehrung, $ohneAbstand, $dezimal, $verbinder, $stellen, $stellenJeSatz, $rasterJeKnoten, $massJeKnoten, $kantenWahl, $wandler, $wandlerJeTeil, $umrechnungen, $praefixWahl, $trennerJeKnoten): string {
             $teile    = [];
             $beginn   = [];
             $knotenId = ($saetze[$satzId] ?? null)?->nodeId;
@@ -6333,7 +6411,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                         $roh      = $v->decimal ?? (string) $v->int;
                         $zahl     = str_contains($roh, '.') ? rtrim(rtrim($roh, '0'), '.') : $roh;
                         $roheZahlen[] = $zahl;
-                        $zahlen[]     = DecimalText::shown($v->decimal === null ? $zahl : DecimalText::padded($zahl, $stellen[$knotenId ?? 0] ?? 0), $dezimal);
+                        $zahlen[]     = DecimalText::shown($v->decimal === null ? $zahl : DecimalText::padded($zahl, max($stellenJeSatz[$satzId] ?? 0, $stellen[$knotenId ?? 0] ?? 0)), $dezimal);
                     } elseif (! $v->isAReference()) {
                         $sonst[] = $v->rawValue();
                     }
@@ -6575,7 +6653,15 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
             }
 
             $vorn  = explode(SummaryRenderer::SEPARATOR, $eigenesWort($halter[$satzId], [], $stufe));
-            $eigen = explode(SummaryRenderer::SEPARATOR, $eigenesWort($satzId, $feldIds, $stufe));
+            $roh   = $eigenesWort($satzId, $feldIds, $stufe);
+
+            // Stefan 29.12.2026 (Koordinator-Wahl): a revision without a word of its own (no version yet) is named by its holder
+            // alone — «A500 HDD · Platine», not «A500 HDD · Rev #147890». The id says nothing; no version is made up.
+            if ($roh === '#' . $satzId) {
+                return implode(SummaryRenderer::SEPARATOR, $vorn);
+            }
+
+            $eigen = explode(SummaryRenderer::SEPARATOR, $roh);
 
             while (count($eigen) > 1 && in_array($eigen[0], $vorn, true)) {
                 array_shift($eigen);
@@ -9915,6 +10001,36 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
 
     /** Ob gerade die Zeilen einer Satztabelle gezeichnet werden (D-878). */
     private bool $inSatztabelle = false;
+
+    /**
+     * Grundlast 29.12. (Prüftor, Earth 39279): the media files these fields show, asked of the library in one call before the fields
+     * are drawn — each media field then answers from what the library knows, instead of one read per picture. Only values already
+     * at hand: the record's rows only where this drawing has read them anyway.
+     *
+     * @param array<int, mixed> $values
+     */
+    private function primeMedia(array $values, int $recordId): void
+    {
+        if ($this->media === null) {
+            return;
+        }
+
+        $ids = [];
+
+        foreach ([...array_values($values), ...array_map(static fn (\Taxmod\Core\Model\RelationRecord $row): TypedValue => $row->value, $this->werteJeSatzGelesen[$recordId] ?? [])] as $value) {
+            foreach (is_array($value) ? $value : [$value] as $one) {
+                $id = $one instanceof TypedValue && is_string($one->text) ? \Taxmod\Core\Model\Type\MediaType::libraryIdOf($one->text) : null;
+
+                if ($id !== null) {
+                    $ids[$id] = true;
+                }
+            }
+        }
+
+        if (count($ids) > 1) {
+            $this->media->filesFor(array_keys($ids));
+        }
+    }
 
     /** @return list<\Taxmod\Core\Model\RelationRecord> */
     private function werteJeSatz(int $recordId): array

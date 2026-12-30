@@ -89,7 +89,7 @@
 
 	/**
 	 * D-1378: the one spelling a search compares, as `Wildcard::canonical()` — «µ» is «u», «Ω» is «ohm», no space between a number
-	 * and what follows, a decimal comma is a point. Change both or neither.
+	 * and its unit (at most four letters, or a sign), a decimal comma is a point. Change both or neither.
 	 */
 	function canonical( text ) {
 		return text
@@ -97,7 +97,7 @@
 			.replace( /(\d)[\s\u00A0\u2009\u202F]*[x\u00D7][\s\u00A0\u2009\u202F]*(?=\d)/g, '$1x' )
 			.replace( /[\u00B5\u03BC]/g, 'u' )
 			.replace( /[\u2126\u03A9\u03C9]/g, 'ohm' )
-			.replace( /(\d)[\s\u00A0\u2009\u202F]+(?=[^\d\s])/g, '$1' )
+			.replace( /(\d)[\s\u00A0\u2009\u202F]+(?=\p{L}{1,4}(?!\p{L})|[^\p{L}\d\s\u00A0\u2009\u202F])/gu, '$1' )
 			.replace( /(\d),(?=\d)/g, '$1.' );
 	}
 
@@ -113,10 +113,22 @@
 	}
 
 	/**
-	 * D-1357: «contains», ignoring case, «*» for any characters — the same rule as `src/Core/Listing/Wildcard.php`, which the
-	 * server uses; change both or neither.
+	 * D-1357: «contains», ignoring case, «*» for any characters, every word in any order — the same rule as
+	 * `src/Core/Listing/Wildcard.php`, which the server uses; change both or neither.
 	 */
+	function searchWords( term ) {
+		return canonical( term ).trim().split( /[\s\u00A0\u2009\u202F]+/ ).filter( function ( word ) {
+			return word !== '';
+		} );
+	}
+
 	function matches( text, term ) {
+		return searchWords( term ).every( function ( word ) {
+			return holdsWord( text, word );
+		} );
+	}
+
+	function holdsWord( text, term ) {
 		var at = 0;
 		var haystack = canonical( text );
 
@@ -893,8 +905,8 @@
 			units.forEach( function ( unit ) {
 				// As `ListView::holdsEveryWord()`: each word of the search in some cell, «10k THT» across name and group.
 				var texts = textsOf( unit );
-				var keep = canonical( needle ).trim().split( /\s+/ ).every( function ( word ) {
-					return word === '' || texts.some( function ( text ) {
+				var keep = searchWords( needle ).every( function ( word ) {
+					return texts.some( function ( text ) {
 						return matches( text, word );
 					} );
 				} ) && active.every( function ( input ) {

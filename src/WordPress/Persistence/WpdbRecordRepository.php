@@ -85,6 +85,28 @@ final class WpdbRecordRepository implements RecordRepository
         )));
     }
 
+    /**
+     * {@see self::textsStartingWith()} for several beginnings in one pass over the value rows.
+     *
+     * @param  list<string> $prefixes
+     * @return list<string>
+     */
+    public function textsStartingWithAny(array $prefixes): array
+    {
+        global $wpdb;
+
+        $prefixes = array_values(array_unique(array_filter($prefixes, static fn (string $p): bool => $p !== '')));
+
+        if ($prefixes === []) {
+            return [];
+        }
+
+        return array_map('strval', Query::column('Texte mit Anfängen lesen', $wpdb->prepare(
+            'SELECT DISTINCT value_text FROM ' . Schema::table('relation_records') . ' WHERE ' . implode(' OR ', array_fill(0, count($prefixes), 'value_text LIKE %s')),
+            ...array_map(static fn (string $p): string => $wpdb->esc_like($p) . '%', $prefixes)
+        )));
+    }
+
     public function byIds(array $ids): array
     {
         global $wpdb;
@@ -1170,20 +1192,16 @@ final class WpdbRecordRepository implements RecordRepository
 
         foreach ($conditions as $bedingung) {
             $knoten = array_values(array_filter(array_map('intval', $bedingung['nodes'])));
-            [$like, $muster] = self::likeAny('v.value_text')($bedingung['text']);
-            $sql   .= ' AND (EXISTS (SELECT 1 FROM ' . Schema::table('relation_records') . ' v WHERE v.node_record_id = r.id AND ' . $like . ')';
-            $params = [...$params, ...$muster];
+            [$woerter, $mehr] = $this->everyWord($ids, null, (string) $bedingung['text']);
+            $sql   .= ' AND (' . $woerter;
+            $params = [...$params, ...$mehr];
 
             if ($knoten !== []) {
                 $sql   .= ' OR r.node_id IN (' . implode(',', array_fill(0, count($knoten), '%d')) . ')';
                 $params = [...$params, ...$knoten];
             }
 
-            $term    = (string) $bedingung['text'];
-            $offen   = $this->confidentialMatches($ids, null, static fn (string $text): bool => Wildcard::matches($text, $term));
-            [$oder, $mehr] = self::orIdIn($offen);
-            $sql    .= $oder . ')';
-            $params  = [...$params, ...$mehr];
+            $sql .= ')';
         }
 
         // *Live-Check 64: Sätze unter einem Knoten, dessen Name trifft, zuerst — sonst verdrängten neuere Treffer im Text (Mainboards mit
@@ -1232,11 +1250,9 @@ final class WpdbRecordRepository implements RecordRepository
             }
 
             if ($bedingung['op'] === 'contains') {
-                $term            = (string) ($values[0] ?? '');
-                [$like, $muster] = self::likeAny('v.value_text')($term);
-                [$oder, $mehr]   = self::orIdIn($this->confidentialMatches($ids, $feld > 0 ? $feld : null, static fn (string $text): bool => Wildcard::matches($text, $term)));
-                $where .= ' AND (' . $exists . ' AND ' . $like . ')' . $oder . ')';
-                $params = [...$params, ...($feld > 0 ? [$feld] : []), ...$muster, ...$mehr];
+                [$woerter, $mehr] = $this->everyWord($ids, $feld > 0 ? $feld : null, (string) ($values[0] ?? ''));
+                $where .= ' AND ' . $woerter;
+                $params = [...$params, ...$mehr];
 
                 continue;
             }
@@ -1543,6 +1559,29 @@ final class WpdbRecordRepository implements RecordRepository
      */
     private function confidentialMatches(?array $nodeIds, ?int $relationId, \Closure $test): array
     {
+        $treffer = [];
+
+        foreach ($this->confidentialTexts($nodeIds, $relationId) as $record => $texte) {
+            foreach ($texte as $text) {
+                if ($test($text)) {
+                    $treffer[] = $record;
+
+                    break;
+                }
+            }
+        }
+
+        return $treffer;
+    }
+
+    /**
+     * D-1514: the opened texts of the confidential edges, by record — one read, so several tests (the words of a search) share it.
+     *
+     * @param list<int>|null $nodeIds null: every node
+     * @return array<int, list<string>>
+     */
+    private function confidentialTexts(?array $nodeIds, ?int $relationId): array
+    {
         global $wpdb;
 
         $kanten = array_keys(FieldSeal::confidentialRelations());
@@ -1566,17 +1605,45 @@ final class WpdbRecordRepository implements RecordRepository
             $params = [...$params, ...$nodeIds];
         }
 
-        $treffer = [];
+        $texte = [];
 
         foreach (Query::rows('Vertrauliche Werte zum Suchen lesen', $wpdb->prepare($sql . $wo, ...$params)) ?: [] as $r) {
             $text = FieldSeal::openText((string) $r['value_text']);
 
-            if ($text !== null && $text !== FieldSeal::LOCKED && $test($text)) {
-                $treffer[(int) $r['node_record_id']] = true;
+            if ($text !== null && $text !== FieldSeal::LOCKED) {
+                $texte[(int) $r['node_record_id']][] = $text;
             }
         }
 
-        return array_keys($treffer);
+        return $texte;
+    }
+
+    /**
+     * A «contains» term as SQL: every word of it (Wildcard::typedWords, any order) in some text value of the record — on `$field` only
+     * where given — or in an opened confidential value. One EXISTS per word; the confidential values are read once for all words.
+     *
+     * @param list<int> $ids
+     * @return array{0: string, 1: list<int|string>}
+     */
+    private function everyWord(array $ids, ?int $field, string $term): array
+    {
+        // *An empty term keeps what it kept before: a record with any text value.*
+        $woerter = Wildcard::typedWords($term) ?: [''];
+
+        $texte = $this->confidentialTexts($ids, $field);
+        $teile = [];
+        $params = [];
+
+        foreach ($woerter as $wort) {
+            [$like, $muster] = self::likeAny('v.value_text')($wort);
+            $passend = array_keys(array_filter($texte, static fn (array $werte): bool => array_filter($werte, static fn (string $text): bool => Wildcard::matches($text, $wort)) !== []));
+            [$oder, $mehr] = self::orIdIn($passend);
+            $teile[] = '(EXISTS (SELECT 1 FROM ' . Schema::table('relation_records') . ' v WHERE v.node_record_id = r.id'
+                . ($field !== null ? ' AND v.relation_id = %d' : '') . ' AND ' . $like . ')' . $oder . ')';
+            $params = [...$params, ...($field !== null ? [$field] : []), ...$muster, ...$mehr];
+        }
+
+        return ['(' . implode(' AND ', $teile) . ')', $params];
     }
 
     /**

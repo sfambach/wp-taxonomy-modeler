@@ -102,7 +102,7 @@ $say($leer !== null && OrderComparison::fills(new OrderProposal('eBay', 'E-2', P
 $say($fund !== null && OrderComparison::between(new OrderProposal('aliexpress', 'A-1', ProposalKind::Ordered), $fund) === [], 'Verweis: dieselbe Firma ist kein Unterschied');
 
 $fuellen = $leer === null ? [] : (new ChangeListBuilder($schreiben))->completed($leer, new OrderProposal('eBay', 'E-2', ProposalKind::Ordered), ['platform']);
-$antwort = wp_get_ability('taxmod/write-data')->execute(['changes' => $fuellen]);
+$antwort = wp_get_ability('taxmod/write-data')->execute(['dry_run' => false, 'changes' => $fuellen]);
 $say($fuellen !== [] && ! is_wp_error($antwort), 'Verweis: die Firma wird geschrieben' . (is_wp_error($antwort) ? ': ' . $antwort->get_error_message() : ''));
 $say((new ModelGateway($ziel('plat')))->findOrder('EBAY', 'E-2')?->values['platform'] === 'eBay', 'Verweis: die Bestellung zeigt danach auf die Firma «eBay»');
 
@@ -116,7 +116,7 @@ foreach ([['Mouser', 'M-1', null], ['AliExpress', 'A-9', null], ['PayPal', 'TX-7
     $erster    = new ModelGateway($ziel('plat'));
     $vorher    = $erster->findOrder($quelle, $nummer);
     $ziel1     = $erster->writingTarget();
-    $antwort   = $vorher === null && $ziel1 instanceof TargetModel ? wp_get_ability('taxmod/write-data')->execute(['changes' => (new ChangeListBuilder($ziel1))->newOrder($vorschlag, [0], '')]) : null;
+    $antwort   = $vorher === null && $ziel1 instanceof TargetModel ? wp_get_ability('taxmod/write-data')->execute(['dry_run' => false, 'changes' => (new ChangeListBuilder($ziel1))->newOrder($vorschlag, [0], '')]) : null;
     $zweiter   = (new ModelGateway($ziel('plat')))->findOrder($quelle, $nummer);
     $say($vorher === null && is_array($antwort) && $zweiter !== null && ($zweiter->values['platform'] ?? '') !== '',
         sprintf('zweiter Lauf: «%s» %s wird wiedergefunden (%s), keine Dublette', $quelle, $nummer, is_wp_error($antwort) ? $antwort->get_error_message() : ($zweiter->values['platform'] ?? 'nicht gefunden')));

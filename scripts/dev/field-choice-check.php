@@ -46,7 +46,7 @@ $text  = $types[TextType::class]?->id ?? 0;
 // Under «Model», where a rule's nodes live — a node outside every branch is not drawn as a part.
 $tree  = wp_get_ability('taxmod/read-tree')->execute(['depth' => 1]);
 $model = (int) (array_values(array_filter($tree['rows'], static fn (array $r): bool => $r['parent'] === $tree['root'] && $r['name'] === 'Model'))[0]['id'] ?? 0);
-$built = wp_get_ability('taxmod/apply')->execute(['changes' => [
+$built = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_node', 'ref' => 'p', 'name' => '__fcc Bauteile', 'parent' => $model],
     ['op' => 'add_field', 'ref' => 'bauform', 'node' => '@p', 'target' => $text, 'name' => '__fcc Bauform'],
     ['op' => 'create_node', 'ref' => 'z', 'name' => '__fcc Widerstände', 'parent' => '@p'],
@@ -68,7 +68,7 @@ if (! is_array($built)) {
 }
 
 $ref = $built['refs'];
-$set = wp_get_ability('taxmod/apply')->execute(['changes' => [
+$set = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [
     ['op' => 'set_setting', 'node' => $int, 'field' => $ref['feld'], 'attribute' => 'renderer', 'value' => 'field-choice'],
     ['op' => 'set_setting', 'node' => $int, 'field' => $ref['feld'], 'attribute' => 'knoten_feld', 'value' => (string) $ref['knoten']],
     // His word 21.11.2026 «knoten auswahl funktioniert nicht … default renderer»: the chooser at the use site of «Knoten».

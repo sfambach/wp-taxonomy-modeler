@@ -37,7 +37,7 @@ $admin = get_users(['role' => 'administrator', 'number' => 1, 'fields' => 'ID'])
 wp_set_current_user((int) ($admin[0] ?? 1));
 
 $types = (new WpdbNodeRepository())->byImplementations([TextType::class, IntType::class]);
-$built = wp_get_ability('taxmod/apply')->execute(['changes' => [
+$built = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_node', 'ref' => 'k', 'name' => '__fc Kauf', 'parent' => wp_get_ability('taxmod/read-tree')->execute(['depth' => 1])['root']],
     ['op' => 'add_field', 'ref' => 'name', 'node' => '@k', 'target' => $types[TextType::class]?->id ?? 0, 'name' => '__fc Name'],
     ['op' => 'add_field', 'ref' => 'count', 'node' => '@k', 'target' => $types[IntType::class]?->id ?? 0, 'name' => '__fc Anzahl'],
@@ -55,7 +55,7 @@ $ref  = $built['refs'];
 $door = new ModelDoor();
 
 // D-1538: a part field, built before any control is drawn — the drawing remembers the model of its request.
-$teil = wp_get_ability('taxmod/apply')->execute(['changes' => [
+$teil = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [
     ['op' => 'add_field', 'ref' => 'mass', 'node' => $ref['k'], 'target' => 4232, 'name' => '__fc Gewicht', 'kind' => 'composition', 'multiplicity' => '0..1'],
 ]]);
 
@@ -74,7 +74,7 @@ check('typed values come back raw, unslashed', ($typed[$ref['name']] ?? null) ==
 check('an empty field is left out', ! isset($door->typed($ref['k'], [$ref['count'] => ''])[$ref['count']]));
 check('a field the node does not have is left out', ! isset($typed[999]));
 
-$arten = wp_get_ability('taxmod/apply')->execute(['changes' => [
+$arten = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_node', 'ref' => 'a', 'name' => '__fc Arten', 'parent' => 410, 'class' => 'Choice'],
     ['op' => 'create_node', 'ref' => 'ein', 'name' => '__fc Eingang', 'parent' => '@a', 'class' => 'Constant'],
     ['op' => 'create_node', 'ref' => 'v', 'name' => '__fc Verbrauch', 'parent' => '@a', 'class' => 'Choice'],
@@ -98,11 +98,11 @@ $partKey = $hit[1] ?? 'neu';
 $parts   = $tr === [] ? [] : $door->typed($ref['k'], [$tr['mass'] => [$partKey => [4234 => ' 3 ', 'x' => 'junk']]]);
 check('a part field comes back in the part form of write-data (D-1538)', ($parts[$tr['mass']][sanitize_key($partKey)][4234] ?? null) === '3', wp_json_encode($parts));
 check('an empty part is left out', $tr !== [] && ! isset($door->typed($ref['k'], [$tr['mass'] => [$partKey => [4234 => '']]])[$tr['mass']]));
-$wrote = $tr === [] ? null : wp_get_ability('taxmod/apply')->execute(['changes' => [['op' => 'set_values', 'record' => $ref['r'], 'values' => $parts]]]);
+$wrote = $tr === [] ? null : wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [['op' => 'set_values', 'record' => $ref['r'], 'values' => $parts]]]);
 check('write-data takes the part form as it comes', is_array($wrote), is_wp_error($wrote) ? $wrote->get_error_message() : wp_json_encode($wrote));
 $back = $tr === [] ? '' : ($door->controls($ref['k'], [$tr['mass']], 'buy', '', $ref['r'])[$tr['mass']] ?? '');
 check('the written part stands in its control again', str_contains($back, 'value="3"'), $back);
-$dimension = wp_get_ability('taxmod/apply')->execute(['changes' => [
+$dimension = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [
     ['op' => 'add_field', 'ref' => 'abm', 'node' => $ref['k'], 'target' => 13411, 'name' => '__fc Abmessung', 'kind' => 'composition', 'multiplicity' => '0..1'],
 ]]);
 $abm    = is_array($dimension) ? $dimension['refs']['abm'] : 0;
@@ -112,18 +112,18 @@ $again = $abm === 0 ? '' : ($door->controls($ref['k'], [$abm], 'buy', '', 0, $de
 check('a part handed in the typed form stands in its controls, without a record (D-1538)', str_contains($again, 'value="12"'), $again);
 $weight = $tr === [] ? '' : ($door->controls($ref['k'], [$tr['mass']], 'buy', '', 0, [$tr['mass'] => ['0' => [4234 => '800']]])[$tr['mass']] ?? '');
 check('a unit value handed in stands in its control', str_contains($weight, 'value="800"'), $weight);
-$compact = $tr === [] ? null : wp_get_ability('taxmod/apply')->execute(['changes' => [
+$compact = $tr === [] ? null : wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [
     ['op' => 'set_setting', 'node' => 4232, 'field' => $tr['mass'], 'attribute' => 'renderer', 'value' => 'compact'],
     ['op' => 'set_setting', 'node' => 4232, 'field' => $tr['mass'], 'attribute' => 'with_label', 'value' => 'false'],
 ]]);
 $line = is_array($compact) ? ($door->controls($ref['k'], [$tr['mass']], 'buy', '', 0, [$tr['mass'] => ['0' => [4234 => '800']]])[$tr['mass']] ?? '') : '';
 // ⚠️ *Seit dem Wächter G7 (2026-12-03, D-1068) steht `flex-wrap:wrap` nicht mehr inline, sondern an der Klasse in assets/display.css (PR-9, benannt).*
 check('a unit value set compact at one field stands in one line, without the part names its use site switched off, breaking between parts (D-1538)', str_contains($line, 'taxmod-compact taxmod-compact-horizontal') && ! str_contains($line, 'taxmod-compact-label') && str_contains($line, 'value="800"'), $line);
-$wroteDeep = $abm === 0 ? null : wp_get_ability('taxmod/apply')->execute(['changes' => [['op' => 'set_values', 'record' => $ref['r'], 'values' => $deep]]]);
+$wroteDeep = $abm === 0 ? null : wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [['op' => 'set_values', 'record' => $ref['r'], 'values' => $deep]]]);
 check('write-data takes the deeper form as it comes', is_array($wroteDeep), is_wp_error($wroteDeep) ? $wroteDeep->get_error_message() : wp_json_encode($wroteDeep));
 
 // Stefan 22.12. (offer 130083): a multi-line field keeps its line breaks when a module's form sends it; a one-line field does not.
-$lines = wp_get_ability('taxmod/apply')->execute(['changes' => [
+$lines = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [
     ['op' => 'add_field', 'ref' => 'note', 'node' => $ref['k'], 'target' => $types[TextType::class]?->id ?? 0, 'name' => '__fc Notiz'],
     // A use site's setting lives at its target node, tied to the field (as the compact unit value below).
     ['op' => 'set_setting', 'node' => $types[TextType::class]?->id ?? 0, 'field' => '@note', 'attribute' => 'renderer', 'value' => 'textarea'],
@@ -134,9 +134,26 @@ check('the multi-line field is drawn as a text area', $note !== 0 && str_contain
 check('a multi-line field keeps its line breaks (offer text)', ($two[$note] ?? null) === "first line\n\nsecond **line**", wp_json_encode($two));
 check('a one-line field stays one line', ($two[$ref['name']] ?? null) === 'one line', wp_json_encode($two));
 
+// 29.12. (project 147787): the text field of a part keeps its kind of text too — a section text kept one line, and a placeholder
+// in angle brackets was taken for a tag.
+$sect = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [
+    ['op' => 'create_node', 'ref' => 'ab', 'name' => '__fc Abschnitt', 'parent' => wp_get_ability('taxmod/read-tree')->execute(['depth' => 1])['root']],
+    ['op' => 'add_field', 'ref' => 'atext', 'node' => '@ab', 'target' => $types[TextType::class]?->id ?? 0, 'name' => '__fc Text'],
+    ['op' => 'set_setting', 'node' => $types[TextType::class]?->id ?? 0, 'field' => '@atext', 'attribute' => 'renderer', 'value' => 'textarea'],
+    ['op' => 'add_field', 'ref' => 'texts', 'node' => $ref['k'], 'target' => '@ab', 'name' => '__fc Abschnittstexte', 'kind' => 'composition', 'multiplicity' => '0..*'],
+]]);
+$sr    = is_array($sect) ? $sect['refs'] : [];
+$sent  = "Anschluss:\r\n- 3V3 → 3,3 V\r\n- GND → GND\r\n\r\ntcp://<IP-der-Bridge>:8888 <b>fett</b><script>x</script>";
+$part  = $sr === [] ? [] : $door->typed($ref['k'], [$sr['texts'] => ['neu' => [$sr['atext'] => $sent]]]);
+$kept  = (string) ($part[$sr['texts'] ?? 0]['neu'][$sr['atext'] ?? 0] ?? '');
+check('a multi-line text inside a part keeps its line breaks (section text)', str_contains($kept, "Anschluss:\n- 3V3 → 3,3 V\n- GND → GND\n\n"), wp_json_encode($part));
+check('a placeholder in angle brackets stays text', str_contains($kept, 'tcp://<IP-der-Bridge>:8888'), $kept);
+check('a real tag is still taken out', ! str_contains($kept, '<b>') && ! str_contains($kept, '<script>'), $kept);
+check('a one-line field keeps a placeholder too', ($door->typed($ref['k'], [$ref['name'] => 'Port <IP-von-HA>'])[$ref['name']] ?? null) === 'Port <IP-von-HA>');
+
 // Stefan 22.12. («Ich kann keine Versandart wählen», «Plus legt nur eine neue Zeile an»): a record list whose target holds no record
 // says so instead of a grey empty line whose «+» only adds another.
-$empty = wp_get_ability('taxmod/apply')->execute(['changes' => [
+$empty = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_node', 'ref' => 'leer', 'name' => '__fc Versandarten', 'parent' => wp_get_ability('taxmod/read-tree')->execute(['depth' => 1])['root']],
     ['op' => 'add_field', 'ref' => 'lname', 'node' => '@leer', 'target' => $types[TextType::class]?->id ?? 0, 'name' => '__fc Bezeichnung'],
     ['op' => 'add_field', 'ref' => 'ways', 'node' => $ref['k'], 'target' => '@leer', 'name' => '__fc Wege', 'kind' => 'aggregation', 'multiplicity' => '0..*'],

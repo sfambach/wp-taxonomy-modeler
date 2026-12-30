@@ -43,7 +43,7 @@ $model = (new ReflectionMethod($plugin, 'frameworkNodes'))->invoke($plugin)->roo
 $text  = (new WpdbNodeRepository())->byImplementations([TextType::class])[TextType::class] ?? null;
 $apply = wp_get_ability('taxmod/apply');
 
-$built = $apply->execute(['changes' => [
+$built = $apply->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_node', 'ref' => 'a', 'name' => '__hf Kondensatoren', 'parent' => $model->id],
     ['op' => 'create_node', 'ref' => 'b', 'name' => '__hf Keramik', 'parent' => '@a'],
     ['op' => 'create_node', 'ref' => 'c', 'name' => '__hf Folie', 'parent' => '@a'],
@@ -56,7 +56,7 @@ if (! is_array($built)) {
     exit(1);
 }
 
-$hide = $apply->execute(['changes' => [['op' => 'hide_field', 'node' => $built['refs']['b'], 'field' => $built['refs']['f'], 'hidden' => true]]]);
+$hide = $apply->execute(['dry_run' => false, 'changes' => [['op' => 'hide_field', 'node' => $built['refs']['b'], 'field' => $built['refs']['f'], 'hidden' => true]]]);
 
 if (is_wp_error($hide) && str_contains($hide->get_error_message(), 'no «hidden» setting')) {
     // This database lacks the root setting of D-1144 (einstellungen-check reports it too): the op must say so, not pass silently.
@@ -83,13 +83,13 @@ $hiddenAt = static function (int $node) use ($editor, $f): ?bool {
 check('the inherited field is hidden at the subgroup', $hiddenAt($b) === true, var_export($hiddenAt($b), true));
 check('the sibling and the owner still show it', $hiddenAt($c) === false && $hiddenAt($a) === false);
 
-$refused = $apply->execute(['changes' => [['op' => 'hide_field', 'node' => $a, 'field' => 999999999, 'hidden' => true]]]);
+$refused = $apply->execute(['dry_run' => false, 'changes' => [['op' => 'hide_field', 'node' => $a, 'field' => 999999999, 'hidden' => true]]]);
 check('a field the node lacks is refused', is_wp_error($refused));
 
-$apply->execute(['changes' => [['op' => 'hide_field', 'node' => $b, 'field' => $f, 'hidden' => false]]]);
+$apply->execute(['dry_run' => false, 'changes' => [['op' => 'hide_field', 'node' => $b, 'field' => $f, 'hidden' => false]]]);
 check('hidden false shows it again', $hiddenAt($b) === false);
 
-$apply->execute(['changes' => [['op' => 'hide_field', 'node' => $a, 'field' => $f, 'hidden' => true]]]);
+$apply->execute(['dry_run' => false, 'changes' => [['op' => 'hide_field', 'node' => $a, 'field' => $f, 'hidden' => true]]]);
 check('at the owner the field is hidden everywhere', $hiddenAt($a) === true && $hiddenAt($c) === true);
 
 echo $bad === 0 ? "\nall green\n" : "\n$bad failed\n";

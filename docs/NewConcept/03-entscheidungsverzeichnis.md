@@ -209,6 +209,7 @@ Bewacht von `scripts/dev/decision-index-check.php`.
 
 | Frage | gilt heute | abgelöst |
 |---|---|---|
+| Wie findet eine Suche ihren Begriff? | [D-1888](90-decision-log.md) — jedes Wort, egal in welcher Reihenfolge; «*» und die Schreibweisen aus [D-1378](90-decision-log.md) gelten je Wort | ~~D-1357~~ *(Begriff am Stück)* |
 | Wer speichert — das Feld oder die Seite? | [D-392](90-decision-log.md) — die Seite; Feldzeilen ([D-551](90-decision-log.md)) und Beschriftungen ([D-488](90-decision-log.md)) gehen mit | — |
 | Wie legt man einen Knoten an? | [D-730](90-decision-log.md) — ein «+» im Baum und im Kopf; ein Dialog fragt Name und Klasse, anlegen oder abbrechen; die Klasse aus dem Erlaubten | — |
 | Darf die Klasse eines Knotens wechseln? | [D-733](90-decision-log.md) — ja, auf eine Klasse, die der Vater erlaubt und die jedes Kind erlaubt; Einstellungen, die der neue Vertrag nicht erklärt, fallen weg | ~~D-716~~ (der Satz «danach fest») |

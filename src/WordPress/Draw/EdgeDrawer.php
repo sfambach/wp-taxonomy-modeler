@@ -1217,6 +1217,13 @@ final class EdgeDrawer implements Drawer
         $auf  = $link->newTab ? ' target="_blank" rel="noopener"' : '';
         $wort = self::e($link->word);
 
+        // D-1890, his word: «einfach so ein Symbol dahin machen für den Link … dann nimmt das nicht viel Platz weg». A symbol only where
+        // there is an address to open; a file without one keeps its name.
+        if ($link->asSymbol && $link->url !== '' && in_array($link->look, [MediaLook::File, MediaLook::Address, MediaLook::Private], true)) {
+            return '<a class="taxmod-media taxmod-media-symbol" href="' . self::e($link->url) . '" title="' . $wort . '" aria-label="' . $wort . '"' . $auf . '>'
+                . IconMarkup::glyph('📄') . '</a>';
+        }
+
         return match ($link->look) {
             MediaLook::Private           => '<a class="taxmod-media taxmod-media-private" href="' . self::e($link->url) . '">' . $wort . '</a>',
             MediaLook::PrivateUnreadable => '<span class="taxmod-media taxmod-media-private">' . $wort . '</span>',

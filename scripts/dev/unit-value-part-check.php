@@ -56,7 +56,7 @@ $apply  = wp_get_ability('taxmod/apply');
 [$zahl, $einheit] = $door->unitValueFields();
 $units  = (int) get_option(UnitScaffold::NODE_OPTION_PREFIX . 'base_units', 0);
 
-$built = $apply->execute(['changes' => [
+$built = $apply->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_node', 'ref' => 'eur', 'name' => '__up Euro', 'parent' => $units, 'class' => 'Unit'],
     ['op' => 'create_node', 'ref' => 'ep', 'name' => '__up Einstandspreis', 'parent' => UnitScaffold::unitValueId(), 'class' => 'UnitValue'],
     ['op' => 'create_node', 'ref' => 'wjs', 'name' => '__up Wert je Stück', 'parent' => UnitScaffold::unitValueId(), 'class' => 'UnitValue'],
@@ -83,7 +83,7 @@ if (! is_array($built)) {
 $r = $built['refs'];
 [$a, $b, $wjs, $we, $eur] = [(int) $r['a'], (int) $r['b'], (int) $r['fwjs'], (int) $r['fwe'], (string) $r['eur']];
 
-$steps = $apply->execute(['changes' => [['op' => 'set_addons', 'node' => (int) $r['wjs'], 'field' => $wjs, 'addons' => [
+$steps = $apply->execute(['dry_run' => false, 'changes' => [['op' => 'set_addons', 'node' => (int) $r['wjs'], 'field' => $wjs, 'addons' => [
     ['name' => 'calculate', 'fields' => ['operation' => 'plus', 'field' => (string) $r['fep'], 'via' => (string) $r['fk']]],
     ['name' => 'calculate', 'fields' => ['operation' => 'otherwise', 'field' => (string) $we]],
 ]]]]);
@@ -94,14 +94,14 @@ foreach ([$a, $b] as $lot) {
     $held = (int) ($door->valuesOf([$lot])[$lot][$we][0] ?? 0);
 
     if ($held > 0) {
-        $apply->execute(['changes' => [['op' => 'remove_record', 'record' => $held]]]);
+        $apply->execute(['dry_run' => false, 'changes' => [['op' => 'remove_record', 'record' => $held]]]);
     }
 }
 
 $partOf  = static fn (int $lot, int $field): int => (int) ($door->valuesOf([$lot])[$lot][$field][0] ?? 0);
 $amount  = static fn (int $lot, int $field): ?float => $door->amountsOf([$lot], [$field])[$lot][$field] ?? null;
 $value   = static fn (string $number): array => ['0' => [(string) $zahl => $number, (string) $einheit => $eur]];
-$set     = static fn (int $lot, int $field, mixed $values): mixed => $apply->execute(['changes' => [['op' => 'set_values', 'record' => $lot, 'values' => [(string) $field => $values]]]]);
+$set     = static fn (int $lot, int $field, mixed $values): mixed => $apply->execute(['dry_run' => false, 'changes' => [['op' => 'set_values', 'record' => $lot, 'values' => [(string) $field => $values]]]]);
 
 check('lot a holds no part in «Wert eingegeben»', $partOf($a, $we) === 0, (string) $partOf($a, $we));
 
@@ -131,11 +131,11 @@ check('writes into the same part', $partOf($a, $we) === $part, $partOf($a, $we) 
 check('«Wert eingegeben» is 0.05 and «Wert je Stück» follows', $amount($a, $we) === 0.05 && $amount($a, $wjs) === 0.05, json_encode([$amount($a, $we), $amount($a, $wjs)]));
 
 echo "\n== 4. Undo ==\n";
-$undo = $apply->execute(['changes' => [['op' => 'undo_act', 'act' => (int) $updated['act']]]]);
+$undo = $apply->execute(['dry_run' => false, 'changes' => [['op' => 'undo_act', 'act' => (int) $updated['act']]]]);
 check('undo_act of the update', is_array($undo), is_wp_error($undo) ? $undo->get_error_message() : '');
 check('brings back 0.0444 in both', $amount($a, $we) === 0.0444 && $amount($a, $wjs) === 0.0444, json_encode([$amount($a, $we), $amount($a, $wjs)]));
 
-$undo = $apply->execute(['changes' => [['op' => 'undo_act', 'act' => (int) $created['act']]]]);
+$undo = $apply->execute(['dry_run' => false, 'changes' => [['op' => 'undo_act', 'act' => (int) $created['act']]]]);
 check('undo_act of the creation', is_array($undo), is_wp_error($undo) ? $undo->get_error_message() : '');
 check('leaves the lot without a part and without a calculated value', $partOf($a, $we) === 0 && $amount($a, $wjs) === null, json_encode([$partOf($a, $we), $amount($a, $wjs)]));
 

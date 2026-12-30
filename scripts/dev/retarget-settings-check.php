@@ -170,7 +170,7 @@ if ($apply === null) {
     exit(1);
 }
 
-$antwort = $apply->execute(['changes' => [['op' => 'retarget_field', 'node' => $kauf->id, 'field' => $einstand->id, 'target' => $element->id]]]);
+$antwort = $apply->execute(['dry_run' => false, 'changes' => [['op' => 'retarget_field', 'node' => $kauf->id, 'field' => $einstand->id, 'target' => $element->id]]]);
 $akt     = is_array($antwort) ? (int) ($antwort['act'] ?? 0) : 0;
 check('retarget_field auf dasselbe Ziel ist ein Akt', $akt > 0, (string) wp_json_encode($antwort));
 check('retarget auf dasselbe Ziel holt sie nach', $knotenDer($einstand->id) === [$element->id, $element->id], implode(',', $knotenDer($einstand->id)));
@@ -179,10 +179,10 @@ $daten->put($satz, $anzahl->id, TypedValue::ofInt(2));
 $teil = (int) $wertIn($satz, $einstand->id)?->reference;
 check('und es wird wieder gerechnet: 8 ÷ 2', $teil > 0 && $wertIn($teil, $wert->id)?->decimal === '4', (string) $wertIn($teil, $wert->id)?->decimal);
 
-$rueck = $apply->execute(['changes' => [['op' => 'undo_act', 'act' => $akt]]]);
+$rueck = $apply->execute(['dry_run' => false, 'changes' => [['op' => 'undo_act', 'act' => $akt]]]);
 check('undo_act geht durch', is_array($rueck), is_wp_error($rueck) ? $rueck->get_error_message() : '');
 check('Undo des Akts: die Zeilen stehen wieder am alten Ziel (D-1611)', $knotenDer($einstand->id) === [$betrag->id, $betrag->id], implode(',', $knotenDer($einstand->id)));
-$apply->execute(['changes' => [['op' => 'retarget_field', 'node' => $kauf->id, 'field' => $einstand->id, 'target' => $element->id]]]);
+$apply->execute(['dry_run' => false, 'changes' => [['op' => 'retarget_field', 'node' => $kauf->id, 'field' => $einstand->id, 'target' => $element->id]]]);
 
 echo "Eine Einstellung eines anderen Knotens für das Feld\n";
 
@@ -218,7 +218,7 @@ echo "Was das Feld dem Renderer seines Ziels sagt (F29)\n";
 // Renderer-Objekt des alten Ziels «Einheitenwert», das Datenelement «Länge» hat ein eigenes.*
 $masse  = $editor->createNode('__rs Masse', $model->id);
 $laenge = $editor->addField($masse->id, $betrag->id, '__rs laenge', RelationKind::Composition);
-$aufbau = $apply->execute(['changes' => [
+$aufbau = $apply->execute(['dry_run' => false, 'changes' => [
     ['op' => 'set_setting', 'node' => $betrag->id, 'attribute' => 'renderer', 'value' => 'compact'],
     ['op' => 'set_setting', 'node' => $betrag->id, 'field' => $laenge->id, 'attribute' => 'with_label', 'value' => '0'],
     ['op' => 'create_node', 'ref' => 'lang', 'name' => '__rs Länge', 'parent' => $betrag->id],
@@ -253,15 +253,15 @@ $neuO  = $lang > 0 ? $objektVon($lang) : null;
 check('das Datenelement hat ein eigenes Renderer-Objekt', $alt !== null && $neuO !== null && $alt !== $neuO, $alt . ' / ' . $neuO);
 check('with_label steht im Objekt des alten Ziels', $objekteDer($laenge->id) === [$alt], implode(',', $objekteDer($laenge->id)));
 
-$um  = $apply->execute(['changes' => [['op' => 'retarget_field', 'node' => $masse->id, 'field' => $laenge->id, 'target' => $lang]]]);
+$um  = $apply->execute(['dry_run' => false, 'changes' => [['op' => 'retarget_field', 'node' => $masse->id, 'field' => $laenge->id, 'target' => $lang]]]);
 $akt = is_array($um) ? (int) ($um['act'] ?? 0) : 0;
 check('retarget_field ans Datenelement', $akt > 0, (string) wp_json_encode($um));
 check('with_label wandert ins Renderer-Objekt des Datenelements', $objekteDer($laenge->id) === [$neuO], implode(',', $objekteDer($laenge->id)));
 
-$apply->execute(['changes' => [['op' => 'undo_act', 'act' => $akt]]]);
+$apply->execute(['dry_run' => false, 'changes' => [['op' => 'undo_act', 'act' => $akt]]]);
 check('Undo: with_label steht wieder im alten Objekt', $objekteDer($laenge->id) === [$alt], implode(',', $objekteDer($laenge->id)));
 
-$apply->execute(['changes' => [['op' => 'retarget_field', 'node' => $masse->id, 'field' => $laenge->id, 'target' => $lang]]]);
+$apply->execute(['dry_run' => false, 'changes' => [['op' => 'retarget_field', 'node' => $masse->id, 'field' => $laenge->id, 'target' => $lang]]]);
 check('retarget auf dasselbe Ziel holt das Liegengebliebene nach', $objekteDer($laenge->id) === [$neuO], implode(',', $objekteDer($laenge->id)));
 
 echo "\n$ok ok, $bad failed\n";

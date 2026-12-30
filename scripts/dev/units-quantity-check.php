@@ -60,7 +60,7 @@ check('the unit gerüst is there', $units > 0 && $prefixes > 0, "$units / $prefi
 
 echo "\n== 1. A quantity built through taxmod/apply ==\n";
 
-$gebaut = wp_get_ability('taxmod/apply')->execute(['changes' => [
+$gebaut = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_node', 'ref' => 'q', 'name' => '__uq Datenmenge', 'parent' => (string) $units, 'class' => 'Quantity'],
     ['op' => 'create_node', 'ref' => 'byte', 'name' => '__uq Byte', 'parent' => '@q', 'class' => 'Unit'],
     ['op' => 'create_node', 'ref' => 'bit', 'name' => '__uq Bit', 'parent' => '@q', 'class' => 'Unit'],

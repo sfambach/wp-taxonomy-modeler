@@ -850,7 +850,7 @@ final class NodesScreen
             $roh = $submitted[$relation->id] ?? null;
 
             if ($relation->kind === RelationKind::Composition && is_array($roh) && ! isset($roh['values'])) {
-                $filled = self::typedParts($roh);
+                $filled = $this->typedParts($roh, $relation->toNodeId);
 
                 if ($filled !== []) {
                     $parts[$relation->id] = $filled;
@@ -937,23 +937,33 @@ final class NodesScreen
      * @param array<int|string, mixed> $byPart
      * @return array<string, array<int, string|array<string, mixed>>>
      */
-    private static function typedParts(array $byPart, int $depth = 0): array
+    private function typedParts(array $byPart, int $partNode, int $depth = 0): array
     {
-        $out = [];
+        $out   = [];
+        $inner = [];
 
-        foreach ($depth > 3 ? [] : $byPart as $partKey => $inner) {
-            if (! is_array($inner)) {
+        // 29.12. (project 147787, the section texts of a post): a part's text field kept one line whatever its renderer — every list,
+        // table and code line of a section text ran into one. Each inner field keeps its kind of text, as at the record (D-1735).
+        foreach ($depth > 3 || $partNode <= 0 ? [] : $this->editor->fieldsOf($partNode) as $relation) {
+            $inner[$relation->id] = $relation;
+        }
+
+        foreach ($depth > 3 ? [] : $byPart as $partKey => $innerValues) {
+            if (! is_array($innerValues)) {
                 continue;
             }
 
             $filled = [];
 
-            foreach ($inner as $relationId => $one) {
+            foreach ($innerValues as $relationId => $one) {
                 if (absint($relationId) === 0) {
                     continue;
                 }
 
-                $value = is_array($one) ? (isset($one['values']) ? [] : self::typedParts($one, $depth + 1)) : self::typedText((string) $one);
+                $field = $inner[absint($relationId)] ?? null;
+                $value = is_array($one)
+                    ? (isset($one['values']) ? [] : $this->typedParts($one, $field?->toNodeId ?? 0, $depth + 1))
+                    : ($field === null ? self::typedText((string) $one) : $this->typedFor($field, (string) $one));
 
                 if ($value !== '' && $value !== []) {
                     $filled[absint($relationId)] = $value;
@@ -978,7 +988,7 @@ final class NodesScreen
      * @param list<int> $fields
      * @param ?\Closure  $links  Where a referenced record leads; null draws no links into the administration (the block, the scanner).
      */
-    public function recordForReaders(int $recordId, int $onlyField, string $locale, array $fields = [], bool $except = false, ?\Closure $links = null): string
+    public function recordForReaders(int $recordId, int $onlyField, string $locale, array $fields = [], bool $except = false, ?\Closure $links = null, bool $postsAmongSources = false): string
     {
         $satz   = $this->data->find($recordId) ?? throw new \InvalidArgumentException("No record {$recordId}.");
         $knoten = $this->editor->find($satz->nodeId) ?? throw new \InvalidArgumentException("No node {$satz->nodeId}.");
@@ -1005,6 +1015,26 @@ final class NodesScreen
             $gezeigte = array_values(array_filter($gezeigte, static fn (Relation $r): bool => in_array($r->id, $fields, true) !== $except));
         }
 
+        $teile = self::rankedParts($this->rendering->partsOfRecord($recordId, $felder));
+
+        // Stefan 2026-12-30: on a module's record page the own posts are the first rows of «Quellen», not a section of their own.
+        $merge = $postsAmongSources ? \Taxmod\Core\Service\PostsAmongSources::fromRoles(\Taxmod\WordPress\Roles::current()) : null;
+
+        if ($merge !== null) {
+            // A module's own rows after the posts (Stefan 2026-12-30: the original page and our repository at a revision).
+            $mehr = array_values(array_filter(
+                (array) apply_filters(\Taxmod\WordPress\Plugin::RECORD_SOURCES_FILTER, [], $recordId),
+                static fn (mixed $one): bool => is_array($one) && is_string($one['address'] ?? null)
+            ));
+            $mehr = array_map(static fn (array $one): array => [
+                'label'    => sanitize_text_field((string) ($one['label'] ?? '')),
+                'address'  => esc_url_raw((string) $one['address']),
+                'category' => absint($one['category'] ?? 0),
+            ], $mehr);
+
+            [$gezeigte, $teile] = $merge->merge($gezeigte, $teile, $mehr);
+        }
+
         return \Taxmod\WordPress\Draw\Markup::of(($links === null ? $this->rendering : $this->rendering->withRecordLinks($links))->nodeAsForm(
             $knoten,
             $gezeigte,
@@ -1015,7 +1045,7 @@ final class NodesScreen
             Level::FrontEnd,
             false,
             $this->rendering->containerChosenFor($knoten) ? '' : \Taxmod\Core\Renderer\TableRenderer::NAME,
-            self::rankedParts($this->rendering->partsOfRecord($recordId, $felder)),
+            $teile,
             recordId: $recordId
         ));
     }
@@ -1034,7 +1064,7 @@ final class NodesScreen
      */
     public function recordView(int $recordId, string $hostUrl): string
     {
-        return $this->recordForReaders($recordId, 0, $this->localeFromRequest(), links: $this->hostLinks($hostUrl));
+        return $this->recordForReaders($recordId, 0, $this->localeFromRequest(), links: $this->hostLinks($hostUrl), postsAmongSources: true);
     }
 
     /** How many pictures a record head draws at most; the page shows of them as many as fit in one row. */
@@ -1060,8 +1090,9 @@ final class NodesScreen
      *                                                  drawn a second time (R9 2.0: an order's derived «Status» over the stored one)
      * @param string                            $line           escaped HTML in place of «Nr. · path»; '' draws that
      * @param string                            $text           escaped HTML below the facts (a description, chips …)
+     * @param bool                              $code           the QR code to the phone page (D-1860); off on that page itself
      */
-    public function recordHead(int $recordId, array $pictureRecords = [], array $facts = [], string $line = '', string $text = ''): string
+    public function recordHead(int $recordId, array $pictureRecords = [], array $facts = [], string $line = '', string $text = '', bool $code = true): string
     {
         $satz   = $recordId > 0 ? $this->data->find($recordId) : null;
         $fields = $satz === null ? [] : $this->rendering->headFieldsOf($satz->nodeId);
@@ -1099,7 +1130,7 @@ final class NodesScreen
             . $text . '</div>';
 
         // Stefan 2026-12-28 («Das wäre dann was für den Seitenkopf»): a QR code that opens the picture upload on the phone.
-        $code = $satz !== null && $this->pictureField($recordId) > 0 ? \Taxmod\WordPress\Media\PictureUpload::headCode($recordId) : '';
+        $code = $code && $satz !== null && $this->pictureField($recordId) > 0 ? \Taxmod\WordPress\Media\PictureUpload::headCode($recordId) : '';
 
         // Before the pictures in the markup (a module reads the pictures box up to the head's end), drawn last by the stylesheet.
         return $html . $code . $pictures . '</div>';
@@ -1216,9 +1247,13 @@ final class NodesScreen
                 }
             }
 
-            $out = '';
+            $out   = '';
+            $shown = array_slice($media, 0, self::HEAD_PICTURES);
 
-            foreach (array_slice($media, 0, self::HEAD_PICTURES) as $id) {
+            // Grundlast 29.12. (Prüftor, Earth 39279): the head's pictures and their metadata in two reads, not two per picture.
+            _prime_post_caches($shown, false, true);
+
+            foreach ($shown as $id) {
                 $image = (string) wp_get_attachment_image($id, 'medium', false, ['class' => 'taxmod-record-head-image', 'loading' => 'lazy', 'decoding' => 'async']);
                 $url   = (string) wp_get_attachment_url($id);
 
@@ -10622,8 +10657,31 @@ final class NodesScreen
      */
     private static function typedText(string $raw): string
     {
-        return trim(str_replace('&lt;', '<', self::keepingOctets(wp_unslash($raw), 'sanitize_text_field')));
+        return trim(str_replace('&lt;', '<', self::keepingOctets(self::keepingPlaceholders(wp_unslash($raw)), 'sanitize_text_field')));
     }
+
+    /**
+     * A placeholder in angle brackets is text, not a tag: «tcp://<IP-der-Bridge>:8888» was stored as «tcp://:8888» (29.12., project
+     * 147787). Only a word that names no HTML element and carries no attribute (no «=», no quotes) is kept; its «<» goes through the
+     * filter as «&lt;» and comes back as «<» with the others. A real tag such as «<b>» is still taken out.
+     */
+    private static function keepingPlaceholders(string $text): string
+    {
+        return (string) preg_replace_callback('/<([\p{L}\p{N}][\p{L}\p{N} ._:\/-]*)>/u', static function (array $m): string {
+            $name = strtolower((string) preg_split('/[\s\/]/', $m[1])[0]);
+
+            return in_array($name, self::HTML_ELEMENTS, true) ? $m[0] : '&lt;' . $m[1] . '>';
+        }, $text);
+    }
+
+    /** The element names a placeholder may not take: what WordPress and a browser would read as a tag. */
+    private const HTML_ELEMENTS = ['a', 'abbr', 'address', 'area', 'article', 'aside', 'audio', 'b', 'base', 'bdi', 'bdo', 'blockquote', 'body', 'br',
+        'button', 'canvas', 'caption', 'cite', 'code', 'col', 'colgroup', 'data', 'datalist', 'dd', 'del', 'details', 'dfn', 'dialog', 'div', 'dl',
+        'dt', 'em', 'embed', 'fieldset', 'figcaption', 'figure', 'footer', 'form', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'head', 'header', 'hr',
+        'html', 'i', 'iframe', 'img', 'input', 'ins', 'kbd', 'label', 'legend', 'li', 'link', 'main', 'map', 'mark', 'math', 'menu', 'meta',
+        'meter', 'nav', 'noscript', 'object', 'ol', 'optgroup', 'option', 'output', 'p', 'param', 'picture', 'pre', 'progress', 'q', 'rp', 'rt',
+        'ruby', 's', 'samp', 'script', 'section', 'select', 'slot', 'small', 'source', 'span', 'strong', 'style', 'sub', 'summary', 'sup', 'svg',
+        'table', 'tbody', 'td', 'template', 'textarea', 'tfoot', 'th', 'thead', 'time', 'title', 'tr', 'track', 'u', 'ul', 'var', 'video', 'wbr'];
 
     /**
      * Sanitises a text but keeps its percent-encoded octets.
@@ -10654,7 +10712,7 @@ final class NodesScreen
             // D-1735: a multi-line field (textarea, code) keeps its line breaks; every other text stays one line.
             return $this->rendering->isMultiline($relation)
                 // A browser sends a text area's breaks as \r\n; stored is one kind of break, \n.
-                ? trim(str_replace(["\r\n", "\r", '&lt;'], ["\n", "\n", '<'], self::keepingOctets(wp_unslash($raw), 'sanitize_textarea_field')))
+                ? trim(str_replace(["\r\n", "\r", '&lt;'], ["\n", "\n", '<'], self::keepingOctets(self::keepingPlaceholders(wp_unslash($raw)), 'sanitize_textarea_field')))
                 : self::typedText($raw);
         }
 

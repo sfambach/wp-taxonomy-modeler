@@ -44,6 +44,19 @@ final class Link
     private const MODELLER_PAGES = ['taxmod', 'taxmod-settings', 'taxmod-cleanup', 'taxmod-backup', ChangesScreen::PAGE, \Taxmod\WordPress\Printing\PrintJobsScreen::PAGE, \Taxmod\WordPress\Plugin::INBOX_PAGE];
 
     /**
+     * Grundlast 29.12. (Earth, live data): a material page draws hundreds of links (traceability, lots), each asking both filters,
+     * sanitising and parsing the admin address anew — 25–29 ms of the page on Earth, many times that live. The answers are kept
+     * per request, as long as the filters hold the same callbacks.
+     *
+     * @var array<string, string> `page|module|tab` ⇒ area
+     */
+    private static array $areas = [];
+
+    private static string $areasFor = '';
+
+    private static ?string $adminHost = null;
+
+    /**
      * A link to `$url` with the escaped `$label` as its text. `$class` and `$title` go onto the `<a>` as they are given.
      * `$current` is the area of the page that draws it; left empty it is the area of the request being answered.
      */
@@ -90,7 +103,7 @@ final class Link
         $host = (string) wp_parse_url($url, PHP_URL_HOST);
         $page = str_contains((string) wp_parse_url($url, PHP_URL_QUERY), 'page=');
 
-        if ($url === '' || str_starts_with($url, '#') || (! $page && ($host === '' || strcasecmp($host, (string) wp_parse_url(admin_url(), PHP_URL_HOST)) === 0))) {
+        if ($url === '' || str_starts_with($url, '#') || (! $page && ($host === '' || strcasecmp($host, self::adminHost()) === 0))) {
             return [];
         }
 
@@ -107,7 +120,7 @@ final class Link
     {
         $host = (string) wp_parse_url($url, PHP_URL_HOST);
 
-        if ($host !== '' && strcasecmp($host, (string) wp_parse_url(admin_url(), PHP_URL_HOST)) !== 0) {
+        if ($host !== '' && strcasecmp($host, self::adminHost()) !== 0) {
             return self::FOREIGN;
         }
 
@@ -146,6 +159,22 @@ final class Link
 
     private static function areaOf(string $page, string $module, string $tab = ''): string
     {
+        if (($module !== '' ? $module : $page) === '') {
+            return '';
+        }
+
+        $signature = self::filterSignature();
+
+        if ($signature !== self::$areasFor) {
+            self::$areas    = [];
+            self::$areasFor = $signature;
+        }
+
+        return self::$areas[$page . '|' . $module . '|' . $tab] ??= self::areaAnswered($page, $module, $tab);
+    }
+
+    private static function areaAnswered(string $page, string $module, string $tab): string
+    {
         $slug = sanitize_key($module !== '' ? $module : $page);
 
         if ($slug === '') {
@@ -162,5 +191,27 @@ final class Link
         $areas = (array) apply_filters(self::AREAS, array_fill_keys(self::MODELLER_PAGES, self::MODELLER));
 
         return sanitize_key((string) ($areas[$slug] ?? $slug));
+    }
+
+    /** The host of the admin address, read once per request. */
+    private static function adminHost(): string
+    {
+        return self::$adminHost ??= (string) wp_parse_url(admin_url(), PHP_URL_HOST);
+    }
+
+    /** Which callbacks the two area filters hold now: a module adding one later (a check) makes the kept answers void. */
+    private static function filterSignature(): string
+    {
+        global $wp_filter;
+
+        $parts = [];
+
+        foreach ([self::AREA, self::AREAS] as $hook) {
+            $parts[] = isset($wp_filter[$hook]) && $wp_filter[$hook] instanceof \WP_Hook
+                ? spl_object_id($wp_filter[$hook]) . ':' . array_sum(array_map('count', $wp_filter[$hook]->callbacks))
+                : '-';
+        }
+
+        return implode('|', $parts);
     }
 }

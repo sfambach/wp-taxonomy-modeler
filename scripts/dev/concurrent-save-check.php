@@ -168,10 +168,10 @@ if ($schreiben === null) {
     $say(true, 'SKIP this WordPress has no Abilities API');
 } else {
     $jetzt   = $version($satz->id);
-    $alt     = $schreiben->execute(['changes' => [['op' => 'set_values', 'record' => $satz->id, 'values' => [(string) $feld->id => '__cs modul alt']]], 'expect' => [['record' => $satz->id, 'version' => $jetzt - 1]]]);
+    $alt     = $schreiben->execute(['dry_run' => false, 'changes' => [['op' => 'set_values', 'record' => $satz->id, 'values' => [(string) $feld->id => '__cs modul alt']]], 'expect' => [['record' => $satz->id, 'version' => $jetzt - 1]]]);
     $say(is_wp_error($alt) && $alt->get_error_code() === 'taxmod_conflict', 'an older version is taxmod_conflict', is_wp_error($alt) ? $alt->get_error_code() : 'written');
     $say($wert() === '__cs still zwei' && $version($satz->id) === $jetzt, 'and writes nothing');
-    $neu = $schreiben->execute(['changes' => [['op' => 'set_values', 'record' => $satz->id, 'values' => [(string) $feld->id => '__cs modul']]], 'expect' => [['record' => $satz->id, 'version' => $jetzt]]]);
+    $neu = $schreiben->execute(['dry_run' => false, 'changes' => [['op' => 'set_values', 'record' => $satz->id, 'values' => [(string) $feld->id => '__cs modul']]], 'expect' => [['record' => $satz->id, 'version' => $jetzt]]]);
     $say(is_array($neu) && $wert() === '__cs modul', 'the current version writes', is_wp_error($neu) ? $neu->get_error_message() : '');
     $say(is_array($neu) && ($neu['versions'][$satz->id] ?? 0) === $jetzt + 1, 'and answers the new version');
 }

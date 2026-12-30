@@ -1155,6 +1155,12 @@ final class ModelDoor
         return $out;
     }
 
+    /** Whether any record holds exactly the text `$text` (e.g. `media:<id>` — is the picture still in use). */
+    public function holdsText(string $text): bool
+    {
+        return $text !== '' && in_array($text, (new WpdbRecordRepository())->textsStartingWith($text), true);
+    }
+
     /**
      * Only these records with their values, in one query — for a few records of a node too large to read whole. A variant
      * comes with the values it shows (D-1208).
@@ -2337,7 +2343,7 @@ final class ModelDoor
             throw ModelDoorRefused::because('taxmod/write-data is not available — is the Taxonomy Modeller active?');
         }
 
-        $result = $ability->execute(['changes' => $changes, 'expect' => $expect]);
+        $result = $ability->execute(['changes' => $changes, 'expect' => $expect, 'dry_run' => false]);
 
         if (is_wp_error($result) && $result->get_error_code() === 'taxmod_conflict') {
             $data = $result->get_error_data();
@@ -2425,6 +2431,32 @@ final class ModelDoor
         return Persistence\WpdbChangelog::createdInActs($records);
     }
 
+    /**
+     * Prüftor 29.12.: the latest act that set or appended field `$field` on each record, from the changelog — so a module's way
+     * back finds what one of its acts wrote into a field (e.g. a maker number taken over) without a store of its own. `how`
+     * `appended` (a list field): `values` are what the act put beside the others, and only they are to be taken away.
+     *
+     * @param list<int> $records
+     * @return array<int, array{act: int, at: string, how: 'set'|'appended', before: ?string, after: ?string, values: list<string>, confirmed_by: ?int}> record → act, when, how, value before (null: empty) and after, what it wrote, who confirmed it
+     */
+    public static function valueSetInAct(array $records, int $field): array
+    {
+        return Persistence\WpdbChangelog::valuesSetInActs($records, $field);
+    }
+
+    /**
+     * Prüftor 29.12.: `$work` writes as confirmed by the signed-in person — e.g. «Übernehmen» of an AI proposal; the changelog names
+     * them (`confirmed_by`), so a way back can tell such an act from other writes without a store of its own.
+     *
+     * @template T
+     * @param callable(): T $work
+     * @return T
+     */
+    public static function confirming(callable $work): mixed
+    {
+        return Persistence\ChangeActor::confirming(get_current_user_id(), $work);
+    }
+
     /** D-1629: the number of the act running now inside {@see inAct()}, once something in it was written; null outside or before. */
     public static function actNow(): ?int
     {
@@ -2462,6 +2494,8 @@ final class ModelDoor
             throw ModelDoorRefused::because($name . ' is not available — is the Taxonomy Modeller active?');
         }
 
+        // D-1884: a door writes for real unless its caller asked for a dry run — said out loud, as the abilities require.
+        $input += in_array($name, ['taxmod/apply', 'taxmod/write-data'], true) ? ['dry_run' => false] : [];
         $result = $ability->execute($input);
 
         if (is_wp_error($result)) {

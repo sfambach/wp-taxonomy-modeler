@@ -67,7 +67,7 @@ foreach ($namen as $ref => $wort) {
     $aenderungen[] = ['op' => 'set_values', 'record' => '@' . $ref, 'values' => ['@name' => '__rc ' . $wort]];
 }
 
-$geruest = $apply->execute(['changes' => $aenderungen]);
+$geruest = $apply->execute(['dry_run' => false, 'changes' => $aenderungen]);
 
 $pruefe(is_array($geruest), 'sandbox' . (is_wp_error($geruest) ? ' — ' . $geruest->get_error_message() : ''));
 
@@ -160,7 +160,7 @@ $frage(['name' => 'lager[zweiter]']);
 $zweiter = $wpdb->num_queries - $vorher;
 $pruefe($zweiter < $flach && $zweiter <= 2, "a second chooser in the same request reads the records no second time — {$flach} queries, then {$zweiter}");
 
-$tiefer = $apply->execute(['changes' => array_merge(...array_map(static fn (int $i): array => [
+$tiefer = $apply->execute(['dry_run' => false, 'changes' => array_merge(...array_map(static fn (int $i): array => [
     ['op' => 'create_record', 'ref' => 'k' . $i, 'node' => $r['ort']],
     ['op' => 'set_values', 'record' => '@k' . $i, 'values' => [(string) $r['name'] => '__rc Ebene ' . $i]],
 ], range(1, 4)))]);

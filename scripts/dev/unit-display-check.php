@@ -60,7 +60,7 @@ $prefixes = (int) get_option(UnitScaffold::NODE_OPTION_PREFIX . 'prefixes', 0);
 
 check('the unit-value gerüst is there', $wert > 0 && $einheit > 0 && $praefix > 0 && $units > 0 && $prefixes > 0, "$wert / $einheit / $praefix / $units / $prefixes");
 
-$gebaut = wp_get_ability('taxmod/apply')->execute(['changes' => [
+$gebaut = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_node', 'ref' => 'ki', 'name' => '__ud kibi', 'parent' => (string) $prefixes, 'class' => 'Constant'],
     ['op' => 'set_setting', 'node' => '@ki', 'attribute' => 'umrechnung', 'value' => 'conversion'],
     ['op' => 'set_setting', 'node' => '@ki', 'attribute' => 'factor', 'value' => '1024'],
@@ -174,7 +174,7 @@ echo "\n== 3. A factor reads as the converter chosen in the model says (Stefan 1
 $katalog = $door->unitCatalogue();
 check('without a converter the factor reads as stored', ($katalog['prefixes'][$r['ki']]['factorShown'] ?? '') === '1024', json_encode($katalog['prefixes'][$r['ki']] ?? null));
 
-$gesetzt = wp_get_ability('taxmod/apply')->execute(['changes' => [
+$gesetzt = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [
     ['op' => 'set_setting', 'node' => (string) $prefixes, 'attribute' => 'converter', 'value' => 'scientific'],
     ['op' => 'set_setting', 'node' => (string) $r['q'], 'attribute' => 'converter', 'value' => 'scientific'],
 ]]);

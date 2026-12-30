@@ -40,8 +40,15 @@
 		return span.innerHTML;
 	}
 
+	// Prüftor 29.12.: the description field showed its HTML («<a href …»). It now reads «[CC BY 4.0](https://…)» or a bare address,
+	// and becomes a link only when sent (html()).
 	function link( adresse, wort ) {
-		return /^https?:\/\//i.test( adresse ) ? '<a href="' + escape( adresse ) + '" rel="noopener">' + escape( wort || adresse ) + '</a>' : escape( wort || adresse );
+		return /^https?:\/\//i.test( adresse ) && wort && wort !== adresse ? '[' + wort + '](' + adresse + ')' : ( wort || adresse );
+	}
+
+	function html( text ) {
+		return escape( text ).replace( /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" rel="noopener">$1</a>' )
+			.replace( /(^|[\s(])(https?:\/\/[^\s<)]+)/g, '$1<a href="$2" rel="noopener">$2</a>' );
 	}
 
 	function el( tag, klasse, text ) {
@@ -199,10 +206,10 @@
 
 			if ( stand.herkunft === 'foreign' ) {
 				texte.caption = fmt( W.patterns.foreign, titel, fremdWert( 'author' ), fremdWert( 'licence' ) );
-				texte.description = fmt( W.patterns.foreignText, escape( fremdWert( 'author' ) ), escape( fremdWert( 'licence' ) ), link( fremdWert( 'source' ) ) );
+				texte.description = fmt( W.patterns.foreignText, fremdWert( 'author' ), fremdWert( 'licence' ), link( fremdWert( 'source' ) ) );
 			} else {
 				texte.caption = fmt( W.patterns.own, titel, W.kinds[ stand.herkunft ], eigen.author, eigen.site, eigen.licence );
-				texte.description = fmt( W.patterns.ownText, escape( W.kinds[ stand.herkunft ] ), escape( eigen.author ), escape( eigen.site ), link( eigen.licenceUrl, eigen.licence ) );
+				texte.description = fmt( W.patterns.ownText, W.kinds[ stand.herkunft ], eigen.author, eigen.site, link( eigen.licenceUrl, eigen.licence ) );
 			}
 
 			Object.keys( texte ).forEach( function ( k ) {
@@ -252,7 +259,7 @@
 					title: felder.title.value.trim(),
 					alt: felder.alt.value.trim(),
 					caption: felder.caption.value.trim(),
-					description: felder.description.value.trim(),
+					description: html( felder.description.value.trim() ),
 				};
 			},
 			first: function () {
@@ -458,17 +465,23 @@
 
 		var m = maske( tafel, ort.getAttribute( 'data-taxmod-picture-name' ) || '', eigen );
 
-		[ [ 'camera', L.camera, true ], [ 'gallery', L.gallery, false ] ].forEach( function ( art ) {
-			var label = el( 'label', 'button taxmod-picture-big', art[ 1 ] );
+		// Stefan 29.12. «Aus Galerie öffnet auch Kamera oder Datei»: the camera button goes straight to the camera (capture); the other
+		// one asks for picture types by name, not `image/*`, so a phone offers its picture choice rather than camera or files.
+		[ [ 'camera', L.camera, true, 'dashicons-camera' ], [ 'gallery', L.gallery, false, 'dashicons-format-gallery' ] ].forEach( function ( art ) {
+			// D-1683: a filled blue button only on a row; both page buttons look alike, the icon tells them apart.
+			var label = el( 'label', 'button taxmod-picture-big' );
 			var datei = el( 'input' );
 
+			label.appendChild( el( 'span', 'dashicons ' + art[ 3 ] ) );
+			label.appendChild( document.createTextNode( ' ' + art[ 1 ] ) );
 			datei.type = 'file';
-			datei.accept = 'image/*';
 			datei.hidden = true;
 
 			if ( art[ 2 ] ) {
+				datei.accept = 'image/*';
 				datei.setAttribute( 'capture', 'environment' );
 			} else {
+				datei.accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/gif';
 				datei.multiple = true;
 			}
 
@@ -480,7 +493,183 @@
 			} );
 			label.appendChild( datei );
 			knoepfe.appendChild( label );
+
+			if ( ! art[ 2 ] ) {
+				knoepfe.appendChild( el( 'span', 'taxmod-picture-hint', L.galleryHint ) );
+			}
 		} );
+
+		// Stefan 29.12.: the record's pictures stand below in their order — those already there and each one just added (large, with a
+		// tick, «die Rückmeldung ist noch dürftig»), each with «−» and «↑ ↓» («Bilder nach oben, nach unten schieben»); the first is
+		// the title picture. Every answer of the server brings the whole list back, so the page shows what the record holds.
+		var frisch = {};
+		var bilder = JSON.parse( ort.getAttribute( 'data-taxmod-picture-list' ) || '[]' );
+
+		function posten( daten ) {
+			daten.append( W.nonceField, W.nonce );
+			daten.append( 'record', satz );
+			daten.append( 'field', feld );
+
+			return fetch( W.ajax, { method: 'POST', body: daten, credentials: 'same-origin' } ).then( function ( antwort ) {
+				return antwort.json();
+			} ).then( function ( json ) {
+				if ( ! json || ! json.success ) {
+					throw new Error( json && json.data && json.data.message ? json.data.message : L.failed );
+				}
+
+				return json.data;
+			} );
+		}
+
+		function verschieben( stelle, um ) {
+			var neu   = bilder.slice();
+			var ziel  = stelle + um;
+			var daten = new FormData();
+
+			if ( ziel < 0 || ziel >= neu.length ) {
+				return;
+			}
+
+			neu.splice( ziel, 0, neu.splice( stelle, 1 )[ 0 ] );
+			daten.append( 'action', W.order );
+			neu.forEach( function ( bild ) {
+				daten.append( 'media[]', bild.id );
+			} );
+			bilder.forEach( function ( bild ) {
+				daten.append( 'shown[]', bild.id );
+			} );
+			liste.classList.add( 'taxmod-picture-busy' );
+			posten( daten ).then( function ( antwort ) {
+				zeigen( antwort.pictures, neu[ ziel ].id );
+				sagen( L.moved, 'ok' );
+			} ).catch( function ( fehler ) {
+				sagen( fehler.message || L.failed, 'bad' );
+			} ).then( function () {
+				liste.classList.remove( 'taxmod-picture-busy' );
+			} );
+		}
+
+		function eintrag( bild, stelle ) {
+			var zeile    = el( 'li', 'taxmod-picture-done' + ( frisch[ bild.id ] ? ' is-new' : '' ) );
+			var vorschau = el( 'img' );
+			var text     = el( 'span', 'taxmod-picture-done-title' );
+			var tasten   = el( 'span', 'taxmod-picture-done-keys' );
+			var frage    = el( 'span', 'taxmod-picture-ask' );
+			var ja       = el( 'button', 'button', L.remove );
+			var nein     = el( 'button', 'button', L.keep );
+			var taste    = function ( zeichen, wort, an ) {
+				var knopf = el( 'button', 'button taxmod-picture-key', zeichen );
+
+				knopf.type = 'button';
+				knopf.title = wort;
+				knopf.setAttribute( 'aria-label', wort + ': ' + bild.title );
+				knopf.disabled = ! an;
+				tasten.appendChild( knopf );
+
+				return knopf;
+			};
+
+			zeile.setAttribute( 'data-taxmod-picture-media', String( bild.id ) );
+			// Prüftor 29.12.: a picture whose file is missing showed an empty area; it shows a picture sign instead.
+			var platzhalter = function () {
+				var zeichen = el( 'span', 'taxmod-picture-done-missing dashicons dashicons-format-image' );
+
+				zeichen.setAttribute( 'aria-hidden', 'true' );
+				vorschau.replaceWith( zeichen );
+			};
+
+			vorschau.alt = '';
+			vorschau.addEventListener( 'error', platzhalter );
+
+			if ( bild.thumb ) {
+				vorschau.src = bild.thumb;
+			} else {
+				window.setTimeout( platzhalter, 0 );
+			}
+
+			if ( frisch[ bild.id ] ) {
+				text.appendChild( el( 'span', 'dashicons dashicons-yes-alt' ) );
+			}
+
+			text.appendChild( el( 'span', 'taxmod-picture-done-name', bild.title ) );
+
+			if ( stelle === 0 ) {
+				text.appendChild( el( 'span', 'taxmod-picture-done-first', L.titleImage ) );
+			}
+
+			taste( '↑', L.up, stelle > 0 ).addEventListener( 'click', function () {
+				verschieben( stelle, -1 );
+			} );
+			taste( '↓', L.down, stelle < bilder.length - 1 ).addEventListener( 'click', function () {
+				verschieben( stelle, 1 );
+			} );
+
+			var minus = taste( '−', L.remove, true );
+
+			minus.classList.add( 'taxmod-picture-remove' );
+			ja.type = nein.type = 'button';
+			frage.hidden = true;
+			frage.appendChild( el( 'span', '', fmt( L.removeAsk, bild.title ) ) );
+			frage.appendChild( ja );
+			frage.appendChild( nein );
+
+			minus.addEventListener( 'click', function () {
+				frage.hidden = false;
+				tasten.hidden = true;
+				nein.focus();
+			} );
+			nein.addEventListener( 'click', function () {
+				frage.hidden = true;
+				tasten.hidden = false;
+			} );
+			ja.addEventListener( 'click', function () {
+				var daten = new FormData();
+
+				daten.append( 'action', W.remove );
+				daten.append( 'media', bild.id );
+				// Off the related records only for a picture this page sent there; one that was already here leaves only this record.
+				( frisch[ bild.id ] || [] ).forEach( function ( id ) {
+					daten.append( 'also[]', id );
+				} );
+				zeile.classList.add( 'taxmod-picture-busy' );
+				posten( daten ).then( function ( antwort ) {
+					delete frisch[ bild.id ];
+					zeigen( antwort.pictures );
+					sagen( fmt( antwort.deleted ? L.removed : L.unhung, bild.title ), 'ok' );
+				} ).catch( function ( fehler ) {
+					zeile.classList.remove( 'taxmod-picture-busy' );
+					sagen( fehler.message || L.failed, 'bad' );
+				} );
+			} );
+
+			zeile.appendChild( vorschau );
+			zeile.appendChild( text );
+			zeile.appendChild( tasten );
+			zeile.appendChild( frage );
+
+			return zeile;
+		}
+
+		function zeigen( liste2, blick ) {
+			bilder = Array.isArray( liste2 ) ? liste2 : [];
+			liste.textContent = '';
+
+			if ( bilder.length > 0 ) {
+				liste.appendChild( el( 'li', 'taxmod-picture-sent-head', L.onRecord ) );
+			}
+
+			bilder.forEach( function ( bild, stelle ) {
+				var zeile = eintrag( bild, stelle );
+
+				liste.appendChild( zeile );
+
+				if ( blick === bild.id ) {
+					zeile.scrollIntoView( { block: 'nearest', behavior: 'smooth' } );
+				}
+			} );
+		}
+
+		zeigen( bilder );
 
 		function senden( dateien ) {
 			if ( dateien.length === 0 ) {
@@ -522,7 +711,8 @@
 							throw new Error( json && json.data && json.data.message ? json.data.message : L.failed );
 						}
 
-						liste.appendChild( el( 'li', '', fmt( L.sent, json.data.title ) ) );
+						frisch[ json.data.id ] = json.data.also || [];
+						zeigen( json.data.pictures, json.data.id );
 						sagen( fmt( L.sent, json.data.title ), 'ok' );
 					} );
 				} );

@@ -60,7 +60,7 @@ $pruefe = static function (string $was, bool $gut, string $mehr = '') use (&$feh
     $fehler += $gut ? 0 : 1;
 };
 
-$geruest = $apply->execute(['changes' => [
+$geruest = $apply->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_node', 'ref' => 'k', 'name' => '__f56 Kopf', 'parent' => $model],
     ['op' => 'create_node', 'ref' => 'p', 'name' => '__f56 Position', 'parent' => $model],
     ['op' => 'add_field', 'ref' => 'pt', 'node' => '@p', 'target' => $text->id, 'name' => '__f56 Text'],

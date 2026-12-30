@@ -57,7 +57,7 @@ $feld  = (int) $row['relation'];
 $apply = wp_get_ability('taxmod/apply');
 $ean   = '4006381333931';
 $teil  = '__se-BC547BTA';
-$an    = $apply->execute(['changes' => [['op' => 'set_setting', 'node' => (int) $row['target'], 'field' => $feld, 'attribute' => 'scan', 'value' => 'text']]]);
+$an    = $apply->execute(['dry_run' => false, 'changes' => [['op' => 'set_setting', 'node' => (int) $row['target'], 'field' => $feld, 'attribute' => 'scan', 'value' => 'text']]]);
 $pruefe(! is_wp_error($an), 'the field is marked scannable at its use site' . (is_wp_error($an) ? ': ' . $an->get_error_message() : ''));
 
 $wpdb->query($wpdb->prepare("UPDATE {$p}relation_records SET value_text = %s WHERE node_record_id = %d AND relation_id = %d", $ean, $satz, $feld));

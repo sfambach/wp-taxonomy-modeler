@@ -151,6 +151,37 @@ check('the title picture goes first, another one last (D-1205)', $values() === [
 PictureUpload::hang((int) $refs['one'], (int) $refs['images'], $with, false, '0..*');
 check('a picture hung again is not doubled', $values() === ['media:' . $plainUpload, 'media:' . $with], implode(',', $values()));
 
+// --- Stefan 29.12.: the same title twice gets a counter, the first becomes «… 1» ---
+$number = new ReflectionMethod(PictureUpload::class, 'number');
+$_POST[PictureUpload::TEXTS_FIELD] = wp_slash((string) wp_json_encode(['title' => $texts['title'], 'caption' => $texts['caption']]));
+$renamed = $number->invoke(null, (int) $refs['one'], (int) $refs['images']);
+$asked   = json_decode((string) wp_unslash($_POST[PictureUpload::TEXTS_FIELD]), true);
+check('a title the record\'s pictures already carry gets the next number', ($asked['title'] ?? '') === $texts['title'] . ' 2' && str_starts_with((string) ($asked['caption'] ?? ''), $texts['title'] . ' 2'), (string) ($asked['title'] ?? ''));
+check('… and the one that carried it bare becomes «… 1», caption too', $renamed === $with && get_post_field('post_title', $with, 'raw') === $texts['title'] . ' 1' && str_starts_with((string) get_post_field('post_excerpt', $with, 'raw'), $texts['title'] . ' 1 '));
+$_POST[PictureUpload::TEXTS_FIELD] = wp_slash((string) wp_json_encode(['title' => '__pu anders']));
+check('a title no picture carries stays as it is', $number->invoke(null, (int) $refs['one'], (int) $refs['images']) === 0 && json_decode((string) wp_unslash($_POST[PictureUpload::TEXTS_FIELD]), true)['title'] === '__pu anders');
+unset($_POST[PictureUpload::TEXTS_FIELD]);
+
+// --- Stefan 29.12. «−»: off the record; out of the library only when nothing else uses it ---
+$used   = new ReflectionMethod(PictureUpload::class, 'used');
+$unhang = new ReflectionMethod(PictureUpload::class, 'unhang');
+check('a picture on a record counts as used', $used->invoke(null, $plainUpload) === true);
+$unhang->invoke(null, (int) $refs['one'], (int) $refs['images'], $plainUpload, '0..*');
+check('«−» takes it off the record and keeps the rest', $values() === ['media:' . $with], implode(',', $values()));
+check('… and then nothing uses it', $used->invoke(null, $plainUpload) === false);
+$page = wp_insert_post(['post_title' => '__pu Beitrag', 'post_status' => 'draft']);
+set_post_thumbnail($page, $plainUpload);
+check('a featured image counts as used (it stays in the library)', $used->invoke(null, $plainUpload) === true);
+wp_delete_post($page, true);
+$named = static fn (string $content): bool => PictureUpload::named($content, 4711);
+check('content names a picture by class, block id, block ids or gallery shortcode', $named('<img class="wp-image-4711">') && $named('<!-- wp:image {"id":4711,"sizeSlug":"large"} -->') && $named('<!-- wp:gallery {"ids":[12,4711]} -->') && $named('[gallery ids="3, 4711,9"]'));
+check('… but not by a longer or shorter number', ! $named('<img class="wp-image-47110">') && ! $named('{"id":47112}') && ! $named('{"ids":[471,14711]}') && ! $named('[gallery ids="47111"]'));
+$icon = get_option('site_icon');
+update_option('site_icon', $plainUpload);
+check('the site icon counts as used', $used->invoke(null, $plainUpload) === true);
+update_option('site_icon', $icon);
+PictureUpload::hang((int) $refs['one'], (int) $refs['images'], $plainUpload, false, '0..*');
+
 // --- the own author (mediathek-urheber, Stefan 2026-12-03: «Foto: Stefan Fambach, fambach.net, Lizenz CC BY 4.0») ---
 $own       = new ReflectionMethod(PictureUpload::class, 'own');
 $names     = [get_user_meta(1, 'first_name', true), get_user_meta(1, 'last_name', true), get_option(PictureUpload::AUTHOR_OPTION, null)];
@@ -183,8 +214,15 @@ remove_filter(PictureUpload::ALSO_FILTER, $offer, 10);
 // --- the phone page ---
 $_GET[\Taxmod\WordPress\Admin\NodesScreen::openRecordArgument()] = (string) $refs['one'];
 $page = (new PictureUpload($plugin->screen(...)))->page();
+check('the phone page opens with the record\'s head (G30), without the QR code back to itself', str_contains($page, 'class="taxmod-record-head"') && ! str_contains($page, 'taxmod-record-head-code'));
 check('the phone page names the record and carries the mask with record and field', str_contains($page, '__pu Platine V2.0')
     && str_contains($page, 'data-taxmod-picture-record="' . $refs['one'] . '"') && str_contains($page, 'data-taxmod-picture-field="' . $refs['images'] . '"'));
+$noUpload = static fn (array $caps): array => ['upload_files' => false] + $caps;
+add_filter('user_has_cap', $noUpload);
+$refused = (new PictureUpload($plugin->screen(...)))->page();
+remove_filter('user_has_cap', $noUpload);
+check('without the right to upload files the phone page says so instead of offering a form that would fail (Earth 29.12.)', ! str_contains($refused, 'taxmod-picture-phone') && str_contains($refused, 'taxmod-record-head')
+    && str_contains($refused, esc_html__('You may not upload files. An administrator can give you the right to upload files.', 'taxmod')));
 $_GET[\Taxmod\WordPress\Admin\NodesScreen::openRecordArgument()] = (string) $refs['other'];
 $none = (new PictureUpload($plugin->screen(...)))->page();
 check('a record without a picture list gets a hint, no mask', ! str_contains($none, 'taxmod-picture-phone'));
