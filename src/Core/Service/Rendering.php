@@ -821,7 +821,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                     $werte[$zeileWert->relationId] ??= $zeileWert->value;
                 }
 
-                // D-xxxx: a linked medium of the referenced record stands as a small symbol — the datasheet beside «Part», his word
+                // D-1890: a linked medium of the referenced record stands as a small symbol — the datasheet beside «Part», his word
                 // «einfach so ein Symbol dahin machen … dann nimmt das nicht viel Platz weg». No value, no symbol.
                 foreach ($this->fieldsFor($spalten, $werte, Purpose::Display, '', $locale, $level, false, recordId: $satz) as $spalte) {
                     $hinten[] = $spalte->showing(self::asSymbols($spalte->result->piece));
@@ -835,7 +835,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
     }
 
     /**
-     * A linked medium as a symbol, inside a list too; any other piece stays as it is (D-xxxx).
+     * A linked medium as a symbol, inside a list too; any other piece stays as it is (D-1890).
      */
     private static function asSymbols(?\Taxmod\Core\Description\Describes $piece): ?\Taxmod\Core\Description\Describes
     {

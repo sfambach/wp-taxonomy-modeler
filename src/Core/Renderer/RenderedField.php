@@ -89,7 +89,7 @@ final class RenderedField
     ) {
     }
 
-    /** The same field, showing another piece — a result redrawn after the descent (D-xxxx). */
+    /** The same field, showing another piece — a result redrawn after the descent (D-1890). */
     public function showing(?\Taxmod\Core\Description\Describes $piece): self
     {
         if ($piece === null || $piece === $this->result->piece) {

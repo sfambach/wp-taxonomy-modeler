@@ -18,7 +18,7 @@ final class MediaLink implements Describes
         public readonly string $state = '',
         /** Stands as the value of a field. */
         public readonly bool $asValue = false,
-        /** Drawn as a small symbol with the word as its title — a datasheet beside a parts-list row (D-xxxx). */
+        /** Drawn as a small symbol with the word as its title — a datasheet beside a parts-list row (D-1890). */
         public readonly bool $asSymbol = false,
     ) {
     }

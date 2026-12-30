@@ -3086,8 +3086,8 @@ final class RenderingTest extends TestCase
         self::assertStringContainsString('LM7905', $gezeigt, 'der Verweis selbst');
         self::assertStringContainsString('>Quellen<', $gezeigt, 'eine Spalte mit dem Namen des Feldes');
         self::assertMatchesRegularExpression('/>Part<.*>Anzahl<.*>Quellen</s', $gezeigt, 'am Ende der Zeile');
-        self::assertMatchesRegularExpression('/<a class="taxmod-media taxmod-media-symbol" href="https:\/\/example\.com\/lm79\.pdf" title="Datenblatt LM7905" aria-label="Datenblatt LM7905"/', $gezeigt, 'D-xxxx: die Quelle ist ein Symbol mit ihrem Namen als Titel und führt zu ihrer Adresse');
-        self::assertStringNotContainsString('>Datenblatt LM7905<', $gezeigt, 'D-xxxx: der Name steht nicht als Text in der Zeile');
+        self::assertMatchesRegularExpression('/<a class="taxmod-media taxmod-media-symbol" href="https:\/\/example\.com\/lm79\.pdf" title="Datenblatt LM7905" aria-label="Datenblatt LM7905"/', $gezeigt, 'D-1890: die Quelle ist ein Symbol mit ihrem Namen als Titel und führt zu ihrer Adresse');
+        self::assertStringNotContainsString('>Datenblatt LM7905<', $gezeigt, 'D-1890: der Name steht nicht als Text in der Zeile');
     }
 
     /** ⚠️ *D-955: die Sammeltabelle für Leser — Sätze ohne Akte zeigen keine leeren Formulare und keine Aktspalte.* */
