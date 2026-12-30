@@ -298,6 +298,23 @@
 	color: var(--taxmod-ink);
 	clip-path: none;
 }
+/* Stefan 30.12.2026: the view that feeds the process (Mindestbestand) — a box like «Alle», before the first stage, which starts straight. */
+/* A box, not the first arrow: straight on both sides, as wide as its word; its empty count stays grey when open, like «Alle»'s. */
+.taxmod-page .taxmod-steps li.taxmod-steps-lead {
+	flex: 0 0 auto;
+	margin: 0 12px 0 0;
+}
+.taxmod-page .taxmod-steps li.taxmod-steps-lead > .taxmod-step {
+	padding: 10px 16px;
+	clip-path: none;
+}
+.taxmod-page .taxmod-steps-total .taxmod-step.is-active.is-empty .taxmod-step-count {
+	color: #a7aaad;
+}
+.taxmod-page .taxmod-steps li.taxmod-steps-lead + li:not(.taxmod-steps-ends) > .taxmod-step {
+	padding-left: 12px;
+	clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 50%, calc(100% - 18px) 100%, 0 100%);
+}
 .taxmod-page .taxmod-steps-total .taxmod-step.is-active {
 	box-shadow: inset 0 -4px 0 var(--taxmod-ink);
 }

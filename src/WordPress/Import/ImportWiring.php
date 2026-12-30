@@ -59,6 +59,9 @@ final class ImportWiring
         add_filter('taxmod_inbox_questions', static fn (mixed $answer, mixed $numbers): array => current_user_can(InboxRights::PURCHASE)
             ? (new InboxTable())->openQuestions(array_values((array) $numbers)) : [], 10, 2);
 
+        // Stefan 28.12.2026: the inbox as a page of the logistics, head of «Einkauf & Wareneingang › Eingang».
+        add_filter('taxmod_logistics_pages', InboxScreen::registerInLogistics(...));
+
         // The cockpit's red tile for a shop's question or a later payment waiting in the inbox (Stefan 2026-12-23).
         add_filter('taxmod_logistics_due_tiles', AttentionTile::add(...));
 
