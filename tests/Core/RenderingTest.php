@@ -283,6 +283,64 @@ final class RenderingTest extends TestCase
     }
 
     #[Test]
+    public function the_pictures_of_a_list_field_are_asked_in_one_call(): void
+    {
+        // Grundlast 30.12. (Earth, material 46750 with 13 pictures): asked one by one, the library passed its SINGLE_READS and read
+        // every media id of the model. The list asks its pictures together, before it draws them.
+        $calls = [];
+        $bibliothek = new class ($calls) implements \Taxmod\Core\Port\MediaLibrary {
+            /** @param list<list<int>> $calls */
+            public function __construct(public array &$calls)
+            {
+            }
+
+            public function filesFor(array $ids): array
+            {
+                $this->calls[] = array_values(array_map('intval', $ids));
+
+                return [];
+            }
+
+            public function document(string $key): ?\Taxmod\Core\Port\MediaFile
+            {
+                return null;
+            }
+
+            public function postStateOf(string $address): string
+            {
+                return '';
+            }
+        };
+        $rendering = new Rendering(
+            $this->nodes,
+            $this->framework,
+            ShippedRenderers::registry(),
+            $this->typeNodes,
+            new Labels($this->labelStore, 'en_US'),
+            ShippedConverters::registry(),
+            resolver: $this->resolver,
+            relations: $this->relations,
+            records: $this->records,
+            addons: \Taxmod\Core\Addon\ShippedAddons::registry(),
+            media: $bibliothek,
+        );
+        $part    = $this->thing('Part');
+        $bilder  = $this->editor->addField($part->id, $this->type('media')->id, 'pictures');
+        $this->editor->setMultiplicity($part->id, $bilder->id, \Taxmod\Core\Model\Multiplicity::ZeroToMany);
+        $bilder  = $this->relations->byId($bilder->id) ?? $bilder;
+        $satz    = $this->records->add(new NodeRecord(0, $part->id, 1, '2026-12-30 12:00:00', RecordType::User));
+
+        foreach ([31, 32, 33] as $position => $id) {
+            $this->records->putValue(RelationRecord::direct($satz, $bilder->id, TypedValue::ofText('media:' . $id), '', $position));
+        }
+
+        $rendering->fieldsFor([$bilder], [], Purpose::Display, 'v', recordId: $satz);
+
+        // The first question holds them all; the single ones after it are answered from the library's memory.
+        self::assertSame([31, 32, 33], $calls[0] ?? null, 'calls: ' . json_encode($calls));
+    }
+
+    #[Test]
     public function a_subtype_of_a_type_is_still_that_type(): void
     {
         // ⚠️ A node `Description` under `text` has no `SimpleType` of its own name and stores
