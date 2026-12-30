@@ -2249,6 +2249,12 @@ body[data-taxmod-busy]::after {
     border-left-color: #d63638;
 }
 
+/* A refusal too long for the message field stays whole until clicked away (D-1909, Earth r86). */
+.taxmod-toast.taxmod-toast-stay {
+    animation: none;
+    cursor: pointer;
+}
+
 @keyframes taxmod-toast-out {
     0%, 80% {
         opacity: 1;
