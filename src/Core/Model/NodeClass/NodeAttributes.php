@@ -66,4 +66,13 @@ trait NodeAttributes
     #[Attribut(refersTo: 'relation')]
     public ?int $folgt_auswahl = null;
 
+    /**
+     * A «Je Variante» field whose value never goes into a variant's name — set at the field (the use site). Its value tells where the
+     * data came from, not what the thing is.
+     *
+     * ⚠️ *Stefan 30.12.2026 on the card «Wie soll ‹abgeleitet› dauerhaft aus Variantennamen verschwinden?»: «Herkunft nie im Namen».*
+     */
+    #[Attribut]
+    public bool $nicht_im_namen = false;
+
 }
