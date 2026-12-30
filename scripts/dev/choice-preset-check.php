@@ -167,11 +167,12 @@ $follower = static function (int $record, int $field) use ($fresh): array {
     $part = $doc->getElementById('taxmod-follows-' . $field);
 
     if ($part === null) {
-        return ['found' => false, 'follows' => '', 'writable' => 0, 'text' => '', 'options' => []];
+        return ['found' => false, 'follows' => '', 'writable' => 0, 'text' => '', 'values' => [], 'options' => []];
     }
 
     $writable = 0;
     $options  = [];
+    $values   = [];
 
     foreach (['input', 'select', 'textarea'] as $tag) {
         foreach ($part->getElementsByTagName($tag) as $control) {
@@ -180,6 +181,8 @@ $follower = static function (int $record, int $field) use ($fresh): array {
             for ($up = $control->parentNode; $up instanceof DOMElement; $up = $up->parentNode) {
                 $locked = $locked || ($up->tagName === 'fieldset' && $up->hasAttribute('disabled'));
             }
+
+            $values[] = $control->getAttribute('value');
 
             if (! $locked && $control->getAttribute('name') !== '' && $control->getAttribute('type') !== 'hidden' && ! $control->hasAttribute('readonly') && ! $control->hasAttribute('disabled')) {
                 $writable++;
@@ -195,12 +198,12 @@ $follower = static function (int $record, int $field) use ($fresh): array {
         $options[] = trim($label->textContent);
     }
 
-    return ['found' => true, 'follows' => $part->getAttribute('data-taxmod-follows'), 'writable' => $writable, 'text' => trim($part->textContent), 'options' => $options];
+    return ['found' => true, 'follows' => $part->getAttribute('data-taxmod-follows'), 'writable' => $writable, 'text' => trim($part->textContent), 'values' => $values, 'options' => $options];
 };
 
 $seen = $follower($ref['a'], $ref['polzahl']);
 check('the record editor marks the Polzahl as following the Bauform', $seen['found'] && $seen['follows'] === (string) $ref['bauform'], wp_json_encode($seen));
-check('fixed by DIP-18, it shows the value and offers nothing to type', $seen['writable'] === 0 && str_contains($seen['text'] . wp_json_encode($seen), '19'), wp_json_encode($seen));
+check('fixed by DIP-18, it shows the value and offers nothing to type', $seen['writable'] === 0 && ($seen['text'] === '19' || in_array('19', $seen['values'], true)), wp_json_encode($seen));
 
 LivePresetReads::chooseUnsaved([$ref['bauform'] => $ref['to220']]);
 $seen = $follower($ref['a'], $ref['polzahl']);
