@@ -79,6 +79,8 @@ $status = ListPage::steps($steps, 'a', null, [], ['x', 'All', 8]);
 $check('as a record\'s status (no links), there is no «Alle»', ! str_contains($status, '>All<'));
 $kilo = static fn (int $n): string => (string) preg_replace('/.*<span class="taxmod-step-label">All<\/span>(<span[^>]*>[^<]*<\/span>).*/s', '$1', StatusBar::process($steps, 'a', $url, [], ['x', 'All', $n]));
 // Stefan 30.12.2026 «Bei Archiv könnte man es mit 2K abkürzen».
+$check('Stefan 30.12.: the thousands sign goes through the text domain (AR-2)', str_contains((string) file_get_contents(dirname(__DIR__, 2) . '/src/WordPress/Admin/StatusBar.php'), "sprintf(__('%sK', 'taxmod')")
+    && (include dirname(__DIR__, 2) . '/languages/taxmod-de_DE.l10n.php')['messages']['%sK'] === '%sK');
 $check('Stefan 30.12.: a count from 1000 on stands as thousands, the full number in its tooltip',
     $kilo(2036) === '<span class="taxmod-step-count" title="' . number_format_i18n(2036) . '">2K</span>' && $kilo(1536) === '<span class="taxmod-step-count" title="' . number_format_i18n(1536) . '">' . number_format_i18n(1.5, 1) . 'K</span>'
     && $kilo(20000) === '<span class="taxmod-step-count" title="' . number_format_i18n(20000) . '">20K</span>' && $kilo(999) === '<span class="taxmod-step-count">999</span>');

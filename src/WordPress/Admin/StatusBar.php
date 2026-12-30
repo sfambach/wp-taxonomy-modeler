@@ -92,7 +92,8 @@ final class StatusBar
         }
 
         $tenths = $value < 10000 ? (int) round($value / 100) % 10 : 0;
-        $short  = number_format_i18n($tenths === 0 ? round($value / 1000) : $value / 1000, $tenths === 0 ? 0 : 1) . 'K';
+        /* translators: %s: a count in thousands, short, in a process bar tile (Stefan 30.12.2026: «2K») */
+        $short  = sprintf(__('%sK', 'taxmod'), number_format_i18n($tenths === 0 ? round($value / 1000) : $value / 1000, $tenths === 0 ? 0 : 1));
 
         return '<span class="taxmod-step-count" title="' . esc_attr(ListPage::count($value)) . '">' . esc_html($short) . '</span>';
     }
