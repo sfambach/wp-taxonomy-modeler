@@ -9735,6 +9735,10 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
             }
         }
 
+        // Grundlast 30.12. (Earth, material 46750 with 13 pictures): the list's pictures were asked one by one, so the library passed its
+        // SINGLE_READS and read every media id of the model (`LIKE 'media:%'` over all value rows, 146 ms Earth). One question for the list.
+        $this->primeMedia($werte, 0);
+
         // Stefan 22.12. («versandart + macht nix»): a record chooser whose target holds no record yet still has its record tree (the
         // branch where one is created); without it the list fell back to a free text field whose «+» added nothing.
         $verweise = $woerter !== [] || $context->surroundings->options !== [] || $context->surroundings->recordTree !== []
