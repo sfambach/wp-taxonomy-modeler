@@ -122,6 +122,15 @@
 					old.parentNode.removeChild( old );
 				} );
 			}, 10000 );
+		} else if ( tone === 'bad' && last.scrollWidth > last.clientWidth ) {
+			// D-1909, Earth r86: a refusal longer than the field was cut to «… richtet s…» — it stands whole until clicked away.
+			toast( text, tone, true );
+			var whole = document.querySelector( '.taxmod-toast[data-taxmod-echo]' );
+
+			whole.classList.add( 'taxmod-toast-stay' );
+			whole.addEventListener( 'click', function () {
+				whole.remove();
+			} );
 		}
 	}
 
