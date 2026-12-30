@@ -3049,6 +3049,7 @@ function taxmodSayBad( text ) {
 			+ '<div class="taxmod-browse-foot" hidden><label class="taxmod-browse-amount" hidden><span class="taxmod-browse-amount-word"></span>'
 			+ '<input type="number" class="small-text taxmod-browse-amount-value" min="0" step="any"><span class="taxmod-browse-amount-unit"></span></label>'
 			+ '<button type="button" class="button button-primary taxmod-browse-ok"></button>'
+			+ '<button type="button" class="button taxmod-browse-also" hidden></button>'
 			+ '<button type="button" class="button taxmod-browse-cancel"></button></div></div>';
 		dialog.querySelector( '.taxmod-browse-title' ).textContent = worte ? ( worte.getAttribute( 'data-browse-title' ) || '' ) : '';
 		// D-804/K2 (Nacht-Review 12.12. D7): *«Abbrechen» neben dem Knopf, wie in jedem Dialog.*
@@ -3692,6 +3693,12 @@ function taxmodSayBad( text ) {
 
 		fuss.hidden = false;
 		fuss.querySelector( '.taxmod-browse-ok' ).textContent = ok;
+		// Stefan 30.12. «duplizieren und anpassen»: *ein Einsatz kann einen zweiten Knopf neben «Übernehmen» nennen (data-browse-also);
+		// er nimmt dieselbe Wahl und meldet sie als «taxmod-browse-also» — was damit geschieht, entscheidet das Modul.*
+		var auch = fuss.querySelector( '.taxmod-browse-also' );
+		var auchWort = baumFuer ? ( baumFuer.getAttribute( 'data-browse-also' ) || '' ) : '';
+		auch.textContent = auchWort;
+		auch.hidden = auchWort === '';
 		baumMenge( dialog );
 		baumGewaehlt( dialog, null );
 	}
@@ -3724,6 +3731,7 @@ function taxmodSayBad( text ) {
 		}
 
 		dialog.querySelector( '.taxmod-browse-ok' ).disabled = ! element;
+		dialog.querySelector( '.taxmod-browse-also' ).disabled = ! element || ! element.classList.contains( 'taxmod-browse-record' );
 	}
 
 	document.addEventListener( 'click', function ( ereignis ) {
@@ -3924,6 +3932,21 @@ function taxmodSayBad( text ) {
 
 		if ( ziel.closest( '.taxmod-browse-ok' ) && baumFuer ) {
 			baumUebernehmen( dialog );
+
+			return;
+		}
+
+		if ( ziel.closest( '.taxmod-browse-also' ) && baumFuer ) {
+			var markiert = dialog.querySelector( '.taxmod-browse-record.is-taken' );
+			var einsatz  = baumFuer;
+
+			if ( markiert ) {
+				baumZu();
+				einsatz.dispatchEvent( new CustomEvent( 'taxmod-browse-also', { bubbles: true, detail: {
+					id: parseInt( markiert.getAttribute( 'data-taxmod-value' ), 10 ),
+					word: markiert.getAttribute( 'data-taxmod-word' ) || ''
+				} } ) );
+			}
 
 			return;
 		}
@@ -4431,6 +4454,7 @@ function taxmodSayBad( text ) {
 
 		fuss.hidden = true;
 		fuss.querySelector( '.taxmod-browse-ok' ).textContent = ( ok && ok.textContent.trim() ) || ( worte && worte.getAttribute( 'data-ok' ) ) || '\u2713';
+		fuss.querySelector( '.taxmod-browse-also' ).hidden = true;
 		dialog.querySelector( '.taxmod-browse-filter' ).focus();
 	}
 
@@ -4506,6 +4530,7 @@ function taxmodSayBad( text ) {
 		fuss.hidden = false;
 		// *Das Wort des Wählers, sonst das der Seite; ohne beide ein Zeichen, kein Wort (AR-2).*
 		fuss.querySelector( '.taxmod-browse-ok' ).textContent = ( ok && ok.textContent.trim() ) || ( worte && worte.getAttribute( 'data-ok' ) ) || '\u2713';
+		fuss.querySelector( '.taxmod-browse-also' ).hidden = true;
 		fuss.querySelector( '.taxmod-browse-ok' ).disabled = ! dialog.querySelector( '.taxmod-browse-node.is-active' );
 		dialog.querySelector( '.taxmod-browse-filter' ).focus();
 	}
@@ -6316,7 +6341,42 @@ function taxmodSayBad( text ) {
 		} else {
 			view.hidden = true;
 		}
+
+		linked( box, id > 0 ? view : null );
 	}
+
+	// Stefan 30.12. «Das Auge muss man da machen? Oben ist ein Link, dann hinterlegt einfach hinter dem Text» and «wenn ich hier
+	// abspringe … macht er eine neue Tab auf»: the chosen word is the link itself, into a new tab, so the unsaved form stays; the eye
+	// beside it goes (CSS, taxmod-ref-linked), it did the same.
+	function linked( box, view ) {
+		var word = box ? box.querySelector( '.taxmod-record-word' ) : null;
+		if ( ! box ) {
+			return;
+		}
+		box.classList.toggle( 'taxmod-ref-linked', !! ( word && view ) );
+		if ( word && view ) {
+			word.setAttribute( 'role', 'link' );
+			word.setAttribute( 'tabindex', '0' );
+			word.title = view.getAttribute( 'title' ) || '';
+		} else if ( word ) {
+			word.removeAttribute( 'role' );
+			word.removeAttribute( 'tabindex' );
+		}
+	}
+
+	function follow( event ) {
+		var word = event.target instanceof Element ? event.target.closest( '.taxmod-ref-linked .taxmod-record-word' ) : null;
+		var view = word ? word.closest( '.taxmod-ref' ).querySelector( '[data-taxmod-ref-view]' ) : null;
+		if ( ! view || view.hidden || ( event.type === 'keydown' && event.key !== 'Enter' ) ) {
+			return;
+		}
+		event.preventDefault();
+		event.stopPropagation();
+		window.open( view.href, '_blank', 'noopener' );
+	}
+
+	document.addEventListener( 'click', follow, true );
+	document.addEventListener( 'keydown', follow, true );
 
 	// A field drawn without its own «view» takes a copy of the page's one for its chooser (ListPage::referenceView).
 	function adopt( box ) {

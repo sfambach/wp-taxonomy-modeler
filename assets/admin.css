@@ -3984,6 +3984,25 @@ details.taxmod-record-section > summary {
     flex: none;
 }
 
+/* Stefan 30.12.: the chosen word is the link to the record, into a new tab (↗, like every link leaving the tab, D-1680 L5); the eye
+   beside it did the same and goes. */
+.taxmod-ref.taxmod-ref-linked .taxmod-record-word {
+    color: var(--wp-admin-theme-color, #2271b1);
+    cursor: pointer;
+    text-decoration: underline;
+}
+
+.taxmod-ref.taxmod-ref-linked .taxmod-record-word::after {
+    content: "\f504";
+    font: normal 14px/1 dashicons;
+    margin-left: 3px;
+    vertical-align: text-top;
+}
+
+.taxmod-ref.taxmod-ref-linked > .taxmod-reference-view {
+    display: none !important;
+}
+
 /* A hidden part stays hidden although a square sets its own display (the view before a choice). */
 .taxmod-ref [hidden] {
     display: none !important;
