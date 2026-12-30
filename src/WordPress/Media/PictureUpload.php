@@ -259,9 +259,8 @@ final class PictureUpload
                 'upload'    => __('Upload file', 'taxmod'),
                 'library'   => __('Choose from media library', 'taxmod'),
                 'cancel'    => __('Cancel', 'taxmod'),
-                'camera'    => __('Take photo', 'taxmod'),
-                'gallery'   => __('Choose pictures', 'taxmod'),
-                'galleryHint' => __('Gallery or files; several at once.', 'taxmod'),
+                'choose'    => __('Take or choose photo', 'taxmod'),
+                'chooseHint' => __('Camera, gallery or files; several at once.', 'taxmod'),
                 'remove'    => __('Remove', 'taxmod'),
                 /* translators: %s: picture title */
                 'removeAsk' => __('Remove «%s» from the record and delete it from the media library?', 'taxmod'),
