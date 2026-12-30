@@ -969,6 +969,24 @@
 .taxmod-page .taxmod-steps li.taxmod-steps-ends {
 	min-width: 140px;
 }
+/* Stefan 30.12.2026 («sehr gequetscht … bei den Halbpfeilen»): the stacked ends hold word and number side by side in half the
+ * height — they take more room than a stage, not less. */
+.taxmod-page .taxmod-steps ol > li.taxmod-steps-ends {
+	flex: 1 1 160px;
+	min-width: 150px;
+}
+/* The room comes from the boxes before and after and from the stages' least width; the bar stays one row where it was one. */
+.taxmod-page .taxmod-steps ol > li:not(.taxmod-steps-ends):not(.taxmod-steps-lead):not(.taxmod-steps-total) {
+	min-width: 84px;
+}
+.taxmod-page .taxmod-steps ol > li.taxmod-steps-lead,
+.taxmod-page .taxmod-steps ol > li.taxmod-steps-total {
+	flex-basis: 100px;
+	min-width: 88px;
+}
+.taxmod-page .taxmod-steps-ends .taxmod-step {
+	padding: 2px 12px 2px 24px;
+}
 .taxmod-page .taxmod-steps li.taxmod-steps-lead,
 .taxmod-page .taxmod-steps li.taxmod-steps-total {
 	flex: 0 1 120px;
