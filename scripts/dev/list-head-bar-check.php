@@ -7,7 +7,8 @@
  *
  * - the head's own filter row narrows the drawn rows (it was ignored whenever the server's search stood on the page);
  * - a form with nothing to see between the bar and the list (the receipt form) does not make the head draw a second bar;
- * - «Group by» stands in the head's own menu «Columns», not beside it in the bar.
+ * - «Group by» stands in the head's own menu «Columns», not beside it in the bar;
+ * - a date written out («30. Dezember 2026») is found by «30.12.», and a list of several pages says the filter narrows this page.
  *
  * Needs WordPress (markup helpers, stylesheets) and node with playwright.
  *
@@ -46,13 +47,13 @@ $bar  = ListPage::bulkBar('b', 'taxmod-check', ['print' => 'Etiketten drucken'],
     ListPage::searchBox('f', '', 'Bestellung, Händler …', ['page' => 'taxmod-check']), '<span class="pagination-links">1 von 2</span>');
 $rows = '';
 
-foreach ([['AP0010', 'Widerstand', '10'], ['AP0020', 'Kondensator', '20'], ['XY0030', 'Diode', '30']] as $i => $cells) {
+foreach ([['AP0010', 'Widerstand', '10', '30. Dezember 2026'], ['AP0020', 'Kondensator', '20', '3. Dezember 2026'], ['XY0030', 'Diode', '30', '30. November 2026']] as $i => $cells) {
     $rows .= ListPage::row('b', (string) $i, $cells, '<a class="button button-small" href="#">Öffnen</a>', '');
 }
 
 // As the receipt form of «Eingebucht»: hidden fields and a default button only, between the bar and its list.
 $form = '<form id="r" method="post"><input type="hidden" name="action" value="x"><button type="submit" aria-hidden="true" tabindex="-1" class="taxmod-default-submit"></button></form>';
-$list = $bar . $form . Table::list([['Bestellung', ''], ['Material', ''], ['Menge', '6em']], $rows);
+$list = $bar . $form . Table::list([['Bestellung', ''], ['Material', ''], ['Menge', '6em'], ['Eingebucht am', '9em']], $rows);
 
 $styles = '';
 
@@ -89,6 +90,14 @@ const { chromium } = require('playwright');
   out.filtered = await shown();
   await page.fill('tr.taxmod-filter-row-client input >> nth=0', '');
   out.cleared = await shown();
+  out.count = await page.evaluate(() => document.querySelector('.tablenav.top .displaying-num').textContent);
+  await page.fill('tr.taxmod-filter-row-client input >> nth=3', '30.12.');
+  out.date = await shown();
+  out.countPage = await page.evaluate(() => document.querySelector('.tablenav.top .displaying-num').textContent);
+  await page.fill('tr.taxmod-filter-row-client input >> nth=3', '03.12.2026');
+  out.datePadded = await shown();
+  await page.fill('tr.taxmod-filter-row-client input >> nth=3', '30. Dez');
+  out.dateWord = await shown();
   console.log(JSON.stringify(out));
   await browser.close();
 })().catch(e => { console.log(JSON.stringify({ error: String(e) })); });
@@ -103,6 +112,10 @@ check('«Group by» stands in the menu «Columns», not in the bar', ($m['groupI
 check('the head\'s filter row narrows the drawn rows under a server search, not complete', ($m['before'] ?? 0) === 3 && ($m['filtered'] ?? 0) === 2,
     sprintf('%s rows, %s after «AP00»', $m['before'] ?? '?', $m['filtered'] ?? '?'));
 check('an emptied filter shows every row again', ($m['cleared'] ?? 0) === 3);
+check('a date column reads «30.12.» as «30. Dezember 2026»', ($m['date'] ?? 0) === 1, ($m['date'] ?? '?') . ' rows');
+check('… and «03.12.2026» as «3. Dezember 2026»', ($m['datePadded'] ?? 0) === 1, ($m['datePadded'] ?? '?') . ' rows');
+check('… and the written form as before', ($m['dateWord'] ?? 0) === 1, ($m['dateWord'] ?? '?') . ' rows');
+check('a list of several pages says the filter narrows this page', str_contains((string) ($m['countPage'] ?? ''), 'on this page'), (string) ($m['countPage'] ?? ''));
 
 if (getenv('TAXMOD_KEEP') === false) {
     array_map('unlink', glob($dir . '/*') ?: []);

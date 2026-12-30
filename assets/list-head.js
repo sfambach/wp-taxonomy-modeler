@@ -296,7 +296,42 @@
 		return m ? parseFloat( m[ 0 ].replace( /\.(?=\d{3}(?!\d))/g, '' ).replace( ',', '.' ) ) : null;
 	}
 
-	function filterMatches( text, term, number ) {
+	var MONTHS = { januar: 1, january: 1, jan: 1, februar: 2, february: 2, feb: 2, 'märz': 3, maerz: 3, march: 3, 'mär': 3, mar: 3, april: 4, apr: 4,
+		mai: 5, may: 5, juni: 6, june: 6, jun: 6, juli: 7, july: 7, jul: 7, august: 8, aug: 8, september: 9, sept: 9, sep: 9,
+		oktober: 10, october: 10, okt: 10, oct: 10, november: 11, nov: 11, dezember: 12, december: 12, dez: 12, dec: 12 };
+
+	/**
+	 * Stefan 30.12. («Auf 30. Dezember … das scheint nicht zu klappen»): a date written out («30. Dezember 2026») is also read as
+	 * «30.12.2026» and «30.12.26», day and month with and without a leading zero, so the head's own filter finds it by «30.12.».
+	 */
+	function datesOf( text ) {
+		var out = [];
+
+		text.replace( /(\d{1,2})\.?\s+([A-Za-zÄÖÜäöü]+)\.?\s*(\d{4})?/g, function ( all, day, name, year ) {
+			var month = MONTHS[ name.toLowerCase() ];
+
+			if ( month ) {
+				var pad = function ( n ) {
+					return ( n < 10 ? '0' : '' ) + n;
+				};
+				[ String( +day ), pad( +day ) ].forEach( function ( d ) {
+					[ String( month ), pad( month ) ].forEach( function ( m ) {
+						out.push( d + '.' + m + '.' + ( year || '' ) );
+
+						if ( year ) {
+							out.push( d + '.' + m + '.' + year.slice( 2 ) );
+						}
+					} );
+				} );
+			}
+
+			return all;
+		} );
+
+		return out;
+	}
+
+	function filterMatches( text, term, number, own ) {
 		term = term.trim();
 
 		if ( term === '' ) {
@@ -306,7 +341,10 @@
 		var range = number ? rangeOf( term ) : null;
 
 		if ( ! range ) {
-			return matches( text, term );
+			// Only the head's own row reads dates: a server box keeps the core's `FilterTerm`, the same rows here and there.
+			return matches( text, term ) || ( !! own && /^\d{1,2}\.\d{1,2}\.(\d{2}|\d{4})?$/.test( term ) && datesOf( text ).some( function ( date ) {
+				return date.indexOf( term ) === 0;
+			} ) );
 		}
 
 		var value = numberOf( text );
@@ -934,7 +972,7 @@
 						return matches( text, word );
 					} );
 				} ) && active.every( function ( input ) {
-					return filterMatches( cellText( unit, +input.dataset.column ), input.value, numbers[ input.name ] || false );
+					return filterMatches( cellText( unit, +input.dataset.column ), input.value, numbers[ input.name ] || false, ! input.name );
 				} );
 
 				if ( groupBy !== null ) {
@@ -1004,7 +1042,10 @@
 			}
 
 			table.classList.toggle( 'taxmod-list-grouped', groupBy !== null );
-			count.textContent = shown === all.length ? said : word( 'count', '%1$d of %2$d' ).replace( '%1$d', shown ).replace( '%2$d', all.length );
+			// Stefan 30.12.: a list of several pages says that the head's own filter narrows this page only.
+			var onePage = ! nav || ! nav.querySelector( '.pagination-links' ) || complete;
+			count.textContent = shown === all.length ? said : word( onePage ? 'count' : 'countPage', onePage ? '%1$d of %2$d' : '%1$d of %2$d on this page' )
+				.replace( '%1$d', shown ).replace( '%2$d', all.length );
 		}
 
 		if ( bar ) {
