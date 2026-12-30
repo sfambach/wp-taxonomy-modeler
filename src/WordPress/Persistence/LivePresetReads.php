@@ -52,6 +52,9 @@ final class LivePresetReads
     /** @var array<int, int>|null D-NNNN: field → the field whose chosen node it follows; null until read (per model shape) */
     private static ?array $follows = null;
 
+    /** Whether a node's preset can live (switch on, or a read-only field preset) — the other half of {@see self::anythingLives()}. */
+    private static bool $livesByPreset = false;
+
     /** @var array<int, array{from: int, to: int}> relation → its owner and its target, read where a chosen node is asked */
     private static array $ends = [];
 
@@ -89,12 +92,13 @@ final class LivePresetReads
     {
         self::watchShape();
 
-        $follows = self::follows();
-        $lives   = self::anythingLives();
-
-        if (! $lives && $follows === []) {
+        // One short read decides both: a live preset, or a field that follows a chosen node (D-NNNN).
+        if (! self::anythingLives()) {
             return [];
         }
+
+        $follows = self::follows();
+        $lives   = self::$livesByPreset;
 
         $recordIds = array_values(array_unique(array_filter(array_map('intval', $recordIds))));
 
@@ -329,7 +333,7 @@ final class LivePresetReads
     }
 
     /**
-     * The rows of these records on these fields, in one read.
+     * The rows of these records on these fields, in one read ({@see WpdbRecordRepository::rowsOnFields()}).
      *
      * @param list<int> $records
      * @param list<int> $fields
@@ -337,21 +341,7 @@ final class LivePresetReads
      */
     private static function rowsOn(array $records, array $fields): array
     {
-        global $wpdb;
-
-        $out = [];
-
-        foreach (Query::rows('Gewaehlte Knoten fuer abgeleitete Felder lesen', $wpdb->prepare(
-            'SELECT id, node_record_id, relation_id, locale, position, value_int, value_decimal, value_text, value_date, value_ref, value_ref_kind, value_precision FROM '
-            . Schema::table('relation_records') . ' WHERE relation_id IN (' . implode(',', array_fill(0, count($fields), '%d')) . ') AND node_record_id IN ('
-            . implode(',', array_fill(0, count($records), '%d')) . ')',
-            ...$fields,
-            ...$records
-        )) as $row) {
-            $out[(int) $row['node_record_id']][] = WpdbRecordRepository::rowOf($row);
-        }
-
-        return $out;
+        return WpdbRecordRepository::rowsOnFields($records, $fields);
     }
 
     /** @param list<int> $relations */
@@ -468,7 +458,12 @@ final class LivePresetReads
         if (self::$anything === null || self::$askedAt !== self::$generation || self::$askedShape !== $shape) {
             self::$askedAt    = self::$generation;
             self::$askedShape = $shape;
-            self::$anything   = WpdbRecordRepository::anyPresetLives(self::SWITCH);
+            [self::$livesByPreset, $follow] = WpdbRecordRepository::whatLives(self::SWITCH, LivePresets::FOLLOWS);
+            self::$anything = self::$livesByPreset || $follow;
+
+            if (! $follow) {
+                self::$follows = [];
+            }
         }
 
         return self::$anything;

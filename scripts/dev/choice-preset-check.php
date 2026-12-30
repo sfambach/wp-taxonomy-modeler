@@ -86,10 +86,10 @@ echo "Model\n";
 
 // The Bauform's and the material's «Polzahl» share their target (the data element; a text here).
 $built = $apply->execute(['dry_run' => false, 'changes' => [
-    ['op' => 'create_node', 'ref' => 'forms', 'name' => '__cp Bauformen', 'parent' => $baum['root']],
+    ['op' => 'create_node', 'ref' => 'forms', 'name' => '__cp Bauformen', 'parent' => $baum['root'], 'class' => 'Choice'],
     ['op' => 'add_field', 'ref' => 'formpins', 'node' => '@forms', 'target' => $text?->id ?? 0, 'name' => '__cp Polzahl der Bauform'],
-    ['op' => 'create_node', 'ref' => 'dip18', 'name' => '__cp DIP-18', 'parent' => '@forms'],
-    ['op' => 'create_node', 'ref' => 'to220', 'name' => '__cp TO-220', 'parent' => '@forms'],
+    ['op' => 'create_node', 'ref' => 'dip18', 'name' => '__cp DIP-18', 'parent' => '@forms', 'class' => 'Constant'],
+    ['op' => 'create_node', 'ref' => 'to220', 'name' => '__cp TO-220', 'parent' => '@forms', 'class' => 'Constant'],
     ['op' => 'create_record', 'ref' => 'd18', 'node' => '@dip18', 'record_type' => 'default', 'values' => ['@formpins' => '18']],
     ['op' => 'create_node', 'ref' => 'm', 'name' => '__cp Sockel', 'parent' => $baum['root']],
     ['op' => 'add_field', 'ref' => 'bauform', 'node' => '@m', 'target' => '@forms', 'name' => '__cp Bauform'],
