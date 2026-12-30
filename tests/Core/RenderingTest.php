@@ -4870,6 +4870,51 @@ final class RenderingTest extends TestCase
         self::assertNull($this->wertIn((int) $this->wertIn($daneben, $stueck->id)?->reference, $wert->id), 'a reference no step reads through changes nothing');
     }
 
+    /**
+     * Material 141433 (Stefan 30.12.): the purchase's calculated «Einstandspreis» and its lot reading it through «Kauf» are reckoned in
+     * one run (a receipt converting packs) — the lot follows the new Einstandspreis, not the one it read before the run wrote it.
+     */
+    #[Test]
+    public function a_referrer_reckoned_with_its_purchase_in_one_run_follows_the_new_value(): void
+    {
+        $betrag   = $this->thing('Einheitenwert');
+        $wert     = $this->editor->addField($betrag->id, $this->type('Decimal')->id, 'wert');
+        $einheit  = $this->editor->addField($betrag->id, $this->type('Text')->id, 'einheit');
+        $eStueck  = $this->editor->createNode('Preis je Stück', $betrag->id);
+        $eLanded  = $this->editor->createNode('Einstandspreis', $betrag->id);
+        $eWert    = $this->editor->createNode('Wert je Stück', $betrag->id);
+        $kauf     = $this->thing('Kauf');
+        $preis    = $this->editor->addField($kauf->id, $eStueck->id, 'Preis je Stück', RelationKind::Composition);
+        $landed   = $this->editor->addField($kauf->id, $eLanded->id, 'Einstandspreis', RelationKind::Composition);
+        $posten   = $this->thing('Posten');
+        $ausKauf  = $this->editor->addField($posten->id, $kauf->id, 'Kauf', RelationKind::Aggregation);
+        $stueck   = $this->editor->addField($posten->id, $eWert->id, 'Wert je Stück', RelationKind::Composition);
+        [$rechner, $daten, $einsteller] = $this->rechenwerk();
+
+        $einsteller->putAddons($this->nodes->byId($eLanded->id), [
+            ['name' => 'calculate', 'fields' => ['operation' => 'plus', 'field' => (string) $preis->id]],
+        ], $landed);
+        $einsteller->putAddons($this->nodes->byId($eWert->id), [
+            ['name' => 'calculate', 'fields' => ['operation' => 'plus', 'field' => (string) $landed->id, 'via' => (string) $ausKauf->id]],
+        ], $stueck);
+
+        $einkauf = $daten->create($kauf->id)->id;
+        $teil    = (int) $this->wertIn($einkauf, $preis->id)?->reference;
+        $daten->put($teil, $wert->id, TypedValue::ofDecimal('2.35'));
+        $daten->put($teil, $einheit->id, TypedValue::ofText('EUR'));
+        $rechner->refresh([$teil]);
+        $satz = $daten->create($posten->id)->id;
+        $daten->put($satz, $ausKauf->id, TypedValue::ofRecordReference($einkauf));
+        $rechner->refresh([$satz]);
+        self::assertSame('2.35', $this->wertIn((int) $this->wertIn($satz, $stueck->id)?->reference, $wert->id)?->decimal, 'the pack price before');
+
+        $daten->put($teil, $wert->id, TypedValue::ofDecimal('0.235'));
+        $rechner->refresh([$teil, $einkauf, $satz]);
+
+        self::assertSame('0.235', $this->wertIn((int) $this->wertIn($einkauf, $landed->id)?->reference, $wert->id)?->decimal, 'the purchase reckoned anew');
+        self::assertSame('0.235', $this->wertIn((int) $this->wertIn($satz, $stueck->id)?->reference, $wert->id)?->decimal, 'the lot follows in the same run');
+    }
+
     /** D-1629: a backward step sums the records pointing here — per kind with `where`/`equals`, all without — and follows a changed entry. */
     #[Test]
     public function a_backward_step_sums_the_pointing_records_and_follows_their_change(): void
