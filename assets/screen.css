@@ -985,7 +985,12 @@
 	min-width: 88px;
 }
 .taxmod-page .taxmod-steps-ends .taxmod-step {
-	padding: 2px 12px 2px 24px;
+	padding: 2px 14px 2px 24px;
+}
+/* Stefan 30.12.2026 («die Zahl ist immer noch so an den rechten Rand gequetscht»): where the stack ends in an arrow (a stage
+ * follows), the number keeps clear of the arrow's tip (18 px) like a stage's word does. */
+.taxmod-page .taxmod-steps-ends:has(+ li:not(.taxmod-steps-total)) .taxmod-step {
+	padding-right: 30px;
 }
 .taxmod-page .taxmod-steps li.taxmod-steps-lead,
 .taxmod-page .taxmod-steps li.taxmod-steps-total {
