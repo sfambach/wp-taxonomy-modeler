@@ -916,6 +916,34 @@
 .taxmod-page .taxmod-steps-ends .taxmod-step-label {
 	line-height: 1.05;
 }
+/* Earth r66 (30.12.2026, Einkauf & Wareneingang, 11 tiles): at 1400 px the bar was cut off on the right («Archiv» half, «Alle»
+ * gone), at 390 px it rolled sideways. A long bar now wraps onto a second row instead: a stage keeps the room its word and number
+ * need, the boxes before and after (Mindestbestand, Alle) break their word like a stage, and the numbers shrink with the window. */
+.taxmod-page .taxmod-steps ol {
+	flex-wrap: wrap;
+	row-gap: 6px;
+	/* the tiles overlap by 6 px (margin-right: -6px); the last of a row keeps its edge inside the card */
+	box-sizing: border-box;
+	padding-right: 6px;
+}
+.taxmod-page .taxmod-steps li {
+	min-width: 96px;
+}
+/* Only a long bar can wrap; there a tile alone on the second row does not stretch over the whole width. */
+.taxmod-page .taxmod-steps ol:has(> li:nth-child(9)) > li {
+	max-width: 240px;
+}
+.taxmod-page .taxmod-steps li.taxmod-steps-ends {
+	min-width: 140px;
+}
+.taxmod-page .taxmod-steps li.taxmod-steps-lead,
+.taxmod-page .taxmod-steps li.taxmod-steps-total {
+	flex: 0 1 120px;
+	min-width: 96px;
+}
+.taxmod-page .taxmod-step-count {
+	font-size: clamp(22px, 2.2vw, 34px);
+}
 
 /* Nacht-Review 12.12. (D9, N3; Stefan 12.12. «Zur Liste … abgedriftet»): the search of a bar. In the list bar it was what the
  * other controls left over (78 px for «Material, Nummer, Gruppe …»): it asks for 12em now and takes the next line where the bar is

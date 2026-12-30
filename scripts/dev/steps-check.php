@@ -62,6 +62,10 @@ $lead = StatusBar::process($steps, 'm', $url, [], ['x', 'All', 8], ['m', 'Minimu
 $check('Stefan 30.12.: a feeding view stands as a box before the first stage, marked when open', str_contains($lead, '<ol><li class="taxmod-steps-total taxmod-steps-lead"><a class="taxmod-step is-active" href="https://example.test/?tab=m" aria-current="step"><span class="taxmod-step-label">Minimum</span></a></li><li><a class="taxmod-step" href="https://example.test/?tab=a">'));
 $check('Stefan 30.12.: without it the row starts with the first stage as before', str_contains(StatusBar::process($steps, 'a', $url), '<ol><li><a class="taxmod-step is-active"'));
 $check('Stefan 30.12.: the stage after it starts straight', preg_match('/\.taxmod-steps li\.taxmod-steps-lead \+ li:not\(\.taxmod-steps-ends\) > \.taxmod-step \{[^}]*clip-path: polygon\(0 0, calc\(100% - 16px\) 0, 100% 50%, calc\(100% - 16px\) 100%, 0 100%\);/', $css) === 1);
+// Earth r66 (30.12.2026): a long bar wraps instead of being cut off — the last word screen.css says on the bar's row is «wrap».
+$screen = (string) file_get_contents(dirname(__DIR__, 2) . '/assets/screen.css');
+preg_match_all('/\.taxmod-page \.taxmod-steps ol \{[^}]*flex-wrap: (\w+);/', $screen, $wraps);
+$check('Earth r66: on the framed page the bar wraps onto a second row instead of being cut off', end($wraps[1]) === 'wrap' && str_contains($screen, 'padding-right: 6px;'));
 $open = ListPage::steps($steps, 'x', $url, [], ['x', 'All']);
 $check('open, it is marked like a stage', str_contains($open, 'taxmod-step is-active" href="https://example.test/?tab=x" aria-current="step"'));
 $status = ListPage::steps($steps, 'a', null, [], ['x', 'All', 8]);
