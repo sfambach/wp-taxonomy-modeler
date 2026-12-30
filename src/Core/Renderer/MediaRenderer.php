@@ -132,7 +132,8 @@ final class MediaRenderer extends TypedFieldRenderer
         $datei   = $pfad === '' ? ($rechner === '' ? basename($adresse) : '') : basename($pfad);
         $endung  = pathinfo($datei, PATHINFO_EXTENSION);
 
-        if ($endung !== '' && preg_match('/^[A-Za-z0-9]{1,5}$/', $endung) === 1) {
+        // A version in the path («…/tree/v0.1», Earth 2026-12-30: «v0 (1)») is no file: an ending without a letter is none.
+        if ($endung !== '' && preg_match('/^(?=.*[A-Za-z])[A-Za-z0-9]{1,5}$/', $endung) === 1) {
             $wort = trim((string) preg_replace('/[\s_\-.]+/', ' ', rawurldecode(pathinfo($datei, PATHINFO_FILENAME))));
 
             return ($wort === '' ? $datei : $wort) . ' (' . strtoupper($endung) . ')';
