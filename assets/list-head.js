@@ -217,6 +217,16 @@
 		return ( marked ? marked.getAttribute( 'data-taxmod-sort' ) : cell.textContent ).replace( /\s+/g, ' ' ).trim();
 	}
 
+	/**
+	 * Earth r81 (30.12.): what the cell shows, without the sort value a date cell carries («2026-12-30» behind «30. Dezember 2026»)
+	 * — the head's own filter row reads what one sees as well, «Dezember» and «30.12.» find the date.
+	 */
+	function shownText( unit, index ) {
+		var cell = unit.rows[ 0 ].cells[ index ];
+
+		return cell ? cell.textContent.replace( /\s+/g, ' ' ).trim() : '';
+	}
+
 	/** A date (2026-11-07, 07.11.2026, with a time or not) or a number (1.234,5 · 12 Stk · #42) as a number; else null. */
 	function asNumber( text ) {
 		var m = text.match( /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/ ) || null;
@@ -306,6 +316,11 @@
 	 */
 	function datesOf( text ) {
 		var out = [];
+		var iso = text.match( /^(\d{4})-(\d{2})-(\d{2})/ );
+
+		if ( iso ) {
+			text = +iso[ 3 ] + '. ' + [ 'januar', 'februar', 'märz', 'april', 'mai', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'dezember' ][ +iso[ 2 ] - 1 ] + ' ' + iso[ 1 ];
+		}
 
 		text.replace( /(\d{1,2})\.?\s+([A-Za-zÄÖÜäöü]+)\.?\s*(\d{4})?/g, function ( all, day, name, year ) {
 			var month = MONTHS[ name.toLowerCase() ];
@@ -972,7 +987,10 @@
 						return matches( text, word );
 					} );
 				} ) && active.every( function ( input ) {
-					return filterMatches( cellText( unit, +input.dataset.column ), input.value, numbers[ input.name ] || false, ! input.name );
+					var column = +input.dataset.column;
+
+					return filterMatches( cellText( unit, column ), input.value, numbers[ input.name ] || false, ! input.name )
+						|| ( ! input.name && filterMatches( shownText( unit, column ), input.value, false, true ) );
 				} );
 
 				if ( groupBy !== null ) {

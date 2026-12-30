@@ -48,6 +48,9 @@ $bar  = ListPage::bulkBar('b', 'taxmod-check', ['print' => 'Etiketten drucken'],
 $rows = '';
 
 foreach ([['AP0010', 'Widerstand', '10', '30. Dezember 2026'], ['AP0020', 'Kondensator', '20', '3. Dezember 2026'], ['XY0030', 'Diode', '30', '30. November 2026']] as $i => $cells) {
+    // Earth r81: a date cell as the modules draw it, its sort value (ISO) on an inner element, the written form shown.
+    $iso    = ['30. Dezember 2026' => '2026-12-30', '3. Dezember 2026' => '2026-12-03', '30. November 2026' => '2026-11-30'][$cells[3]];
+    $cells[3] = '<span data-taxmod-sort="' . $iso . '">' . $cells[3] . '</span>';
     $rows .= ListPage::row('b', (string) $i, $cells, '<a class="button button-small" href="#">Öffnen</a>', '');
 }
 
@@ -98,6 +101,10 @@ const { chromium } = require('playwright');
   out.datePadded = await shown();
   await page.fill('tr.taxmod-filter-row-client input >> nth=3', '30. Dez');
   out.dateWord = await shown();
+  await page.fill('tr.taxmod-filter-row-client input >> nth=3', 'Dezember');
+  out.month = await shown();
+  await page.fill('tr.taxmod-filter-row-client input >> nth=3', '30.12.2026');
+  out.full = await shown();
   console.log(JSON.stringify(out));
   await browser.close();
 })().catch(e => { console.log(JSON.stringify({ error: String(e) })); });
@@ -115,6 +122,8 @@ check('an emptied filter shows every row again', ($m['cleared'] ?? 0) === 3);
 check('a date column reads «30.12.» as «30. Dezember 2026»', ($m['date'] ?? 0) === 1, ($m['date'] ?? '?') . ' rows');
 check('… and «03.12.2026» as «3. Dezember 2026»', ($m['datePadded'] ?? 0) === 1, ($m['datePadded'] ?? '?') . ' rows');
 check('… and the written form as before', ($m['dateWord'] ?? 0) === 1, ($m['dateWord'] ?? '?') . ' rows');
+check('… «Dezember» finds both December dates (cell with an ISO sort value)', ($m['month'] ?? 0) === 2, ($m['month'] ?? '?') . ' rows');
+check('… «30.12.2026» finds one', ($m['full'] ?? 0) === 1, ($m['full'] ?? '?') . ' rows');
 check('a list of several pages says the filter narrows this page', str_contains((string) ($m['countPage'] ?? ''), 'on this page'), (string) ($m['countPage'] ?? ''));
 
 if (getenv('TAXMOD_KEEP') === false) {
