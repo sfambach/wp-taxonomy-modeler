@@ -346,7 +346,7 @@ final class WpdbRecordRepository implements RecordRepository
     }
 
     /**
-     * D-1794 + D-NNNN: in one short read, whether a node's preset can live (a node with «Vorbelegung lebend» switched on, or a `default`
+     * D-1794 + D-1909: in one short read, whether a node's preset can live (a node with «Vorbelegung lebend» switched on, or a `default`
      * record that presets a read-only field) and whether any field follows a chosen node (the field setting `$follows`).
      *
      * @return array{0: bool, 1: bool}
@@ -371,7 +371,7 @@ final class WpdbRecordRepository implements RecordRepository
     }
 
     /**
-     * D-NNNN: the rows of these records on these fields, in one read — for the fields a record follows a chosen node through.
+     * D-1909: the rows of these records on these fields, in one read — for the fields a record follows a chosen node through.
      *
      * @param list<int> $records
      * @param list<int> $fields

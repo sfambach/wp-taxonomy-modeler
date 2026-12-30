@@ -56,7 +56,7 @@ trait NodeAttributes
     public bool $hide_for_readers = false;
 
     /**
-     * D-NNNN (Polzahl aus der Bauform): the field of the same record whose chosen node gives this field its value — set at the field
+     * D-1909 (Polzahl aus der Bauform): the field of the same record whose chosen node gives this field its value — set at the field
      * (the use site). The chosen node (e.g. the Bauform «DIP-18») holds the value in its `default` record, in a field of the same data
      * element; one value there is fixed at the record, several are the only ones allowed, none leaves the field free. Read through
      * {@see \Taxmod\Core\Model\LivePresets::FOLLOWS} (a trait constant is not readable from outside).

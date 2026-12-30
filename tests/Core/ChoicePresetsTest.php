@@ -9,7 +9,7 @@ use Taxmod\Core\Model\RelationRecord;
 use Taxmod\Core\Model\TypedValue;
 
 /**
- * D-NNNN (Polzahl aus der Bauform): a field follows the node chosen in another field — one value there is fixed, several are the only
+ * D-1909 (Polzahl aus der Bauform): a field follows the node chosen in another field — one value there is fixed, several are the only
  * ones allowed, none leaves the field free. Stefan 30.12.2026, card «Polzahl und Reihenabstand künftig fest aus der Bauform ableiten?»:
  * «Ja, fest an der Bauform».
  */

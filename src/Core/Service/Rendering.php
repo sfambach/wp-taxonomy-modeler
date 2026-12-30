@@ -2262,7 +2262,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                 $settings[EdgeColumn::READ_ONLY] = new ResolvedSetting(EdgeColumn::READ_ONLY, TypedValue::ofBool(true), $relation->id, true);
             }
 
-            // D-NNNN (Polzahl aus der Bauform): what the chosen node fixes is shown, never typed.
+            // D-1909 (Polzahl aus der Bauform): what the chosen node fixes is shown, never typed.
             if (isset($festDurchWahl[$relation->id])) {
                 $settings[EdgeColumn::READ_ONLY] = new ResolvedSetting(EdgeColumn::READ_ONLY, TypedValue::ofBool(true), $relation->id, true);
             }
@@ -5412,7 +5412,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
      * @return array<int, ?string> relation id → text; `null`: not composable (a named field is empty)
      */
     /**
-     * D-NNNN (Polzahl aus der Bauform): the fields of a record whose value the node chosen in another field fixes — one read through the
+     * D-1909 (Polzahl aus der Bauform): the fields of a record whose value the node chosen in another field fixes — one read through the
      * presets the record's values were read with (CD-7).
      *
      * @return array<int, true>
