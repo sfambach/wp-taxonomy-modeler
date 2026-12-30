@@ -5151,4 +5151,76 @@ final class RenderingTest extends TestCase
         self::assertSame([$syn->id => 'Synonym', $alt->id => 'Altname'], $this->rendering->offeredFor($feld));
         self::assertArrayNotHasKey($liste->id, $this->rendering->fieldsFor([$feld], [], Purpose::Edit, 'v')[0]->result->piece->options);
     }
+
+    /** Stefan 2026-12-30 (revision #48255): «es ist im Prinzip auch eine Quelle und ist dann Typ Beitrag … die Überschrift Beiträge fällt weg». */
+    #[Test]
+    public function a_readers_view_draws_the_own_posts_as_the_first_rows_of_the_sources(): void
+    {
+        $text        = $this->type('Text');
+        $kategorien  = $this->editor->createNode('Kategorien', $this->branchRoot['constants']->id);
+        $eigener     = $this->editor->createNode('Eigener Beitrag', $kategorien->id, \Taxmod\Core\Model\NodeClass\Constant::class);
+        $this->editor->createNode('Gerber', $kategorien->id, \Taxmod\Core\Model\NodeClass\Constant::class);
+        $quelle      = $this->thing('Quellenverzeichnis');
+        $bezeichnung = $this->editor->addField($quelle->id, $text->id, 'Bezeichnung');
+        $webseite    = $this->editor->addField($quelle->id, $text->id, 'Webseite');
+        $kategorie   = $this->editor->addField($quelle->id, $kategorien->id, 'Kategorie', RelationKind::Aggregation);
+        $medium      = $this->thing('Medium');
+        $adresse     = $this->editor->addField($medium->id, $text->id, 'Adresse');
+        $beschrift   = $this->editor->addField($medium->id, $text->id, 'Beschriftung');
+        $revision    = $this->thing('Revision');
+        $quellen     = $this->editor->addField($revision->id, $quelle->id, 'Quellen', RelationKind::Aggregation);
+        $quellen     = $this->editor->setMultiplicity($revision->id, $quellen->id, \Taxmod\Core\Model\Multiplicity::ZeroToMany);
+        $beitraege   = $this->editor->addField($revision->id, $medium->id, 'Beiträge');
+        $beitraege   = $this->editor->setMultiplicity($revision->id, $beitraege->id, \Taxmod\Core\Model\Multiplicity::ZeroToMany);
+        $this->einstellung($revision, 'renderer', TypedValue::ofText(ComplexRenderer::NAME));
+
+        $gerber = $this->records->add(new NodeRecord(0, $quelle->id, 1, '2026-12-30 10:00:00', RecordType::User));
+        $this->records->putValue(RelationRecord::direct($gerber, $bezeichnung->id, TypedValue::ofText('Gerberdateien rev0.1')));
+        $this->records->putValue(RelationRecord::direct($gerber, $webseite->id, TypedValue::ofText('https://example.org/gerber.zip')));
+        $satz = $this->records->add(new NodeRecord(0, $revision->id, 1, '2026-12-30 10:00:00', RecordType::User));
+        $teil = $this->records->add(new NodeRecord(0, $medium->id, 1, '2026-12-30 10:00:00', RecordType::User));
+        $this->records->putValue(RelationRecord::direct($teil, $adresse->id, TypedValue::ofText('https://example.org/?p=13506')));
+        $this->records->putValue(RelationRecord::direct($teil, $beschrift->id, TypedValue::ofText('MCE-Blaster')));
+        $this->records->putValue(RelationRecord::direct($satz, $beitraege->id, TypedValue::ofRecordReference($teil), '', 0));
+
+        $merge = \Taxmod\Core\Service\PostsAmongSources::fromRoles(\Taxmod\Core\Role\RoleMap::fromArray([
+            'fields' => ['sources' => $quellen->id, 'posts' => $beitraege->id, 'medium_address' => $adresse->id, 'medium_caption' => $beschrift->id,
+                'label' => $bezeichnung->id, 'source_website' => $webseite->id, 'source_category' => $kategorie->id],
+            'values' => ['category_own_post' => $eigener->id],
+        ]));
+        self::assertNotNull($merge);
+
+        $zeichne = function (bool $mitQuelle) use ($merge, $revision, $quellen, $beitraege, $satz, $gerber): string {
+            if ($mitQuelle) {
+                $this->records->putValue(RelationRecord::direct($satz, $quellen->id, TypedValue::ofRecordReference($gerber), '', 0));
+            }
+
+            [$felder, $teile] = $merge->merge([$quellen, $beitraege], $this->rendering->partsOfRecord($satz, [$quellen, $beitraege]));
+
+            return \Taxmod\WordPress\Draw\Markup::of($this->rendering->nodeAsForm($revision, $felder, [], Purpose::Display, '', recordParts: $teile, recordId: $satz));
+        };
+
+        $nurBeitrag = $zeichne(false);
+        self::assertStringContainsString('<h4 class="taxmod-complex-heading">Quellen', $nurBeitrag, 'ohne eigene Quelle steht der Beitrag unter «Quellen»');
+        self::assertStringNotContainsString('Beiträge', $nurBeitrag, 'kein eigener Abschnitt «Beiträge»');
+        self::assertStringContainsString('Eigener Beitrag', $nurBeitrag, 'Typ Beitrag');
+
+        $beides = $zeichne(true);
+        self::assertSame(2, substr_count($beides, '<tr class="taxmod-table-row">'), 'eine Tabelle, Beitrag und Quelle');
+        self::assertLessThan(strpos($beides, 'Gerberdateien rev0.1'), strpos($beides, 'MCE-Blaster'), 'der Beitrag zuerst');
+        self::assertStringContainsString('https://example.org/?p=13506', $beides, 'die Adresse des Beitrags ist der Link');
+        self::assertStringNotContainsString('Beiträge', $beides);
+        self::assertSame([[$quellen], []], $merge->merge([$quellen, $beitraege], []), 'ohne Beiträge fällt nur der leere Abschnitt weg');
+
+        // Stefan 2026-12-30: a module adds the project's original page and repository after the posts.
+        [$felder, $teile] = $merge->merge([$quellen, $beitraege], $this->rendering->partsOfRecord($satz, [$quellen, $beitraege]), [
+            ['label' => 'sfambach/mceblaster @ v0.1', 'address' => 'https://github.com/sfambach/mceblaster/tree/v0.1', 'category' => 0],
+            ['label' => 'ohne Adresse', 'address' => '', 'category' => 0],
+        ]);
+        $mehr = \Taxmod\WordPress\Draw\Markup::of($this->rendering->nodeAsForm($revision, $felder, [], Purpose::Display, '', recordParts: $teile, recordId: $satz));
+
+        self::assertSame(3, substr_count($mehr, '<tr class="taxmod-table-row">'), 'Beitrag, Repo, Quelle — die Zeile ohne Adresse fällt weg');
+        self::assertLessThan(strpos($mehr, 'Gerberdateien rev0.1'), strpos($mehr, 'sfambach/mceblaster @ v0.1'), 'nach dem Beitrag, vor den eigenen Quellen');
+        self::assertLessThan(strpos($mehr, 'sfambach/mceblaster @ v0.1'), strpos($mehr, 'MCE-Blaster'), 'der Beitrag zuerst');
+    }
 }
