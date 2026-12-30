@@ -238,5 +238,31 @@ if (is_array($wide)) {
     check('the width offers only what DIP-18 allows', $seen['found'] && str_contains($offered, '__cp schmal') && str_contains($offered, '__cp breit') && ! str_contains($offered, '__cp mittel'), wp_json_encode($seen));
 }
 
+echo "Unit value (the Polzahl of the live model is one)\n";
+
+// The chosen node's value is its own part: shown, never typed into — a posted part key would change the Bauform for every material.
+$door = new ModelDoor();
+[$uvWert, $uvEinheit] = (new ReflectionMethod($door, 'unitValueFields'))->invoke($door);
+$uv = $apply->execute(['dry_run' => false, 'changes' => [
+    ['op' => 'create_node', 'ref' => 'pol', 'name' => '__cp polig', 'parent' => (int) get_option(\Taxmod\WordPress\Persistence\UnitScaffold::NODE_OPTION_PREFIX . 'base_units', 0), 'class' => 'Unit'],
+    ['op' => 'create_node', 'ref' => 'pz', 'name' => '__cp Polzahl-Wert', 'parent' => \Taxmod\WordPress\Persistence\UnitScaffold::unitValueId(), 'class' => 'UnitValue'],
+    ['op' => 'set_list', 'node' => '@pz', 'attribute' => 'erlaubte_einheiten', 'members' => ['@pol']],
+    ['op' => 'add_field', 'ref' => 'fpz', 'node' => $ref['forms'], 'target' => '@pz', 'name' => '__cp Polzahl-Wert der Bauform', 'kind' => 'composition', 'multiplicity' => '0..1'],
+    ['op' => 'add_field', 'ref' => 'mpz', 'node' => $ref['m'], 'target' => '@pz', 'name' => '__cp Polzahl-Wert', 'kind' => 'composition', 'multiplicity' => '0..1'],
+    ['op' => 'set_setting', 'node' => '@pz', 'field' => '@mpz', 'attribute' => LivePresets::FOLLOWS, 'value' => (string) $ref['bauform']],
+]]);
+check('a unit-value Polzahl at the Bauform and at the material', is_array($uv), $why($uv));
+
+if (is_array($uv)) {
+    $u      = $uv['refs'];
+    $answer = $apply->execute(['dry_run' => false, 'changes' => [['op' => 'set_values', 'record' => $ref['d18'], 'values' => [(string) $u['fpz'] => ['neu' => [(string) $uvWert => '18', (string) $uvEinheit => (string) $u['pol']]]]]]]);
+    check('DIP-18 holds 18 polig', ! is_wp_error($answer), $why($answer));
+    $part = (int) ($fresh()->valuesOf([(int) $ref['d18']])[(int) $ref['d18']][(int) $u['fpz']][0] ?? 0);
+    $seen = $follower($ref['a'], (int) $u['mpz']);
+    check('the material shows 18 polig and offers nothing to type', $seen['found'] && $seen['writable'] === 0 && str_contains($seen['text'], '18'), wp_json_encode($seen));
+    $html = (string) apply_filters(\Taxmod\WordPress\Plugin::RECORD_EDITOR_FILTER, '', $ref['a'], admin_url('admin.php?page=taxmod'), []);
+    check('no control of the form names the Bauform\'s own part', $part > 0 && ! str_contains($html, '[' . $u['mpz'] . '][' . $part . ']'), "part $part");
+}
+
 echo "\n$ok ok, $bad failed\n";
 exit($bad === 0 ? 0 : 1);

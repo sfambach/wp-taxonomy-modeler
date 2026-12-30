@@ -166,8 +166,9 @@ final class EdgeDrawer implements Drawer
             $piece instanceof RecordChoice => self::recordChoice($piece),
             $piece instanceof RecordBrowser => $this->recordBrowser($piece),
             $piece instanceof RecordPicker => $this->recordPicker($piece),
-            $piece instanceof FixedUnit  => '<span class="taxmod-unit-fixed">' . self::e($piece->sign) . '</span><input type="hidden" name="' . self::e($piece->name) . '" value="' . $piece->unit . '"'
-                . ($piece->form === '' ? '' : ' form="' . self::e($piece->form) . '"') . '>',
+            // D-1909: without a name the sign is only shown (a part that is not typed into), and nothing is posted.
+            $piece instanceof FixedUnit  => '<span class="taxmod-unit-fixed">' . self::e($piece->sign) . '</span>' . ($piece->name === '' ? ''
+                : '<input type="hidden" name="' . self::e($piece->name) . '" value="' . $piece->unit . '"' . ($piece->form === '' ? '' : ' form="' . self::e($piece->form) . '"') . '>'),
             $piece instanceof InheritedMark => '<em class="taxmod-inherited"' . ($piece->word === '' ? '' : ' title="' . self::e($piece->word) . '"') . '>↑</em>',
             $piece instanceof Words      => self::e($piece->text),
             $piece instanceof PartAdd    => '<div class="taxmod-part-add">' . ($piece->add === null ? '' : $this->draw($piece->add)) . ($piece->several === null ? '' : $this->draw($piece->several)) . '</div>',

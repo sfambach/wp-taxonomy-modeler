@@ -166,13 +166,15 @@ final class FormRenderer extends RendererNode
         // 2026-09-11: «darstellung trennzeile mit addresse und dann labels ganz links.» Das innere Formular
         // ist schon flach — seine eigenen Teile gingen durch dieselbe Stelle —, also kommen nur seine Zeilen
         // hinter den Namen.*
-        if ($part->rendererName === self::NAME && $stueck instanceof FormView && $stueck->lines !== []) {
+        // D-1909: a field that follows the node chosen in another field is drawn anew when that choice changes (D-1551) — one part
+        // to put in place, so a nested form (a unit value) stays inside its own line here.
+        $folgt = $editing ? ($part->siteSettings[LivePresets::FOLLOWS] ?? null)?->value->reference : null;
+
+        if (($folgt ?? 0) <= 0 && $part->rendererName === self::NAME && $stueck instanceof FormView && $stueck->lines !== []) {
             return [['name' => $part->relation->name, 'field' => null, 'hint' => ''], ...$stueck->lines];
         }
 
         $line = ['name' => $part->relation->name, 'field' => $stueck, 'hint' => $part->hint];
-        // D-1909: a field that follows the node chosen in another field is drawn anew when that choice changes (D-1551).
-        $folgt = $editing ? ($part->siteSettings[LivePresets::FOLLOWS] ?? null)?->value->reference : null;
 
         if ($folgt !== null && $folgt > 0) {
             $line += ['follows' => (int) $folgt, 'follower' => $part->relation->id];
