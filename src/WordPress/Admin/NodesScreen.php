@@ -988,7 +988,7 @@ final class NodesScreen
      * @param list<int> $fields
      * @param ?\Closure  $links  Where a referenced record leads; null draws no links into the administration (the block, the scanner).
      */
-    public function recordForReaders(int $recordId, int $onlyField, string $locale, array $fields = [], bool $except = false, ?\Closure $links = null): string
+    public function recordForReaders(int $recordId, int $onlyField, string $locale, array $fields = [], bool $except = false, ?\Closure $links = null, bool $postsAmongSources = false): string
     {
         $satz   = $this->data->find($recordId) ?? throw new \InvalidArgumentException("No record {$recordId}.");
         $knoten = $this->editor->find($satz->nodeId) ?? throw new \InvalidArgumentException("No node {$satz->nodeId}.");
@@ -1015,6 +1015,15 @@ final class NodesScreen
             $gezeigte = array_values(array_filter($gezeigte, static fn (Relation $r): bool => in_array($r->id, $fields, true) !== $except));
         }
 
+        $teile = self::rankedParts($this->rendering->partsOfRecord($recordId, $felder));
+
+        // Stefan 2026-12-30: on a module's record page the own posts are the first rows of «Quellen», not a section of their own.
+        $merge = $postsAmongSources ? \Taxmod\Core\Service\PostsAmongSources::fromRoles(\Taxmod\WordPress\Roles::current()) : null;
+
+        if ($merge !== null) {
+            [$gezeigte, $teile] = $merge->merge($gezeigte, $teile);
+        }
+
         return \Taxmod\WordPress\Draw\Markup::of(($links === null ? $this->rendering : $this->rendering->withRecordLinks($links))->nodeAsForm(
             $knoten,
             $gezeigte,
@@ -1025,7 +1034,7 @@ final class NodesScreen
             Level::FrontEnd,
             false,
             $this->rendering->containerChosenFor($knoten) ? '' : \Taxmod\Core\Renderer\TableRenderer::NAME,
-            self::rankedParts($this->rendering->partsOfRecord($recordId, $felder)),
+            $teile,
             recordId: $recordId
         ));
     }
@@ -1044,7 +1053,7 @@ final class NodesScreen
      */
     public function recordView(int $recordId, string $hostUrl): string
     {
-        return $this->recordForReaders($recordId, 0, $this->localeFromRequest(), links: $this->hostLinks($hostUrl));
+        return $this->recordForReaders($recordId, 0, $this->localeFromRequest(), links: $this->hostLinks($hostUrl), postsAmongSources: true);
     }
 
     /** How many pictures a record head draws at most; the page shows of them as many as fit in one row. */
