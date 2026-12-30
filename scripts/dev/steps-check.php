@@ -70,6 +70,8 @@ $check('Earth r66: on the framed page the bar wraps onto a second row instead of
 $check('Earth r67: a tile with a form keeps it inside (wider column, form and button wrap)', str_contains($screen, '.taxmod-tiles:has(.taxmod-tile-actions form)')
     && (bool) preg_match('/\.taxmod-tile-actions > form \{[^}]*flex-wrap: wrap;/', $screen)
     && (bool) preg_match('/\.taxmod-tile-actions \.button\.button:not\(\.taxmod-icon-button\):not\(\.button-link\) \{[^}]*white-space: normal;/', $screen));
+// Stefan 30.12.2026 («gequetscht … bei den Halbpfeilen»): the stacked ends get more room than a stage, taken from lead, total and stages.
+$check('Stefan 30.12.: the stacked ends are wider than a stage (basis 160 px, at least 150 px)', (bool) preg_match('/ol > li\.taxmod-steps-ends \{[^}]*flex: 1 1 160px;[^}]*min-width: 150px;/', $screen));
 $open = ListPage::steps($steps, 'x', $url, [], ['x', 'All']);
 $check('open, it is marked like a stage', str_contains($open, 'taxmod-step is-active" href="https://example.test/?tab=x" aria-current="step"'));
 $status = ListPage::steps($steps, 'a', null, [], ['x', 'All', 8]);
