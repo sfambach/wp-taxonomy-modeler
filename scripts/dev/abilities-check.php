@@ -294,6 +294,23 @@ check('move_node hängt den Knoten unter den neuen Vater', ($gezogen['node']['pa
 $zurueck = is_array($geld) ? $apply->execute(['dry_run' => false, 'changes' => [['op' => 'move_node', 'node' => $geld['refs']['geld'], 'parent' => $geld['refs']['taler']]]]) : null;
 check('move_node unter das eigene Kind wird abgewiesen', is_wp_error($zurueck));
 
+echo "Reihenfolge der Kinder (reorder_nodes)\n";
+
+// *A choice list stands in the order its constants were made (DIP-18 behind «radial RM 2 mm», Stefan 2026-12-30).*
+$liste = $apply->execute(['dry_run' => false, 'changes' => [
+    ['op' => 'create_node', 'ref' => 'wahl', 'name' => '__ab Bauformen', 'parent' => $konstante, 'class' => 'Choice'],
+    ['op' => 'create_node', 'ref' => 'd16', 'name' => '__ab DIP-16', 'parent' => '@wahl', 'class' => 'Constant'],
+    ['op' => 'create_node', 'ref' => 'rm', 'name' => '__ab radial', 'parent' => '@wahl', 'class' => 'Constant'],
+    ['op' => 'create_node', 'ref' => 'd18', 'name' => '__ab DIP-18', 'parent' => '@wahl', 'class' => 'Constant'],
+]]);
+$kinder = static fn (): array => array_column(($node->execute(['node' => $liste['refs']['wahl'], 'records' => false, 'used_by' => false]))['children'] ?? [], 'name');
+$sortiert = is_array($liste) ? $apply->execute(['dry_run' => false, 'changes' => [['op' => 'reorder_nodes', 'node' => $liste['refs']['wahl'], 'members' => [$liste['refs']['d16'], $liste['refs']['d18'], $liste['refs']['rm']]]]]) : null;
+check('reorder_nodes stellt die Kinder in die genannte Reihenfolge', is_array($sortiert) && $kinder() === ['__ab DIP-16', '__ab DIP-18', '__ab radial'], is_wp_error($sortiert) ? $sortiert->get_error_message() : wp_json_encode($kinder()));
+$halb = is_array($liste) ? $apply->execute(['dry_run' => true, 'changes' => [['op' => 'reorder_nodes', 'node' => $liste['refs']['wahl'], 'members' => [$liste['refs']['d18'], $liste['refs']['d16']]]]]) : null;
+check('reorder_nodes ohne alle Kinder wird abgewiesen', is_wp_error($halb) || ! empty($halb['refused']));
+$rueck = is_array($sortiert) ? $apply->execute(['dry_run' => false, 'changes' => [['op' => 'undo_act', 'act' => (int) $sortiert['act']]]]) : null;
+check('undo_act stellt die alte Reihenfolge wieder her', is_array($rueck) && $kinder() === ['__ab DIP-16', '__ab radial', '__ab DIP-18'], wp_json_encode($kinder()));
+
 wp_set_current_user(0);
 $preis = is_array($geld) ? wp_strip_all_tags(do_blocks('<!-- wp:taxmod/record {"record":' . $ergebnis['refs']['r'] . ',"field":' . $geld['refs']['preis'] . '} /-->')) : '';
 wp_set_current_user((int) ($admin[0] ?? 1));
