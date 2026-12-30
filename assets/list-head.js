@@ -214,7 +214,23 @@
 
 		var marked = cell.querySelector( '[data-taxmod-sort]' );
 
-		return ( marked ? marked.getAttribute( 'data-taxmod-sort' ) : cell.textContent ).replace( /\s+/g, ' ' ).trim();
+		return marked ? marked.getAttribute( 'data-taxmod-sort' ).replace( /\s+/g, ' ' ).trim() : spaced( cell );
+	}
+
+	/**
+	 * Earth r82 (30.12.): a cell's text with a space where a line breaks — «10<br><span>2 gebucht</span>» read «102 gebucht».
+	 */
+	function spaced( cell ) {
+		var copy = cell.cloneNode( true );
+
+		copy.querySelectorAll( 'br' ).forEach( function ( br ) {
+			br.replaceWith( ' ' );
+		} );
+		copy.querySelectorAll( 'div, p, li, ul, ol, table, tr, td, th' ).forEach( function ( block ) {
+			block.append( ' ' );
+		} );
+
+		return copy.textContent.replace( /\s+/g, ' ' ).trim();
 	}
 
 	/**
@@ -224,7 +240,7 @@
 	function shownText( unit, index ) {
 		var cell = unit.rows[ 0 ].cells[ index ];
 
-		return cell ? cell.textContent.replace( /\s+/g, ' ' ).trim() : '';
+		return cell ? spaced( cell ) : '';
 	}
 
 	/** A date (2026-11-07, 07.11.2026, with a time or not) or a number (1.234,5 · 12 Stk · #42) as a number; else null. */
@@ -353,21 +369,34 @@
 			return true;
 		}
 
-		var range = number ? rangeOf( term ) : null;
-
-		if ( ! range ) {
-			// Only the head's own row reads dates: a server box keeps the core's `FilterTerm`, the same rows here and there.
+		// Only the head's own row reads dates: a server box keeps the core's `FilterTerm`, the same rows here and there.
+		var textual = function () {
 			return matches( text, term ) || ( !! own && /^\d{1,2}\.\d{1,2}\.(\d{2}|\d{4})?$/.test( term ) && datesOf( text ).some( function ( date ) {
 				return date.indexOf( term ) === 0;
 			} ) );
+		};
+		// Earth r82 (30.12.): the head's own row has no names, so no column was known as a number and «>5», «1-2» found nothing.
+		// There a range is tried on a cell that starts with a number, and the words as before where it does not hold.
+		var range = number || own ? rangeOf( term ) : null;
+
+		if ( ! range ) {
+			return textual();
 		}
 
 		var value = numberOf( text );
 
 		if ( value === null ) {
-			return false;
+			return !! own && textual();
 		}
 
+		if ( own ) {
+			return inRange( value, range ) || textual();
+		}
+
+		return inRange( value, range );
+	}
+
+	function inRange( value, range ) {
 		switch ( range[ 0 ] ) {
 			case '>': return value > range[ 1 ];
 			case '<': return value < range[ 1 ];
