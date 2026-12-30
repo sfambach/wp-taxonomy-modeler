@@ -47,7 +47,9 @@ final class WpMediaLibrary implements MediaLibrary
         $fehlen = array_values(array_filter(array_unique(array_map('intval', $ids)), fn (int $id): bool => $id > 0 && ! array_key_exists($id, $this->bekannt)));
 
         if ($fehlen !== []) {
-            if (! $this->alleGelesen && ++$this->singleReads > self::SINGLE_READS) {
+            // Earth r68 (1.9.30, material 46750): a page's list asked its pictures together, but the eight single questions before it
+            // had used up SINGLE_READS, so the together question started the scan. Only a question for one id counts as a single read.
+            if (! $this->alleGelesen && count($fehlen) === 1 && ++$this->singleReads > self::SINGLE_READS) {
                 $this->alleGelesen = true;
                 $this->bekannt    += $this->alle();
                 $fehlen            = array_values(array_filter($fehlen, fn (int $id): bool => ! array_key_exists($id, $this->bekannt)));
