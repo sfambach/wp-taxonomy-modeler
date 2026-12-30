@@ -173,6 +173,14 @@ final class InMemoryRecords implements RecordRepository
         return array_intersect_key($this->livePresets, array_flip($recordIds));
     }
 
+    /** @var array<int, array<int, list<TypedValue>>> record → field → allowed values (D-NNNN), set by a test */
+    public array $allowedByChoice = [];
+
+    public function allowedByChoiceOf(int $recordId, int $relationId): array
+    {
+        return $this->allowedByChoice[$recordId][$relationId] ?? [];
+    }
+
     /**
      * @param  list<int>                    $recordIds
      * @return array<int, list<RelationRecord>>

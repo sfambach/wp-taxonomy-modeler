@@ -24,6 +24,103 @@ namespace Taxmod\Core\Model;
  */
 final class LivePresets
 {
+    /** D-NNNN: the field setting naming the field whose chosen node gives a field its value ({@see NodeClass\NodeAttributes::$folgt_auswahl}). */
+    public const FOLLOWS = 'folgt_auswahl';
+
+    /**
+     * D-NNNN (Polzahl aus der Bauform): what the node chosen in another field says about a field of the same record.
+     *
+     * ```mermaid
+     * flowchart LR
+     *   B["field B of the record, e.g. Bauform = DIP-18"] --> N["chosen node and its ancestors"]
+     *   N --> D["their default records: a field of the same data element"]
+     *   D -->|one value| F["fixed at the record"]
+     *   D -->|several| A["only these allowed"]
+     *   D -->|none| L["field stays free"]
+     * ```
+     *
+     * The nearest node in the chosen node's path that holds a value wins, as for {@see self::at()}. The chosen node is read from what
+     * the record shows on B (its own row, else a live preset). Only fields the record's node has are answered.
+     *
+     * @param array<int, int>                              $follows    field → the field whose chosen node it follows
+     * @param array<int, int>                              $targetOf   relation → its target (the data element)
+     * @param array<int, true>                             $fieldsHere the fields of the record's node, inherited included
+     * @param array<int, list<RelationRecord>>             $shown      what the record shows, by field (own rows and live presets)
+     * @param array<int, list<int>>                        $pathOf     chosen node → its ancestors and itself, root first
+     * @param array<int, array<int, list<RelationRecord>>> $presets    node → field → the rows of that node's `default` record
+     * @return array{fixed: array<int, list<RelationRecord>>, allowed: array<int, list<TypedValue>>}
+     *         fixed: field → the one row, rewritten for `$record`, marked with the chosen node; allowed: field → the values allowed
+     */
+    public static function fromChoice(int $record, array $follows, array $targetOf, array $fieldsHere, array $shown, array $pathOf, array $presets): array
+    {
+        $fixed   = [];
+        $allowed = [];
+
+        foreach ($follows as $field => $source) {
+            if (! isset($fieldsHere[$field]) || ! isset($targetOf[$field])) {
+                continue;
+            }
+
+            $chosen = array_values(array_filter($shown[$source] ?? [], static fn (RelationRecord $row): bool => $row->value->referenceSpace === ReferenceSpace::Node && $row->value->reference !== null));
+
+            // Only one chosen node says something; with several (or none) the field stays free.
+            if (count($chosen) !== 1) {
+                continue;
+            }
+
+            $node = (int) $chosen[0]->value->reference;
+            $rows = [];
+
+            foreach (array_reverse($pathOf[$node] ?? [$node]) as $owner) {
+                foreach ($presets[$owner] ?? [] as $presetField => $presetRows) {
+                    if (($targetOf[$presetField] ?? 0) !== $targetOf[$field]) {
+                        continue;
+                    }
+
+                    foreach ($presetRows as $row) {
+                        // ⚠️ *A part (e.g. the unit value «18 polig») is read where it stands, at the chosen node's `default` record: the
+                        // field is fixed, so nobody writes through the record into it (DataEntry refuses another value).*
+                        if (! $row->value->isNothing() && $row->locale === '') {
+                            $rows[] = $row;
+                        }
+                    }
+                }
+
+                if ($rows !== []) {
+                    break;
+                }
+            }
+
+            if (count($rows) === 1) {
+                $fixed[$field] = [new RelationRecord($record, $field, '', $rows[0]->value, null, 0, $node, true)];
+            } elseif ($rows !== []) {
+                $allowed[$field] = array_map(static fn (RelationRecord $row): TypedValue => $row->value, $rows);
+            }
+        }
+
+        return ['fixed' => $fixed, 'allowed' => $allowed];
+    }
+
+    /**
+     * Whether `$value` is one of the values a chosen node allows ({@see self::fromChoice()}); a value of nothing always is.
+     *
+     * @param list<TypedValue> $allowed
+     */
+    public static function allows(array $allowed, TypedValue $value): bool
+    {
+        if ($value->isNothing()) {
+            return true;
+        }
+
+        foreach ($allowed as $one) {
+            if ($one->equals($value) && $one->referenceSpace === $value->referenceSpace) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /**
      * The presets that hold at one record: per field the rows of the nearest node in the path that has any.
      *

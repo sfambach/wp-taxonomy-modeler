@@ -303,6 +303,13 @@ final class WpdbRecordRepository implements RecordRepository
         return LivePresetReads::forRecords($recordIds);
     }
 
+    public function allowedByChoiceOf(int $recordId, int $relationId): array
+    {
+        LivePresetReads::forRecords([$recordId]);
+
+        return LivePresetReads::allowedAt($recordId, $relationId);
+    }
+
     /**
      * One row of `relation_records` as the core knows it — for a reader of the same table beside this one.
      *
@@ -339,23 +346,60 @@ final class WpdbRecordRepository implements RecordRepository
     }
 
     /**
-     * D-1794: whether any preset can live at all, in one short read — a node with «Vorbelegung lebend» switched on, or a
-     * `default` record that presets a read-only field (such a preset lives without the switch).
+     * D-1794 + D-NNNN: in one short read, whether a node's preset can live (a node with «Vorbelegung lebend» switched on, or a `default`
+     * record that presets a read-only field) and whether any field follows a chosen node (the field setting `$follows`).
+     *
+     * @return array{0: bool, 1: bool}
      */
-    public static function anyPresetLives(string $switch): bool
+    public static function whatLives(string $switch, string $follows): array
     {
         global $wpdb;
 
         // ⚠️ *Starts with SELECT: a statement in brackets would count as a write (Query::watchWrites) and empty the request's memory.*
-        return Query::value('Lebende Vorbelegungen suchen', $wpdb->prepare(
-            'SELECT EXISTS(SELECT 1 FROM ' . Schema::table('settings_value') . ' WHERE attribut = %s AND node_id IS NOT NULL AND relation_id IS NULL AND aktiv = 1 AND wert_int = 1)
+        $row = Query::rows('Lebende Vorbelegungen und abgeleitete Felder suchen', $wpdb->prepare(
+            'SELECT (EXISTS(SELECT 1 FROM ' . Schema::table('settings_value') . ' WHERE attribut = %s AND node_id IS NOT NULL AND relation_id IS NULL AND aktiv = 1 AND wert_int = 1)
              OR EXISTS(SELECT 1 FROM ' . Schema::table('node_records') . ' s
               JOIN ' . Schema::table('relation_records') . ' w ON w.node_record_id = s.id
               JOIN ' . Schema::table('relations') . " r ON r.id = w.relation_id
-              WHERE s.record_type = 'default' AND s.relation_id = 0 AND r.read_only = 1)",
-            $switch
-        )) === '1';
+              WHERE s.record_type = 'default' AND s.relation_id = 0 AND r.read_only = 1)) AS preset,
+             EXISTS(SELECT 1 FROM " . Schema::table('settings_value') . ' WHERE attribut = %s AND relation_id IS NOT NULL AND wert_kante_id IS NOT NULL AND aktiv = 1) AS follows',
+            $switch,
+            $follows
+        ))[0] ?? [];
+
+        return [(string) ($row['preset'] ?? '0') === '1', (string) ($row['follows'] ?? '0') === '1'];
     }
+
+    /**
+     * D-NNNN: the rows of these records on these fields, in one read — for the fields a record follows a chosen node through.
+     *
+     * @param list<int> $records
+     * @param list<int> $fields
+     * @return array<int, list<RelationRecord>>
+     */
+    public static function rowsOnFields(array $records, array $fields): array
+    {
+        global $wpdb;
+
+        if ($records === [] || $fields === []) {
+            return [];
+        }
+
+        $out = [];
+
+        foreach (Query::rows('Gewaehlte Knoten fuer abgeleitete Felder lesen', $wpdb->prepare(
+            'SELECT id, node_record_id, relation_id, locale, position, value_int, value_decimal, value_text, value_date, value_ref, value_ref_kind, value_precision FROM '
+            . Schema::table('relation_records') . ' WHERE relation_id IN (' . implode(',', array_fill(0, count($fields), '%d')) . ') AND node_record_id IN ('
+            . implode(',', array_fill(0, count($records), '%d')) . ')',
+            ...$fields,
+            ...$records
+        )) as $row) {
+            $out[(int) $row['node_record_id']][] = self::wert($row);
+        }
+
+        return $out;
+    }
+
 
     /**
      * Every stored value of these fields, whichever record holds it — for the check that measures which stored values a validator
@@ -536,7 +580,7 @@ final class WpdbRecordRepository implements RecordRepository
 
         foreach (LivePresetReads::forRecords(array_keys($nachSatz), array_fill_keys(array_keys($nachSatz), $nodeId)) as $satz => $felder) {
             foreach ($felder as $feld => $zeilen) {
-                if (LivePresetReads::isReadOnly($feld) || ! isset($nachSatz[$satz][$feld])) {
+                if (LivePresetReads::isReadOnly($feld, $satz) || ! isset($nachSatz[$satz][$feld])) {
                     $nachSatz[$satz][$feld] = array_map(static fn (RelationRecord $z): string => $z->value->rawValue(), $zeilen);
                 }
             }

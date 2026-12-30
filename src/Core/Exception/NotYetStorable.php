@@ -97,6 +97,16 @@ final class NotYetStorable extends DomainError
         return new self(sprintf('«%s» must be unique — «%s» is already held by record #%d.', $attribute, $value, $recordId));
     }
 
+    /** D-NNNN (Polzahl aus der Bauform): the node chosen in another field fixes this value, or allows only some. */
+    public static function thatChoiceSaysOtherwise(string $attribute, string $allowed): self
+    {
+        return new self(sprintf(
+            '«%s» follows the chosen value of another field: only %s is possible here.',
+            $attribute,
+            $allowed
+        ));
+    }
+
     public static function thatFieldHasSeveralValues(string $attribute, int $anzahl): self
     {
         return new self(sprintf(
