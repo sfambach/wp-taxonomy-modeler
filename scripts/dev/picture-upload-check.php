@@ -151,6 +151,23 @@ check('the title picture goes first, another one last (D-1205)', $values() === [
 PictureUpload::hang((int) $refs['one'], (int) $refs['images'], $with, false, '0..*');
 check('a picture hung again is not doubled', $values() === ['media:' . $plainUpload, 'media:' . $with], implode(',', $values()));
 
+// Grundlast 30.12. (Earth, a record with 18 pictures): one picture hung last rewrote the whole list. Now only the new value is written.
+$third   = (int) wp_insert_attachment(['post_title' => '__pu drittes', 'post_mime_type' => 'image/jpeg', 'post_status' => 'inherit'], false, 0, true);
+$inserts = 0;
+$listen  = static function (string $sql) use (&$inserts): string {
+    $inserts += preg_match('/^\s*INSERT INTO `?' . preg_quote(\Taxmod\WordPress\Persistence\Schema::table('relation_records'), '/') . '/i', $sql);
+
+    return $sql;
+};
+add_filter('query', $listen);
+PictureUpload::hang((int) $refs['one'], (int) $refs['images'], $third, false, '0..*');
+remove_filter('query', $listen);
+check('a picture hung last writes only its own value, the list in front stays', $inserts === 1 && $values() === ['media:' . $plainUpload, 'media:' . $with, 'media:' . $third], "inserts {$inserts}: " . implode(',', $values()));
+PictureUpload::hang((int) $refs['one'], (int) $refs['images'], $third, true, '0..*');
+check('… and hung as title picture it still goes first', $values() === ['media:' . $third, 'media:' . $plainUpload, 'media:' . $with], implode(',', $values()));
+(new ReflectionMethod(PictureUpload::class, 'unhang'))->invoke(null, (int) $refs['one'], (int) $refs['images'], $third, '0..*');
+check('… and taken off again the rest stands as before', $values() === ['media:' . $plainUpload, 'media:' . $with], implode(',', $values()));
+
 // --- Stefan 29.12.: the same title twice gets a counter, the first becomes «… 1» ---
 $number = new ReflectionMethod(PictureUpload::class, 'number');
 $_POST[PictureUpload::TEXTS_FIELD] = wp_slash((string) wp_json_encode(['title' => $texts['title'], 'caption' => $texts['caption']]));

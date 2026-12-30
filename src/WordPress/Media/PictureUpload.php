@@ -439,8 +439,10 @@ final class PictureUpload
 
         $bare = 0;
         $high = 0;
+        $held = (new ModelDoor())->valuesOf([$record])[$record][$field] ?? [];
+        self::primePosts($held);
 
-        foreach ((new ModelDoor())->valuesOf([$record])[$record][$field] ?? [] as $raw) {
+        foreach ($held as $raw) {
             $media = str_starts_with((string) $raw, 'media:') ? (int) substr((string) $raw, 6) : 0;
             $title = $media > 0 ? (string) get_post_field('post_title', $media, 'raw') : '';
 
@@ -585,8 +587,10 @@ final class PictureUpload
     public static function pictures(int $record, int $field): array
     {
         $list = [];
+        $held = (new ModelDoor())->valuesOf([$record])[$record][$field] ?? [];
+        self::primePosts($held);
 
-        foreach ((new ModelDoor())->valuesOf([$record])[$record][$field] ?? [] as $raw) {
+        foreach ($held as $raw) {
             $id = str_starts_with((string) $raw, 'media:') ? (int) substr((string) $raw, 6) : 0;
 
             if ($id > 0 && get_post_type($id) === 'attachment') {
@@ -595,6 +599,29 @@ final class PictureUpload
         }
 
         return $list;
+    }
+
+    /**
+     * Grundlast 30.12. (Earth, upload at a record with 18 pictures): the posts and their metadata of the record's pictures in two
+     * statements for all, not two a picture (17× `wp_posts` by ID, 17× `wp_postmeta` for one id).
+     *
+     * @param array<int, mixed> $held the field's raw values
+     */
+    private static function primePosts(array $held): void
+    {
+        $ids = [];
+
+        foreach ($held as $raw) {
+            $id = str_starts_with((string) $raw, 'media:') ? (int) substr((string) $raw, 6) : 0;
+
+            if ($id > 0) {
+                $ids[$id] = $id;
+            }
+        }
+
+        if (count($ids) > 1) {
+            _prime_post_caches(array_values($ids), false, true);
+        }
     }
 
     /** `media:<id>` out of the record's picture field; a single field that held it is emptied. One write, only when it held it. */
