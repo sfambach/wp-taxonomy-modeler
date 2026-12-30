@@ -2154,8 +2154,12 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         $folgend = [];
 
         foreach ($recordId > 0 && $purpose === Purpose::Edit && $editable ? $relations : [] as $eine) {
-            if ((($resolved[$eine->id][LivePresets::FOLLOWS] ?? null)?->value->reference ?? 0) > 0) {
-                $folgend[$eine->id] = true;
+            // ⚠️ *Resolved for the screen the setting reads as the field's name; the field itself comes from the resolver.*
+            $ziel   = isset($resolved[$eine->id][LivePresets::FOLLOWS]) ? $this->gemerkterKnoten($eine->toNodeId) : null;
+            $quelle = $ziel === null ? null : $this->resolver?->relationAt($ziel, LivePresets::FOLLOWS, $eine);
+
+            if ($quelle !== null) {
+                $folgend[$eine->id] = $quelle;
             }
         }
         $fields   = [];
@@ -2622,7 +2626,11 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                 $tiefer['rowActs'] ?? [],
                 $tiefer['after'] ?? null,
                 // ⚠️ *Was an der Stelle selbst eingestellt ist, reist mit den Zeilen (D-999).*
-                array_filter($resolved[$relation->id] ?? [], static fn (mixed $s): bool => $s instanceof ResolvedSetting && $s->setHere)
+                [
+                    ...array_filter($resolved[$relation->id] ?? [], static fn (mixed $s): bool => $s instanceof ResolvedSetting && $s->setHere),
+                    // D-1909: the followed field as itself, for the form that marks the follower (D-1551).
+                    ...(isset($folgend[$relation->id]) ? [LivePresets::FOLLOWS => new ResolvedSetting(LivePresets::FOLLOWS, TypedValue::ofRelationReference($folgend[$relation->id]), $relation->id, true)] : []),
+                ]
             );
         }
 

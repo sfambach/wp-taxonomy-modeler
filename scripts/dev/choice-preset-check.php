@@ -91,7 +91,7 @@ $built = $apply->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_node', 'ref' => 'dip18', 'name' => '__cp DIP-18', 'parent' => '@forms', 'class' => 'Constant'],
     ['op' => 'create_node', 'ref' => 'to220', 'name' => '__cp TO-220', 'parent' => '@forms', 'class' => 'Constant'],
     ['op' => 'create_record', 'ref' => 'd18', 'node' => '@dip18', 'record_type' => 'default', 'values' => ['@formpins' => '18']],
-    ['op' => 'create_node', 'ref' => 'm', 'name' => '__cp Sockel', 'parent' => $baum['root']],
+    ['op' => 'create_node', 'ref' => 'm', 'name' => '__cp Sockel', 'parent' => 402],
     ['op' => 'add_field', 'ref' => 'bauform', 'node' => '@m', 'target' => '@forms', 'name' => '__cp Bauform', 'kind' => 'aggregation'],
     ['op' => 'add_field', 'ref' => 'polzahl', 'node' => '@m', 'target' => $text?->id ?? 0, 'name' => '__cp Polzahl', 'kind' => 'aggregation'],
     ['op' => 'set_setting', 'node' => $text?->id ?? 0, 'field' => '@polzahl', 'attribute' => LivePresets::FOLLOWS, 'value' => '@bauform'],
@@ -175,7 +175,13 @@ $follower = static function (int $record, int $field) use ($fresh): array {
 
     foreach (['input', 'select', 'textarea'] as $tag) {
         foreach ($part->getElementsByTagName($tag) as $control) {
-            if ($control->getAttribute('name') !== '' && $control->getAttribute('type') !== 'hidden' && ! $control->hasAttribute('readonly') && ! $control->hasAttribute('disabled')) {
+            $locked = false;
+
+            for ($up = $control->parentNode; $up instanceof DOMElement; $up = $up->parentNode) {
+                $locked = $locked || ($up->tagName === 'fieldset' && $up->hasAttribute('disabled'));
+            }
+
+            if (! $locked && $control->getAttribute('name') !== '' && $control->getAttribute('type') !== 'hidden' && ! $control->hasAttribute('readonly') && ! $control->hasAttribute('disabled')) {
                 $writable++;
             }
         }
@@ -215,6 +221,8 @@ $wide = $apply->execute(['dry_run' => false, 'changes' => [
     ['op' => 'add_field', 'ref' => 'formwidths', 'node' => $ref['forms'], 'target' => '@widths', 'name' => '__cp Breiten der Bauform', 'kind' => 'aggregation', 'multiplicity' => '0..*'],
     ['op' => 'add_field', 'ref' => 'width', 'node' => $ref['m'], 'target' => '@widths', 'name' => '__cp Breite', 'kind' => 'aggregation', 'multiplicity' => '0..1'],
     ['op' => 'set_setting', 'node' => '@widths', 'field' => '@width', 'attribute' => LivePresets::FOLLOWS, 'value' => (string) $ref['bauform']],
+    // *The test branch draws node references with «reference»; a choice draws its options.*
+    ['op' => 'set_setting', 'node' => '@widths', 'field' => '@width', 'attribute' => 'renderer', 'value' => 'choice'],
 ]]);
 check('a list of widths, two of them at DIP-18', is_array($wide), $why($wide));
 
