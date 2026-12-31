@@ -1014,6 +1014,9 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
     /** @var array<int, true> Kanten, an denen ein Modulformular ausdrücklich eine Wahl verlangt (D-1298). */
     private array $wahlVerlangt = [];
 
+    /** @var array<int, true> relations whose choice a module's form demands an answer for, though the model allows none */
+    private array $antwortVerlangt = [];
+
     /** @var array<int, list<int>> relation id → the roots its choice offers, from a structure setting (D-1546) */
     private array $wurzelnAt = [];
 
@@ -1394,6 +1397,20 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
     {
         $kopie               = $this->kopie();
         $kopie->wahlVerlangt = array_fill_keys($relationIds, true);
+
+        return $kopie;
+    }
+
+    /**
+     * A module's form demands an answer at these relations' choices (a booking needs its kind), though the model lets the field stay
+     * empty: the select keeps its empty entry — nothing is chosen in advance — and carries `required`, so the browser asks for a choice.
+     *
+     * @param list<int> $relationIds
+     */
+    public function withRequiredAt(array $relationIds): static
+    {
+        $kopie                  = $this->kopie();
+        $kopie->antwortVerlangt = array_fill_keys(array_filter(array_map('intval', $relationIds)), true);
 
         return $kopie;
     }
@@ -2576,6 +2593,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                         && ((($settings[\Taxmod\Core\Model\NodeClass\Choice::EXTENDABLE] ?? null)?->value->asBool()) ?? true)
                         ? $relation->toNodeId : 0,
                     growsField: $relation->id,
+                    required: isset($this->antwortVerlangt[$relation->id]),
                 ),
                 shown: $type === SimpleType::Jump ? $this->jumpWord : ($this->convertedCharacters($value, $settings, $type) ?? $this->decimalShown($value, $type, $minDecimals)),
             );
@@ -2617,7 +2635,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                     // ⚠️ *Auch ein Auswahlfeld bietet nur die erlaubten an (D-783): in «Abmessung» stand an der Einheit `choice`, und es bot
                     // die Gruppen «With prefix / Without prefix» statt «m» an — sein Befund: «das auswahlfeld wird nicht richtig gerendert» (D-1140).*
                     ? (($renderer instanceof ChooserRenderer || ($renderer instanceof ChoiceRenderer && (isset($allowedChoices[$relation->id]) || $relation->id === ($this->praefixFolge['prefix'] ?? 0)))
-                        ? $this->chooserMarkup($this->gemerkterKnoten($relation->toNodeId), $renderer, $context->settings, $value, $context->fieldName, $formId, $locale, $level, ...$this->followingPrefix($relation->id, $allowedChoices[$relation->id] ?? null), required: $relation->multiplicity->requiresOne(), wurzeln: $this->wurzelnAt[$relation->id] ?? [], clearable: $editable && ! $relation->multiplicity->requiresOne() && ! $relation->multiplicity->allowsMany(), chooses: $relation->label(), growsUnder: $context->surroundings->growsUnder, growsField: $relation->id, editable: $context->editable)
+                        ? $this->chooserMarkup($this->gemerkterKnoten($relation->toNodeId), $renderer, $context->settings, $value, $context->fieldName, $formId, $locale, $level, ...$this->followingPrefix($relation->id, $allowedChoices[$relation->id] ?? null), required: $relation->multiplicity->requiresOne(), demanded: isset($this->antwortVerlangt[$relation->id]), wurzeln: $this->wurzelnAt[$relation->id] ?? [], clearable: $editable && ! $relation->multiplicity->requiresOne() && ! $relation->multiplicity->allowsMany(), chooses: $relation->label(), growsUnder: $context->surroundings->growsUnder, growsField: $relation->id, editable: $context->editable)
                         : null) ?? $renderer->render($relation, $context))
                     : $this->chosenAndItsFields($relation, $type, $renderer, $context, $tiefer['result'])),
                 // Carried for the **layout**: R75 puts read-only values first, as context rather
@@ -7865,7 +7883,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
      * @param array<string, ResolvedSetting> $settings Die aufgelösten Angaben der Stelle — darunter `dialog` und `display_size` des Wählers.
      */
     /** @param list<int> $wurzeln the roots the choice offers (D-1546); empty is the whole target */
-    private function chooserMarkup(?Node $target, Renderer $renderer, array $settings, TypedValue $value, string $fieldName, string $formId, string $locale, Level $level, ?array $erlaubt = null, bool $required = false, array $wurzeln = [], bool $clearable = false, string $chooses = '', int $growsUnder = 0, int $growsField = 0, array $unitPrefixes = [], string $prefixFollows = '', bool $editable = true): ?RenderResult
+    private function chooserMarkup(?Node $target, Renderer $renderer, array $settings, TypedValue $value, string $fieldName, string $formId, string $locale, Level $level, ?array $erlaubt = null, bool $required = false, array $wurzeln = [], bool $clearable = false, string $chooses = '', int $growsUnder = 0, int $growsField = 0, array $unitPrefixes = [], string $prefixFollows = '', bool $editable = true, bool $demanded = false): ?RenderResult
     {
         if ($target === null || ! ($renderer instanceof ChooserRenderer || ($renderer instanceof ChoiceRenderer && $erlaubt !== null))) {
             return null;
@@ -7876,7 +7894,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         // ⚠️ **Nur die erlaubten, wo der Teil sie nennt** (D-783) — *erlaubte Einheiten am Feld, erlaubte Präfixe an der Einheit.*
         // *Eine leere Liste, die der Teil **nennt**, heisst «nichts zu wählen» — der Präfix einer Einheit ohne Präfix.*
         if ($erlaubt !== null) {
-            return $erlaubt === [] ? RenderResult::nothing() : $this->allowedChoiceMarkup($target, $erlaubt, $gewaehlt, $fieldName, $formId, $locale, $level, $settings, $required, $unitPrefixes, $prefixFollows, $editable);
+            return $erlaubt === [] ? RenderResult::nothing() : $this->allowedChoiceMarkup($target, $erlaubt, $gewaehlt, $fieldName, $formId, $locale, $level, $settings, $required, $unitPrefixes, $prefixFollows, $editable, $demanded);
         }
 
         // ⚠️ **Ein Verweis auf den Typ «Node reference» selbst ist unbeschränkt: der ganze Baum, als Dialog** ([D-740](../../../docs/NewConcept/90-decision-log.md)) —
@@ -7949,7 +7967,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
                     fieldName: $fieldName,
                     type: SimpleType::NodeRef,
                     // D-1755, e2e 12.12.: a list with a renderer at its node comes this way — the «+» comes with it.
-                    surroundings: new Surroundings(options: $options, mayBeNothing: true, formId: $formId, growsUnder: $growsUnder, growsField: $growsField),
+                    surroundings: new Surroundings(options: $options, mayBeNothing: true, formId: $formId, growsUnder: $growsUnder, growsField: $growsField, required: $demanded),
                 ));
             }
         }
@@ -9035,7 +9053,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
         return $aus;
     }
 
-    private function allowedChoiceMarkup(Node $target, array $erlaubt, ?int $gewaehlt, string $fieldName, string $formId, string $locale, Level $level, array $settings, bool $required = false, array $unitPrefixes = [], string $prefixFollows = '', bool $editable = true): RenderResult
+    private function allowedChoiceMarkup(Node $target, array $erlaubt, ?int $gewaehlt, string $fieldName, string $formId, string $locale, Level $level, array $settings, bool $required = false, array $unitPrefixes = [], string $prefixFollows = '', bool $editable = true, bool $demanded = false): RenderResult
     {
         $ids    = $gewaehlt === null || in_array($gewaehlt, $erlaubt, true) ? $erlaubt : [...$erlaubt, $gewaehlt];
         $knoten = $this->gemerkteKnoten($ids);
@@ -9062,7 +9080,7 @@ final class Rendering implements Presets, \Taxmod\Core\Port\FieldAddons
             fieldName: $fieldName,
             type: SimpleType::NodeRef,
             // ⚠️ *Ein Pflichtfeld bietet kein «—» an: die Währung eines Preises ist nie leer (D-931).*
-            surroundings: new Surroundings(options: $options, mayBeNothing: ($einzig === null && ! $required) || $prefixFollows !== '', formId: $formId, unitPrefixes: $unitPrefixes, prefixFollows: $prefixFollows),
+            surroundings: new Surroundings(options: $options, mayBeNothing: ($einzig === null && ! $required) || $prefixFollows !== '', formId: $formId, unitPrefixes: $unitPrefixes, prefixFollows: $prefixFollows, required: $demanded),
         ));
 
         if ($einzig === null || $fieldName === '') {

@@ -94,7 +94,10 @@ final class Plugin
     /** `apply_filters(CLAIMED_FIELDS_FILTER, [], $recordId, $nodeId)`: relation id → ['label' => button text, 'url' => the module's dialog] — fields a module changes only through its own dialog; the record editor shows them read-only with that button — none when 'url' is empty — and its save leaves them alone (D-1334). */
     public const CLAIMED_FIELDS_FILTER = 'taxmod_claimed_fields';
 
-    /** `apply_filters(FIELD_CONTROLS_FILTER, [], $node, $relations, $prefix, $formId, $record, $values, $roots)`: the modeller's controls for some fields (D-1250). */
+    /**
+     * `apply_filters(FIELD_CONTROLS_FILTER, [], $node, $relations, $prefix, $formId, $record, $values, $roots, $required)`: the modeller's
+     * controls for some fields (D-1250); `$required` lists the relations whose choice the form demands an answer for.
+     */
     public const FIELD_CONTROLS_FILTER = 'taxmod_field_controls';
 
     /** `apply_filters(TYPED_VALUES_FILTER, [], $node, $submitted)`: what was typed into those controls, as raw values for write-data (D-1250). */
@@ -421,7 +424,7 @@ final class Plugin
         }, 10, 3);
 
         // D-1250: a module's form uses the modeller's own field controls and reads them back the same way.
-        add_filter(self::FIELD_CONTROLS_FILTER, static function (mixed $controls, int $node = 0, array $relations = [], string $prefix = '', string $formId = '', int $record = 0, array $values = [], array $roots = []) use ($plugin): array {
+        add_filter(self::FIELD_CONTROLS_FILTER, static function (mixed $controls, int $node = 0, array $relations = [], string $prefix = '', string $formId = '', int $record = 0, array $values = [], array $roots = [], array $required = []) use ($plugin): array {
             if ($node <= 0 || $prefix === '' || ! current_user_can(Rights::WRITE_DATA)) {
                 return is_array($controls) ? $controls : [];
             }
@@ -430,8 +433,8 @@ final class Plugin
 
             // D-1656: one screen for every form of a request, like the choosers — a unit value draws its part, and a fresh screen
             // per form read the part's units and their names again.
-            return $plugin->chooserScreen()->fieldControls($node, array_map('absint', $relations), $prefix, $formId, $record, $values, $roots);
-        }, 10, 8);
+            return $plugin->chooserScreen()->fieldControls($node, array_map('absint', $relations), $prefix, $formId, $record, $values, $roots, array_map('absint', $required));
+        }, 10, 9);
         add_filter(self::TYPED_VALUES_FILTER, static fn (mixed $values, int $node = 0, array $submitted = []): array => $node <= 0
             ? (is_array($values) ? $values : [])
             : $plugin->screen()->typedValues($node, $submitted), 10, 3);
