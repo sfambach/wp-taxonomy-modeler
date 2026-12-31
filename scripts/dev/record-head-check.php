@@ -113,6 +113,11 @@ update_option(\Taxmod\WordPress\Roles::OPTION, $rolesRun, true);
 $resetRoles = static fn () => (new ReflectionProperty(\Taxmod\WordPress\Roles::class, 'current'))->setValue(null, null);
 $resetRoles();
 
+// The checks below are about the head's own strip — what it draws without WP Usefull Blocks; the gallery has its own check further down.
+global $wp_filter;
+$galleryBefore = isset($wp_filter[\Taxmod\WordPress\Admin\NodesScreen::HEAD_GALLERY_FILTER]) ? clone $wp_filter[\Taxmod\WordPress\Admin\NodesScreen::HEAD_GALLERY_FILTER] : null;
+remove_all_filters(\Taxmod\WordPress\Admin\NodesScreen::HEAD_GALLERY_FILTER);
+
 $_GET['taxmod_locale'] = 'fr_FR'; // a language other than the neutral one, where the node's own name would show
 $head = (string) apply_filters(Plugin::RECORD_HEAD_FILTER, '', $refs['one'], []);
 
@@ -150,6 +155,30 @@ check('a node page gets the head from its line and facts alone', str_contains($n
 $page = Screen::record('__rh', ['kind' => '__rh Ding', 'name' => '__rh Eins', 'back' => '', 'head' => ['record' => $refs['one']], 'summary' => '<p id="__rh-summary"></p>', 'details' => '']);
 check('the record page draws the head above its summary and bar', strpos($page, 'class="taxmod-record-head"') !== false
     && strpos($page, 'class="taxmod-record-head"') < strpos($page, 'id="__rh-summary"'));
+
+// Stefan 2026-12-31: where WP Usefull Blocks answers, its gallery draws the pictures — the same ones, in the same order, opening in a
+// new tab; an answer left empty (plugin missing or too old) keeps the strip.
+$asked = [];
+add_filter(\Taxmod\WordPress\Admin\NodesScreen::HEAD_GALLERY_FILTER, static function (string $html, array $ids, array $options) use (&$asked): string {
+    $asked = [$ids, $options];
+
+    return '<div class="__rh-gallery">' . count($ids) . '</div>';
+}, 10, 3);
+$withGallery = (string) apply_filters(Plugin::RECORD_HEAD_FILTER, '', $refs['one'], []);
+check('with WP Usefull Blocks the head shows its gallery in place of the strip, text left', str_contains($withGallery, '<div class="taxmod-record-head-images taxmod-record-head-gallery"><div class="__rh-gallery">2</div></div>')
+    && ! str_contains($withGallery, 'class="taxmod-record-head-image"')
+    && strpos($withGallery, 'class="taxmod-record-head-text"') < strpos($withGallery, '__rh-gallery'), strip_tags($withGallery));
+check('the gallery gets the pictures in the stored order, a click opening the picture in a new tab, «Bild öffnen» on',
+    ($asked[0] ?? []) === array_reverse($pictures) && ($asked[1]['link_target'] ?? '') === '_blank' && ($asked[1]['link_to'] ?? '') === 'media' && ! empty($asked[1]['open_button']));
+remove_all_filters(\Taxmod\WordPress\Admin\NodesScreen::HEAD_GALLERY_FILTER);
+add_filter(\Taxmod\WordPress\Admin\NodesScreen::HEAD_GALLERY_FILTER, static fn (string $html): string => $html, 10, 1);
+$emptyAnswer = (string) apply_filters(Plugin::RECORD_HEAD_FILTER, '', $refs['one'], []);
+check('an empty answer (plugin too old) keeps the strip', substr_count($emptyAnswer, 'class="taxmod-record-head-image"') === 2 && ! str_contains($emptyAnswer, 'taxmod-record-head-gallery'));
+remove_all_filters(\Taxmod\WordPress\Admin\NodesScreen::HEAD_GALLERY_FILTER);
+
+if ($galleryBefore !== null) {
+    $wp_filter[\Taxmod\WordPress\Admin\NodesScreen::HEAD_GALLERY_FILTER] = $galleryBefore;
+}
 
 array_map(static fn (int $id) => wp_delete_attachment($id, true), $pictures);
 $rolesBefore === null ? delete_option(\Taxmod\WordPress\Roles::OPTION) : update_option(\Taxmod\WordPress\Roles::OPTION, $rolesBefore, true);

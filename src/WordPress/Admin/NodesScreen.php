@@ -1073,10 +1073,14 @@ final class NodesScreen
     /** How many pictures a record head draws at most; the page shows of them as many as fit in one row. */
     private const HEAD_PICTURES = 12;
 
+    /** WP Usefull Blocks' shared gallery (Stefan 2026-12-31); unanswered, the head draws its own strip. */
+    public const HEAD_GALLERY_FILTER = 'wp_usefull_blocks_gallery_html';
+
     /**
      * The head of a record page (Stefan 2026-12-18: «der soll ja die wichtigsten Daten eines Objekts zeigen. Und das Bild.»), one for
      * every module: the text left — number and path, the fields `head_fields` names, the module's own facts —, the pictures right of
-     * it, the title picture first, each shown whole (Materialkopf, his word 2026-12-12). A record without pictures of its own shows
+     * it, the title picture first, each shown whole (Materialkopf, his word 2026-12-12) — or, with WP Usefull Blocks, as its gallery
+     * (2026-12-31). A record without pictures of its own shows
      * those of the records it refers to that the module names (his choice 2026-12-18: «Bilder des Bezugsobjekts»).
      *
      * ```mermaid
@@ -1185,8 +1189,9 @@ final class NodesScreen
     }
 
     /**
-     * The pictures of the first of these records that has any: «Titelbild», then «Bilder» (roles `title_image`, `images`), each once.
-     * WordPress cuts its size «thumbnail» square, so the head takes «medium» and shows it whole. A click opens the picture.
+     * The pictures of the first of these records that has any: «Titelbild», then «Bilder» (roles `title_image`, `images`), each once —
+     * in WP Usefull Blocks' gallery where it answers {@see self::HEAD_GALLERY_FILTER}, else as a strip: WordPress cuts its size
+     * «thumbnail» square, so the strip takes «medium» and shows it whole. A click opens the picture.
      *
      * @param list<int> $records
      */
@@ -1255,6 +1260,25 @@ final class NodesScreen
 
             // Grundlast 29.12. (Prüftor, Earth 39279): the head's pictures and their metadata in two reads, not two per picture.
             _prime_post_caches($shown, false, true);
+
+            // Stefan 2026-12-31 («so eine coole Galerie … ein großes Bild und dann die kleinen Formate»): where WP Usefull Blocks
+            // answers, its shared gallery draws the pictures — the title picture large, the others in a strip beside it, arrows,
+            // and «Bild öffnen», which opens the picture whole in a new tab (a file is no page of Taxmod, D-1680). Without that
+            // plugin, or one too old to answer, the head keeps the strip of whole pictures below ("auf Standardmittel zurückgreifen").
+            $gallery = $shown === [] ? '' : (string) apply_filters(self::HEAD_GALLERY_FILTER, '', $shown, [
+                'size'          => 'large',
+                'link_to'       => 'media',
+                'link_target'   => '_blank',
+                'open_button'   => true,
+                'arrows'        => true,
+                'focus_caption' => true,
+                'image_crop'    => false,
+                'layout'        => 'side',
+            ]);
+
+            if ($gallery !== '') {
+                return '<div class="taxmod-record-head-images taxmod-record-head-gallery">' . $gallery . '</div>';
+            }
 
             foreach ($shown as $id) {
                 $image = (string) wp_get_attachment_image($id, 'medium', false, ['class' => 'taxmod-record-head-image', 'loading' => 'lazy', 'decoding' => 'async']);
