@@ -461,7 +461,19 @@
 		width: 100%;
 	}
 }
-.taxmod-page .taxmod-record-head-images a {
+/* Stefan 2026-12-31: with WP Usefull Blocks the pictures are its gallery — the title picture large, the strip beside it, «Bild
+   öffnen» on it. 260 px keeps the head under a third of the page on the tablet across (≈ 900 css px high). */
+.taxmod-page .taxmod-record-head-images.taxmod-record-head-gallery {
+	display: block;
+	height: 260px;
+	overflow: visible;
+}
+@media (max-width: 782px) {
+	.taxmod-page .taxmod-record-head-images.taxmod-record-head-gallery {
+		height: auto;
+	}
+}
+.taxmod-page .taxmod-record-head-images:not(.taxmod-record-head-gallery) a {
 	flex: none;
 	display: block;
 	height: 64px;
