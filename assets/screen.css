@@ -1005,6 +1005,14 @@
  * other controls left over (78 px for «Material, Nummer, Gruppe …»): it asks for 12em now and takes the next line where the bar is
  * full. In the bar of a record WordPress's own `p.search-box { margin: 11px 0; float: right }` made its group 54 px high, and
  * the buttons beside it — centred on that — stood 11 px lower than «Zur Liste». */
+/* Stefan 31.12. (tablet upright, Fertigung › Bereitstellung: «15 Materialien», empty table): WordPress gives `.tablenav` a fixed
+ * 30 px. When the bar wraps, its floats hang out below it and the table's rolling frame (overflow-x, a block formatting context)
+ * stood beside them, 46 px wide, its rows out of sight. The bar holds its floats and grows with them. Only where nothing else
+ * lays it out: a page with a list gets the flex bar of ListPage::detailsStyle() (same weight, later), which wins (Prüftor #1127). */
+:where(.taxmod-page) .tablenav.taxmod-list-bar {
+	display: flow-root;
+	height: auto;
+}
 .taxmod-page .tablenav.taxmod-list-bar > :is(form:has(> p.search-box), p.search-box) {
 	flex: 4 1 12em;
 	min-width: 12em;
