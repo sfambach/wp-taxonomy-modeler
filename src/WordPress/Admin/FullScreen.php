@@ -30,6 +30,12 @@ final class FullScreen
     /** `apply_filters(SETTINGS_URL_FILTER, '')`: the page of a person's own settings, from the module that draws them. */
     public const SETTINGS_URL_FILTER = 'taxmod_own_settings_url';
 
+    /**
+     * `apply_filters(IN_FRAME_FILTER, false)`: true where a module's own frame draws {@see self::links()} itself (the logistics
+     * menu), so the bar above the page stays away (Stefan 31.12.: the bar fixed at the bottom right covered the tables).
+     */
+    public const IN_FRAME_FILTER = 'taxmod_fullscreen_links_in_frame';
+
     /** @var array<string, string> page slug => capability of every page under the taxmod menu */
     private static array $pages = [];
 
@@ -103,25 +109,36 @@ final class FullScreen
         }
 
         return '#wpadminbar,#adminmenumain,#adminmenuback,#adminmenuwrap,#wpfooter,#screen-meta-links{display:none}html.wp-toolbar{padding-top:0}#wpcontent,#wpfooter{margin-left:0}#wpcontent{padding-left:20px}'
-            . '.taxmod-fullscreen-bar{position:fixed;right:12px;bottom:12px;z-index:9990;display:flex;gap:12px;align-items:center;padding:6px 12px;background:#fff;border:1px solid #c3c4c7;box-shadow:0 1px 3px rgba(0,0,0,.1)}'
-            . '.taxmod-fullscreen-bar form{margin:0}';
+            // Stefan 31.12. (tablet): the bar no longer floats over the page — it stands in the flow above it, right-aligned, and wraps.
+            . '.taxmod-fullscreen-bar{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px 12px;align-items:center;margin:8px 20px 0 0}'
+            . '.taxmod-fullscreen-links form{margin:0}';
     }
 
-    /** in_admin_header: the taxmod bar in full screen — the only way out of it besides the switch. */
+    /** in_admin_header: the taxmod bar in full screen — the only way out of it besides the switch; '' where a module's frame draws the links. */
     public static function bar(): string
     {
-        if (self::style() === '') {
+        if (self::style() === '' || (bool) apply_filters(self::IN_FRAME_FILTER, false)) {
             return '';
         }
 
-        $back  = esc_url_raw((is_ssl() ? 'https://' : 'http://') . sanitize_text_field(wp_unslash((string) ($_SERVER['HTTP_HOST'] ?? ''))) . wp_unslash((string) ($_SERVER['REQUEST_URI'] ?? '')));
+        $back = esc_url_raw((is_ssl() ? 'https://' : 'http://') . sanitize_text_field(wp_unslash((string) ($_SERVER['HTTP_HOST'] ?? ''))) . wp_unslash((string) ($_SERVER['REQUEST_URI'] ?? '')));
+
+        return '<nav class="taxmod-fullscreen-bar taxmod-fullscreen-links" aria-label="' . esc_attr__('Taxmod', 'taxmod') . '">' . self::links($back) . '</nav>';
+    }
+
+    /**
+     * Start, own settings, profile, the switch (not for a taxmod user) and logout — for the bar and for a module's own frame,
+     * which wraps them itself; `$back` is where the switch returns to.
+     */
+    public static function links(string $back): string
+    {
         $own   = (string) apply_filters(self::SETTINGS_URL_FILTER, '');
         $links = [
             [__('Start', 'taxmod'), TaxmodUser::start()],
             ...($own === '' ? [] : [[__('My settings', 'taxmod'), $own]]),
             [__('Profile', 'taxmod'), admin_url('profile.php')],
         ];
-        $html = '<nav class="taxmod-fullscreen-bar" aria-label="' . esc_attr__('Taxmod', 'taxmod') . '">';
+        $html  = '';
 
         foreach ($links as [$label, $url]) {
             $html .= '<a href="' . esc_url($url) . '">' . esc_html($label) . '</a>';
@@ -131,7 +148,7 @@ final class FullScreen
             $html .= self::switchForm($back);
         }
 
-        return $html . '<a href="' . esc_url(wp_logout_url()) . '">' . esc_html__('Log out', 'taxmod') . '</a></nav>';
+        return $html . '<a href="' . esc_url(wp_logout_url()) . '">' . esc_html__('Log out', 'taxmod') . '</a>';
     }
 
     /** The switch as a button, for the bar and for a module's own navigation (the stock's shell). */
