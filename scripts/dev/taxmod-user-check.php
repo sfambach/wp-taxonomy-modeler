@@ -97,6 +97,13 @@ wp_set_current_user($reader);
 check('others keep the toolbar', TaxmodUser::showAdminBar(true) === true);
 $_GET['page'] = 'taxmod-print-jobs';
 check('others get the switch in the bar', str_contains(FullScreen::bar(), FullScreen::ACTION));
+check('the bar stands in the flow, not fixed over the page (Stefan 31.12.)', ! str_contains(FullScreen::style(), 'position:fixed'));
+$inFrame = static fn (): bool => true;
+add_filter(FullScreen::IN_FRAME_FILTER, $inFrame);
+check('where a module frame draws the links, the bar stays away', FullScreen::bar() === '');
+remove_filter(FullScreen::IN_FRAME_FILTER, $inFrame);
+$frameLinks = FullScreen::links('https://example.test/');
+check('the links for a frame carry start, profile, switch and logout', str_contains($frameLinks, 'profile.php') && str_contains($frameLinks, FullScreen::ACTION) && str_contains($frameLinks, 'action=logout'));
 
 echo $bad === 0 ? "\nAll green.\n" : "\n$bad failed.\n";
 exit($bad === 0 ? 0 : 1);
