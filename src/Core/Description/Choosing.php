@@ -54,6 +54,11 @@ final class Choosing implements Describes
         public readonly array $unitPrefixes = [],
         /** F55: a prefix choice that follows its unit — 'on', 'off' (hidden), '' not one. */
         public readonly string $prefixFollows = '',
+        /**
+         * The form asks for an answer although the field may stay empty in the model (a module's booking needs its kind): the
+         * empty entry stays, so nothing is chosen in advance, and the browser refuses to send the form without a choice.
+         */
+        public readonly bool $required = false,
     ) {
     }
 
@@ -82,6 +87,7 @@ final class Choosing implements Describes
         int $growsField = 0,
         array $unitPrefixes = [],
         string $prefixFollows = '',
+        bool $required = false,
     ): self {
         $wahl = Choice::forSetting($options, ! $mayBeNothing, $now === null || $now === '' ? null : TypedValue::ofText($now), $editable);
 
@@ -108,6 +114,7 @@ final class Choosing implements Describes
             $growsField,
             $unitPrefixes,
             $prefixFollows,
+            $required,
         );
     }
 

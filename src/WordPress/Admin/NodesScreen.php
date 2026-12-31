@@ -769,9 +769,10 @@ final class NodesScreen
      * @param list<int>          $relations
      * @param array<int, string> $values    characters by relation id, for a record not yet written
      * @param array<int, int|list<int>> $roots relation id → a node below the field's target, the only branch offered (D-1298), or several (D-1546)
+     * @param list<int>          $required  relations whose choice the form demands an answer for, though the model allows none
      * @return array<int, string> relation id → control markup, escaped; posted as `prefix[relation id]`
      */
-    public function fieldControls(int $nodeId, array $relations, string $prefix, string $formId = '', int $recordId = 0, array $values = [], array $roots = []): array
+    public function fieldControls(int $nodeId, array $relations, string $prefix, string $formId = '', int $recordId = 0, array $values = [], array $roots = [], array $required = []): array
     {
         $gefragt = array_flip($relations);
         $felder  = array_values(array_filter($this->editor->fieldsOf($nodeId), static fn (Relation $r): bool => isset($gefragt[$r->id])));
@@ -811,7 +812,7 @@ final class NodesScreen
         // D-1298: a module's form asks for these fields to fill them in, so a node reference is a choice here even where the chain chose
         // `reference` for showing it.
         $rendering = $this->rendering->withRootsAt($several)->withoutSharedRecordBodies()->withoutSharedPicker()->withRecordCreation(...$this->recordCreation())
-            ->withChoiceAt(array_map(static fn (Relation $r): int => $r->id, $felder));
+            ->withChoiceAt(array_map(static fn (Relation $r): int => $r->id, $felder))->withRequiredAt(array_map('absint', $required));
 
         // D-1538: a part field (a unit value) shows the part the record holds, addressed by its id, as the record editor does.
         // A part handed in, in the form typed() gives back, stands in its controls instead — a form drawn again after a GET keeps them.

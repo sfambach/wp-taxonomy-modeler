@@ -125,6 +125,7 @@ final class ChoiceRenderer extends RendererNode
             growsField: $context->surroundings->growsField ?: ($subject instanceof Relation ? $subject->id : 0),
             unitPrefixes: $context->surroundings->unitPrefixes,
             prefixFollows: $context->surroundings->prefixFollows,
+            required: $context->surroundings->required,
         ));
     }
 
