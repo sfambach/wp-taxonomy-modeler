@@ -198,6 +198,10 @@ $ast    = static fn (string $html, string $wort): bool => (bool) preg_match('~<s
 $pruefe($ast($editor, '__rc Haus') && $ast($editor, '__rc Keller') && $ast($editor, '__rc Regal'), 'D-1521: the record editor shows records that carry a parent as a tree (Haus › Keller › Regal are branches)');
 $pruefe(! $ast($editor, '__rc Werkbank') && str_contains($editor, '__rc Werkbank'), 'D-1521: a record without children is a leaf, not a branch');
 
+// Earth r103: «+ «Wort» anlegen · Gruppe» is a WordPress .button (one line, fixed height) — it must wrap, not be cut.
+$css = (string) file_get_contents(dirname(__DIR__, 2) . '/assets/admin.css');
+$pruefe((bool) preg_match('~\.wp-core-ui \.button\.taxmod-record-create \{[^}]*height: auto;[^}]*white-space: normal;~', $css), 'Earth r103: the create row of the chooser wraps (white-space normal, height auto) instead of being cut');
+
 wp_set_current_user(0);
 $pruefe($frage([]) === '', 'nothing for someone who may not shape the model');
 
