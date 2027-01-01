@@ -1087,6 +1087,33 @@ final class Plugin
             (string) (@filemtime($this->path('assets/grow.js')) ?: self::VERSION),
             true
         );
+        // Stefan 01.01.2027 (revision «Freigegeben am»): a date and time is picked in one dialog with «OK» once day and time are
+        // both chosen, preset with today and now, read as TT.MM.JJJJ HH:MM; a half entry blocks the save (assets/moment-picker.js).
+        wp_enqueue_script(
+            'taxmod-moment-picker',
+            plugins_url('assets/moment-picker.js', WP_PLUGIN_DIR . '/' . basename(dirname($this->file)) . '/' . basename($this->file)),
+            [],
+            (string) (@filemtime($this->path('assets/moment-picker.js')) ?: self::VERSION),
+            true
+        );
+        wp_add_inline_script('taxmod-moment-picker', 'window.taxmodMomentWords=' . wp_json_encode([
+            'choose'        => __('Choose date and time', 'taxmod'),
+            'chooseDay'     => __('Choose date', 'taxmod'),
+            'time'          => __('Time', 'taxmod'),
+            'now'           => __('Now', 'taxmod'),
+            'today'         => __('Today', 'taxmod'),
+            'clear'         => __('Clear', 'taxmod'),
+            'ok'            => __('OK', 'taxmod'),
+            'cancel'        => __('Cancel', 'taxmod'),
+            'previous'      => __('Previous month', 'taxmod'),
+            'next'          => __('Next month', 'taxmod'),
+            'incomplete'    => __('Enter date and time completely (DD.MM.YYYY HH:MM).', 'taxmod'),
+            'incompleteDay' => __('Enter the date completely (DD.MM.YYYY).', 'taxmod'),
+            /* translators: %s: the earliest date allowed */
+            'early'         => __('Not before %s.', 'taxmod'),
+            /* translators: %s: the latest date allowed */
+            'late'          => __('Not after %s.', 'taxmod'),
+        ]) . ';', 'before');
         // D-1668 (5), D-1671: «Speichern» is grey until its form changed. Small, and wherever the stylesheet is, as the two above.
         wp_enqueue_script(
             'taxmod-save-state',
