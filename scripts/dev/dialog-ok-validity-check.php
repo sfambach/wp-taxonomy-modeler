@@ -65,7 +65,9 @@ const dir = process.argv[2];
     await page.click('.taxmod-dialog-ok');
     out.afterInvalid = await open();
     out.message = await page.evaluate(() => document.getElementById('amount').validationMessage);
+    out.shown = await page.evaluate(() => { const e = document.querySelector('.taxmod-dialog-panel .taxmod-error[role=alert]'); return e && e.offsetParent !== null ? e.textContent : ''; });
     await page.fill('#amount', '47');
+    out.shownAfterFix = await page.evaluate(() => !!document.querySelector('.taxmod-dialog-panel .taxmod-error[role=alert]'));
     await page.evaluate(() => { document.getElementById('name').value = '47 nF · 1206'; });
     await page.click('.taxmod-dialog-ok');
     out.afterValid = await open();
@@ -94,6 +96,8 @@ if (is_array($answer) && ! isset($answer['error'])) {
     claim('the opener opens the mask', $answer['opened'] === true);
     claim('«OK» over «47n» in a number field keeps the mask open', $answer['afterInvalid'] === true, (string) json_encode($answer));
     claim('the field says why (validation message)', trim((string) $answer['message']) !== '', (string) json_encode($answer));
+    claim('the mask shows the message visibly in the dialog (role=alert)', str_contains((string) $answer['shown'], '47n'), (string) json_encode($answer));
+    claim('a corrected value takes the message away', $answer['shownAfterFix'] === false, (string) json_encode($answer));
     claim('«OK» over a valid number closes the mask', $answer['afterValid'] === false, (string) json_encode($answer));
     claim('after «OK» the search typed before and its hits give way to «+ name»', $answer['quick']['value'] === '' && $answer['quick']['placeholder'] === '+ 47 nF · 1206' && $answer['quick']['hits'] === true, (string) json_encode($answer['quick']));
     claim('sending the form with an invalid field in the closed mask opens it', $answer['afterSend'] === true, (string) json_encode($answer));

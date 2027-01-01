@@ -3888,8 +3888,35 @@ function taxmodSayBad( text ) {
 
 		ereignis.preventDefault();
 		ereignis.stopImmediatePropagation();
+		fehlerZeigen( feld );
 		feld.reportValidity();
 	}, true );
+
+	// *Die Meldung steht auch im Dialog selbst, nicht nur in der Blase des Browsers, die nach einem Augenblick verschwindet.*
+	function fehlerZeigen( feld ) {
+		var ort     = feld.closest( 'label' ) || feld.parentNode;
+		var meldung = ort.querySelector( ':scope > .taxmod-error[data-fuer-feld]' );
+
+		if ( ! meldung ) {
+			meldung = document.createElement( 'span' );
+			meldung.className = 'taxmod-error';
+			meldung.setAttribute( 'role', 'alert' );
+			meldung.setAttribute( 'data-fuer-feld', '' );
+			ort.appendChild( meldung );
+		}
+
+		meldung.textContent = ( feld.title ? feld.title + ': ' : '' ) + '«' + feld.value + '» ' + ( feld.validationMessage || '' );
+	}
+
+	document.addEventListener( 'input', function ( ereignis ) {
+		var feld = ereignis.target;
+		var ort  = feld instanceof Element ? ( feld.closest( 'label' ) || feld.parentNode ) : null;
+		var meldung = ort ? ort.querySelector( ':scope > .taxmod-error[data-fuer-feld]' ) : null;
+
+		if ( meldung && feld.checkValidity && feld.checkValidity() ) {
+			meldung.remove();
+		}
+	} );
 
 	// *Und wird ein Formular mit einem ungültigen Feld in einem geschlossenen Dialog abgeschickt, öffnet der Dialog und meldet es.*
 	document.addEventListener( 'invalid', function ( ereignis ) {
@@ -3904,6 +3931,7 @@ function taxmodSayBad( text ) {
 		schalter.checked = true;
 		schalter.dispatchEvent( new Event( 'change', { bubbles: true } ) );
 		window.setTimeout( function () {
+			fehlerZeigen( feld );
 			feld.reportValidity();
 		}, 0 );
 	}, true );
