@@ -10700,11 +10700,15 @@ final class NodesScreen
      */
     private static function keepingPlaceholders(string $text): string
     {
-        return (string) preg_replace_callback('/<([\p{L}\p{N}][\p{L}\p{N} ._:\/-]*)>/u', static function (array $m): string {
+        $kept = (string) preg_replace_callback('/<([\p{L}\p{N}][\p{L}\p{N} ._:\/-]*)>/u', static function (array $m): string {
             $name = strtolower((string) preg_split('/[\s\/]/', $m[1])[0]);
 
             return in_array($name, self::HTML_ELEMENTS, true) ? $m[0] : '&lt;' . $m[1] . '>';
         }, $text);
+
+        // Earth r105: a «<» that cannot open a tag — «<->», «<=», «< 5V» — is text as well: «Spannungsregler 230V <-> 5V» lost its
+        // arrow. A tag, a comment or a doctype starts with a letter, «/», «!» or «?»; only such a «<» is left to the filter.
+        return (string) preg_replace('/<(?![\p{L}\/!?])/u', '&lt;', $kept);
     }
 
     /** The element names a placeholder may not take: what WordPress and a browser would read as a tag. */
