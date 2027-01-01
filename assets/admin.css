@@ -1995,6 +1995,18 @@ ol.taxmod-switch-cascade .taxmod-list-remove,
     text-align: left;
 }
 
+/* Earth r103 (Einkauf «Position hinzufügen»): WordPress's .button keeps one line (nowrap, fixed height) — a long word with
+   « · Gruppe» was cut at 390 px always and at 1400 px after ~30 characters. The create row wraps instead. */
+.wp-core-ui .button.taxmod-record-create {
+    height: auto;
+    min-height: 30px;
+    line-height: 1.4;
+    padding-top: .3em;
+    padding-bottom: .3em;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
 .taxmod-record-new {
     display: none;
 }
