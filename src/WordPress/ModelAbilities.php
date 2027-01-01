@@ -298,6 +298,8 @@ final class ModelAbilities
                                 'locale'      => ['type' => 'string'],
                                 'attribute'   => ['type' => 'string', 'pattern' => '^[a-z_]+$'],
                                 'members'     => ['type' => 'array', 'items' => $ziel],
+                                // reorder_values {record, field, order} (D-1404): missing here, the schema refused the op it lists.
+                                'order'       => ['type' => 'array', 'items' => $ziel],
                                 'value'       => ['type' => 'string'],
                                 'role'        => ['type' => 'string', 'enum' => array_map(static fn (SeededRole $r): string => $r->value, SeededRole::cases())],
                                 'text'        => ['type' => 'string'],
@@ -410,6 +412,8 @@ final class ModelAbilities
                                 'parent'    => $ziel,
                                 'name'      => ['type' => 'string'],
                                 'presets'   => ['type' => 'object'],
+                                // D-1404 reorder_values — Fertigung › Bestückfolge saves through here (Stefan 01.01.2027: «order ist keine gültige Eigenschaft»).
+                                'order'     => ['type' => 'array', 'items' => $ziel],
                             ],
                             'required'   => ['op'],
                             'additionalProperties' => false,
