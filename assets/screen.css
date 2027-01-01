@@ -1269,6 +1269,15 @@
 	right: 0;
 	background: inherit;
 }
+/* Stefan 01.01.2027 (Postfach on the tablet: three buttons of a row stood one under the other): D-1751 holds for a plain grid too —
+ * a last cell of buttons takes four side by side, a form around a button no longer puts it on a line of its own. */
+.taxmod-page table.taxmod-grid > tbody > tr:not(.no-items) > td:last-child:not([colspan]):has(.button) {
+	min-width: 144px;
+}
+.taxmod-page table.taxmod-grid > tbody > tr > td:last-child:not([colspan]):has(.button) > :is(form, div):not([hidden]):not([class*="taxmod-dialog"]) {
+	display: inline-block;
+	vertical-align: middle;
+}
 .taxmod-page table.taxmod-grid > tbody > tr > td > form.taxmod-control-row {
 	flex-wrap: nowrap;
 }
