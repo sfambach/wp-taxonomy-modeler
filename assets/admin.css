@@ -2263,6 +2263,10 @@ body[data-taxmod-busy]::after {
     border-left-color: #d63638;
 }
 
+.taxmod-toast-warn {
+    border-left-color: #dba617;
+}
+
 /* A refusal too long for the message field stays whole until clicked away (D-1909, Earth r86). */
 .taxmod-toast.taxmod-toast-stay {
     animation: none;
@@ -3598,9 +3602,11 @@ pre.taxmod-code {
 .taxmod-messages.is-ok .taxmod-messages-last { border-left-color: #00a32a; }
 .taxmod-messages.is-bad .taxmod-messages-last { border-left-color: #d63638; }
 .taxmod-messages.is-info .taxmod-messages-last { border-left-color: #2271b1; }
+.taxmod-messages.is-warn .taxmod-messages-last { border-left-color: #dba617; }
 .taxmod-messages.is-fresh.is-ok .taxmod-messages-last { background: #edfaef; }
 .taxmod-messages.is-fresh.is-bad .taxmod-messages-last { background: #fcf0f1; }
 .taxmod-messages.is-fresh.is-info .taxmod-messages-last { background: #f0f6fc; }
+.taxmod-messages.is-fresh.is-warn .taxmod-messages-last { background: #fcf9e8; }
 .taxmod-messages-list {
 	position: absolute;
 	z-index: 100001;
@@ -3628,6 +3634,7 @@ pre.taxmod-code {
 .taxmod-messages-list li.is-ok { border-left-color: #00a32a; }
 .taxmod-messages-list li.is-bad { border-left-color: #d63638; }
 .taxmod-messages-list li.is-info { border-left-color: #2271b1; }
+.taxmod-messages-list li.is-warn { border-left-color: #dba617; }
 
 /* D-1204: the picture of a list row — small and square, so rows keep their height. */
 .taxmod-list-thumb {

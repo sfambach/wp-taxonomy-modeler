@@ -13,6 +13,7 @@
 	--taxmod-ink: #1d2327;
 	--taxmod-mute: #646970;
 	--taxmod-red: #d63638;
+	--taxmod-yellow: #dba617;
 	color: var(--taxmod-ink);
 }
 
@@ -107,6 +108,7 @@
 .taxmod-page .taxmod-masthead .taxmod-messages.is-ok .taxmod-messages-last::before { background: #00a32a; }
 .taxmod-page .taxmod-masthead .taxmod-messages.is-bad .taxmod-messages-last::before { background: var(--taxmod-red); }
 .taxmod-page .taxmod-masthead .taxmod-messages.is-info .taxmod-messages-last::before { background: var(--taxmod-blue); }
+.taxmod-page .taxmod-masthead .taxmod-messages.is-warn .taxmod-messages-last::before { background: var(--taxmod-yellow); }
 .taxmod-page .taxmod-masthead .taxmod-messages-list {
 	width: 100%;
 	max-width: none;
