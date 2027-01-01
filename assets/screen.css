@@ -464,16 +464,12 @@
 	}
 }
 /* Stefan 2026-12-31: with WP Usefull Blocks the pictures are its gallery — the title picture large, the strip beside it, «Bild
-   öffnen» on it. 260 px keeps the head under a third of the page on the tablet across (≈ 900 css px high). */
+   öffnen» on it. Its box has a size of its own, small (Stefan 2027-01-01 «Bilder in den Kasten bitte kleiner»): the head takes
+   its height from it, no fixed height here. */
 .taxmod-page .taxmod-record-head-images.taxmod-record-head-gallery {
 	display: block;
-	height: 260px;
+	height: auto;
 	overflow: visible;
-}
-@media (max-width: 782px) {
-	.taxmod-page .taxmod-record-head-images.taxmod-record-head-gallery {
-		height: auto;
-	}
 }
 .taxmod-page .taxmod-record-head-images:not(.taxmod-record-head-gallery) a {
 	flex: none;
