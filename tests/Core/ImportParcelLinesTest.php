@@ -79,4 +79,27 @@ final class ImportParcelLinesTest extends TestCase
 
         self::assertSame([11], ParcelLines::split(self::message('Schrauben 360 Stück'), $named, [])['own']);
     }
+
+    #[Test]
+    public function onlyItemsOfAnotherOrderCoverNoneOfTheNamedOne(): void
+    {
+        $named = self::order(1, [11 => 'Zigbee Taster SNZB-01M']);
+        $other = self::order(2, [21 => 'Holzschraube, 3,5 x 16 mm, 200 Stück']);
+        $split = ParcelLines::split(self::message('Holzschraube, 3,5 x 16 mm, 200 Stück'), $named, [$other]);
+
+        self::assertSame([], $split['own']);
+        self::assertFalse($split['whole']);
+        self::assertSame([21], $split['foreign'][2]['lines']);
+    }
+
+    #[Test]
+    public function aShortTitleMatchesOnlyItself(): void
+    {
+        $named = self::order(1, [11 => 'Kabel', 12 => 'Zigbee Taster SNZB-01M']);
+
+        self::assertSame([], ParcelLines::split(self::message('Kabel USB-C 1 m, geflochten'), $named, [])['own']);
+        self::assertSame([], ParcelLines::split(self::message('Zigbee...'), $named, [])['own'], 'a cut title shorter than 12 characters names nothing');
+        self::assertSame([11], ParcelLines::split(self::message('Kabel'), $named, [])['own']);
+        self::assertSame([12], ParcelLines::split(self::message('Zigbee Taster...'), $named, [])['own']);
+    }
 }

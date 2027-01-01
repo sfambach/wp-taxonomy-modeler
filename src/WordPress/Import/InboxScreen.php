@@ -1011,16 +1011,17 @@ final class InboxScreen
             foreach ($rows as $row) {
                 $step = OrderProposal::fromArray((array) json_decode((string) $row['proposal'], true));
                 $changes = $builder->shipped($existing, $step->trackingNumbers);
+                // D-XXXX: a message that names only some of the order's items, or items of another order in its parcel.
+                $parcel = self::parcel($model, $step, $existing);
+                $noneOfThis = $parcel !== null && ! $parcel['whole'] && $parcel['own'] === [];
 
                 // The date the message names, else the day it came (his word: «datum wird aus der nachricht genommen»).
-                if (! $shippedDone && $step->kind === ProposalKind::Shipped) {
+                if (! $shippedDone && ! $noneOfThis && $step->kind === ProposalKind::Shipped) {
                     $shippedOn = self::dated($row, $step->shippedDate);
                     $changes = $shippedOn === null ? $changes : [...$changes, ...$builder->shippedOn($existing, $shippedOn)];
                     $shippedDone = true;
                 }
 
-                // D-XXXX: a message that names only some of the order's items, or items of another order in its parcel.
-                $parcel = self::parcel($model, $step, $existing);
                 $deliveredOn = $step->kind === ProposalKind::Delivered && ($existing->receivedAt === null || $existing->receivedAt === '')
                     && ($parcel === null || $parcel['whole'])
                     ? self::dated($row, null)
@@ -1043,7 +1044,10 @@ final class InboxScreen
                     $on = self::dated($row, $step->kind === ProposalKind::Shipped ? $step->shippedDate : null) ?? '';
                     $channel = (string) ($row['source'] ?? '') === 'mail' ? 'mail' : 'api';
                     $reference = (string) ($step->externalId ?? $row['id']);
-                    $events[] = [$existing->recordId, $kind, $on, $channel, $reference, $parcel === null || $parcel['whole'] ? [] : $parcel['own']];
+                    // A parcel holding only items of other orders says nothing about this one.
+                    if (! $noneOfThis) {
+                        $events[] = [$existing->recordId, $kind, $on, $channel, $reference, $parcel === null || $parcel['whole'] ? [] : $parcel['own']];
+                    }
 
                     // D-XXXX: the purchases of other orders that came in this parcel; only these, never their whole order.
                     foreach ($parcel['foreign'] ?? [] as $other) {
