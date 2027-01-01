@@ -354,6 +354,32 @@ function countedListWithoutBar(string $c): int
     return $counted > 0 && listBars($c) === 0 && ! str_contains($c, "'kinds'") ? $counted : 0;
 }
 
+/**
+ * G34 (Stefan 01.01.2027 «Shop Selector ist nicht mit Suche, ist nicht diese Bauansicht»): a firm — a shop, a supplier — is chosen
+ * with the shared chooser `FirmChoice::field` (tree and search, D-1684, D-1508), never a plain list. Counted: a `SelectMarkup::of(`
+ * that the register's firms feed (`->firms(` or `firmTree(` within five lines around it). A call naming `// G34: <Grund>` in those
+ * lines is not counted.
+ */
+function plainFirmSelects(string $c): int
+{
+    $lines = explode("\n", $c);
+    $count = 0;
+
+    foreach ($lines as $i => $line) {
+        if (! str_contains($line, 'SelectMarkup::of(')) {
+            continue;
+        }
+
+        $near = implode("\n", array_slice($lines, max(0, $i - 5), 11));
+
+        if (preg_match('/->firms\(|firmTree\(/', $near) === 1 && ! str_contains($near, '// G34:')) {
+            ++$count;
+        }
+    }
+
+    return $count;
+}
+
 /** Rules counted in a module's scripts too (assets/*.js), because a control made by script is still a control of its own. */
 /**
  * Stefan 2026-12-18 «jede Detailansicht bekommt den Kopf», 2026-12-28 «Kopf fehlt» on the revision page (G30): the parts of a
@@ -484,6 +510,8 @@ $rules = [
     // G32/G33 (Stefan 28.12.): one page for lists, one for details — a list never hides in the settings kind or in a plain grid.
     'G32 settings kind outside settings' => ['D-1665', static fn (string $f, string $c): int => preg_match(SHARED_BLOCKS, $f) ? 0 : settingsKindOutsideSettings($f, $c)],
     'G33 counted list without the list block' => ['D-1500, D-1665', static fn (string $f, string $c): int => preg_match(SHARED_BLOCKS, $f) ? 0 : countedListWithoutBar($c)],
+    // G34 (Stefan 01.01.2027): a firm is chosen with the shared chooser, not a plain list of the register's firms.
+    'G34 firm chosen in a plain list' => ['D-1508, D-1684', static fn (string $f, string $c, bool $module): int => $module ? plainFirmSelects($c) : 0],
     'G7 style= attribute' =>['D-1068', static fn (string $f, string $c): int => preg_match_all('/style=\\\\?["\'](?!--)|[\'"]style[\'"]\\s*=>\\s*[\'"](?!--)[a-z-]+\\s*:/', $c)],
 ];
 
