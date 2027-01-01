@@ -124,6 +124,12 @@ server.listen( 0, '127.0.0.1', async () => {
 		check( !! sent && sent.get( 'taxmod_value[1][2]' ) === want && sent.get( 'taxmod_value[1][3]' ) === '2026-12-24T18:30' &&  sent.get( 'taxmod_value[1][4]' ) === '' && sent.get( 'taxmod_value[1][5]' ) === '2027-01-02', 'the form sends the wire format, the unused field empty' );
 
 		await tab.setViewportSize( { width: 390, height: 800 } );
+		// Earth r137: the whole value stays visible at 390 px, also in a narrow cell.
+		await tab.locator( '#rev' ).evaluate( ( f ) => {
+			f.classList.add( 'narrow' );
+			f.parentNode.insertAdjacentHTML( 'beforeend', '<style>.narrow{width:120px}</style>' );
+		} );
+		check( await typed.evaluateAll( ( all ) => all.every( ( f ) => f.scrollWidth <= f.clientWidth ) ), 'at 390 px every date field shows its whole value' );
 		await tab.locator( '.taxmod-moment-open' ).first().click();
 		const box = await tab.locator( '.taxmod-moment-dialog .taxmod-dialog-panel' ).boundingBox();
 		check( !! box && box.x >= 0 && box.x + box.width <= 390, 'the dialog fits 390 px' );

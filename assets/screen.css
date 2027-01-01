@@ -1507,13 +1507,21 @@ span.taxmod-link-list-link {
    The dialog hangs on <body>, outside .taxmod-page, so its colours carry their fallbacks. */
 .taxmod-moment {
 	display: inline-flex;
+	flex-wrap: wrap;
 	align-items: center;
 	gap: 4px;
 	max-width: 100%;
 }
+/* Earth r137 (D-1934): at 390 px the field shrank to «20.12» — it keeps room for the whole value, the box wraps instead. */
 .taxmod-moment .taxmod-moment-typed {
-	min-width: 0;
-	width: 11em;
+	flex: 0 0 auto;
+	width: auto;
+	min-width: calc(16ch + 1.5em);
+	max-width: 100%;
+	box-sizing: border-box;
+}
+.taxmod-moment .taxmod-moment-typed[size="10"] {
+	min-width: calc(10ch + 1.5em);
 }
 .taxmod-moment .taxmod-moment-wrong,
 .taxmod-moment-dialog .taxmod-moment-wrong {
