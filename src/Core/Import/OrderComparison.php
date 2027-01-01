@@ -97,6 +97,22 @@ final class OrderComparison
         return array_filter(self::between($proposal, $existing), static fn (array $side): bool => $side['conflict']) !== [];
     }
 
+    /** Kinds that state the order itself — only their differing fields are a choice he makes before anything is taken. */
+    private const STATING_KINDS = [ProposalKind::Ordered, ProposalKind::Invoice, ProposalKind::Sold, ProposalKind::Cancelled, ProposalKind::Refunded];
+
+    /**
+     * Whether a differing field keeps the automatic take from taking this proposal (D-964).
+     *
+     * ⚠️ *A shipping or delivery notice describes a parcel, not the order: its sum is the parcel's, its date the day it was
+     * sent. Read as a conflict, every AliExpress «versendet» waited for his click although it only brings the tracking
+     * number (Stefan 2027-01-01 «die Expressgeschichten können automatisch übernommen werden»). The automatic take writes
+     * only what the model leaves empty, so such a notice is taken for its status and its differing fields are left alone.*
+     */
+    public static function blocksAutoTake(OrderProposal $proposal, ExistingOrder $existing): bool
+    {
+        return in_array($proposal->kind, self::STATING_KINDS, true) && self::hasConflict($proposal, $existing);
+    }
+
     /**
      * An amount in the form both sides are compared in. ⚠️ *An amount the model holds with more places than the import
      * reads (a price each of «0.219667», found 2026-12-02) stays as written: it still counts as filled and still shows,

@@ -55,7 +55,11 @@ final class Intake
             $status = $this->bringsNews($proposal, $existing);
             // ⚠️ *D-964: the order fields come from the source that is responsible for new orders of the platform — the
             // truth (D-950) — and from nobody else.*
-            $fields = OrderComparison::between($proposal, $existing) !== [] || OrderComparison::lineFills($proposal, $existing) !== [];
+            // ⚠️ *«Other» is about an order but has nothing to write (customer service, a summary of several orders): its date is the
+            // mail's and its sum not the order's. Counted as order fields, an AliExpress summary mail of four orders asked for a take
+            // that could only write wrong values (2027-01-01).*
+            $fields = $proposal->kind !== ProposalKind::Other
+                && (OrderComparison::between($proposal, $existing) !== [] || OrderComparison::lineFills($proposal, $existing) !== []);
 
             if (! $status && ! $fields) {
                 return IntakeVerdict::Nothing;
