@@ -502,6 +502,8 @@ foreach ([
     'make_variants' => ['op' => 'make_variants', 'records' => [$einstellung, $einstellung]],
     'add_variant'   => ['op' => 'add_variant', 'record' => $einstellung, 'values' => []],
     'merge_record'  => ['op' => 'merge_record', 'from' => $einstellung, 'into' => $einstellung],
+    // Stefan 01.01.2027: Fertigung › Bestückfolge — «order ist keine gültige Eigenschaft».
+    'reorder_values' => ['op' => 'reorder_values', 'record' => $einstellung, 'field' => $einstellung, 'order' => [$einstellung]],
 ] as $op => $change) {
     $antwort = $daten?->execute(['dry_run' => false, 'changes' => [$change]]);
     check("write-data nimmt {$op} an (Schema) und weist nur den Einstellungssatz ab", is_wp_error($antwort) && str_contains($antwort->get_error_message(), 'only user records'), is_wp_error($antwort) ? $antwort->get_error_message() : 'kein Fehler');
