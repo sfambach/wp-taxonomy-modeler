@@ -3863,6 +3863,79 @@ function taxmodSayBad( text ) {
 		}
 	}, true );
 
+	// Earth r113 (Stefan 01.01.2027 «47 nF … nicht übernommen»): *«OK» eines Dialogs schliesst nicht über ungültigen Feldern —
+	// sonst blockt der Browser danach das Absenden stumm («invalid form control … not focusable»). Das erste ungültige Feld wird
+	// gezeigt und gemeldet; der Dialog bleibt offen.*
+	function ungueltigIn( bereich ) {
+		var felder = bereich ? bereich.querySelectorAll( 'input, select, textarea' ) : [];
+
+		for ( var i = 0; i < felder.length; i++ ) {
+			if ( felder[ i ].willValidate && ! felder[ i ].checkValidity() ) {
+				return felder[ i ];
+			}
+		}
+
+		return null;
+	}
+
+	document.addEventListener( 'click', function ( ereignis ) {
+		var ok    = ereignis.target instanceof Element ? ereignis.target.closest( '.taxmod-dialog-ok' ) : null;
+		var feld  = ok ? ungueltigIn( ok.closest( '.taxmod-dialog-panel' ) ) : null;
+
+		if ( ! feld ) {
+			return;
+		}
+
+		ereignis.preventDefault();
+		ereignis.stopImmediatePropagation();
+		fehlerZeigen( feld );
+		feld.reportValidity();
+	}, true );
+
+	// *Die Meldung steht auch im Dialog selbst, nicht nur in der Blase des Browsers, die nach einem Augenblick verschwindet.*
+	function fehlerZeigen( feld ) {
+		var ort     = feld.closest( 'label' ) || feld.parentNode;
+		var meldung = ort.querySelector( ':scope > .taxmod-error[data-fuer-feld]' );
+
+		if ( ! meldung ) {
+			meldung = document.createElement( 'span' );
+			meldung.className = 'taxmod-error';
+			meldung.setAttribute( 'role', 'alert' );
+			meldung.setAttribute( 'data-fuer-feld', '' );
+			ort.appendChild( meldung );
+		}
+
+		meldung.textContent = ( feld.title ? feld.title + ': ' : '' ) + '«' + feld.value + '» ' + ( feld.validationMessage || '' );
+	}
+
+	document.addEventListener( 'input', function ( ereignis ) {
+		var feld = ereignis.target;
+		var ort  = feld instanceof Element ? ( feld.closest( 'label' ) || feld.parentNode ) : null;
+		var meldung = ort ? ort.querySelector( ':scope > .taxmod-error[data-fuer-feld]' ) : null;
+
+		if ( meldung && feld.checkValidity && feld.checkValidity() ) {
+			meldung.remove();
+		}
+	} );
+
+	// *Und wird ein Formular mit einem ungültigen Feld in einem geschlossenen Dialog abgeschickt, öffnet der Dialog und meldet es.*
+	document.addEventListener( 'invalid', function ( ereignis ) {
+		var feld    = ereignis.target;
+		var dialog  = feld instanceof Element ? feld.closest( '.taxmod-chooser' ) : null;
+		var schalter = dialog ? dialog.querySelector( ':scope > .taxmod-dialog-switch' ) : null;
+
+		if ( ! schalter || schalter.checked ) {
+			return;
+		}
+
+		schalter.checked = true;
+		schalter.dispatchEvent( new Event( 'change', { bubbles: true } ) );
+		window.setTimeout( function () {
+			fehlerZeigen( feld );
+			feld.reportValidity();
+		}, 0 );
+	}, true );
+
 	// *Nach «Übernehmen» in der Maske zeigt das leere Feld, was beim Buchen neu angelegt wird.*
 	document.addEventListener( 'click', function ( ereignis ) {
 		var ok = ereignis.target instanceof Element ? ereignis.target.closest( '.taxmod-dialog-ok' ) : null;
@@ -3877,6 +3950,17 @@ function taxmodSayBad( text ) {
 
 			if ( feld && schnell ) {
 				schnell.placeholder = feld.value.trim() !== '' ? '+ ' + feld.value.trim() : schnell.getAttribute( 'data-placeholder' ) || schnell.placeholder;
+
+				// Earth r113: *ein vorher getippter Suchtext und seine Trefferliste verdeckten den Platzhalter — sie weichen dem Namen.*
+				if ( feld.value.trim() !== '' ) {
+					var treffer = wahl.querySelector( '.taxmod-record-hits' );
+
+					schnell.value = '';
+
+					if ( treffer ) {
+						treffer.hidden = true;
+					}
+				}
 			}
 		} );
 	} );
