@@ -91,7 +91,7 @@ final class Plugin
      */
     public const SCOPED_TABS_FILTER = 'taxmod_scoped_tabs';
 
-    /** `apply_filters(CLAIMED_FIELDS_FILTER, [], $recordId, $nodeId)`: relation id → ['label' => button text, 'url' => the module's dialog] — fields a module changes only through its own dialog; the record editor shows them read-only with that button — none when 'url' is empty — and its save leaves them alone (D-1334). */
+    /** `apply_filters(CLAIMED_FIELDS_FILTER, [], $recordId, $nodeId)`: relation id → ['label' => button text, 'url' => the module's dialog] — fields a module changes only through its own dialog; the record editor shows them read-only with that button — none when 'url' is empty — and its save leaves them alone (D-1334); `'head' => true` the module shows the field in the page's head, so the form does not draw it at all (Stefan 2027-01-01). */
     public const CLAIMED_FIELDS_FILTER = 'taxmod_claimed_fields';
 
     /**
