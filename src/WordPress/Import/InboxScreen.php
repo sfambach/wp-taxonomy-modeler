@@ -1011,7 +1011,7 @@ final class InboxScreen
             foreach ($rows as $row) {
                 $step = OrderProposal::fromArray((array) json_decode((string) $row['proposal'], true));
                 $changes = $builder->shipped($existing, $step->trackingNumbers);
-                // D-XXXX: a message that names only some of the order's items, or items of another order in its parcel.
+                // D-1927: a message that names only some of the order's items, or items of another order in its parcel.
                 $parcel = self::parcel($model, $step, $existing);
                 $noneOfThis = $parcel !== null && ! $parcel['whole'] && $parcel['own'] === [];
 
@@ -1049,7 +1049,7 @@ final class InboxScreen
                         $events[] = [$existing->recordId, $kind, $on, $channel, $reference, $parcel === null || $parcel['whole'] ? [] : $parcel['own']];
                     }
 
-                    // D-XXXX: the purchases of other orders that came in this parcel; only these, never their whole order.
+                    // D-1927: the purchases of other orders that came in this parcel; only these, never their whole order.
                     foreach ($parcel['foreign'] ?? [] as $other) {
                         $events[] = [$other['order']->recordId, $kind, $on, $channel, $reference, $other['lines']];
                     }
@@ -1211,7 +1211,7 @@ final class InboxScreen
     }
 
     /**
-     * D-XXXX: which purchases a shipping or delivery message covers — null where it cannot tell (no items, no number, a
+     * D-1927: which purchases a shipping or delivery message covers — null where it cannot tell (no items, no number, a
      * new order), and the whole order is meant as before.
      *
      * @return array{own: list<int>, whole: bool, foreign: array<int, array{order: ExistingOrder, lines: list<int>}>}|null

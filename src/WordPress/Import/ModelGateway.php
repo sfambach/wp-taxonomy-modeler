@@ -142,7 +142,7 @@ final class ModelGateway
     }
 
     /**
-     * D-XXXX: the orders of a shop not yet received, whose purchases a parcel of another order may hold.
+     * D-1927: the orders of a shop not yet received, whose purchases a parcel of another order may hold.
      *
      * @return list<ExistingOrder>|WP_Error
      */
