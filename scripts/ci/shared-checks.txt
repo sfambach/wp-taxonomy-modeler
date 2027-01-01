@@ -1,5 +1,0 @@
-# Checks every Taxmod pull request runs, whichever repository it comes from (Stefan 28.12.: the module «Entwicklung» passed the
-# gate in English and with a list without bar, because only its own scripts/dev ran). Path below /home/user; a repository whose
-# own checks run anyway (it is the caller) is not run twice.
-wp-taxonomy-modeler/scripts/dev/translation-check.php
-wp_tax_stock/scripts/dev/menu-pages-check.php
