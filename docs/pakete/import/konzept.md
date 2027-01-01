@@ -154,7 +154,7 @@ interface EnrichingSource extends ImportSource   // JLC: ergänzt Vorschläge an
 - Danach **ein** Ereignis für alle: `taxmod_import_written` (Quelle, Plattform, Satz-Id, Art). tax_stock hört darauf, statt auf
   `taxmail_order_written`, `taxebay_*` und `taxapijlcpcb_*` einzeln.
 
-### 3.6a Teillieferungen und fremde Artikel im Paket (D-XXXX)
+### 3.6a Teillieferungen und fremde Artikel im Paket (D-1927)
 
 A shipping or delivery message names items. `ParcelLines` matches them by title to the purchases of the named order;
 items it does not find there are looked up in the other open orders of the same shop (Amazon puts items of several

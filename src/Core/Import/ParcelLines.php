@@ -3,7 +3,7 @@
 namespace Taxmod\Core\Import;
 
 /**
- * Which purchases a shipping or delivery message speaks of (D-XXXX). A shop can ship the items of one order in several
+ * Which purchases a shipping or delivery message speaks of (D-1927). A shop can ship the items of one order in several
  * parcels, and put items of several orders into one parcel while the message names only one order number (Amazon,
  * 2026-12-31: the SPAX screws of 305-2505350 came in the parcel of 305-3498654). The message's items are matched to the
  * purchases by title: first within the named order, then within the other open orders of the same shop. Only an

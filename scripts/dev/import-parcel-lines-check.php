@@ -1,7 +1,7 @@
 <?php declare(strict_types=1);
 
 /**
- * A shipping or delivery message covers the purchases it names (D-XXXX): a part of its order, and items of another open
+ * A shipping or delivery message covers the purchases it names (D-1927): a part of its order, and items of another open
  * order of the same shop that came in the same parcel. Two orders in a real model, a delivery mail taken from the inbox.
  *
  *     php scripts/dev/import-parcel-lines-check.php [path/to/wordpress]

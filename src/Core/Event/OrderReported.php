@@ -26,7 +26,7 @@ final class OrderReported
         /** The source's own reference of the message. */
         public readonly string $reference,
         /**
-         * D-XXXX: the purchases the message speaks of, where it names only some of the order's (a parcel of a part, or
+         * D-1927: the purchases the message speaks of, where it names only some of the order's (a parcel of a part, or
          * items of this order in the parcel of another); empty: the whole order, as before.
          *
          * @var list<int>
