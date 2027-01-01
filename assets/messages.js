@@ -72,7 +72,7 @@
 		} );
 
 		var node = document.createElement( 'div' );
-		node.className = 'taxmod-toast ' + ( tone === 'bad' ? 'taxmod-toast-bad' : ( tone === 'warn' ? 'taxmod-toast-warn' : 'taxmod-toast-ok' ) );
+		node.className = 'taxmod-toast ' + ( tone === 'bad' ? 'taxmod-toast-bad' : ( tone === 'warn' ? 'taxmod-toast-warn' : ( tone === 'info' ? 'taxmod-toast-info' : 'taxmod-toast-ok' ) ) );
 		node.setAttribute( 'role', 'status' );
 		node.textContent = text;
 		if ( echo ) {
