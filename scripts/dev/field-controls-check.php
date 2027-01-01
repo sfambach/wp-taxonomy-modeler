@@ -151,6 +151,17 @@ check('a placeholder in angle brackets stays text', str_contains($kept, 'tcp://<
 check('a real tag is still taken out', ! str_contains($kept, '<b>') && ! str_contains($kept, '<script>'), $kept);
 check('a one-line field keeps a placeholder too', ($door->typed($ref['k'], [$ref['name'] => 'Port <IP-von-HA>'])[$ref['name']] ?? null) === 'Port <IP-von-HA>');
 
+// Earth r105: a «<» that opens no tag stays — typed, stored, read back and drawn escaped once.
+$arrow = 'Spannungsregler 230V <-> 5V, <= 2A, x < 3 > 1';
+$typedArrow = (string) ($door->typed($ref['k'], [$ref['name'] => $arrow . ' <b>fett</b><!-- c -->'])[$ref['name']] ?? '');
+check('a one-line field keeps «<->», «<=» and a lone «<» and «>», but not a tag or a comment', $typedArrow === $arrow . ' fett', $typedArrow);
+$savedArrow = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [['op' => 'set_values', 'record' => $ref['r'], 'values' => [$ref['name'] => $typedArrow]]]]);
+check('the text with «<->» is written', is_array($savedArrow), is_wp_error($savedArrow) ? $savedArrow->get_error_message() : '');
+$readArrow = wp_get_ability('taxmod/query')->execute(['node' => $ref['k'], 'search' => 'Spannungsregler 230V']);
+check('it is read back as typed', str_contains((string) wp_json_encode($readArrow, JSON_UNESCAPED_UNICODE), 'Spannungsregler 230V <-> 5V'), (string) wp_json_encode($readArrow, JSON_UNESCAPED_UNICODE));
+$drawnArrow = (new ModelDoor())->controls($ref['k'], [$ref['name']], 'buy', '', $ref['r'])[$ref['name']] ?? '';
+check('its control shows it escaped once — no «&amp;lt;», no raw «<->»', str_contains($drawnArrow, 'Spannungsregler 230V &lt;-&gt; 5V') && ! str_contains($drawnArrow, '&amp;lt;') && ! str_contains($drawnArrow, '<->'), $drawnArrow);
+
 // Stefan 22.12. («Ich kann keine Versandart wählen», «Plus legt nur eine neue Zeile an»): a record list whose target holds no record
 // says so instead of a grey empty line whose «+» only adds another.
 $empty = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [
