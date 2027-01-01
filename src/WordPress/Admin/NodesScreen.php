@@ -528,7 +528,8 @@ final class NodesScreen
                 ),
                 [Control::saving('do', 'save_record', __('Save', 'taxmod'), __('Write these values', 'taxmod'))->at(Address::ofRecord($knoten->id, $recordId)), $this->moveRecordControl($satz, $knoten)]
             ), ...$toolbar]) . '</div>'
-            . $this->claimedRows($recordId, $felder, $claimed)
+            // On a module's page the fields it shows in the head are not drawn again (Stefan 2027-01-01); the modeller's own preview keeps them.
+            . $this->claimedRows($recordId, $felder, array_filter($claimed, static fn (array $claim): bool => ! ($claim['head'] ?? false)))
             . $this->presetsLine($knoten, $recordId, [self::RETURN_TO => $returnTo])
             . \Taxmod\WordPress\Draw\Markup::of($this->rendering->withRootsAt(self::rootLists($roots))->withSharedRecordBodies($koerper)->withoutSharedPicker()->withPartActs(__('Add row', 'taxmod'), __('Remove this row', 'taxmod'), __('Add several', 'taxmod'), __('Insert a row below this one', 'taxmod'), __('Remove from this list — the record itself stays', 'taxmod'))
                 ->withRecordLinks(fn (int $andererSatz, int $knoten = 0, int $eigener = 0): string => $this->recordAddress($andererSatz, $knoten, $eigener))
@@ -639,7 +640,7 @@ final class NodesScreen
     /**
      * The fields a module changes only through its own dialog (D-1334), checked: a field of the node, a label, an address.
      *
-     * @return array<int, array{label: string, url: string}> relation id → the module's button
+     * @return array<int, array{label: string, url: string, head: bool}> relation id → the module's button
      */
     private function claimedFields(int $recordId, int $nodeId): array
     {
@@ -658,7 +659,9 @@ final class NodesScreen
 
             // An empty address: read-only without a button, the module's page offers the dialog itself (Stefan 2026-11-18, «Rolle wechseln» doppelt).
             if (isset($fields[(int) $relationId]) && $label !== '') {
-                $out[(int) $relationId] = ['label' => $label, 'url' => $url];
+                // Stefan 2027-01-01 («es soll sich in den gesamten Kopf integrieren»): a claim the module shows in the page's head is
+                // not drawn again in the form — still read-only, and the save still leaves it alone.
+                $out[(int) $relationId] = ['label' => $label, 'url' => $url, 'head' => is_array($claim) && ($claim['head'] ?? false) === true];
             }
         }
 
@@ -669,7 +672,7 @@ final class NodesScreen
      * A claimed field as the record shows it, with the module's button instead of a control (D-1334).
      *
      * @param list<Relation>                                 $felder
-     * @param array<int, array{label: string, url: string}> $claimed
+     * @param array<int, array{label: string, url: string, head?: bool}> $claimed
      */
     private function claimedRows(int $recordId, array $felder, array $claimed): string
     {
