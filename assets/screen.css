@@ -1506,3 +1506,90 @@ span.taxmod-link-list-link {
 	flex: 0 0 auto;
 	float: none;
 }
+
+/* Stefan 01.01.2027: the shared date and time picker (assets/moment-picker.js) — a field in TT.MM.JJJJ HH:MM, a calendar button, one dialog.
+   The dialog hangs on <body>, outside .taxmod-page, so its colours carry their fallbacks. */
+.taxmod-moment {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	max-width: 100%;
+}
+.taxmod-moment .taxmod-moment-typed {
+	min-width: 0;
+	width: 11em;
+}
+.taxmod-moment .taxmod-moment-wrong,
+.taxmod-moment-dialog .taxmod-moment-wrong {
+	border-color: var(--taxmod-red, #d63638);
+	box-shadow: 0 0 0 1px var(--taxmod-red, #d63638);
+}
+.taxmod-moment-dialog .taxmod-dialog-body {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	min-width: 17em;
+}
+.taxmod-moment-bar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+}
+.taxmod-moment-month {
+	font-weight: 600;
+	text-align: center;
+	flex: 1 1 auto;
+}
+.taxmod-moment-grid {
+	display: grid;
+	grid-template-columns: repeat(7, 1fr);
+	gap: 2px;
+}
+.taxmod-moment-weekday {
+	text-align: center;
+	font-size: 12px;
+	color: var(--taxmod-mute, #646970);
+}
+.taxmod-moment-day {
+	border: 1px solid transparent;
+	border-radius: 50%;
+	background: none;
+	width: 2.2em;
+	height: 2.2em;
+	padding: 0;
+	justify-self: center;
+	cursor: pointer;
+}
+.taxmod-moment-day:hover,
+.taxmod-moment-day:focus-visible {
+	background: var(--taxmod-blue-pale, #f0f6fc);
+	border-color: var(--taxmod-blue, #2271b1);
+}
+.taxmod-moment-day.taxmod-moment-today {
+	border-color: var(--taxmod-blue, #2271b1);
+}
+.taxmod-moment-day.taxmod-moment-picked {
+	background: var(--taxmod-blue, #2271b1);
+	color: #fff;
+}
+.taxmod-moment-clock {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+}
+.taxmod-moment-clock-word {
+	margin-right: 4px;
+}
+.taxmod-moment-clock input {
+	width: 4.2em;
+}
+.taxmod-moment-note:empty {
+	display: none;
+}
+.taxmod-moment-note {
+	color: var(--taxmod-red, #d63638);
+}
+.taxmod-moment-dialog .taxmod-dialog-foot {
+	flex-wrap: wrap;
+}
