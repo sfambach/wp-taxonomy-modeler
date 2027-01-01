@@ -3028,6 +3028,50 @@ final class DataEntry
             return false;
         }
 
+        $this->writePositionsAt($nodeId, $liste, $kante);
+
+        return true;
+    }
+
+    /**
+     * Stefan 2027-01-01 (Revision umsortieren): the whole order of a node's fields in one act — the fields named first, as named,
+     * then every other field in the order it stands now. Written like the arrows write it ({@see self::moveFieldAt()}), the
+     * owner's `sort_order` stays.
+     *
+     * @param list<Relation> $relations the node's rows
+     * @param list<int>      $order     field ids, each a field of the node
+     */
+    public function arrangeFieldsAt(int $nodeId, array $relations, array $order): bool
+    {
+        $ordnung = new FieldOrder($this->records, $this->relations, $this->nodes, $this->framework);
+        $kante   = $ordnung->positionRelation();
+
+        if ($kante === null) {
+            return false;
+        }
+
+        $jetzt = $ordnung->fieldRowsOf($ordnung->orderedAt($nodeId, $relations));
+        $nach  = [];
+
+        foreach ($jetzt as $zeile) {
+            $nach[$zeile->id] = $zeile;
+        }
+
+        $fremd = array_diff($order, array_keys($nach));
+
+        if ($fremd !== [] || count($order) !== count(array_unique($order))) {
+            throw new \InvalidArgumentException('reorder_fields: ' . ($fremd !== [] ? 'the node has no field ' . implode(', ', $fremd) : 'a field is named twice') . '.');
+        }
+
+        $liste = array_merge(array_map(static fn (int $id): Relation => $nach[$id], $order), array_values(array_diff_key($nach, array_flip($order))));
+        $this->writePositionsAt($nodeId, $liste, $kante);
+
+        return true;
+    }
+
+    /** @param list<Relation> $liste the rows in their new order, each written with its place (D-698) */
+    private function writePositionsAt(int $nodeId, array $liste, Relation $kante): void
+    {
         $traeger = $this->nodes->byId($nodeId);
 
         $this->changelog?->beginAct();
@@ -3066,8 +3110,6 @@ final class DataEntry
         } finally {
             $this->changelog?->endAct();
         }
-
-        return true;
     }
 
     /**

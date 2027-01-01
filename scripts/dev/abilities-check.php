@@ -311,6 +311,23 @@ check('reorder_nodes ohne alle Kinder wird abgewiesen', is_wp_error($halb) || ! 
 $rueck = is_array($sortiert) ? $apply->execute(['dry_run' => false, 'changes' => [['op' => 'undo_act', 'act' => (int) $sortiert['act']]]]) : null;
 check('undo_act stellt die alte Reihenfolge wieder her', is_array($rueck) && $kinder() === ['__ab DIP-16', '__ab radial', '__ab DIP-18'], wp_json_encode($kinder()));
 
+echo "Reihenfolge der Felder (reorder_fields)\n";
+
+// Stefan 2027-01-01 (Revision umsortieren): the whole order of a node's fields in one act, the rest behind as it stood.
+$felder = $apply->execute(['dry_run' => false, 'changes' => [
+    ['op' => 'create_node', 'ref' => 'fo', 'name' => '__ab Feldfolge', 'parent' => $ergebnis['refs']['i']],
+    ['op' => 'add_field', 'ref' => 'fa', 'node' => '@fo', 'target' => $text?->id ?? 0, 'name' => '__ab A'],
+    ['op' => 'add_field', 'ref' => 'fb', 'node' => '@fo', 'target' => $text?->id ?? 0, 'name' => '__ab B'],
+    ['op' => 'add_field', 'ref' => 'fc', 'node' => '@fo', 'target' => $text?->id ?? 0, 'name' => '__ab C'],
+]]);
+$folge = static fn (): array => array_values(array_filter(array_column(($node->execute(['node' => $felder['refs']['fo'], 'records' => false, 'used_by' => false]))['fields'] ?? [], 'name'), static fn (string $n): bool => str_starts_with($n, '__ab ') && strlen($n) === 6));
+$gestellt = is_array($felder) ? $apply->execute(['dry_run' => false, 'changes' => [['op' => 'reorder_fields', 'node' => $felder['refs']['fo'], 'members' => [$felder['refs']['fc'], $felder['refs']['fa']]]]]) : null;
+check('reorder_fields stellt die genannten Felder vorn, den Rest dahinter', is_array($gestellt) && $folge() === ['__ab C', '__ab A', '__ab B'], is_wp_error($gestellt) ? $gestellt->get_error_message() : wp_json_encode($folge()));
+$fremd = is_array($felder) ? $apply->execute(['dry_run' => true, 'changes' => [['op' => 'reorder_fields', 'node' => $felder['refs']['fo'], 'members' => [$felder['refs']['fc'], $felder['refs']['fc']]]]]) : null;
+check('reorder_fields mit doppeltem Feld wird abgewiesen', is_wp_error($fremd) || ! empty($fremd['refused']));
+$zurueckF = is_array($gestellt) ? $apply->execute(['dry_run' => false, 'changes' => [['op' => 'undo_act', 'act' => (int) $gestellt['act']]]]) : null;
+check('undo_act stellt die alte Feldfolge wieder her', is_array($zurueckF) && $folge() === ['__ab A', '__ab B', '__ab C'], wp_json_encode($folge()));
+
 wp_set_current_user(0);
 $preis = is_array($geld) ? wp_strip_all_tags(do_blocks('<!-- wp:taxmod/record {"record":' . $ergebnis['refs']['r'] . ',"field":' . $geld['refs']['preis'] . '} /-->')) : '';
 wp_set_current_user((int) ($admin[0] ?? 1));
