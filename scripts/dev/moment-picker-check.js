@@ -21,6 +21,7 @@ const page = '<!doctype html><html lang="de-DE"><head><meta charset="utf-8"><tit
 	+ '<label for="freigabe">Freigegeben am</label><input type="datetime-local" id="freigabe" name="taxmod_value[1][2]" value="" min="2020-01-01T00:00">'
 	+ '<input type="datetime-local" name="taxmod_value[1][3]" value="2026-12-25T09:05">'
 	+ '<input type="date" name="taxmod_value[1][4]" value="">'
+	+ '<label for="pflicht">Pflicht</label><input type="date" id="pflicht" name="taxmod_value[1][5]" value="" required>'
 	+ '<button type="submit" class="button taxmod-save" id="save">Speichern</button></form>'
 	+ '</div><script src="/save-state.js"></script><script src="/moment-picker.js"></script></body></html>';
 
@@ -56,11 +57,20 @@ server.listen( 0, '127.0.0.1', async () => {
 	try {
 		await tab.goto( base );
 		const typed = tab.locator( '.taxmod-moment-typed' );
-		check( await typed.count() === 3, 'every date field gets the German field' );
+		check( await typed.count() === 4, 'every date field gets the German field' );
 		check( await tab.locator( 'input[type="datetime-local"]:visible' ).count() === 0, 'the browser field is hidden' );
 		check( await typed.nth( 1 ).inputValue() === '25.12.2026 09:05', 'a stored point reads TT.MM.JJJJ HH:MM' );
 		check( await typed.first().getAttribute( 'placeholder' ) === 'TT.MM.JJJJ HH:MM', 'an empty field shows the notation' );
-		check( await typed.first().getAttribute( 'id' ) === 'freigabe', 'the label points at the visible field' );
+		check( await tab.locator( '#freigabe' ).getAttribute( 'name' ) === 'taxmod_value[1][2]', 'the saved field keeps its id' );
+		check( await tab.locator( 'label', { hasText: 'Freigegeben am' } ).getAttribute( 'for' ) === await typed.first().getAttribute( 'id' ), 'the label points at the visible field' );
+		check( await tab.locator( '#pflicht' ).evaluate( ( f ) => ! f.required ) && await typed.nth( 3 ).evaluate( ( f ) => f.required ), '«required» moves to the visible field' );
+
+		// A required day left empty: the send stops at the visible field with its message, not silently.
+		await tab.locator( '#rev' ).evaluate( ( f ) => f.requestSubmit() );
+		await tab.waitForTimeout( 300 );
+		check( posts.length === 0 && await typed.nth( 3 ).evaluate( ( f ) => ! f.checkValidity() && f.validationMessage !== '' && document.activeElement === f ), 'an empty required field is reported at the visible field' );
+		await typed.nth( 3 ).fill( '02.01.2027' );
+		await typed.nth( 3 ).blur();
 
 		// The dialog, preset with today and now.
 		await tab.locator( '.taxmod-moment-open' ).first().click();
@@ -111,7 +121,7 @@ server.listen( 0, '127.0.0.1', async () => {
 
 		await Promise.all( [ tab.waitForNavigation(), tab.locator( '#save' ).click() ] );
 		const sent = posts[ 0 ];
-		check( !! sent && sent.get( 'taxmod_value[1][2]' ) === want && sent.get( 'taxmod_value[1][3]' ) === '2026-12-24T18:30' && sent.get( 'taxmod_value[1][4]' ) === '', 'the form sends the wire format, the unused field empty' );
+		check( !! sent && sent.get( 'taxmod_value[1][2]' ) === want && sent.get( 'taxmod_value[1][3]' ) === '2026-12-24T18:30' &&  sent.get( 'taxmod_value[1][4]' ) === '' && sent.get( 'taxmod_value[1][5]' ) === '2027-01-02', 'the form sends the wire format, the unused field empty' );
 
 		await tab.setViewportSize( { width: 390, height: 800 } );
 		await tab.locator( '.taxmod-moment-open' ).first().click();

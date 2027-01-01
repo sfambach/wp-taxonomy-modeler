@@ -166,12 +166,21 @@
 		}
 
 		if ( field.id ) {
-			// A label that points at the field now points at what is seen.
-			typed.id = field.id;
-			field.removeAttribute( 'id' );
+			// Prüftor #1148: the field keeps its id — scripts and click tests read the value there. A label that points at it now
+			// points at what is seen.
+			typed.id = field.id + '-shown';
+			document.querySelectorAll( 'label[for="' + CSS.escape( field.id ) + '"]' ).forEach( function ( label ) {
+				label.htmlFor = typed.id;
+			} );
 		}
 
-		if ( field.required || field.getAttribute( 'aria-required' ) === 'true' ) {
+		// Prüftor #1148 (r113): a hidden required field blocks the send silently («not focusable»), so «required» moves to what is seen.
+		if ( field.required ) {
+			typed.required = true;
+			field.required = false;
+		}
+
+		if ( field.getAttribute( 'aria-required' ) === 'true' ) {
 			typed.setAttribute( 'aria-required', 'true' );
 		}
 
