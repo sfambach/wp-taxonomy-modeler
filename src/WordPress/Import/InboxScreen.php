@@ -164,6 +164,7 @@ final class InboxScreen
         }, $groups));
         $described = [];
         $verdicts = [];
+        $missing = [];
 
         foreach ($groups as $index => $rows) {
             $proposal = self::merged($rows);
@@ -181,6 +182,9 @@ final class InboxScreen
                 'first'     => self::when($rows[0]),
             ];
             $verdicts[$index] = $intake->decide(self::leadSource($rows), $proposal, $existing instanceof ExistingOrder ? $existing : null);
+            // ⚠️ *A message naming an order the model does not have may mean the order is missing: it stays and says so (2027-01-01).*
+            $missing[$index] = $existing === null && $model !== null && ! $proposal->numberMissing && trim($proposal->orderNumber) !== ''
+                && $verdicts[$index] === IntakeVerdict::Nothing;
         }
 
         // D-1545: only one page of boxes is drawn; drawing a box is what costs.
@@ -192,7 +196,7 @@ final class InboxScreen
             if (count($box) === 1) {
                 $rows = $groups[$box[0]];
                 [$details, $buttons] = $this->group($rows, $model, $intake, true);
-                $body .= $this->row(implode(',', self::ids($rows)), $rows, $verdicts[$box[0]], $details, $buttons);
+                $body .= $this->row(implode(',', self::ids($rows)), $rows, $verdicts[$box[0]], $details, $buttons, $missing[$box[0]]);
 
                 continue;
             }
@@ -230,7 +234,8 @@ final class InboxScreen
                 $boxRows,
                 $verdicts[$box[0]],
                 $details,
-                $buttons
+                $buttons,
+                $missing[$box[0]]
             );
         }
 
@@ -242,7 +247,7 @@ final class InboxScreen
      *
      * @param non-empty-list<array<string, mixed>> $rows
      */
-    private function row(string $selected, array $rows, IntakeVerdict $verdict, string $details, string $buttons): string
+    private function row(string $selected, array $rows, IntakeVerdict $verdict, string $details, string $buttons, bool $orderMissing = false): string
     {
         $proposal = self::merged($rows);
         $sources = Sources::all();
@@ -259,7 +264,7 @@ final class InboxScreen
                 $orders
             )) . ')</span>' : '') . '<br><small>' . esc_html(implode(', ', $labels) . ' · ' . self::kindLabel($proposal->kind)) . '</small>',
             esc_html(substr(self::when($rows[0]), 0, 16)),
-            esc_html(self::verdictLabel($verdict, $proposal->kind)),
+            esc_html($orderMissing ? self::orderMissingLabel() : self::verdictLabel($verdict, $proposal->kind)),
         ], $buttons, $details);
     }
 
@@ -1389,12 +1394,7 @@ final class InboxScreen
         foreach ($rows as $row) {
             $step = OrderProposal::fromArray((array) json_decode((string) $row['proposal'], true));
 
-            // ⚠️ *A shipping or delivery notice with an order number the model never got waited forever — «nothing to take» for weeks
-            // (2027-01-01). After the same days it goes like a parcel notice; a payment still needs its number missing (D-1717).*
-            $notice = in_array($step->kind, [ProposalKind::Shipped, ProposalKind::Delivered], true)
-                || ($step->numberMissing && $step->kind === ProposalKind::Paid);
-
-            if (! $notice || self::when($row) > $before) {
+            if (! $step->numberMissing || ! in_array($step->kind, [ProposalKind::Shipped, ProposalKind::Delivered, ProposalKind::Paid], true) || self::when($row) > $before) {
                 return false;
             }
         }
@@ -1426,6 +1426,11 @@ final class InboxScreen
     private function notice(): string
     {
         return self::pendingNotice();
+    }
+
+    private static function orderMissingLabel(): string
+    {
+        return __('Order missing: the model has no order with this number yet.', 'taxmod');
     }
 
     private static function verdictLabel(IntakeVerdict $verdict, ?ProposalKind $kind = null): string
