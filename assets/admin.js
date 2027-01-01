@@ -3863,6 +3863,51 @@ function taxmodSayBad( text ) {
 		}
 	}, true );
 
+	// Earth r113 (Stefan 01.01.2027 «47 nF … nicht übernommen»): *«OK» eines Dialogs schliesst nicht über ungültigen Feldern —
+	// sonst blockt der Browser danach das Absenden stumm («invalid form control … not focusable»). Das erste ungültige Feld wird
+	// gezeigt und gemeldet; der Dialog bleibt offen.*
+	function ungueltigIn( bereich ) {
+		var felder = bereich ? bereich.querySelectorAll( 'input, select, textarea' ) : [];
+
+		for ( var i = 0; i < felder.length; i++ ) {
+			if ( felder[ i ].willValidate && ! felder[ i ].checkValidity() ) {
+				return felder[ i ];
+			}
+		}
+
+		return null;
+	}
+
+	document.addEventListener( 'click', function ( ereignis ) {
+		var ok    = ereignis.target instanceof Element ? ereignis.target.closest( '.taxmod-dialog-ok' ) : null;
+		var feld  = ok ? ungueltigIn( ok.closest( '.taxmod-dialog-panel' ) ) : null;
+
+		if ( ! feld ) {
+			return;
+		}
+
+		ereignis.preventDefault();
+		ereignis.stopImmediatePropagation();
+		feld.reportValidity();
+	}, true );
+
+	// *Und wird ein Formular mit einem ungültigen Feld in einem geschlossenen Dialog abgeschickt, öffnet der Dialog und meldet es.*
+	document.addEventListener( 'invalid', function ( ereignis ) {
+		var feld    = ereignis.target;
+		var dialog  = feld instanceof Element ? feld.closest( '.taxmod-chooser' ) : null;
+		var schalter = dialog ? dialog.querySelector( ':scope > .taxmod-dialog-switch' ) : null;
+
+		if ( ! schalter || schalter.checked ) {
+			return;
+		}
+
+		schalter.checked = true;
+		schalter.dispatchEvent( new Event( 'change', { bubbles: true } ) );
+		window.setTimeout( function () {
+			feld.reportValidity();
+		}, 0 );
+	}, true );
+
 	// *Nach «Übernehmen» in der Maske zeigt das leere Feld, was beim Buchen neu angelegt wird.*
 	document.addEventListener( 'click', function ( ereignis ) {
 		var ok = ereignis.target instanceof Element ? ereignis.target.closest( '.taxmod-dialog-ok' ) : null;
