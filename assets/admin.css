@@ -2005,6 +2005,8 @@ ol.taxmod-switch-cascade .taxmod-list-remove,
     padding-bottom: .3em;
     white-space: normal;
     overflow-wrap: anywhere;
+    /* Earth r106: in the flex column .taxmod-browse-list the row shrank below its lines. */
+    flex-shrink: 0;
 }
 
 .taxmod-record-new {

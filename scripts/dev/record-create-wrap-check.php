@@ -26,18 +26,25 @@ $dir = sys_get_temp_dir() . '/taxmod-record-create-wrap-' . getmypid();
 copy($self . '/assets/admin.css', $dir . '/admin.css');
 copy($self . '/assets/screen.css', $dir . '/screen.css');
 
-$row = static fn (string $id): string => '<div class="taxmod-browse-list" style="width:240px"><button type="button" id="' . $id . '" class="button taxmod-record-create taxmod-browse-create">'
-    . '+ «Spannungsregler 230C -&gt; 5V» anlegen · Spannungsregler</button><span class="taxmod-record-nohit" id="' . $id . '-after">Nichts gefunden.</span></div>';
+// Earth r106: the list is a flex column of fixed height (the dialog's), crowded with rows — a short word and a long one (93
+// characters), each inside every bar. The row must neither shrink nor take a bar's line-height.
+$long  = '+ «Spannungsregler 230V &lt;-&gt; 5V 2A Schaltregler mit Kühlkörper und Schraubklemmen» anlegen · Spannungsregler';
+$short = '+ «Spannungsregler 230C -&gt; 5V» anlegen · Spannungsregler';
+$row   = static fn (string $id, string $text): string => '<div class="taxmod-browse-list" style="width:240px;height:120px">'
+    . str_repeat('<span class="taxmod-browse-row" style="display:block;min-height:40px">Zeile</span>', 4)
+    . '<button type="button" id="' . $id . '" class="button taxmod-record-create taxmod-browse-create">' . $text . '</button>'
+    . '<span class="taxmod-record-nohit" id="' . $id . '-after">Nichts gefunden.</span></div>';
+$rows  = static fn (string $id): string => $row($id, $short) . $row($id . 'x', $long);
 
 file_put_contents($dir . '/page.html', '<!doctype html><html><head><meta charset="utf-8"><title>wrap</title>'
     // WordPress 7's own rule for every .button: one line, fixed height.
     . '<style>.wp-core-ui .button{display:inline-block;height:30px;min-height:30px;line-height:2.15384615;padding:0 10px;white-space:nowrap;box-sizing:border-box;font-size:13px}</style>'
     . '<link rel="stylesheet" href="admin.css"><link rel="stylesheet" href="screen.css"></head>'
     . '<body class="wp-core-ui"><div class="wrap taxmod-page">'
-    . '<div id="plain">' . $row('p') . '</div>'
-    . '<div class="taxmod-toolbar">' . $row('t') . '</div>'
-    . '<div class="taxmod-record-bar">' . $row('r') . '</div>'
-    . '<div class="taxmod-list-bar">' . $row('l') . '</div>'
+    . '<div id="plain">' . $rows('p') . '</div>'
+    . '<div class="taxmod-toolbar">' . $rows('t') . '</div>'
+    . '<div class="taxmod-record-bar">' . $rows('r') . '</div>'
+    . '<div class="taxmod-list-bar">' . $rows('l') . '</div>'
     . '</div></body></html>');
 
 file_put_contents($dir . '/measure.js', <<<'JS'
@@ -55,10 +62,10 @@ const dir = process.argv[2];
       return route.fulfill({ contentType: name.endsWith('.css') ? 'text/css' : 'text/html', body: fs.readFileSync(dir + '/' + name) });
     });
     await page.goto('http://taxmod.test/page.html');
-    out.rows = await page.evaluate(() => ['p', 't', 'r', 'l'].map(id => {
+    out.rows = await page.evaluate(() => ['p', 't', 'r', 'l', 'px', 'tx', 'rx', 'lx'].map(id => {
       const b = document.getElementById(id), a = document.getElementById(id + '-after');
       const br = b.getBoundingClientRect(), ar = a.getBoundingClientRect();
-      return { id, scroll: b.scrollHeight, client: b.clientHeight, height: Math.round(br.height), ws: getComputedStyle(b).whiteSpace, below: ar.top >= br.bottom - 1 };
+      return { id, scroll: b.scrollHeight, client: b.clientHeight, height: Math.round(br.height), ws: getComputedStyle(b).whiteSpace, lh: getComputedStyle(b).lineHeight, shrink: getComputedStyle(b).flexShrink, below: ar.top >= br.bottom - 1 };
     }));
   } catch (e) {
     out.error = String(e);
@@ -79,8 +86,11 @@ if (is_array($answer) && ! isset($answer['error'])) {
     $where = ['p' => 'plain dialog', 't' => 'inside a toolbar', 'r' => 'inside a record bar', 'l' => 'inside a list bar'];
 
     foreach ($answer['rows'] as $row) {
-        claim($where[$row['id']] . ': the create row wraps and grows with its lines (text fits, nothing below covered)',
-            $row['ws'] === 'normal' && $row['scroll'] <= $row['client'] + 1 && $row['height'] > 32 && $row['below'], (string) json_encode($row));
+        $id   = $row['id'];
+        $what = $where[$id[0]] . (strlen($id) > 1 ? ', long word' : ', short word');
+        claim($what . ': the create row wraps and grows with its lines (text fits, nothing below covered)',
+            $row['ws'] === 'normal' && $row['scroll'] <= $row['client'] && $row['height'] > 32 && $row['below'], (string) json_encode($row));
+        claim($what . ': no bar line-height (32px) and no shrinking in the flex list', $row['lh'] !== '32px' && $row['shrink'] === '0', (string) json_encode($row));
     }
 }
 
