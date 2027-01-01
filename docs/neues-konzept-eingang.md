@@ -1545,3 +1545,11 @@ Anlass: [INF-073](#inf-073--bestand-und-fertigung-vom-wareneingang-über-die-pla
 - **Offen:** (a) der Modeller kennt ein generisches Feld «Archiviert» (Feldkatalog) und lässt so markierte Sätze im Angebot weg, der gewählte bleibt; (b) ein Filter der Modell-Tür, über den Module Sätze aus dem Angebot nehmen; (c) archivierte Sätze bleiben wählbar, nur mit Hinweis «archiviert».
 - **Empfehlung:** (a): eine Regel für Material, Platz, Kontakt und alles Weitere, kein Modulcode im Renderer.
 - **Nicht entschieden. Nicht bauen.** Frage für Stefans Sammelliste.
+
+## INF-161 · Datenblatt aus Shop: Feld am Material oder Quelle Art «Datenblatt»? (2027-01-01)
+- **Anlass:** Stefan 01.01.2027 («das Datenblatt von Mouser holen … anstatt von den anderen»), Lager #930 (Neues Material aus Shop-Daten).
+- **Ist:** «Neues Material aus Teilenummer» schreibt die Datenblatt-Adresse des Shops in das Material-Feld «Datenblatt» (`thing_datasheet`), so wie seit Plan 2.0 Punkt 75.
+- **Widerspruch:** [D-955](NewConcept/90-decision-log.md): «Datenblätter … stehen an den Bauteilen (Feld «Quellen», Art «Datenblatt»)». Die Stücklisten-Symbole (D-1890) lesen die Quellen, nicht das Material-Feld.
+- **Offen:** (a) beim Anlegen eine Quelle Art «Datenblatt» (Webseite = Adresse des Shops) statt des Material-Felds; (b) beides; (c) so lassen.
+- **Empfehlung:** (a): ein Ort für Datenblätter, die Stücklisten zeigen es dann sofort.
+- **Nicht entschieden. Nicht bauen.** Frage für Stefan (Prüftor Lager 01.01.2027).
