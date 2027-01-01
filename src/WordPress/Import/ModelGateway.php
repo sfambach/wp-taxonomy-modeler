@@ -141,6 +141,35 @@ final class ModelGateway
         return $order !== null && ($merchant === '' || $merchant === mb_strtolower(trim($platform))) ? $order : null;
     }
 
+    /**
+     * D-XXXX: the orders of a shop not yet received, whose purchases a parcel of another order may hold.
+     *
+     * @return list<ExistingOrder>|WP_Error
+     */
+    public function openOrdersOf(string $platform, int $except): array|WP_Error
+    {
+        if ($this->orders === null) {
+            $loaded = $this->loadOrders();
+
+            if ($loaded instanceof WP_Error) {
+                return $loaded;
+            }
+
+            $this->orders = $loaded;
+        }
+
+        $open = [];
+
+        foreach ($this->orders as $key => $order) {
+            if ($order->recordId !== $except && ($order->receivedAt === null || $order->receivedAt === '') && $order->lines !== []
+                && mb_strtolower($this->platforms[$key] ?? '') === mb_strtolower($this->canonical($platform))) {
+                $open[] = $order;
+            }
+        }
+
+        return $open;
+    }
+
     /** The order a proposal without a number belongs to, by seller or title within 14 days (LooseMatch). */
     public function findLoose(OrderProposal $proposal): ExistingOrder|WP_Error|null
     {
