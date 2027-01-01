@@ -552,7 +552,7 @@
 	border-color: var(--taxmod-blue);
 	color: var(--taxmod-blue);
 }
-.taxmod-page :is(.taxmod-record-bar, .taxmod-toolbar, .taxmod-list-bar) .button:not(.button-primary):not(.taxmod-record-create) {
+.taxmod-page :is(.taxmod-record-bar, .taxmod-toolbar, .taxmod-list-bar) .button:not(.button-primary, .taxmod-record-create) {
 	min-height: 34px;
 	border-color: #c3c4c7;
 	border-radius: 6px;
