@@ -1180,7 +1180,7 @@ final class InboxScreen
         $verdict = (new Intake(Duties::load(), array_keys(Sources::all())))->decide(self::leadSource($rows), $proposal, $existing);
 
         // ⚠️ *A conflict is his choice (D-964); the run leaves that group for the page.*
-        if ($verdict === IntakeVerdict::Update && $existing instanceof ExistingOrder && OrderComparison::hasConflict($proposal, $existing)) {
+        if ($verdict === IntakeVerdict::Update && $existing instanceof ExistingOrder && OrderComparison::blocksAutoTake($proposal, $existing)) {
             return false;
         }
 
@@ -1307,7 +1307,8 @@ final class InboxScreen
         if ($proposal->kind === ProposalKind::Other && ! $proposal->numberMissing && $existing instanceof ExistingOrder) {
             // Stefan 2026-12-26 «verschiedene, die vielleicht schon verfallen sind, weil der Status … schon aktueller ist, dann sollen
             // die auch verworfen werden»: a newer step of the same order already taken answers the question; it is discarded.
-            if (! $this->table->newerStepTaken($proposal->orderNumber, self::when($rows[0]))) {
+            // An order already received has no open question left either (2027-01-01: AliExpress mails of delivered orders stayed).
+            if (($existing->receivedAt === null || trim($existing->receivedAt) === '') && ! $this->table->newerStepTaken($proposal->orderNumber, self::when($rows[0]))) {
                 return false;
             }
 
@@ -1388,7 +1389,12 @@ final class InboxScreen
         foreach ($rows as $row) {
             $step = OrderProposal::fromArray((array) json_decode((string) $row['proposal'], true));
 
-            if (! $step->numberMissing || ! in_array($step->kind, [ProposalKind::Shipped, ProposalKind::Delivered, ProposalKind::Paid], true) || self::when($row) > $before) {
+            // ⚠️ *A shipping or delivery notice with an order number the model never got waited forever — «nothing to take» for weeks
+            // (2027-01-01). After the same days it goes like a parcel notice; a payment still needs its number missing (D-1717).*
+            $notice = in_array($step->kind, [ProposalKind::Shipped, ProposalKind::Delivered], true)
+                || ($step->numberMissing && $step->kind === ProposalKind::Paid);
+
+            if (! $notice || self::when($row) > $before) {
                 return false;
             }
         }
