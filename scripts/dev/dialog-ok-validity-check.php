@@ -31,8 +31,12 @@ $dialog = '<span class="taxmod-chooser"><input type="checkbox" class="taxmod-dia
     . '<span class="taxmod-dialog"><span class="taxmod-dialog-shade"></span><span class="taxmod-dialog-panel">'
     . '<span class="taxmod-dialog-head"><span class="taxmod-dialog-title">Neues Material</span></span>'
     . '<label>Kapazität <input type="text" id="amount" name="f[1][4234]" pattern="-?[0-9]+([.,][0-9]+)?"></label>'
+    . '<input type="hidden" name="newname" id="name" value="">'
     . '<span class="taxmod-dialog-foot"><label class="button button-primary taxmod-dialog-ok" for="mask">Übernehmen</label></span>'
-    . '</span></span></span>';
+    . '</span></span></span>'
+    // The chooser the mask belongs to: a search typed before, its hits still shown.
+    . '<span class="taxmod-record-pick" data-browse-mask="mask" data-browse-mask-name="newname"><input type="text" class="taxmod-record-quick" id="quick" value="47n" placeholder="Suchen">'
+    . '<span class="taxmod-record-hits" id="hits">alt</span></span>';
 
 file_put_contents($dir . '/page.html', '<!doctype html><html><head><meta charset="utf-8"><title>ok</title><link rel="stylesheet" href="admin.css"></head>'
     . '<body class="wp-core-ui"><form id="f" action="javascript:void(0)">' . $dialog . '<button type="submit" id="send">Hinzufügen</button></form>'
@@ -62,8 +66,10 @@ const dir = process.argv[2];
     out.afterInvalid = await open();
     out.message = await page.evaluate(() => document.getElementById('amount').validationMessage);
     await page.fill('#amount', '47');
+    await page.evaluate(() => { document.getElementById('name').value = '47 nF · 1206'; });
     await page.click('.taxmod-dialog-ok');
     out.afterValid = await open();
+    out.quick = await page.evaluate(() => { const q = document.getElementById('quick'); return { value: q.value, placeholder: q.placeholder, hits: document.getElementById('hits').hidden }; });
     await page.evaluate(() => { document.getElementById('amount').value = '47n'; });
     await page.click('#send');
     await page.waitForTimeout(100);
@@ -89,6 +95,7 @@ if (is_array($answer) && ! isset($answer['error'])) {
     claim('«OK» over «47n» in a number field keeps the mask open', $answer['afterInvalid'] === true, (string) json_encode($answer));
     claim('the field says why (validation message)', trim((string) $answer['message']) !== '', (string) json_encode($answer));
     claim('«OK» over a valid number closes the mask', $answer['afterValid'] === false, (string) json_encode($answer));
+    claim('after «OK» the search typed before and its hits give way to «+ name»', $answer['quick']['value'] === '' && $answer['quick']['placeholder'] === '+ 47 nF · 1206' && $answer['quick']['hits'] === true, (string) json_encode($answer['quick']));
     claim('sending the form with an invalid field in the closed mask opens it', $answer['afterSend'] === true, (string) json_encode($answer));
 }
 

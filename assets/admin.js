@@ -3922,6 +3922,17 @@ function taxmodSayBad( text ) {
 
 			if ( feld && schnell ) {
 				schnell.placeholder = feld.value.trim() !== '' ? '+ ' + feld.value.trim() : schnell.getAttribute( 'data-placeholder' ) || schnell.placeholder;
+
+				// Earth r113: *ein vorher getippter Suchtext und seine Trefferliste verdeckten den Platzhalter — sie weichen dem Namen.*
+				if ( feld.value.trim() !== '' ) {
+					var treffer = wahl.querySelector( '.taxmod-record-hits' );
+
+					schnell.value = '';
+
+					if ( treffer ) {
+						treffer.hidden = true;
+					}
+				}
 			}
 		} );
 	} );
