@@ -667,13 +667,14 @@
 
 /* Stefan 04.12. «entweder alle eckig oder alle rund … warum sehen die in der Leiste anders aus»: one button — white, grey frame,
  * corners 6 px, one height — in every bar and in every row; only the main function of a row stays filled blue (D-1683). */
-.taxmod-page :is(.taxmod-record-bar, .taxmod-toolbar, .taxmod-list-bar) :is(.button, input[type="search"], select) {
+.taxmod-page :is(.taxmod-record-bar, .taxmod-toolbar, .taxmod-list-bar) :is(.button:not(.taxmod-record-create), input[type="search"], select) {
 	box-sizing: border-box;
 	height: 32px;
 	min-height: 32px;
 	line-height: 30px;
 }
-.taxmod-page :is(.taxmod-record-bar, .taxmod-toolbar, .taxmod-list-bar) .button {
+/* Earth r104: the chooser's «+ «Wort» anlegen» in a dialog inside a bar keeps its own height — it wraps (admin.css). */
+.taxmod-page :is(.taxmod-record-bar, .taxmod-toolbar, .taxmod-list-bar) .button:not(.taxmod-record-create) {
 	padding-top: 0;
 	padding-bottom: 0;
 }

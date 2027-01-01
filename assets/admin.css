@@ -3975,7 +3975,7 @@ details.taxmod-record-section > summary {
     --taxmod-control-height: 32px;
 }
 
-:is(.taxmod-page, .taxmod-shell-main) :is(.button, input[type="submit"].button):not(.taxmod-icon-button):not(.button-link),
+:is(.taxmod-page, .taxmod-shell-main) :is(.button, input[type="submit"].button):not(.taxmod-icon-button):not(.button-link):not(.taxmod-record-create),
 :is(.taxmod-page, .taxmod-shell-main) .tablenav select {
     min-height: var(--taxmod-control-height);
     height: var(--taxmod-control-height);
