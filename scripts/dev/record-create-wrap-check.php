@@ -34,7 +34,10 @@ $row   = static fn (string $id, string $text): string => '<div class="taxmod-bro
     . str_repeat('<span class="taxmod-browse-row" style="display:block;min-height:40px">Zeile</span>', 4)
     . '<button type="button" id="' . $id . '" class="button taxmod-record-create taxmod-browse-create">' . $text . '</button>'
     . '<span class="taxmod-record-nohit" id="' . $id . '-after">Nichts gefunden.</span></div>';
-$rows  = static fn (string $id): string => $row($id, $short) . $row($id . 'x', $long);
+// Earth r107: the bar's own buttons keep the bar's one height (32 px) — an icon button («Mengen speichern») and a plain one.
+$rows  = static fn (string $id): string => $row($id, $short) . $row($id . 'x', $long)
+    . '<button type="button" id="' . $id . 'i" class="button taxmod-icon-button taxmod-save" aria-label="Mengen speichern"><span class="dashicons dashicons-saved"></span></button>'
+    . '<button type="button" id="' . $id . 'b" class="button">Speichern</button>';
 
 file_put_contents($dir . '/page.html', '<!doctype html><html><head><meta charset="utf-8"><title>wrap</title>'
     // WordPress 7's own rule for every .button: one line, fixed height.
@@ -62,6 +65,7 @@ const dir = process.argv[2];
       return route.fulfill({ contentType: name.endsWith('.css') ? 'text/css' : 'text/html', body: fs.readFileSync(dir + '/' + name) });
     });
     await page.goto('http://taxmod.test/page.html');
+    out.bar = await page.evaluate(() => ['t', 'r', 'l'].flatMap(id => [id + 'i', id + 'b']).map(id => ({ id, height: Math.round(document.getElementById(id).getBoundingClientRect().height) })));
     out.rows = await page.evaluate(() => ['p', 't', 'r', 'l', 'px', 'tx', 'rx', 'lx'].map(id => {
       const b = document.getElementById(id), a = document.getElementById(id + '-after');
       const br = b.getBoundingClientRect(), ar = a.getBoundingClientRect();
@@ -91,6 +95,11 @@ if (is_array($answer) && ! isset($answer['error'])) {
         claim($what . ': the create row wraps and grows with its lines (text fits, nothing below covered)',
             $row['ws'] === 'normal' && $row['scroll'] <= $row['client'] && $row['height'] > 32 && $row['below'], (string) json_encode($row));
         claim($what . ': no bar line-height (32px) and no shrinking in the flex list', $row['lh'] !== '32px' && $row['shrink'] === '0', (string) json_encode($row));
+    }
+
+    foreach ($answer['bar'] as $button) {
+        claim($where[$button['id'][0]] . ': the bar\'s ' . (str_ends_with($button['id'], 'i') ? 'icon button («Mengen speichern»)' : 'plain button') . ' stays 32 px high',
+            $button['height'] === 32, (string) json_encode($button));
     }
 }
 
