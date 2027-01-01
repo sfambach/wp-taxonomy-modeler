@@ -1545,3 +1545,10 @@ Anlass: [INF-073](#inf-073--bestand-und-fertigung-vom-wareneingang-über-die-pla
 - **Offen:** (a) der Modeller kennt ein generisches Feld «Archiviert» (Feldkatalog) und lässt so markierte Sätze im Angebot weg, der gewählte bleibt; (b) ein Filter der Modell-Tür, über den Module Sätze aus dem Angebot nehmen; (c) archivierte Sätze bleiben wählbar, nur mit Hinweis «archiviert».
 - **Empfehlung:** (a): eine Regel für Material, Platz, Kontakt und alles Weitere, kein Modulcode im Renderer.
 - **Nicht entschieden. Nicht bauen.** Frage für Stefans Sammelliste.
+
+## INF-162 · Katalogschlüssel für «Typ» in Namensregeln (2027-01-01)
+- **Anlass:** Earth r124 (Lager #938, «Aus Shop übernehmen»): in Gruppen mit Namensregel (z. B. Stromversorgung: Typ, Hersteller) soll «Typ» aus der Herstellernummer des Shops vorbelegt werden. Der Feldkatalog hat für «Typ» keinen Schlüssel; eine Erkennung am Anzeigenamen verstößt gegen AR-2 (Namen gehören den Nutzern, je Locale umbenennbar).
+- **Gebaut (Lager #938):** Hersteller wird über den Katalogschlüssel vorbelegt; «Typ» bleibt leer, der Hinweis nennt ihn («noch leer: Typ»).
+- **Offen:** (a) «Typ» bekommt einen Schlüssel im Feldkatalog (z. B. `thing_type`), die Shop-Übernahme füllt ihn aus der Herstellernummer; (b) so lassen, der Nutzer tippt den Typ.
+- **Empfehlung:** (a), da «Typ» in vielen Namensregeln steht (ICs, Regler, Netzteile).
+- **Nicht entschieden. Nicht bauen.** Frage an Prüftor Modeller (PR-4).
