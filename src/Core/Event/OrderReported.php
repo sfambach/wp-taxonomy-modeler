@@ -25,6 +25,13 @@ final class OrderReported
         public readonly string $channel,
         /** The source's own reference of the message. */
         public readonly string $reference,
+        /**
+         * D-XXXX: the purchases the message speaks of, where it names only some of the order's (a parcel of a part, or
+         * items of this order in the parcel of another); empty: the whole order, as before.
+         *
+         * @var list<int>
+         */
+        public readonly array $lines = [],
     ) {
         if (! in_array($kind, [self::SHIPPED, self::DELIVERED], true)) {
             throw new \InvalidArgumentException("No order report «{$kind}».");

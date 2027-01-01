@@ -20,6 +20,7 @@ use Taxmod\Core\Import\IntakeVerdict;
 use Taxmod\Core\Import\Money;
 use Taxmod\Core\Import\OrderComparison;
 use Taxmod\Core\Import\OrderProposal;
+use Taxmod\Core\Import\ParcelLines;
 use Taxmod\Core\Import\ProposalGroup;
 use Taxmod\Core\Import\ProposalKind;
 use Taxmod\Core\Import\ResolvingSource;
@@ -1018,7 +1019,10 @@ final class InboxScreen
                     $shippedDone = true;
                 }
 
+                // D-XXXX: a message that names only some of the order's items, or items of another order in its parcel.
+                $parcel = self::parcel($model, $step, $existing);
                 $deliveredOn = $step->kind === ProposalKind::Delivered && ($existing->receivedAt === null || $existing->receivedAt === '')
+                    && ($parcel === null || $parcel['whole'])
                     ? self::dated($row, null)
                     : null;
 
@@ -1034,14 +1038,17 @@ final class InboxScreen
                 // ⚠️ *The order's status belongs to the stock process (D-1037, D-1038): the inbox only reports the event,
                 // once everything is written. Without a listener nothing happens.*
                 if (in_array($step->kind, [ProposalKind::Shipped, ProposalKind::Delivered], true) && $existing->recordId > 0) {
-                    $events[] = [
-                        $existing->recordId,
-                        $step->kind === ProposalKind::Shipped ? 'shipped' : 'delivered',
-                        // The stock process moves the status on and reads no date from it; an archive message has none (D-1350).
-                        self::dated($row, $step->kind === ProposalKind::Shipped ? $step->shippedDate : null) ?? '',
-                        (string) ($row['source'] ?? '') === 'mail' ? 'mail' : 'api',
-                        (string) ($step->externalId ?? $row['id']),
-                    ];
+                    $kind = $step->kind === ProposalKind::Shipped ? 'shipped' : 'delivered';
+                    // The stock process moves the status on and reads no date from it; an archive message has none (D-1350).
+                    $on = self::dated($row, $step->kind === ProposalKind::Shipped ? $step->shippedDate : null) ?? '';
+                    $channel = (string) ($row['source'] ?? '') === 'mail' ? 'mail' : 'api';
+                    $reference = (string) ($step->externalId ?? $row['id']);
+                    $events[] = [$existing->recordId, $kind, $on, $channel, $reference, $parcel === null || $parcel['whole'] ? [] : $parcel['own']];
+
+                    // D-XXXX: the purchases of other orders that came in this parcel; only these, never their whole order.
+                    foreach ($parcel['foreign'] ?? [] as $other) {
+                        $events[] = [$other['order']->recordId, $kind, $on, $channel, $reference, $other['lines']];
+                    }
                 }
 
                 // An invoice is a record of its own, linked to the order (D-1024); its own write, it creates a record.
@@ -1197,6 +1204,24 @@ final class InboxScreen
         if ($source instanceof ResolvingSource) {
             $source->resolved((array) json_decode((string) ($row['evidence'] ?? ''), true), $status);
         }
+    }
+
+    /**
+     * D-XXXX: which purchases a shipping or delivery message covers — null where it cannot tell (no items, no number, a
+     * new order), and the whole order is meant as before.
+     *
+     * @return array{own: list<int>, whole: bool, foreign: array<int, array{order: ExistingOrder, lines: list<int>}>}|null
+     */
+    private static function parcel(ModelGateway $model, OrderProposal $step, ExistingOrder $existing): ?array
+    {
+        if (! in_array($step->kind, [ProposalKind::Shipped, ProposalKind::Delivered], true) || $step->lines === [] || $step->numberMissing
+            || $existing->recordId <= 0 || $existing->lines === []) {
+            return null;
+        }
+
+        $others = $model->openOrdersOf($step->platform, $existing->recordId);
+
+        return ParcelLines::split($step, $existing, $others instanceof WP_Error ? [] : $others);
     }
 
     /** @param ModelGateway $model the gateway of the orders; a sale is looked up on its own side */
