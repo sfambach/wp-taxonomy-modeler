@@ -619,6 +619,46 @@ wp_set_current_user((int) ($admin[0] ?? 1));
 $imEditor = array_column($plugin->screen()->blockEditorNode((int) $ergebnis['refs']['i'])['records'], null, 'id');
 check('der Editor bekommt je Satz die Worte aller Felder zum Filtern', str_contains((string) ($imEditor[$ergebnis['refs']['r']]['search'] ?? ''), '< 120°'), wp_json_encode($imEditor[$ergebnis['refs']['r']] ?? null));
 
+echo "Nachtlauf: Lücken, Profil, Namen (02.01.2027)\n";
+
+if (is_array($orte)) {
+    $r = $orte['refs'];
+
+    $gezeigt = $query->execute(['node' => $ergebnis['refs']['i'], 'where' => [['field' => $r['ort'], 'op' => 'referenced']]]);
+    check('referenced findet, worauf ein Satz über das Feld zeigt (Haus und Kiste)', is_array($gezeigt) && $gezeigt['total'] === 2
+        && array_column($gezeigt['records'], 'id') === [$r['haus'], $r['kiste']], wp_json_encode($gezeigt));
+    $ohne = $query->execute(['node' => $ergebnis['refs']['i'], 'where' => [['field' => $r['ort'], 'op' => 'not_referenced'], ['field' => $r['ort'], 'op' => 'not_empty']]]);
+    check('not_referenced lässt sie weg', is_array($ohne) && array_column($ohne['records'], 'id') === [$r['ding'], $r['anderes']], wp_json_encode($ohne));
+
+    $luecken = $query->execute(['node' => $ergebnis['refs']['i'], 'where' => [['field' => $ergebnis['refs']['f'], 'op' => 'in', 'values' => ['__ab NE555', '__ab Haus']]], 'empty_of' => [$r['ort'], $r['oben']], 'compact' => true]);
+    check('empty_of + compact nennt je Satz nur Id und leere Felder', is_array($luecken)
+        && $luecken['records'] === [[$r['haus'], [$r['ort'], $r['oben']]], [$r['ding'], [$r['oben']]]], wp_json_encode($luecken));
+
+    $profil = wp_get_ability('taxmod/record-profile');
+    check('record-profile ist registriert und liest nur', $profil !== null && ($profil->get_meta()['annotations']['readonly'] ?? false) === true);
+    $p = $profil?->execute(['records' => [$r['ding'], $r['haus'], 99999999], 'referrers' => [$r['ort']]]);
+    $ding = is_array($p) ? ($p['records'][0] ?? []) : [];
+    $haus = is_array($p) ? ($p['records'][1] ?? []) : [];
+    check('das Profil nennt Wert, Verweis und leere Felder', (((array) ($ding['v'] ?? []))[$ergebnis['refs']['f']] ?? null) === '__ab NE555'
+        && (((array) ($ding['ref'] ?? []))[$r['ort']] ?? null) === $r['kiste']
+        && in_array($r['oben'], $ding['empty'] ?? [], true) && ! in_array($r['ort'], $ding['empty'] ?? [], true), wp_json_encode($ding));
+    check('das Profil nennt die Felder je Knoten einmal', isset(((array) ($p['shapes'] ?? []))[(string) $ergebnis['refs']['i']]['fields'])
+        && in_array($r['ort'], array_column(((array) $p['shapes'])[(string) $ergebnis['refs']['i']]['fields'], 'id'), true), wp_json_encode($p['shapes'] ?? null));
+    check('referrers bringt die Sätze, die auf den Satz zeigen, mitprofiliert', array_column($haus['referrers'][(string) $r['ort']] ?? [], 'id') === [$r['anderes']], wp_json_encode($haus));
+    check('ein unbekannter Satz steht unter missing', ($p['missing'] ?? null) === [99999999], wp_json_encode($p['missing'] ?? null));
+    check('mehr als 20 Sätze werden abgewiesen', is_wp_error($profil?->execute(['records' => range(1, 21)])));
+
+    $namen = wp_get_ability('taxmod/resolve-names');
+    check('resolve-names ist registriert und liest nur', $namen !== null && ($namen->get_meta()['annotations']['readonly'] ?? false) === true);
+    $n = $namen?->execute(['field' => $r['ort'], 'names' => ['__AB kiste', '__ab gibtsnicht']]);
+    check('resolve-names findet den Satz zum Namen und rät sonst nicht', is_array($n) && $n['space'] === 'record'
+        && ($n['names'][0]['id'] ?? null) === $r['kiste'] && ($n['names'][1]['id'] ?? 0) === null, wp_json_encode($n));
+
+    wp_set_current_user(0);
+    check('record-profile und resolve-names weisen einen Gast ab', is_wp_error($profil?->execute(['records' => [$r['ding']]])) && is_wp_error($namen?->execute(['field' => $r['ort'], 'names' => ['x']])));
+    wp_set_current_user((int) ($admin[0] ?? 1));
+}
+
 echo "Mehrere Lesungen in einem Aufruf\n";
 
 $batch = wp_get_ability('taxmod/batch');

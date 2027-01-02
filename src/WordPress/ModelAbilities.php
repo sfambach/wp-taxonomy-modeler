@@ -113,6 +113,14 @@ final class ModelAbilities
     /** So viele Sätze liefert eine Seite von `read-node` höchstens. */
     private const MAX_RECORDS_PAGE = 1000;
 
+    /** `taxmod/record-profile`: records asked per call, and records profiled in all with their parts and referrers. */
+    private const MAX_PROFILES = 20;
+
+    private const MAX_PROFILED = 200;
+
+    /** `taxmod/resolve-names`: beyond this many records to choose from, a search is the way. */
+    private const MAX_NAME_CANDIDATES = 3000;
+
     /** So viele Felder liefert eine Seite von `fields` höchstens. */
     private const MAX_FIELDS_PAGE = 1000;
 
@@ -232,7 +240,7 @@ final class ModelAbilities
         // *D-1209: ask for the records that matter instead of reading a whole node — «is anything stored under Alex?» once meant 561 lots.*
         wp_register_ability('taxmod/query', [
             'label'               => __('Query records', 'taxmod'),
-            'description'         => __('Records of a node (and its subtree unless subtree is false) that meet every condition, one page of them with the total. where: list of {field: relation id, op: eq | in | contains | empty | not_empty | within | fits, value or values}; eq and in compare the stored value (text, number, date YYYY-MM-DD, or the id a reference points at), contains a text ignoring case; within {field, value: record id, parent_field} matches a reference to that record or any record below it by its parent field (e.g. a storage place and its sub-places); fits {field, value: node id} on a field choosing a node matches that node, any node below it, and each ancestor of it up to the target of the field (e.g. «all computers» is found for XT). search: a word in any text value. fields: relation ids or names to answer with, as the words the screen shows; without fields each record comes with its own word only. A part (e.g. a position of a transaction) names its head as part_of. Without node the search covers everything under Model. limit 1–500 (default 50), offset. Each record comes with link, the page it opens on for the owner (the module that keeps it, else the modeller), unless links is false.', 'taxmod'),
+            'description'         => __('Records of a node (and its subtree unless subtree is false) that meet every condition, one page of them with the total. where: list of {field: relation id, op: eq | in | contains | empty | not_empty | within | fits, value or values}; eq and in compare the stored value (text, number, date YYYY-MM-DD, or the id a reference points at), contains a text ignoring case; within {field, value: record id, parent_field} matches a reference to that record or any record below it by its parent field (e.g. a storage place and its sub-places); fits {field, value: node id} on a field choosing a node matches that node, any node below it, and each ancestor of it up to the target of the field (e.g. «all computers» is found for XT). referenced / not_referenced {field} (no value) match the records that some record does / does not point at through that field of another node (e.g. materials a stock article names). search: a word in any text value. fields: relation ids or names to answer with, as the words the screen shows; without fields each record comes with its own word only. A part (e.g. a position of a transaction) names its head as part_of. Without node the search covers everything under Model. limit 1–500 (default 50), offset. Each record comes with link, the page it opens on for the owner (the module that keeps it, else the modeller), unless links is false.', 'taxmod'),
             'category'            => self::CATEGORY,
             'input_schema'        => [
                 'type'       => 'object',
@@ -245,6 +253,8 @@ final class ModelAbilities
                     'limit'   => ['type' => 'integer', 'minimum' => 1, 'maximum' => RecordQuery::MAX_LIMIT, 'default' => RecordQuery::DEFAULT_LIMIT],
                     'offset'  => ['type' => 'integer', 'minimum' => 0, 'default' => 0],
                     'links'   => ['type' => 'boolean', 'default' => true, 'description' => __('Each record with the page it opens on (link); false leaves the links out.', 'taxmod')],
+                    'empty_of' => ['type' => 'array', 'items' => ['type' => 'integer', 'minimum' => 1], 'maxItems' => 50, 'description' => __('Relation ids: each record names under empty which of these fields hold no value there.', 'taxmod')],
+                    'compact' => ['type' => 'boolean', 'default' => false, 'description' => __('Records as bare ids, or as [id, empty] with empty_of; no words, links or values.', 'taxmod')],
                 ],
                 'additionalProperties' => false,
             ],
@@ -590,6 +600,46 @@ final class ModelAbilities
         ]);
 
         // *Vor und nach jedem Umbau an einem Renderer: welche Beiträge zeigen welchen Satz ([D-1052](../../docs/NewConcept/90-decision-log.md)).*
+        // Night run 02.01.2027 (4 of 324 materials, the host refusing after a few calls): everything a record holds and lacks in one call.
+        wp_register_ability('taxmod/record-profile', [
+            'label'               => __('Profile of records', 'taxmod'),
+            'description'         => __('Up to 20 records in one call, each with what it holds and what it lacks. shapes: per node once its fields (id, name, kind, type, many, target, records when it chooses records, computed when it is built from others). Per record: id, node, word, link, v {field id: the text the screen shows}, ref {field id: the id a reference points at, a list where it holds several}, empty (the field ids without value; computed fields never), parts {field id: profiles of its part records, e.g. a supplier reference with company and number}, and with referrers [relation ids] the records pointing at it through those fields, profiled the same way (e.g. the stock article of a material). fields narrows v, ref and empty to these relation ids (shapes stay whole). At most 200 records are profiled in all; truncated says so.', 'taxmod'),
+            'category'            => self::CATEGORY,
+            'input_schema'        => [
+                'type'       => 'object',
+                'properties' => [
+                    'records'   => ['type' => 'array', 'minItems' => 1, 'maxItems' => self::MAX_PROFILES, 'items' => $id],
+                    'fields'    => ['type' => 'array', 'items' => $id],
+                    'parts'     => ['type' => 'boolean', 'default' => true],
+                    'referrers' => ['type' => 'array', 'maxItems' => 5, 'items' => $id],
+                    'links'     => ['type' => 'boolean', 'default' => true],
+                ],
+                'required'   => ['records'],
+                'additionalProperties' => false,
+            ],
+            'execute_callback'    => fn (mixed $input = null) => $this->guarded(fn (): array => $this->recordProfile(is_array($input) ? $input : [])),
+            'permission_callback' => $this->allowedToRead(...),
+            'meta'                => ['public' => true, 'annotations' => ['readonly' => true, 'destructive' => false, 'idempotent' => true]],
+        ]);
+
+        wp_register_ability('taxmod/resolve-names', [
+            'label'               => __('Ids for names', 'taxmod'),
+            'description'         => __('The id a field would take for each name, e.g. a package «TO-252» for a field choosing a node or a unit «°C» for a field choosing a record. field: the relation id of the field that is to hold the value (inside a part, the field of the part). names: up to 50. Matches the name exactly (case ignored), else only its letters and digits, and only when one candidate fits; otherwise id is null and candidates lists up to 5 that contain the name — nothing is guessed. Answers space (node or record) and target (the node the field chooses from).', 'taxmod'),
+            'category'            => self::CATEGORY,
+            'input_schema'        => [
+                'type'       => 'object',
+                'properties' => [
+                    'field' => $id,
+                    'names' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 50, 'items' => ['type' => 'string']],
+                ],
+                'required'   => ['field', 'names'],
+                'additionalProperties' => false,
+            ],
+            'execute_callback'    => fn (mixed $input = null) => $this->guarded(fn (): array => $this->resolveNames(is_array($input) ? $input : [])),
+            'permission_callback' => $this->allowedToRead(...),
+            'meta'                => ['public' => true, 'annotations' => ['readonly' => true, 'destructive' => false, 'idempotent' => true]],
+        ]);
+
         wp_register_ability('taxmod/block-usage', [
             'label'               => __('List record block usage', 'taxmod'),
             'description'         => __('Every taxmod/record block in posts and pages of any status: post id, title, status, type, display, node, record, records, field, via and row fields; also as CSV.', 'taxmod'),
@@ -1296,6 +1346,20 @@ final class ModelAbilities
             }
         }
 
+        // Night run 02.01.2027: which of the named fields are empty at each record, ids only — a work list without the values.
+        $gapsOf = array_values(array_unique(array_filter(array_map('intval', is_array($input['empty_of'] ?? null) ? $input['empty_of'] : []))));
+        $filled = $gapsOf === [] || $ids === [] ? [] : $records->filledFields($ids, $gapsOf);
+
+        if (($input['compact'] ?? false) === true) {
+            $rows = [];
+
+            foreach ($ids as $id) {
+                $rows[] = $gapsOf === [] ? $id : [$id, array_values(array_diff($gapsOf, $filled[$id] ?? []))];
+            }
+
+            return ['total' => $page['total'], 'offset' => $q->offset, 'records' => $rows] + ($gapsOf === [] ? [] : ['columns' => ['id', 'empty']]);
+        }
+
         $rows  = [];
         $links = ($input['links'] ?? true) === false ? [] : AgentLinks::of(array_intersect_key($at, array_flip($ids)));
 
@@ -1306,10 +1370,281 @@ final class ModelAbilities
                 $row['values'] = $values[$id] ?? [];
             }
 
+            if ($gapsOf !== []) {
+                $row['empty'] = array_values(array_diff($gapsOf, $filled[$id] ?? []));
+            }
+
             $rows[] = $row;
         }
 
         return ['total' => $page['total'], 'offset' => $q->offset, 'records' => $rows] + ($unknown === [] ? [] : ['unknown_fields' => $unknown]);
+    }
+
+    /**
+     * `taxmod/record-profile`: the records asked, their parts and the records pointing at them, in as few reads as the ids allow —
+     * one read of values, one of words per node, one of texts for all (night run 02.01.2027).
+     *
+     * @param array<string, mixed> $input
+     * @return array<string, mixed>
+     */
+    private function recordProfile(array $input): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', is_array($input['records'] ?? null) ? $input['records'] : []))));
+
+        if ($ids === [] || count($ids) > self::MAX_PROFILES) {
+            throw new \InvalidArgumentException(sprintf('records: 1 to %d record ids.', self::MAX_PROFILES));
+        }
+
+        $repo      = new WpdbRecordRepository();
+        $nur       = array_map('intval', is_array($input['fields'] ?? null) ? $input['fields'] : []);
+        $verweise  = array_values(array_filter(array_map('intval', is_array($input['referrers'] ?? null) ? $input['referrers'] : [])));
+        $mitLinks  = ($input['links'] ?? true) !== false;
+        $budget    = self::MAX_PROFILED;
+        $formen    = [];
+        $gekappt   = false;
+
+        $profile = function (array $satzIds, bool $mitTeilen) use (&$profile, &$budget, &$formen, &$gekappt, $repo, $nur, $mitLinks): array {
+            if (count($satzIds) > $budget) {
+                $satzIds = array_slice($satzIds, 0, max(0, $budget));
+                $gekappt = true;
+            }
+
+            $budget -= count($satzIds);
+            $saetze  = $satzIds === [] ? [] : $repo->byIds($satzIds);
+
+            if ($saetze === []) {
+                return [];
+            }
+
+            $screen = $this->screen();
+            $jeKnoten = [];
+
+            foreach ($saetze as $satz) {
+                $jeKnoten[(int) $satz->nodeId][] = (int) $satz->id;
+            }
+
+            $felderAn = [];
+            $alle     = [];
+
+            foreach (array_keys($jeKnoten) as $knoten) {
+                $felderAn[$knoten] = [];
+                $neu               = ! isset($formen[$knoten]);
+
+                foreach ($screen->fieldsWithTypes($knoten) as ['relation' => $r, 'type' => $type]) {
+                    $berechnet = $screen->composedOf($r, $knoten) !== [];
+                    $felderAn[$knoten][] = ['relation' => $r, 'computed' => $berechnet];
+                    $alle[$r->id] ??= $r;
+
+                    if ($neu) {
+                        $formen[$knoten]['fields'][] = ['id' => $r->id, 'name' => $r->name, 'kind' => $r->kind->value, 'type' => $type?->value, 'many' => $r->multiplicity->allowsMany(), 'target' => $r->toNodeId]
+                            + ($screen->choosesRecords($r, $type) ? ['records' => true] : [])
+                            + ($berechnet ? ['computed' => true] : []);
+                    }
+                }
+
+                $formen[$knoten]['name'] ??= $this->node($knoten)->name;
+                $formen[$knoten]['fields'] ??= [];
+            }
+
+            $gewaehlt = $nur === [] ? array_values($alle) : array_values(array_filter($alle, static fn ($r): bool => in_array($r->id, $nur, true)));
+            $texte    = $screen->fieldTexts(array_keys($saetze), $gewaehlt);
+            $werte    = $repo->valuesOfMany(array_keys($saetze));
+            $worte    = [];
+
+            foreach ($jeKnoten as $knoten => $drin) {
+                $worte += $screen->recordWords($drin, $knoten);
+            }
+
+            $links = $mitLinks ? AgentLinks::of(array_map(static fn ($s): int => (int) $s->nodeId, $saetze)) : [];
+            $aus   = [];
+            $teileVon = [];
+
+            foreach ($saetze as $satzId => $satz) {
+                $satzId = (int) $satzId;
+                $v      = [];
+                $ref    = [];
+                $belegt = [];
+
+                foreach ($werte[$satzId] ?? [] as $wert) {
+                    $belegt[$wert->relationId] = true;
+
+                    if ($nur !== [] && ! in_array($wert->relationId, $nur, true)) {
+                        continue;
+                    }
+
+                    $ziel = $wert->value->reference;
+
+                    if ($ziel === null) {
+                        continue;
+                    }
+
+                    $feld = $alle[$wert->relationId] ?? null;
+
+                    if ($mitTeilen && $feld !== null && $feld->kind === RelationKind::Composition && $wert->value->referenceSpace === \Taxmod\Core\Model\ReferenceSpace::Record) {
+                        $teileVon[$satzId][$wert->relationId][] = $ziel;
+                    }
+
+                    $ref[$wert->relationId] = array_key_exists($wert->relationId, $ref) ? [...(array) $ref[$wert->relationId], $ziel] : $ziel;
+                }
+
+                foreach ($gewaehlt as $r) {
+                    $text = (string) ($texte[$r->id][$satzId] ?? '');
+
+                    if ($text !== '' && isset($belegt[$r->id])) {
+                        $v[$r->id] = $text;
+                    }
+                }
+
+                $leer = [];
+
+                foreach ($felderAn[(int) $satz->nodeId] ?? [] as ['relation' => $r, 'computed' => $berechnet]) {
+                    if (! $berechnet && ! isset($belegt[$r->id]) && ($nur === [] || in_array($r->id, $nur, true))) {
+                        $leer[] = $r->id;
+                    }
+                }
+
+                $aus[$satzId] = ['id' => $satzId, 'node' => (int) $satz->nodeId, 'word' => trim((string) ($worte[$satzId] ?? ''))]
+                    + (isset($links[$satzId]) ? ['link' => $links[$satzId]] : [])
+                    + ['v' => (object) $v, 'ref' => (object) $ref, 'empty' => $leer];
+            }
+
+            // Parts one level down, all records' parts in one go; a part's own parts (e.g. a value with its unit) stay references.
+            $alleTeile = [];
+
+            foreach ($teileVon as $jeFeld) {
+                foreach ($jeFeld as $teile) {
+                    array_push($alleTeile, ...$teile);
+                }
+            }
+
+            $teilProfile = $alleTeile === [] ? [] : $profile(array_values(array_unique($alleTeile)), false);
+
+            foreach ($teileVon as $satzId => $jeFeld) {
+                foreach ($jeFeld as $feld => $teile) {
+                    foreach ($teile as $teil) {
+                        if (isset($teilProfile[$teil])) {
+                            $aus[$satzId]['parts'][(string) $feld][] = $teilProfile[$teil];
+                        }
+                    }
+                }
+            }
+
+            return $aus;
+        };
+
+        $aus     = $profile($ids, ($input['parts'] ?? true) !== false);
+        $fehlend = array_values(array_diff($ids, array_keys($aus)));
+
+        if ($verweise !== [] && $aus !== []) {
+            $von = [];
+
+            foreach ($repo->referrersOfMany(array_keys($aus)) as $ziel => $zeilen) {
+                foreach ($zeilen as $zeile) {
+                    if (in_array($zeile->relationId, $verweise, true)) {
+                        $von[(int) $ziel][$zeile->relationId][] = $zeile->recordId;
+                    }
+                }
+            }
+
+            $alleVon = [];
+
+            foreach ($von as $jeFeld) {
+                foreach ($jeFeld as $liste) {
+                    array_push($alleVon, ...$liste);
+                }
+            }
+
+            $verweisProfile = $alleVon === [] ? [] : $profile(array_values(array_unique($alleVon)), ($input['parts'] ?? true) !== false);
+
+            foreach ($von as $ziel => $jeFeld) {
+                foreach ($jeFeld as $feld => $liste) {
+                    foreach (array_unique($liste) as $quelle) {
+                        if (isset($verweisProfile[$quelle])) {
+                            $aus[$ziel]['referrers'][(string) $feld][] = $verweisProfile[$quelle];
+                        }
+                    }
+                }
+            }
+        }
+
+        $geordnet = [];
+
+        foreach ($ids as $id) {
+            if (isset($aus[$id])) {
+                $geordnet[] = $aus[$id];
+            }
+        }
+
+        $formenAus = [];
+
+        foreach ($formen as $knoten => $form) {
+            $formenAus[(string) $knoten] = ['name' => $form['name'] ?? '', 'fields' => $form['fields'] ?? []];
+        }
+
+        return ['shapes' => (object) $formenAus, 'records' => $geordnet]
+            + ($fehlend === [] ? [] : ['missing' => $fehlend])
+            + ($gekappt ? ['truncated' => true] : []);
+    }
+
+    /**
+     * `taxmod/resolve-names`: the ids a field would take for names, among what that field chooses from — the nodes below its
+     * target, or the records there ({@see NameMatch}).
+     *
+     * @param array<string, mixed> $input
+     * @return array<string, mixed>
+     */
+    private function resolveNames(array $input): array
+    {
+        $feld = (new Persistence\WpdbRelationRepository())->byId((int) ($input['field'] ?? 0));
+
+        if ($feld === null) {
+            throw new \InvalidArgumentException(sprintf('There is no field %d.', (int) ($input['field'] ?? 0)));
+        }
+
+        $screen = $this->screen();
+        $type   = $screen->typesOfFields([$feld])[$feld->id] ?? null;
+
+        if ($feld->kind === RelationKind::Composition) {
+            throw new \InvalidArgumentException(sprintf('Field %d holds parts of its own; name the field inside the part (node %d).', $feld->id, $feld->toNodeId));
+        }
+
+        $ziel    = $this->node($feld->toNodeId);
+        $knoten  = [$ziel->id => $ziel->name];
+
+        foreach ((new Tree(new Persistence\WpdbNodeRepository()))->rowsUnder($ziel, [$this->framework()->trash()->id]) as $row) {
+            $knoten[$row['node']->id] = $row['node']->name;
+        }
+
+        $raum = $screen->choosesRecords($feld, $type) ? 'record' : 'node';
+        $kandidaten = $knoten;
+
+        if ($raum === 'record') {
+            $satzIds = [];
+
+            foreach ((new WpdbRecordRepository())->ofNodes(array_keys($knoten)) as $liste) {
+                foreach ($liste as $satz) {
+                    if ($satz->recordType !== RecordType::Settings) {
+                        $satzIds[] = (int) $satz->id;
+                    }
+                }
+            }
+
+            if (count($satzIds) > self::MAX_NAME_CANDIDATES) {
+                throw new \InvalidArgumentException(sprintf('Field %d chooses among %d records; use taxmod/query with search instead.', $feld->id, count($satzIds)));
+            }
+
+            $kandidaten = array_map(static fn ($w): string => trim((string) $w), $screen->recordWords($satzIds, $ziel->id));
+        }
+
+        $namen = [];
+
+        foreach (is_array($input['names'] ?? null) ? array_slice($input['names'], 0, 50) : [] as $name) {
+            if (is_scalar($name) && trim((string) $name) !== '') {
+                $namen[] = ['name' => (string) $name] + \Taxmod\Core\Service\NameMatch::of($kandidaten, (string) $name);
+            }
+        }
+
+        return ['field' => $feld->id, 'target' => $ziel->id, 'space' => $raum, 'names' => $namen];
     }
 
     /**
