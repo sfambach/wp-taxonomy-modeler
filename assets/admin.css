@@ -3189,6 +3189,12 @@ fieldset.taxmod-read-only {
     border-top: 1px solid #dcdcde;
 }
 
+/* Stefan 02.01.2027 (Sammelumbuchen): a hidden second button («auch», data-browse-also) stood as an empty small button between
+ * «Umbuchen» and «Abbrechen» — WordPress' `.button { display: inline-block }` outweighs the `hidden` attribute. */
+.taxmod-browse-foot .button[hidden] {
+    display: none;
+}
+
 /* Stefan 30.12.: the quantity a use books stands left in the foot, its buttons stay right. */
 .taxmod-browse-amount {
     display: inline-flex;
