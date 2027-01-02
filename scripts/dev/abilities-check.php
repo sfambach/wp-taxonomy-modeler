@@ -652,7 +652,7 @@ if (is_array($orte)) {
     check('resolve-names ist registriert und liest nur', $namen !== null && ($namen->get_meta()['annotations']['readonly'] ?? false) === true);
     $n = $namen?->execute(['field' => $r['ort'], 'names' => ['__AB kiste', '__ab gibtsnicht']]);
     check('resolve-names findet den Satz zum Namen und rät sonst nicht', is_array($n) && $n['space'] === 'record'
-        && ($n['names'][0]['id'] ?? null) === $r['kiste'] && ($n['names'][1]['id'] ?? 0) === null, wp_json_encode($n));
+        && ($n['names'][0]['id'] ?? null) === $r['kiste'] && array_key_exists('id', $n['names'][1] ?? []) && $n['names'][1]['id'] === null, wp_json_encode($n));
 
     wp_set_current_user(0);
     check('record-profile und resolve-names weisen einen Gast ab', is_wp_error($profil?->execute(['records' => [$r['ding']]])) && is_wp_error($namen?->execute(['field' => $r['ort'], 'names' => ['x']])));
