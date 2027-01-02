@@ -639,6 +639,8 @@ function taxmodSayBad( text ) {
 		var panel = panelOf( target );
 
 		window.setTimeout( function () {
+			baumGleichOffen( target, panel );
+
 			if ( window.taxmodKnotenVorwaehlen ) {
 				window.taxmodKnotenVorwaehlen( target.closest( '.taxmod-chooser' ) );
 			}
@@ -666,6 +668,37 @@ function taxmodSayBad( text ) {
 		}
 	} );
 	/**
+	 * Stefan 02.01.2027 («Und es ist auch wieder verdeckt … ich muss erst auf die Buttons drücken. Ich dachte, das hätten wir endlich
+	 * geklärt, dass es inline im Dialog ist»): ein Dialog mit mehreren Feldern und genau einem Baumwähler (Umbuchen, Falsches Material,
+	 * Sammelumbuchen …) zeigt den Baum sofort offen unter seinem Feld — nicht erst nach einem Klick aufs Baumsymbol (ersetzt D-1488
+	 * «zu, bis Feld oder Baumknopf ihn öffnen» für diesen Fall). Er bleibt nach einer Wahl offen; das Feld zeigt die Wahl.
+	 * Mehrere Wähler in einem Dialog klappen weiter einzeln auf, sonst stünden mehrere Bäume übereinander.
+	 * Geprüft von scripts/dev/tree-in-dialog-open-check.js.
+	 */
+	function baumGleichOffen( aussen, panel ) {
+		var huelle = aussen.closest( '.taxmod-chooser' );
+
+		// *Nur ein Dialog, der selbst kein Wähler ist, und nur solange er offen ist (der Ein-Feld-Dialog wird zum Baumdialog).*
+		if ( ! panel || ! aussen.checked || ! huelle || huelle.classList.contains( 'taxmod-pick' ) ) {
+			return;
+		}
+
+		var innen = Array.prototype.filter.call( panel.querySelectorAll( '.taxmod-chooser.taxmod-pick > ' + SWITCH ), function ( schalter ) {
+			return schalter.parentNode.parentNode && schalter.parentNode.parentNode.closest( PANEL ) === panel;
+		} );
+
+		if ( innen.length !== 1 || innen[ 0 ].checked ) {
+			return;
+		}
+
+		innen[ 0 ].parentNode.setAttribute( 'data-taxmod-stays-open', '1' );
+		innen[ 0 ].checked = true;
+		innen[ 0 ].dispatchEvent( new Event( 'change', { bubbles: true } ) );
+	}
+
+	window.taxmodBaumGleichOffen = baumGleichOffen;
+
+	/**
 	 * Das Suchfeld im Auswahldialog -- TASK-031.
 	 *
 	 * Der Baum ist eine flache Folge von Zeilen mit Einrueckung, keine Verschachtelung im DOM.
@@ -691,24 +724,56 @@ function taxmodSayBad( text ) {
 			return;
 		}
 
-		var gesucht = feld.value.trim().toLowerCase();
+		// Stefan 02.01.2027 («nach WA Platinen gesucht … findet er nicht»): jedes Wort für sich, in beliebiger Reihenfolge, im Namen der
+		// Zeile, im Weg über ihr («Verkauf Platinen» findet «Verkauf › Verkauf Platinen und Kits», auch «Platinen Verkauf») oder in ihrer
+		// Nummer («128210», «K-128210»).
+		var woerter = feld.value.trim().toLowerCase().split( /\s+/ ).filter( Boolean ).map( function ( wort ) {
+			return wort.replace( /^[a-z]-(?=\d+$)/, '' );
+		} );
 		var zeilen  = panel.querySelectorAll( '.taxmod-tree-row' );
 		var treffer = [];
 		var weg     = [];
 		var stapel  = [];
+		var texte   = [];
 		var i;
+
+		// *Leeres Suchfeld: der Klappzustand gilt wieder. Vorher bekam jede Zeile die Trefferklasse und stand offen da, während die Pfeile
+		// «zu» zeigten — der erste Klick schien nichts zu tun, erst der zweite klappte zu (Stefan 02.01.2027).*
+		if ( woerter.length === 0 ) {
+			for ( i = 0; i < zeilen.length; i++ ) {
+				zeilen[ i ].style.removeProperty( 'display' );
+				zeilen[ i ].classList.remove( 'taxmod-tree-row-hit', 'taxmod-tree-row-way', 'taxmod-tree-row-miss' );
+			}
+
+			return;
+		}
 
 		for ( i = 0; i < zeilen.length; i++ ) {
 			var name  = zeilen[ i ].querySelector( '.taxmod-chooser-name' )
 				|| zeilen[ i ].querySelector( '.taxmod-tree-label' );
-			var text  = name ? name.textContent.toLowerCase() : '';
+			var knopf = zeilen[ i ].querySelector( 'input[type="radio"]' );
 			var tiefe = parseInt( zeilen[ i ].getAttribute( 'data-depth' ) || '0', 10 );
 
 			stapel[ tiefe ] = i;
 			stapel.length   = tiefe + 1;
-			treffer[ i ]    = gesucht === '' || text.indexOf( gesucht ) !== -1;
+			texte[ i ]      = ( name ? name.textContent.toLowerCase() : '' ) + ' ' + ( knopf && knopf.value ? knopf.value : '' );
 
-			if ( treffer[ i ] && gesucht !== '' ) {
+			var ganz = texte[ i ];
+
+			for ( var drueber = 0; drueber < tiefe; drueber++ ) {
+				if ( stapel[ drueber ] !== undefined ) {
+					ganz += ' ' + texte[ stapel[ drueber ] ];
+				}
+			}
+
+			// *Der Treffer ist die Zeile, deren eigener Name wenigstens ein Wort trägt; der Weg allein macht keine Zeile zum Treffer.*
+			treffer[ i ] = woerter.every( function ( wort ) {
+				return ganz.indexOf( wort ) !== -1;
+			} ) && woerter.some( function ( wort ) {
+				return texte[ i ].indexOf( wort ) !== -1;
+			} );
+
+			if ( treffer[ i ] ) {
 				for ( var oben = 0; oben < tiefe; oben++ ) {
 					if ( stapel[ oben ] !== undefined ) {
 						weg[ stapel[ oben ] ] = true;
@@ -903,7 +968,7 @@ function taxmodSayBad( text ) {
 
 		var schalter = chooser.querySelector( '.taxmod-dialog-switch' );
 
-		if ( schalter ) {
+		if ( schalter && ! chooser.hasAttribute( 'data-taxmod-stays-open' ) ) {
 			schalter.checked = false;
 		}
 	} );
@@ -5436,7 +5501,8 @@ function taxmodSayBad( text ) {
 		var drin    = chooser && chooser.parentElement ? chooser.parentElement.closest( '.taxmod-dialog-panel' ) : null;
 		var schalter = drin ? chooser.querySelector( ':scope > .taxmod-dialog-switch' ) : null;
 
-		if ( schalter && schalter.checked ) {
+		// *Ein Baum, der mit seinem Dialog offen steht (baumGleichOffen), bleibt offen.*
+		if ( schalter && schalter.checked && ! chooser.hasAttribute( 'data-taxmod-stays-open' ) ) {
 			window.setTimeout( function () {
 				schalter.checked = false;
 				schalter.focus();
