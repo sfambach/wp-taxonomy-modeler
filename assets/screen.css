@@ -15,6 +15,8 @@
 	--taxmod-red: #d63638;
 	--taxmod-yellow: #dba617;
 	color: var(--taxmod-ink);
+	/* The page's width is the measure of the head's gallery (25cqw, Stefan 2027-01-02 «1/4 der Seitenbreite»). */
+	container-type: inline-size;
 }
 
 /* D-1668 (2): sections as white cards with round corners. */
@@ -406,8 +408,6 @@
 	/* Stefan 29.12. «wenn der Barcode vergrößert ist, ist er hinter den Buttons»: the edge panels' `.taxmod-record-head` (admin.css)
 	 * faded this head to 70 % — its pictures pale, and the enlarged QR code see-through over the bar below. The page head is whole. */
 	opacity: 1;
-	/* The gallery's box is a quarter of the head's width (Stefan 2027-01-02 «1/4 der Seitenbreite»), measured with cqw. */
-	container-type: inline-size;
 	display: flex;
 	gap: 16px;
 	align-items: flex-start;
@@ -524,9 +524,14 @@
 	.taxmod-page .taxmod-record-head-code {
 		margin-left: 0;
 	}
-	/* On a narrow screen the code stands at the left under the pictures: it grows to the right, not out of the page. */
+	/* On a narrow screen the code stands at the left under the pictures: it grows up and to the right, not out of the screen
+	   below (Prüftor 2027-01-02, 390/412 px); 128 px already scan, so it grows by half only. */
 	.taxmod-page .taxmod-record-head-code .taxmod-qr {
-		transform-origin: top left;
+		transform-origin: bottom left;
+	}
+	.taxmod-page .taxmod-record-head-code:hover .taxmod-qr,
+	.taxmod-page .taxmod-record-head-code:focus-visible .taxmod-qr {
+		transform: scale(1.5);
 	}
 }
 
