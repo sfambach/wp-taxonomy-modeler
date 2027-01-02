@@ -406,6 +406,8 @@
 	/* Stefan 29.12. «wenn der Barcode vergrößert ist, ist er hinter den Buttons»: the edge panels' `.taxmod-record-head` (admin.css)
 	 * faded this head to 70 % — its pictures pale, and the enlarged QR code see-through over the bar below. The page head is whole. */
 	opacity: 1;
+	/* The gallery's box is a quarter of the head's width (Stefan 2027-01-02 «1/4 der Seitenbreite»), measured with cqw. */
+	container-type: inline-size;
 	display: flex;
 	gap: 16px;
 	align-items: flex-start;
@@ -464,9 +466,10 @@
 	}
 }
 /* Stefan 2026-12-31: with WP Usefull Blocks the pictures are its gallery — the title picture large, the strip beside it, «Bild
-   öffnen» on it. Its box has a size of its own, small (Stefan 2027-01-01 «Bilder in den Kasten bitte kleiner»): the head takes
-   its height from it, no fixed height here. */
+   öffnen» on it. Its box is a quarter of the page wide (Stefan 2027-01-02 «lass mal als grösse 1/4 der seiten breite festlegen»),
+   4:3, the caption under it; the head takes its height from it. */
 .taxmod-page .taxmod-record-head-images.taxmod-record-head-gallery {
+	--ub-gallery-side-width: 25cqw;
 	display: block;
 	height: auto;
 	overflow: visible;
@@ -503,8 +506,9 @@
 }
 .taxmod-page .taxmod-record-head-code .taxmod-qr {
 	display: block;
-	width: 64px;
-	height: 64px;
+	/* Stefan 2027-01-02 «so dass man ihn gleich scannen kann»: big enough for a phone camera straight off the screen. */
+	width: 128px;
+	height: 128px;
 	transform-origin: top right;
 	transition: transform .15s ease-out;
 	background: #fff;
@@ -513,7 +517,7 @@
 .taxmod-page .taxmod-record-head-code:focus-visible .taxmod-qr {
 	position: relative;
 	z-index: 10;
-	transform: scale(3);
+	transform: scale(2);
 	box-shadow: 0 2px 12px rgba(0, 0, 0, .25);
 }
 @media (max-width: 782px) {
