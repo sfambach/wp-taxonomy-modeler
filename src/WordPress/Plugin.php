@@ -1173,8 +1173,15 @@ final class Plugin
             'saving'  => __('Saving …', 'taxmod'),
         ]) . ';', 'before');
         wp_add_inline_script('taxmod-messages', 'window.taxmodMessageWords=' . wp_json_encode([
-            'none'   => __('No messages yet.', 'taxmod'),
-            'recent' => __('Recent messages', 'taxmod'),
+            'none'        => __('No messages yet.', 'taxmod'),
+            'recent'      => __('Recent messages', 'taxmod'),
+            'error'       => __('Error', 'taxmod'),
+            'close'       => __('Close', 'taxmod'),
+            'server'      => __('The server answered with an error (HTTP %s). The action was not carried out.', 'taxmod'),
+            'refused'     => __('The action failed: %s', 'taxmod'),
+            'refusedBare' => __('The action failed without a reason.', 'taxmod'),
+            'network'     => __('No answer from the server. The action was not carried out.', 'taxmod'),
+            'script'      => __('Error on the page: %s. The action was probably not carried out.', 'taxmod'),
         ]) . ';', 'before');
         wp_add_inline_script('taxmod-confirm', 'window.taxmodConfirmWords=' . wp_json_encode([
             'title'  => __('Please confirm', 'taxmod'),

@@ -1,7 +1,7 @@
 /**
  * D-1909, Earth r86: a refusal that comes back after a save stood only in the message field beside the heading, cut to
- * ««Breite» richtet s…». A refusal too long for the field also stands whole as a toast that stays until clicked away; a short
- * one and a success stay in the field alone.
+ * ««Breite» richtet s…». Since Stefan 02.01.2027 («sollte auch irgendwie ein Pop-up kommen») every refusal, short or long, also
+ * stands whole in the error pop-up that stays until «×» closes it; a success stays in the field alone.
  *
  * Real browser (Playwright), a tiny local server, the repository's messages.js and admin.css.
  * Run: node scripts/dev/refusal-whole-check.js
@@ -54,18 +54,18 @@ server.listen( 0, async () => {
 
 		return tab.evaluate( () => ( {
 			field: document.querySelector( '.taxmod-messages-last' ).textContent,
-			toasts: [ ...document.querySelectorAll( '.taxmod-toast' ) ].filter( ( t ) => getComputedStyle( t ).opacity === '1' ).map( ( t ) => t.textContent ),
+			toasts: [ ...document.querySelectorAll( '.taxmod-alarm li' ) ].map( ( t ) => t.textContent ),
 		} ) );
 	};
 
 	const lang = await shown( LONG, 'bad' );
 	check( 'a long refusal stands in the field', lang.field === LONG, JSON.stringify( lang ) );
 	check( 'and whole beside it after six seconds', lang.toasts.length === 1 && lang.toasts[ 0 ] === LONG, JSON.stringify( lang ) );
-	await tab.click( '.taxmod-toast' );
-	check( 'a click takes it away', await tab.locator( '.taxmod-toast' ).count() === 0, 'still there' );
+	await tab.click( '.taxmod-alarm-close' );
+	check( 'a click on «×» takes it away', await tab.locator( '.taxmod-alarm' ).count() === 0, 'still there' );
 
 	const kurz = await shown( 'Nicht gespeichert', 'bad' );
-	check( 'a short refusal stays in the field alone', kurz.field === 'Nicht gespeichert' && kurz.toasts.length === 0, JSON.stringify( kurz ) );
+	check( 'a short refusal opens the pop-up as well', kurz.field === 'Nicht gespeichert' && kurz.toasts.length === 1 && kurz.toasts[ 0 ] === 'Nicht gespeichert', JSON.stringify( kurz ) );
 
 	const gut = await shown( LONG, 'ok' );
 	check( 'a long success stays in the field alone', gut.toasts.length === 0, JSON.stringify( gut ) );
