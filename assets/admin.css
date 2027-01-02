@@ -2277,6 +2277,57 @@ body[data-taxmod-busy]::after {
     cursor: pointer;
 }
 
+/* Stefan 02.01.2027: an error is not only a line in the message field — it opens this pop-up and stays until closed. */
+.taxmod-alarm {
+    position: fixed;
+    z-index: 100003;
+    top: 46px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(36em, calc(100vw - 32px));
+    border: 2px solid #d63638;
+    border-radius: 8px;
+    background: #fff;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, .25);
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.taxmod-alarm-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: .4em .6em .4em 1em;
+    background: #d63638;
+    color: #fff;
+}
+
+.taxmod-alarm-close {
+    width: 28px;
+    height: 28px;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: #fff;
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.taxmod-alarm-close:hover,
+.taxmod-alarm-close:focus {
+    background: rgba(255, 255, 255, .2);
+}
+
+.taxmod-alarm ul {
+    margin: 0;
+    padding: .6em 1em .8em 2em;
+}
+
+.taxmod-alarm li {
+    margin: .2em 0;
+}
+
 @keyframes taxmod-toast-out {
     0%, 80% {
         opacity: 1;

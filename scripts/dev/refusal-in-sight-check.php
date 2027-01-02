@@ -2,8 +2,9 @@
 
 /**
  * D-1533: a refusal is seen where one acted. Stefan 20.11. «beim ersten Mal nicht gespeichert»: the page stayed down at the rows
- * while the refusal stood in the message field up beside the heading. With the field out of sight, a refusal shows as a toast as
- * well; in sight, it does not; an «ok» never does. Needs node with playwright, no WordPress.
+ * while the refusal stood in the message field up beside the heading. Since Stefan 02.01.2027 («sollte auch irgendwie ein Pop-up
+ * kommen») every refusal opens the error pop-up as well, the field in sight or not; an «ok» never does. Needs node with
+ * playwright, no WordPress.
  *
  *     php scripts/dev/refusal-in-sight-check.php
  */
@@ -26,10 +27,12 @@ const { chromium } = require('playwright');
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1200, height: 700 } });
   await page.goto('file://' + process.argv[2] + '/page.html');
-  const toasts = () => page.evaluate(() => document.querySelectorAll('.taxmod-toast').length);
+  const toasts = () => page.evaluate(() => document.querySelectorAll('.taxmod-alarm li').length);
+  const close = () => page.evaluate(() => document.querySelector('.taxmod-alarm-close').click());
   const out = {};
   await page.evaluate(() => window.taxmodMessage('in sight', 'bad'));
   out.inSight = await toasts();
+  await close();
   await page.evaluate(() => document.getElementById('rows').scrollIntoView());
   await page.evaluate(() => window.taxmodMessage('fine', 'ok'));
   out.okAway = await toasts();
@@ -45,9 +48,9 @@ array_map('unlink', glob($dir . '/*') ?: []);
 @rmdir($dir);
 
 $check('the browser measured', is_array($answer) && ! isset($answer['error']));
-$check('a refusal with the field in sight stays in the field only', ($answer['inSight'] ?? -1) === 0);
+$check('a refusal with the field in sight opens the pop-up too', ($answer['inSight'] ?? 0) === 1);
 $check('an «ok» out of sight stays in the field only', ($answer['okAway'] ?? -1) === 0);
-$check('a refusal out of sight shows as a toast as well', ($answer['badAway'] ?? 0) === 1);
+$check('a refusal out of sight opens the pop-up', ($answer['badAway'] ?? 0) === 1);
 $check('and it stands in the field', ($answer['field'] ?? '') === 'refused');
 
 echo $bad === 0 ? "refusal-in-sight-check: all green\n" : "refusal-in-sight-check: $bad FAIL\n";
