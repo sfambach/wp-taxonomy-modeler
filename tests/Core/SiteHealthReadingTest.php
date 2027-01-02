@@ -38,4 +38,13 @@ final class SiteHealthReadingTest extends TestCase
         self::assertTrue(SiteHealthReading::pageBroken(200, '<br /><b>Fatal error</b>:  Uncaught Error in x.php'));
         self::assertFalse(SiteHealthReading::pageBroken(200, '<p>Ein «Fatal error» im Arduino-Compiler heißt meist …</p>'));
     }
+
+    public function testALogNotWrittenForAWeekIsStale(): void
+    {
+        $now = 1_800_000_000;
+
+        self::assertSame('none', \Taxmod\Core\Service\SiteHealthReading::logState(null, $now));
+        self::assertSame('read', \Taxmod\Core\Service\SiteHealthReading::logState($now - 3600, $now));
+        self::assertSame('stale', \Taxmod\Core\Service\SiteHealthReading::logState($now - 8 * 86400, $now));
+    }
 }

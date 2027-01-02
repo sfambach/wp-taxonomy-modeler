@@ -72,4 +72,17 @@ final class SiteHealthReading
 
         return false;
     }
+
+    /**
+     * Whether a log can be trusted to catch a fatal error: none without a file, stale when nothing was written to it for
+     * $days days (the live debug.log stood still since 21.07.2026 — Prüftor 02.01.2027), else read.
+     */
+    public static function logState(?int $writtenAt, int $now, int $days = 7): string
+    {
+        return match (true) {
+            $writtenAt === null            => 'none',
+            $writtenAt < $now - 86400 * $days => 'stale',
+            default                        => 'read',
+        };
+    }
 }

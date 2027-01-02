@@ -688,6 +688,8 @@ if ($site !== null) {
     check('site-check nennt den Modeller mit Version, Fehlerlog und Seiten', is_array($stand)
         && array_filter(array_keys($stand['plugins'] ?? []), static fn (string $f): bool => str_contains($f, 'taxonomy')) !== []
         && isset($stand['fatals']['count'], $stand['ok'])
+        && in_array($stand['fatals']['log'] ?? '', ['read', 'stale', 'none'], true)
+        && ($stand['fatals']['log'] === 'read' || $stand['ok'] === false)
         && array_column($stand['pages'] ?? [], 'path') === ['/', '/?p=1'], wp_json_encode($stand));
 
     wp_set_current_user(0);

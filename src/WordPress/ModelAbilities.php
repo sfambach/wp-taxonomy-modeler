@@ -1619,21 +1619,30 @@ final class ModelAbilities
         $kandidaten = $knoten;
 
         if ($raum === 'record') {
-            $satzIds = [];
+            $jeKnoten = [];
+            $anzahl   = 0;
 
             foreach ((new WpdbRecordRepository())->ofNodes(array_keys($knoten)) as $liste) {
                 foreach ($liste as $satz) {
                     if ($satz->recordType !== RecordType::Settings) {
-                        $satzIds[] = (int) $satz->id;
+                        $jeKnoten[(int) $satz->nodeId][] = (int) $satz->id;
+                        $anzahl++;
                     }
                 }
             }
 
-            if (count($satzIds) > self::MAX_NAME_CANDIDATES) {
-                throw new \InvalidArgumentException(sprintf('Field %d chooses among %d records; use taxmod/query with search instead.', $feld->id, count($satzIds)));
+            if ($anzahl > self::MAX_NAME_CANDIDATES) {
+                throw new \InvalidArgumentException(sprintf('Field %d chooses among %d records; use taxmod/query with search instead.', $feld->id, $anzahl));
             }
 
-            $kandidaten = array_map(static fn ($w): string => trim((string) $w), $screen->recordWords($satzIds, $ziel->id));
+            // Prüftor 02.01.2027: each record's word at its own node, as record-profile does — a node below may name its records otherwise.
+            $kandidaten = [];
+
+            foreach ($jeKnoten as $knotenId => $drin) {
+                foreach ($screen->recordWords($drin, $knotenId) as $satzId => $wort) {
+                    $kandidaten[(int) $satzId] = trim((string) $wort);
+                }
+            }
         }
 
         $namen = [];

@@ -16,6 +16,14 @@ final class SiteCheckAbility
 {
     public const NAME = 'taxmod/site-check';
 
+    /** Seconds one page may take, and all pages together — below the host's limit of about 60 s per request. */
+    private const PAGE_TIMEOUT = 8.0;
+
+    private const PAGES_BUDGET = 35.0;
+
+    /** A log not written for this many days is not trusted to catch a fatal error. */
+    private const LOG_STALE_DAYS = 7;
+
     /** How much of the end of the PHP log is read — enough for the last hours on a quiet site, small enough for one request. */
     private const LOG_TAIL_BYTES = 262144;
 
@@ -25,7 +33,7 @@ final class SiteCheckAbility
     {
         wp_register_ability(self::NAME, [
             'label'               => __('Check that the site still runs', 'taxmod'),
-            'description'         => __('One call after an upload: plugins (active ones with version; plugins filters by part of the folder name), fatal errors in the PHP log since minutes ago (default 30; count and the last five lines), and the start page plus up to four paths of this site (e.g. "/?p=15919") fetched fresh with ?nc=<random>: status, ms, broken (status 0 or ≥ 500, or WordPress\' own error text). ok is true when nothing is broken and no fatal error is new. Reads only.', 'taxmod'),
+            'description'         => __('One call after an upload: plugins (active ones with version; plugins filters by part of the folder name), fatal errors in the PHP log since minutes ago (default 30; count and the last five lines), and the start page plus up to four paths of this site (e.g. "/?p=15919") fetched fresh with ?nc=<random>: status, ms, broken (status 0 or ≥ 500, or WordPress\' own error text); each page at most 8 s, all together 35 s, the rest in not_run. fatals.log: read, stale (log not written for 7 days, with file and last_written) or none. ok is true only when nothing is broken, every page ran, no fatal error is new and the log is read. Reads only.', 'taxmod'),
             'category'            => ModelAbilities::CATEGORY,
             'input_schema'        => [
                 'type'       => 'object',
@@ -52,18 +60,32 @@ final class SiteCheckAbility
         $fatals  = SiteHealthReading::fatalsSince($this->logTail(), time() - 60 * $minutes);
         $pages   = [];
 
+        $notRun  = [];
+        // Prüftor 02.01.2027: the connector's host ends a request after about 60 s; five pages at 15 s each could pass it.
+        $until   = microtime(true) + self::PAGES_BUDGET;
+
         foreach ($this->urls(is_array($input['paths'] ?? null) ? $input['paths'] : []) as $path => $url) {
-            $pages[] = ['path' => $path] + $this->fetch($url);
+            $left = $until - microtime(true);
+
+            if ($left < 1) {
+                $notRun[] = $path;
+                continue;
+            }
+
+            $pages[] = ['path' => $path] + $this->fetch($url, min(self::PAGE_TIMEOUT, $left));
         }
 
         $broken = array_filter($pages, static fn (array $page): bool => $page['broken'] === true);
 
+        $log = $this->logState();
+
+        // A log nobody writes to finds no fatal, so ok says nothing then: it needs a log written in the last LOG_STALE_DAYS days.
         return [
-            'ok'      => $fatals['count'] === 0 && $broken === [],
+            'ok'      => $fatals['count'] === 0 && $broken === [] && $notRun === [] && $log['log'] === 'read',
             'plugins' => $this->plugins(trim((string) ($input['plugins'] ?? ''))),
-            'fatals'  => $fatals + ['minutes' => $minutes, 'log' => $this->logFile() === '' ? 'none' : 'read'],
+            'fatals'  => $fatals + ['minutes' => $minutes] + $log,
             'pages'   => $pages,
-        ];
+        ] + ($notRun === [] ? [] : ['not_run' => $notRun]);
     }
 
     /** @return array<string, string> folder → version, active plugins only */
@@ -98,6 +120,24 @@ final class SiteCheckAbility
         }
 
         return $file !== '' && is_readable($file) ? $file : '';
+    }
+
+    /** @return array{log: string, file?: string, last_written?: string} log: read, stale (not written for LOG_STALE_DAYS days) or none */
+    private function logState(): array
+    {
+        $file = $this->logFile();
+
+        if ($file === '') {
+            return ['log' => 'none'];
+        }
+
+        $written = (int) filemtime($file);
+
+        return [
+            'log'          => SiteHealthReading::logState($written, time(), self::LOG_STALE_DAYS),
+            'file'         => basename($file),
+            'last_written' => gmdate('Y-m-d H:i', $written) . ' UTC',
+        ];
     }
 
     private function logTail(): string
@@ -144,10 +184,10 @@ final class SiteCheckAbility
     }
 
     /** @return array{status: int, ms: int, broken: bool} */
-    private function fetch(string $url): array
+    private function fetch(string $url, float $timeout): array
     {
         $start    = microtime(true);
-        $response = wp_remote_get($url, ['timeout' => 15, 'redirection' => 3, 'sslverify' => true]);
+        $response = wp_remote_get($url, ['timeout' => $timeout, 'redirection' => 3, 'sslverify' => true]);
         $status   = is_wp_error($response) ? 0 : (int) wp_remote_retrieve_response_code($response);
         $body     = is_wp_error($response) ? '' : (string) wp_remote_retrieve_body($response);
 
