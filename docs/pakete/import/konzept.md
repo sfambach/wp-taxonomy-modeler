@@ -154,6 +154,17 @@ interface EnrichingSource extends ImportSource   // JLC: ergänzt Vorschläge an
 - Danach **ein** Ereignis für alle: `taxmod_import_written` (Quelle, Plattform, Satz-Id, Art). tax_stock hört darauf, statt auf
   `taxmail_order_written`, `taxebay_*` und `taxapijlcpcb_*` einzeln.
 
+### 3.6a Teillieferungen und fremde Artikel im Paket (D-1927)
+
+A shipping or delivery message names items. `ParcelLines` matches them by title to the purchases of the named order;
+items it does not find there are looked up in the other open orders of the same shop (Amazon puts items of several
+orders into one parcel and names only one order number, 2026-12-31). Only unambiguous titles count.
+
+- All purchases of the named order covered, or none recognised: the whole order, as before (order «Eingegangen am», event without lines).
+- Only some covered: no «Eingegangen am» on the order; `OrderReported` carries the purchase ids in `lines`.
+- Purchases of another order: one more `OrderReported` for that order, with only those ids.
+- The stock module sets «Angekommen am» on exactly these purchases; the order moves to «zugestellt» only once all are in.
+
 ### 3.7 Takt und Einstellungen
 
 - Ein Cron-Hook für alle; **Intervall je Quelle** im Reiter (aus, stündlich, 2× täglich, täglich; Standard täglich), dazu Knopf

@@ -35,7 +35,10 @@ $claims = [
     'another page is navigated to, a file is downloaded'     => str_contains($live, 'pageOf( answer.url ) !== pageOf( window.location.href )') && str_contains($live, 'function download'),
     'a failed background act submits the form as before'      => str_contains($live, "setAttribute( 'data-taxmod-reload'"),
     // D-1434, Live-Check 69: an act the server answered is never sent again — the page loads instead.
-    'an answered act whose answer is not placed is not sent twice' => str_contains($live, 'answered = true;') && (bool) preg_match('/failure && failure\.answered \) \{\s*window\.location\.reload\(\);\s*return;/', $live),
+    'an answered act whose answer is not placed is not sent twice' => str_contains($live, 'answered = true;') && (bool) preg_match('/failure && failure\.answered \) \{\s*next\( form, true \);\s*return;/', $live)
+        && (bool) preg_match('/function next\( form, reload \) \{.*?if \( reload \) \{\s*window\.location\.reload\(\);/s', $live),
+    // Stefan 23.12.: another row's act while one is on its way waits its turn instead of being dropped (queued-acts-check.php).
+    'a further act of a busy live form waits its turn'    => str_contains($live, 'function wait( form, submitter )') && str_contains($live, 'wait( form, event.submitter || null );'),
     'a save in a dialog brings the page up to date on close'  => str_contains($admin, "'taxmod:saved'") && str_contains($live, "'taxmod:saved'") && str_contains($live, "'taxmod-dialog-switch'"),
     'a page in a view dialog tells its opener'                => str_contains($live, "'taxmod:frame-saved'"),
     'notices of a page put in place reach the message field'  => str_contains((string) @file_get_contents($root . '/assets/messages.js'), "'taxmod:replaced'"),

@@ -46,4 +46,47 @@ final class PickFieldTest extends TestCase
         self::assertSame(3, substr_count($html, 'class="taxmod-record-new"'));
         self::assertStringContainsString('data-taxmod-search="asus hersteller"', $html);
     }
+
+    #[Test]
+    public function a_named_field_titles_its_dialog_and_search_by_the_field_not_the_first_group(): void
+    {
+        // Gesamttest 2.0 (26.12.): «Neuer Auftrag» › Revision was titled by its first project.
+        $baum = [
+            ['depth' => 0, 'name' => 'Projekt Alpha', 'records' => []],
+            ['depth' => 1, 'name' => 'Platine A', 'records' => [11 => 'Platine A · 1.0']],
+            ['depth' => 0, 'name' => 'Projekt Beta', 'records' => []],
+            ['depth' => 1, 'name' => 'PicoPOST', 'records' => [21 => 'PicoPOST · 1.3']],
+        ];
+        $html = (new \Taxmod\WordPress\Draw\EdgeDrawer())->draw(SummaryRenderer::pick('revision', 'f', $baum, null, ['tree' => 'Baum', 'label' => 'Revision'], false));
+
+        self::assertStringContainsString('aria-level="2">Revision</span>', $html);
+        self::assertStringContainsString('class="taxmod-record-search" autocomplete="off" aria-label="Revision"', $html);
+        self::assertStringContainsString('<span class="screen-reader-text">Revision</span>', $html);
+        self::assertStringNotContainsString('aria-label="Projekt Alpha"', $html);
+    }
+
+    #[Test]
+    public function without_a_label_the_tree_root_still_names_the_dialog(): void
+    {
+        $html = (new \Taxmod\WordPress\Draw\EdgeDrawer())->draw(SummaryRenderer::pick('firm', '', [['depth' => 0, 'name' => 'Firmen', 'records' => [7 => 'Reichelt']]], null, ['tree' => 'Baum']));
+
+        self::assertStringContainsString('aria-level="2">Firmen</span>', $html);
+        self::assertStringContainsString('aria-label="Firmen"', $html);
+    }
+
+    #[Test]
+    public function the_opener_names_the_field_as_tooltip_and_aria_label(): void
+    {
+        // Earth-Test 196: the opener of the chooser had neither title nor aria-label.
+        $baum  = [['depth' => 0, 'name' => 'Projekt Alpha', 'records' => [11 => 'Platine A · 1.0']]];
+        $named = (new \Taxmod\WordPress\Draw\EdgeDrawer())->draw(SummaryRenderer::pick('revision', 'f', $baum, 11, ['tree' => 'Baum', 'label' => 'Revision']));
+        $root  = (new \Taxmod\WordPress\Draw\EdgeDrawer())->draw(SummaryRenderer::pick('revision', 'f', $baum, null, ['tree' => 'Baum']));
+
+        $empty = (new \Taxmod\WordPress\Draw\EdgeDrawer())->draw(SummaryRenderer::pick('revision', 'f', $baum, null, ['tree' => 'Baum', 'label' => 'Revision']));
+
+        // WCAG 2.5.3 (Prüftor zu #998): a shown choice stays the name — the field's word only as tooltip.
+        self::assertMatchesRegularExpression('~<label class="taxmod-record-dialog-open" for="[^"]+" title="Revision" data-taxmod-name="Revision">Platine A · 1\.0</label>~', $named);
+        self::assertMatchesRegularExpression('~<label class="taxmod-record-dialog-open" for="[^"]+" title="Revision" data-taxmod-name="Revision" aria-label="Revision">~', $empty);
+        self::assertMatchesRegularExpression('~<label class="taxmod-record-dialog-open" for="[^"]+" title="Projekt Alpha" data-taxmod-name="Projekt Alpha" aria-label="Projekt Alpha">~', $root);
+    }
 }

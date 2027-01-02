@@ -1995,12 +1995,28 @@ ol.taxmod-switch-cascade .taxmod-list-remove,
     text-align: left;
 }
 
+/* Earth r103 (Einkauf «Position hinzufügen»): WordPress's .button keeps one line (nowrap, fixed height) — a long word with
+   « · Gruppe» was cut at 390 px always and at 1400 px after ~30 characters. The create row wraps instead. */
+.wp-core-ui .button.taxmod-record-create {
+    height: auto;
+    min-height: 30px;
+    line-height: 1.4;
+    padding-top: .3em;
+    padding-bottom: .3em;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    /* Earth r106: in the flex column .taxmod-browse-list the row shrank below its lines. */
+    flex-shrink: 0;
+}
+
 .taxmod-record-new {
     display: none;
 }
 
 /* D-1488: the row the arrow keys stand on. */
 .taxmod-record-choice.is-current,
+.taxmod-browse-record.is-current,
+.taxmod-browse-create.is-current,
 .taxmod-chooser-row.is-current {
     background: #f0f6fc;
     outline: 1px solid #72aee6;
@@ -2245,6 +2261,20 @@ body[data-taxmod-busy]::after {
 
 .taxmod-toast-bad {
     border-left-color: #d63638;
+}
+
+.taxmod-toast-warn {
+    border-left-color: #dba617;
+}
+
+.taxmod-toast-info {
+    border-left-color: #2271b1;
+}
+
+/* A refusal too long for the message field stays whole until clicked away (D-1909, Earth r86). */
+.taxmod-toast.taxmod-toast-stay {
+    animation: none;
+    cursor: pointer;
 }
 
 @keyframes taxmod-toast-out {
@@ -3096,10 +3126,30 @@ fieldset.taxmod-read-only {
     white-space: nowrap;
 }
 
+.taxmod-record-other {
+    margin-left: 8px;
+    padding: 0 4px;
+    border-radius: 3px;
+    background: #fcf0e3;
+    color: #8a4b00;
+    font-size: 11px;
+}
+
 .taxmod-browse-where {
     display: block;
     font-size: 12px;
     color: #646970;
+}
+
+/* Stefan 30.12.: a hint of the use about a hit (another Bauform) — warning ink, it blocks nothing. */
+.taxmod-browse-note {
+    display: block;
+    font-size: 12px;
+    color: #b32d2e;
+}
+
+.taxmod-browse-record.is-taken .taxmod-browse-note {
+    color: #fff;
 }
 
 .taxmod-browse-record.is-taken .taxmod-browse-where,
@@ -3137,6 +3187,18 @@ fieldset.taxmod-read-only {
     gap: 1em;
     padding: .6em 1em;
     border-top: 1px solid #dcdcde;
+}
+
+/* Stefan 30.12.: the quantity a use books stands left in the foot, its buttons stay right. */
+.taxmod-browse-amount {
+    display: inline-flex;
+    align-items: center;
+    gap: .4em;
+    margin-right: auto;
+}
+
+.taxmod-browse-amount[hidden] {
+    display: none;
 }
 
 .taxmod-browse-record.is-taken {
@@ -3219,6 +3281,55 @@ fieldset.taxmod-read-only {
 .taxmod-browse[data-mode="node"] .taxmod-browse-nodes {
     flex: 1;
     border-right: 0;
+}
+
+/* Stefan 28.12.: ein Wähler mit Sätzen in der Seite — die Sätze stehen als Zeilen im Baum, ganze Breite; die Liste trägt nur
+   «+ anlegen» und steht nur da, wenn sie etwas trägt. */
+.taxmod-browse[data-mode="static"] .taxmod-browse-columns {
+    flex-direction: column;
+}
+
+.taxmod-browse[data-mode="static"] .taxmod-browse-nodes {
+    flex: 1;
+    border-right: 0;
+}
+
+.taxmod-browse[data-mode="static"] .taxmod-browse-list {
+    flex: 0 0 auto;
+}
+
+.taxmod-browse[data-mode="static"] .taxmod-browse-list:empty {
+    display: none;
+}
+
+.taxmod-browse.is-inline[data-mode="static"] .taxmod-browse-panel {
+    height: auto;
+    max-height: min(24em, 60vh);
+}
+
+/* Prüftor zu #1018: jede wählbare Satzzeile sieht gleich aus (auch der Ast, der genau ein Satz ist); Äste heben sich ab. */
+.taxmod-browse-node.taxmod-browse-record {
+    color: #2271b1;
+}
+
+/* Der Pfeil zeigt den echten Zustand des Asts (▸ zu, ▾ offen). */
+.taxmod-browse-node::before {
+    content: "";
+    display: inline-block;
+    width: 1em;
+}
+
+.taxmod-browse-node.has-kids::before {
+    content: "▸";
+}
+
+.taxmod-browse-node.has-kids.is-open::before {
+    content: "▾";
+}
+
+.taxmod-browse-node.taxmod-browse-record.is-taken {
+    background: #2271b1;
+    color: #fff;
 }
 
 .taxmod-browse-node.is-fixed {
@@ -3426,6 +3537,32 @@ pre.taxmod-code {
 	border-color: #2271b1;
 	background: #2271b1;
 }
+/* Stefan 30.12.2026 «Mindestbestand … als erstes Kästchen ohne Pfeil, so wie alle, nur davor»: a view that feeds the process is a
+ * box like «Alle» before the first stage; that stage starts straight, as if it were the first. */
+.taxmod-steps li.taxmod-steps-lead {
+	margin: 0 24px 0 0;
+}
+.taxmod-steps li.taxmod-steps-lead > .taxmod-step {
+	padding-left: 20px;
+	clip-path: none;
+}
+.taxmod-steps li.taxmod-steps-lead + li:not(.taxmod-steps-ends) > .taxmod-step {
+	padding-left: 16px;
+	clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 50%, calc(100% - 16px) 100%, 0 100%);
+}
+
+/* Stefan 30.12. («Toolbar zweizeilig»): the asking actions' holders show nothing in the bar, so they take no room in its one row. */
+.taxmod-bulk-asks > .alignleft.actions {
+	padding-right: 0;
+}
+
+/* Earth r83: at 782 px and less WordPress hides `.tablenav.top .actions`; an asking action's holder shows nothing but its
+ * dialog, which then opened inside a hidden box («Ausbuchen …» at 390 px). The holder steps aside, its dialog stays reachable. */
+@media screen and (max-width: 782px) {
+	.tablenav.top .taxmod-bulk-asks > .alignleft.actions {
+		display: contents;
+	}
+}
 
 /* D-1202: a bulk action that asks opens its dialog from the choice; its own opener is not shown. */
 .taxmod-bulk-asks > .alignleft > .taxmod-chooser > .taxmod-dialog-open,
@@ -3469,9 +3606,11 @@ pre.taxmod-code {
 .taxmod-messages.is-ok .taxmod-messages-last { border-left-color: #00a32a; }
 .taxmod-messages.is-bad .taxmod-messages-last { border-left-color: #d63638; }
 .taxmod-messages.is-info .taxmod-messages-last { border-left-color: #2271b1; }
+.taxmod-messages.is-warn .taxmod-messages-last { border-left-color: #dba617; }
 .taxmod-messages.is-fresh.is-ok .taxmod-messages-last { background: #edfaef; }
 .taxmod-messages.is-fresh.is-bad .taxmod-messages-last { background: #fcf0f1; }
 .taxmod-messages.is-fresh.is-info .taxmod-messages-last { background: #f0f6fc; }
+.taxmod-messages.is-fresh.is-warn .taxmod-messages-last { background: #fcf9e8; }
 .taxmod-messages-list {
 	position: absolute;
 	z-index: 100001;
@@ -3499,6 +3638,7 @@ pre.taxmod-code {
 .taxmod-messages-list li.is-ok { border-left-color: #00a32a; }
 .taxmod-messages-list li.is-bad { border-left-color: #d63638; }
 .taxmod-messages-list li.is-info { border-left-color: #2271b1; }
+.taxmod-messages-list li.is-warn { border-left-color: #dba617; }
 
 /* D-1204: the picture of a list row — small and square, so rows keep their height. */
 .taxmod-list-thumb {
@@ -3848,7 +3988,7 @@ details.taxmod-record-section > summary {
     --taxmod-control-height: 32px;
 }
 
-:is(.taxmod-page, .taxmod-shell-main) :is(.button, input[type="submit"].button):not(.taxmod-icon-button):not(.button-link),
+:is(.taxmod-page, .taxmod-shell-main) :is(.button, input[type="submit"].button):not(.taxmod-icon-button):not(.button-link):not(.taxmod-record-create),
 :is(.taxmod-page, .taxmod-shell-main) .tablenav select {
     min-height: var(--taxmod-control-height);
     height: var(--taxmod-control-height);
@@ -3886,6 +4026,25 @@ details.taxmod-record-section > summary {
 .taxmod-ref > .taxmod-square,
 .taxmod-ref > .taxmod-lifted {
     flex: none;
+}
+
+/* Stefan 30.12.: the chosen word is the link to the record, into a new tab (↗, like every link leaving the tab, D-1680 L5); the eye
+   beside it did the same and goes. */
+.taxmod-ref.taxmod-ref-linked .taxmod-record-word {
+    color: var(--wp-admin-theme-color, #2271b1);
+    cursor: pointer;
+    text-decoration: underline;
+}
+
+.taxmod-ref.taxmod-ref-linked .taxmod-record-word::after {
+    content: "\f504";
+    font: normal 14px/1 dashicons;
+    margin-left: 3px;
+    vertical-align: text-top;
+}
+
+.taxmod-ref.taxmod-ref-linked > .taxmod-reference-view {
+    display: none !important;
 }
 
 /* A hidden part stays hidden although a square sets its own display (the view before a choice). */
@@ -4259,6 +4418,8 @@ span.description.taxmod-error,
 details.taxmod-columns { position: relative; }
 .taxmod-columns-panel { position: absolute; z-index: 20; background: #fff; border: 1px solid #c3c4c7; padding: 8px 12px; margin-top: 4px; max-height: 60vh; overflow: auto; box-shadow: 0 2px 6px rgba(0, 0, 0, .15); }
 .taxmod-columns-acts { margin: 8px 0 0; white-space: nowrap; }
+/* Plan 2.0: a column hidden through «Columns» of a list drawn by list-head.js. */
+.taxmod-column-off { display: none; }
 /* «Group by» in the menu «Columns» (D-1462): its own line — WordPress floats `.tablenav .actions select`, and the boxes after it slid up beside it and out of the panel. */
 .taxmod-columns-panel .taxmod-list-head-group { display: block; margin-bottom: 8px; white-space: nowrap; }
 .tablenav .actions .taxmod-columns-panel select { float: none; }
@@ -4508,4 +4669,240 @@ textarea.taxmod-cart-list { width: 100%; max-width: 480px; font-family: monospac
 	padding: 8px 10px !important;
 	text-align: left;
 	font-size: 13px;
+}
+
+/* Plan 2.0 (Stefan 23.12., Material-Liste): a list name keeps one line — the whole of it on pointing — and a key value
+   («100 nF») stands with its number right under the numbers above and its unit after it. */
+.taxmod-list-name { display: inline-block; max-width: 12em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+.taxmod-key-value { white-space: nowrap; }
+.taxmod-key-number { display: inline-block; min-width: 4ch; text-align: right; font-variant-numeric: tabular-nums; }
+.taxmod-key-unit { display: inline-block; min-width: 2.5em; }
+/* Plan 2.0: «Columns» opens below its button towards the left, so it never runs past the card or over the actions. */
+details.taxmod-columns .taxmod-columns-panel { right: 0; }
+
+/*
+ * Stefan 24.12. «wenn man bei WordPress … die Einstellungen absendet, dann kommt so ein kleiner Kreis auf dem Button»: a button
+ * whose act is on its way (live.js `data-taxmod-locked`) turns, one waiting its turn (`data-taxmod-queued`, D-1434 queue) shows a
+ * still grey ring — each button for itself, as several acts may run side by side.
+ */
+button[data-taxmod-locked],
+button[data-taxmod-queued],
+.wrap .button[data-taxmod-locked]:disabled,
+.wrap .button[data-taxmod-queued]:disabled {
+    position: relative;
+    color: transparent !important;
+    text-shadow: none !important;
+}
+
+button[data-taxmod-locked] > *,
+button[data-taxmod-queued] > * {
+    visibility: hidden;
+}
+
+button[data-taxmod-locked]::after,
+button[data-taxmod-queued]::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    box-sizing: border-box;
+    width: 1.2em;
+    height: 1.2em;
+    margin: -0.6em 0 0 -0.6em;
+    border: 2px solid #c3c4c7;
+    border-top-color: #2271b1;
+    border-radius: 50%;
+    animation: taxmod-button-turn 0.8s linear infinite;
+    pointer-events: none;
+}
+
+button[data-taxmod-queued]::after {
+    border-color: #c3c4c7;
+    border-top-color: #8c8f94;
+    animation: none;
+}
+
+@keyframes taxmod-button-turn {
+    to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    button[data-taxmod-locked]::after {
+        animation: none;
+        border-color: #2271b1;
+    }
+}
+
+/* Stefan 2026-12-28: the picture upload mask — views as chips, origin, the four texts; on the record form in a dialog, on the phone
+   page as the page itself with two big buttons. */
+.taxmod-picture-opener {
+	display: none !important;
+}
+.taxmod-picture-mask {
+	display: grid;
+	gap: 12px;
+	min-width: min(560px, 80vw);
+}
+.taxmod-picture-mask-body {
+	display: grid;
+	gap: 12px;
+}
+.taxmod-picture-row,
+.taxmod-picture-field,
+.taxmod-picture-foreign {
+	display: grid;
+	gap: 6px;
+}
+.taxmod-picture-label {
+	font-weight: 600;
+}
+.taxmod-picture-hint {
+	color: #50575e;
+	font-size: 12px;
+}
+.taxmod-picture-views {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	align-items: center;
+}
+.taxmod-picture-views .taxmod-picture-view {
+	border-radius: 16px;
+}
+/* Stronger than WordPress's `.button:focus` and the page's `.taxmod-page .button:not(…):is(:hover, :focus)`, so the chosen view stays filled. */
+.wp-core-ui .taxmod-picture-mask .taxmod-picture-row .taxmod-picture-views .button.taxmod-picture-view[aria-pressed="true"] {
+	background: #2271b1;
+	border-color: #2271b1;
+	color: #fff;
+}
+.taxmod-picture-views .taxmod-picture-free {
+	width: 10em;
+	border-radius: 16px;
+	border-style: dashed;
+}
+.taxmod-picture-origins {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px 16px;
+}
+.taxmod-picture-foreign[hidden] {
+	display: none;
+}
+.taxmod-picture-field input,
+.taxmod-picture-field textarea {
+	width: 100%;
+	box-sizing: border-box;
+}
+.taxmod-picture-phone {
+	display: grid;
+	gap: 16px;
+	max-width: 640px;
+	min-width: 0;
+}
+.taxmod-picture-phone-name {
+	margin: 0 0 8px;
+	font-size: 18px;
+}
+.taxmod-picture-take {
+	display: grid;
+	gap: 12px;
+}
+.taxmod-picture-take .taxmod-picture-big {
+	display: block;
+	text-align: center;
+	font-size: 16px;
+	line-height: 44px;
+	min-height: 48px;
+	border-radius: 12px;
+}
+.taxmod-picture-busy .taxmod-picture-take {
+	opacity: .5;
+	pointer-events: none;
+}
+.taxmod-picture-sent {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.taxmod-picture-take .taxmod-picture-big .dashicons {
+	vertical-align: middle;
+	width: 24px;
+	height: 24px;
+	font-size: 24px;
+}
+/* Stefan 29.12.: each picture just added, large, with a tick and «−» — newest first, right under the buttons. */
+.taxmod-picture-sent .taxmod-picture-done {
+	display: grid;
+	grid-template-columns: 96px 1fr auto;
+	gap: 8px 12px;
+	align-items: center;
+	margin: 12px 0 0;
+	padding: 8px;
+	border: 1px solid #dcdcde;
+	border-radius: 8px;
+	background: #fff;
+}
+.taxmod-picture-sent .taxmod-picture-done.is-new {
+	border-color: #00a32a;
+	background: #edfaef;
+}
+.taxmod-picture-sent .taxmod-picture-sent-head {
+	margin: 16px 0 0;
+	font-weight: 600;
+}
+.taxmod-picture-sent .taxmod-picture-done-first {
+	display: block;
+	margin-top: 4px;
+	color: #2271b1;
+	font-size: 13px;
+	font-weight: 600;
+}
+.taxmod-picture-sent .taxmod-picture-done-keys {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+.taxmod-picture-sent .taxmod-picture-done-keys[hidden] {
+	display: none;
+}
+.taxmod-picture-sent .taxmod-picture-done img {
+	width: 96px;
+	height: 96px;
+	object-fit: cover;
+	border-radius: 6px;
+	background: #fff;
+}
+.taxmod-picture-sent .taxmod-picture-done-missing {
+	width: 96px;
+	height: 96px;
+	border-radius: 6px;
+	background: #f0f0f1;
+	color: #a7aaad;
+	font-size: 48px;
+	line-height: 96px;
+	text-align: center;
+}
+.taxmod-picture-sent .taxmod-picture-done-title {
+	min-width: 0;
+	overflow-wrap: anywhere;
+	font-size: 15px;
+}
+.taxmod-picture-sent .taxmod-picture-done-title .dashicons {
+	color: #00a32a;
+}
+.wp-core-ui .taxmod-picture-sent .button.taxmod-picture-key {
+	min-width: 44px;
+	min-height: 44px;
+	font-size: 22px;
+	line-height: 1;
+}
+.taxmod-picture-sent .taxmod-picture-ask {
+	grid-column: 1 / -1;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+.taxmod-picture-sent .taxmod-picture-ask[hidden] {
+	display: none;
 }

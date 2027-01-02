@@ -134,7 +134,7 @@ final class EdgeDrawer implements Drawer
             $piece instanceof Control    => ControlMarkup::button($piece),
             $piece instanceof ActsForm   => ControlMarkup::actsForm($piece->id, $piece->submits, $piece->controls),
             $piece instanceof Carried    => ControlMarkup::carried($piece),
-            $piece instanceof DialogBox  => DialogMarkup::of($piece->switch, $this->part($piece->opener), $this->part($piece->head), $this->part($piece->body), $this->part($piece->foot), $piece->openerClass, $piece->ok, $piece->cancel, $piece->open, $piece->tree, title: $piece->title),
+            $piece instanceof DialogBox  => DialogMarkup::of($piece->switch, $this->part($piece->opener), $this->part($piece->head), $this->part($piece->body), $this->part($piece->foot), $piece->openerClass, $piece->ok, $piece->cancel, $piece->open, $piece->tree, title: $piece->title, openerName: $piece->openerName, openerShowsChoice: $piece->openerShowsChoice),
             $piece instanceof AddChosen  => SelectMarkup::add($piece, $piece->purpose === ChoicePurpose::AddonCandidate ? 'taxmod-addon-add' : 'taxmod-list-add'),
             $piece instanceof NodeInTree => $this->nodeInTree($piece),
             $piece instanceof PickableNode => $this->pickable($piece),
@@ -166,8 +166,9 @@ final class EdgeDrawer implements Drawer
             $piece instanceof RecordChoice => self::recordChoice($piece),
             $piece instanceof RecordBrowser => $this->recordBrowser($piece),
             $piece instanceof RecordPicker => $this->recordPicker($piece),
-            $piece instanceof FixedUnit  => '<span class="taxmod-unit-fixed">' . self::e($piece->sign) . '</span><input type="hidden" name="' . self::e($piece->name) . '" value="' . $piece->unit . '"'
-                . ($piece->form === '' ? '' : ' form="' . self::e($piece->form) . '"') . '>',
+            // D-1909: without a name the sign is only shown (a part that is not typed into), and nothing is posted.
+            $piece instanceof FixedUnit  => '<span class="taxmod-unit-fixed">' . self::e($piece->sign) . '</span>' . ($piece->name === '' ? ''
+                : '<input type="hidden" name="' . self::e($piece->name) . '" value="' . $piece->unit . '"' . ($piece->form === '' ? '' : ' form="' . self::e($piece->form) . '"') . '>'),
             $piece instanceof InheritedMark => '<em class="taxmod-inherited"' . ($piece->word === '' ? '' : ' title="' . self::e($piece->word) . '"') . '>↑</em>',
             $piece instanceof Words      => self::e($piece->text),
             $piece instanceof PartAdd    => '<div class="taxmod-part-add">' . ($piece->add === null ? '' : $this->draw($piece->add)) . ($piece->several === null ? '' : $this->draw($piece->several)) . '</div>',
@@ -790,7 +791,7 @@ final class EdgeDrawer implements Drawer
     }
 
     /**
-     * @param array{name: string, field: ?Describes, hint: string, relation?: int, addable?: bool} $zeile
+     * @param array{name: string, field: ?Describes, hint: string, relation?: int, addable?: bool, follows?: int, follower?: int} $zeile
      * @param array<string, string> $words D-1571: `remove` names the ✕ of an optional field
      */
     private function formLine(array $zeile, array $words = []): string
@@ -814,7 +815,23 @@ final class EdgeDrawer implements Drawer
 
         return '<div class="taxmod-form-row"' . ($optional ? ' data-taxmod-optional="' . (int) $zeile['relation'] . '"' . ($zeile['addable'] ? ' hidden' : '') : '') . '>'
             . '<span class="taxmod-form-label">' . self::e($zeile['name']) . '</span>'
-            . '<span class="taxmod-form-field">' . $inhalt . '</span>' . HintMarkup::icon($zeile['hint']) . '</div>';
+            . self::formField($inhalt, $zeile) . HintMarkup::icon($zeile['hint']) . '</div>';
+    }
+
+    /**
+     * D-1909: a field that follows another field's chosen node carries that field for `assets/live.js` (D-1551): once a Bauform is
+     * chosen, the page is asked again with the choice, and this part is put in place — fixed, narrowed or free, before any save.
+     *
+     * @param array{follows?: int, follower?: int} $zeile
+     */
+    private static function formField(string $inhalt, array $zeile): string
+    {
+        if (! isset($zeile['follows'], $zeile['follower'])) {
+            return '<span class="taxmod-form-field">' . $inhalt . '</span>';
+        }
+
+        return '<span class="taxmod-form-field" id="taxmod-follows-' . (int) $zeile['follower'] . '" data-taxmod-follows="' . (int) $zeile['follows'] . '">'
+            . $inhalt . '</span>';
     }
 
     /** D-1571: «+ Festlegung» — the standard choice of the empty optional fields with the standard «+» beside it (D-1511 rule 3). */
@@ -1089,7 +1106,9 @@ final class EdgeDrawer implements Drawer
                     . self::tag('input', ['type' => 'text', 'name' => $in->name, 'form' => $in->form, 'value' => $in->value, 'size' => '8', 'placeholder' => '#rrggbb', 'pattern' => '#[0-9a-fA-F]{6}'])
                     . '</span>',
             InputKind::Email    => self::tag('input', ['type' => 'email', 'id' => $in->id, 'aria-label' => $in->ariaLabel, 'placeholder' => $in->placeholder, 'name' => $in->name, 'form' => $in->form, 'aria-required' => $required, 'value' => $in->value]),
-            InputKind::LongText => '<textarea' . self::attribute('id', $in->id) . self::attribute('placeholder', $in->placeholder) . self::attribute('name', $in->name) . self::attribute('form', $in->form)
+            // Stefan 28.12.2026 (offer 147582: «das Beschreibungsfeld auch noch höher machen, sodass der ganze Text reinpasst»): a
+            // long text grows with its words (assets/grow.js); `rows` stays the least height.
+            InputKind::LongText => '<textarea data-taxmod-grow="1"' . self::attribute('id', $in->id) . self::attribute('placeholder', $in->placeholder) . self::attribute('name', $in->name) . self::attribute('form', $in->form)
                 . ($in->required ? ' aria-required="true"' : '') . self::attribute('cols', $in->columns) . self::attribute('rows', $in->rows)
                 . '>' . self::e($in->value) . '</textarea>',
             InputKind::Code     => '<textarea class="large-text code taxmod-code" spellcheck="false"' . self::attribute('data-taxmod-code', $in->note)
@@ -1214,6 +1233,13 @@ final class EdgeDrawer implements Drawer
     {
         $auf  = $link->newTab ? ' target="_blank" rel="noopener"' : '';
         $wort = self::e($link->word);
+
+        // D-1890, his word: «einfach so ein Symbol dahin machen für den Link … dann nimmt das nicht viel Platz weg». A symbol only where
+        // there is an address to open; a file without one keeps its name.
+        if ($link->asSymbol && $link->url !== '' && in_array($link->look, [MediaLook::File, MediaLook::Address, MediaLook::Private], true)) {
+            return '<a class="taxmod-media taxmod-media-symbol" href="' . self::e($link->url) . '" title="' . $wort . '" aria-label="' . $wort . '"' . $auf . '>'
+                . IconMarkup::glyph('📄') . '</a>';
+        }
 
         return match ($link->look) {
             MediaLook::Private           => '<a class="taxmod-media taxmod-media-private" href="' . self::e($link->url) . '">' . $wort . '</a>',

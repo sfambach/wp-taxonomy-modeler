@@ -20,6 +20,7 @@ use Taxmod\Core\Import\IntakeVerdict;
 use Taxmod\Core\Import\Money;
 use Taxmod\Core\Import\OrderComparison;
 use Taxmod\Core\Import\OrderProposal;
+use Taxmod\Core\Import\ParcelLines;
 use Taxmod\Core\Import\ProposalGroup;
 use Taxmod\Core\Import\ProposalKind;
 use Taxmod\Core\Import\ResolvingSource;
@@ -45,10 +46,19 @@ final class InboxScreen
     public const ORPHAN_DAYS_OPTION = 'taxmod_import_orphan_days';
     public const ORPHAN_DAYS_DEFAULT = 7;
     public const PAGE = \Taxmod\WordPress\Plugin::INBOX_PAGE;
+
+    /**
+     * Stefan 28.12.2026 (card «Ja, wie im Bild»): the inbox inside the logistics frame, the page a click on «Einkauf & Wareneingang
+     * › Eingang» opens. Its own slug: the stock never takes the modeller's own pages (taxmod-inbox) as module pages.
+     */
+    public const LOGISTICS_SLUG = 'taxmod-posteingang';
     public const TAKE = 'taxmod_inbox_take';
     public const TAKE_BOX = 'taxmod_inbox_take_box';
     public const DISCARD = 'taxmod_inbox_discard';
     public const DISCARD_SELECTED = 'taxmod_inbox_discard_selected';
+
+    /** The way back for a row the run took or discarded by itself (D-1611, Stefan 2026-12-26): it stands open again. */
+    public const REOPEN = 'taxmod_inbox_reopen';
     public const TAKE_SELECTED = 'taxmod_inbox_take_selected';
     private const BULK_FORM = 'taxmod-inbox-bulk';
     public const FETCH = 'taxmod_inbox_fetch';
@@ -70,6 +80,41 @@ final class InboxScreen
         }
 
         return \Taxmod\WordPress\Admin\Screen::list(__('Inbox', 'taxmod'), [['html' => $this->content()]]);
+    }
+
+    /**
+     * The logistics pages (filter taxmod_logistics_pages of the stock): the inbox heads the group «Eingang» of «Einkauf & Wareneingang».
+     *
+     * @param mixed $pages what the filter holds so far; a list of pages
+     * @return list<array<string, mixed>>
+     */
+    public static function registerInLogistics(mixed $pages): array
+    {
+        $pages   = is_array($pages) ? $pages : [];
+        $pages[] = [
+            'slug'       => self::LOGISTICS_SLUG,
+            'label'      => __('Inbox', 'taxmod'),
+            'area'       => 'purchasing',
+            'path'       => [__('Inbox', 'taxmod')],
+            'head'       => true,
+            'position'   => 10,
+            'capability' => InboxRights::PURCHASE,
+            'render'     => static fn (): string => (new self())->render(),
+        ];
+
+        return $pages;
+    }
+
+    /**
+     * The page the inbox is drawn on now — its own, or the logistics frame's — so a page link stays there.
+     *
+     * @return array<string, string>
+     */
+    private static function here(): array
+    {
+        $module = sanitize_text_field(wp_unslash((string) ($_GET['module'] ?? '')));
+
+        return $module === self::LOGISTICS_SLUG ? ['page' => sanitize_key((string) ($_GET['page'] ?? '')), 'module' => $module] : ['page' => self::PAGE];
     }
 
     /** What the page shows below its heading: the sources, then the orders waiting. */
@@ -119,6 +164,7 @@ final class InboxScreen
         }, $groups));
         $described = [];
         $verdicts = [];
+        $missing = [];
 
         foreach ($groups as $index => $rows) {
             $proposal = self::merged($rows);
@@ -136,10 +182,13 @@ final class InboxScreen
                 'first'     => self::when($rows[0]),
             ];
             $verdicts[$index] = $intake->decide(self::leadSource($rows), $proposal, $existing instanceof ExistingOrder ? $existing : null);
+            // ⚠️ *A message naming an order the model does not have may mean the order is missing: it stays and says so (2027-01-01).*
+            $missing[$index] = $existing === null && $model !== null && ! $proposal->numberMissing && trim($proposal->orderNumber) !== ''
+                && $verdicts[$index] === IntakeVerdict::Nothing;
         }
 
         // D-1545: only one page of boxes is drawn; drawing a box is what costs.
-        $paged = ListPage::paged('inbox', InboxBundles::of($described), static fn (array $change): string => add_query_arg(array_filter($change + ['page' => self::PAGE], static fn (string $value): bool => $value !== ''), admin_url('admin.php')));
+        $paged = ListPage::paged('inbox', InboxBundles::of($described), static fn (array $change): string => add_query_arg(array_filter($change + self::here(), static fn (string $value): bool => $value !== ''), admin_url('admin.php')));
         $html .= Bar::bulk(self::BULK_FORM, self::DISCARD_SELECTED, [self::TAKE_SELECTED => __('Take', 'taxmod'), self::DISCARD_SELECTED => __('Discard', 'taxmod')], $count,
             pages: $paged['pages']);
 
@@ -147,7 +196,7 @@ final class InboxScreen
             if (count($box) === 1) {
                 $rows = $groups[$box[0]];
                 [$details, $buttons] = $this->group($rows, $model, $intake, true);
-                $body .= $this->row(implode(',', self::ids($rows)), $rows, $verdicts[$box[0]], $details, $buttons);
+                $body .= $this->row(implode(',', self::ids($rows)), $rows, $verdicts[$box[0]], $details, $buttons, $missing[$box[0]]);
 
                 continue;
             }
@@ -185,7 +234,8 @@ final class InboxScreen
                 $boxRows,
                 $verdicts[$box[0]],
                 $details,
-                $buttons
+                $buttons,
+                $missing[$box[0]]
             );
         }
 
@@ -197,7 +247,7 @@ final class InboxScreen
      *
      * @param non-empty-list<array<string, mixed>> $rows
      */
-    private function row(string $selected, array $rows, IntakeVerdict $verdict, string $details, string $buttons): string
+    private function row(string $selected, array $rows, IntakeVerdict $verdict, string $details, string $buttons, bool $orderMissing = false): string
     {
         $proposal = self::merged($rows);
         $sources = Sources::all();
@@ -214,7 +264,7 @@ final class InboxScreen
                 $orders
             )) . ')</span>' : '') . '<br><small>' . esc_html(implode(', ', $labels) . ' · ' . self::kindLabel($proposal->kind)) . '</small>',
             esc_html(substr(self::when($rows[0]), 0, 16)),
-            esc_html(self::verdictLabel($verdict, $proposal->kind)),
+            esc_html($orderMissing ? self::orderMissingLabel() : self::verdictLabel($verdict, $proposal->kind)),
         ], $buttons, $details);
     }
 
@@ -695,6 +745,55 @@ final class InboxScreen
         $this->finish(__('Discarded.', 'taxmod'));
     }
 
+    /** The link that opens a handled row again — for the inbox and for a module's order page. */
+    public static function reopenUrl(int $id): string
+    {
+        return wp_nonce_url(add_query_arg(['action' => self::REOPEN, 'row' => $id], admin_url('admin-post.php')), self::REOPEN . '-' . $id);
+    }
+
+    /**
+     * The way back (D-1611) for what the run did without asking (Stefan 2026-12-26 «alles, was eindeutig ist … nicht mehr
+     * erfragen»): a taken later payment is taken off the order again (same amount, same day's rate), a discarded or filed
+     * question stands open again. The mail stays where the mailbox put it; the row is what counts.
+     */
+    public function handleReopen(): void
+    {
+        if (! current_user_can(InboxRights::PURCHASE)) {
+            ListPage::fail(__('You cannot do this.', 'taxmod'));
+        }
+
+        $id = absint($_REQUEST['row'] ?? 0);
+        ListPage::nonce(self::REOPEN . '-' . $id);
+        $row = $this->table->handledRow($id);
+
+        if ($row === null) {
+            $this->finish(__('This row is open already or gone.', 'taxmod'));
+        }
+
+        $proposal = OrderProposal::fromArray((array) json_decode((string) $row['proposal'], true));
+
+        if ($proposal->kind === ProposalKind::Surcharge && (string) $row['status'] === InboxStatus::Imported->value) {
+            $root = new ModelGateway(Targets::load());
+            $model = $root->side($proposal);
+            $existing = self::existing($root, $proposal);
+            $targets = $model?->writingTarget();
+
+            if (! $existing instanceof ExistingOrder || $model === null || ! $targets instanceof \Taxmod\Core\Import\TargetModel) {
+                $this->finish(__('The order of this later payment is not found; nothing was changed.', 'taxmod'));
+            }
+
+            $back = (new ChangeListBuilder($targets, new EcbRates()))->surcharge($existing, $proposal, true);
+            $result = $back === [] ? [] : $model->write($back);
+
+            if ($result instanceof WP_Error) {
+                $this->finish($result->get_error_message());
+            }
+        }
+
+        $this->table->reopenAsIs($id);
+        $this->finish(__('Open again in the inbox.', 'taxmod'));
+    }
+
     public function handleDiscardSelected(): void
     {
         if (! current_user_can(InboxRights::PURCHASE)) {
@@ -917,15 +1016,19 @@ final class InboxScreen
             foreach ($rows as $row) {
                 $step = OrderProposal::fromArray((array) json_decode((string) $row['proposal'], true));
                 $changes = $builder->shipped($existing, $step->trackingNumbers);
+                // D-1927: a message that names only some of the order's items, or items of another order in its parcel.
+                $parcel = self::parcel($model, $step, $existing);
+                $noneOfThis = $parcel !== null && ! $parcel['whole'] && $parcel['own'] === [];
 
                 // The date the message names, else the day it came (his word: «datum wird aus der nachricht genommen»).
-                if (! $shippedDone && $step->kind === ProposalKind::Shipped) {
+                if (! $shippedDone && ! $noneOfThis && $step->kind === ProposalKind::Shipped) {
                     $shippedOn = self::dated($row, $step->shippedDate);
                     $changes = $shippedOn === null ? $changes : [...$changes, ...$builder->shippedOn($existing, $shippedOn)];
                     $shippedDone = true;
                 }
 
                 $deliveredOn = $step->kind === ProposalKind::Delivered && ($existing->receivedAt === null || $existing->receivedAt === '')
+                    && ($parcel === null || $parcel['whole'])
                     ? self::dated($row, null)
                     : null;
 
@@ -941,14 +1044,20 @@ final class InboxScreen
                 // ⚠️ *The order's status belongs to the stock process (D-1037, D-1038): the inbox only reports the event,
                 // once everything is written. Without a listener nothing happens.*
                 if (in_array($step->kind, [ProposalKind::Shipped, ProposalKind::Delivered], true) && $existing->recordId > 0) {
-                    $events[] = [
-                        $existing->recordId,
-                        $step->kind === ProposalKind::Shipped ? 'shipped' : 'delivered',
-                        // The stock process moves the status on and reads no date from it; an archive message has none (D-1350).
-                        self::dated($row, $step->kind === ProposalKind::Shipped ? $step->shippedDate : null) ?? '',
-                        (string) ($row['source'] ?? '') === 'mail' ? 'mail' : 'api',
-                        (string) ($step->externalId ?? $row['id']),
-                    ];
+                    $kind = $step->kind === ProposalKind::Shipped ? 'shipped' : 'delivered';
+                    // The stock process moves the status on and reads no date from it; an archive message has none (D-1350).
+                    $on = self::dated($row, $step->kind === ProposalKind::Shipped ? $step->shippedDate : null) ?? '';
+                    $channel = (string) ($row['source'] ?? '') === 'mail' ? 'mail' : 'api';
+                    $reference = (string) ($step->externalId ?? $row['id']);
+                    // A parcel holding only items of other orders says nothing about this one.
+                    if (! $noneOfThis) {
+                        $events[] = [$existing->recordId, $kind, $on, $channel, $reference, $parcel === null || $parcel['whole'] ? [] : $parcel['own']];
+                    }
+
+                    // D-1927: the purchases of other orders that came in this parcel; only these, never their whole order.
+                    foreach ($parcel['foreign'] ?? [] as $other) {
+                        $events[] = [$other['order']->recordId, $kind, $on, $channel, $reference, $other['lines']];
+                    }
                 }
 
                 // An invoice is a record of its own, linked to the order (D-1024); its own write, it creates a record.
@@ -1045,12 +1154,27 @@ final class InboxScreen
 
         $proposal = self::merged($rows);
 
-        // ⚠️ *A later payment is found by shop and weeks alone, so it waits for his click (Stefan 2026-12-23), the cockpit shows it.*
-        if ($proposal->kind === ProposalKind::Surcharge) {
+        // D-1611: a row he opened again by hand is not taken by the run.
+        if (InboxTable::byHand($rows)) {
             return false;
         }
 
         $root = new ModelGateway(Targets::load());
+
+        // ⚠️ *A later payment is found by shop and weeks alone. Stefan 2026-12-26 «alles, was eindeutig ist, möchten wir nicht mehr
+        // erfragen»: taken by itself only while exactly one order of its shop lies in those weeks and it is the row's order;
+        // otherwise it waits for his click, the cockpit and the goods-in «!» show it.*
+        if ($proposal->kind === ProposalKind::Surcharge) {
+            $paid = OrderProposal::fromArray(['kind' => ProposalKind::Paid->value] + $proposal->toArray());
+
+            $day = substr((string) $proposal->orderDate, 0, 10);
+            $since = $day === '' ? '' : wp_date('Y-m-d 00:00:00', (int) strtotime($day . ' -' . \Taxmod\Core\Import\LooseMatch::SURCHARGE_DAYS . ' days'));
+
+            if (! $root->surchargeOrder($paid) instanceof ExistingOrder || ! $root->surchargeUnique() || $root->surchargeNumber() !== $proposal->orderNumber
+                || $day === '' || (new InboxTable())->hasOpenOrderOf($proposal->platform, $since, $day . ' 23:59:59')) {
+                return false;
+            }
+        }
         $model = $root->side($proposal);
         $existing = $model === null ? null : self::existing($root, $proposal);
 
@@ -1061,7 +1185,7 @@ final class InboxScreen
         $verdict = (new Intake(Duties::load(), array_keys(Sources::all())))->decide(self::leadSource($rows), $proposal, $existing);
 
         // ⚠️ *A conflict is his choice (D-964); the run leaves that group for the page.*
-        if ($verdict === IntakeVerdict::Update && $existing instanceof ExistingOrder && OrderComparison::hasConflict($proposal, $existing)) {
+        if ($verdict === IntakeVerdict::Update && $existing instanceof ExistingOrder && OrderComparison::blocksAutoTake($proposal, $existing)) {
             return false;
         }
 
@@ -1089,6 +1213,24 @@ final class InboxScreen
         if ($source instanceof ResolvingSource) {
             $source->resolved((array) json_decode((string) ($row['evidence'] ?? ''), true), $status);
         }
+    }
+
+    /**
+     * D-1927: which purchases a shipping or delivery message covers — null where it cannot tell (no items, no number, a
+     * new order), and the whole order is meant as before.
+     *
+     * @return array{own: list<int>, whole: bool, foreign: array<int, array{order: ExistingOrder, lines: list<int>}>}|null
+     */
+    private static function parcel(ModelGateway $model, OrderProposal $step, ExistingOrder $existing): ?array
+    {
+        if (! in_array($step->kind, [ProposalKind::Shipped, ProposalKind::Delivered], true) || $step->lines === [] || $step->numberMissing
+            || $existing->recordId <= 0 || $existing->lines === []) {
+            return null;
+        }
+
+        $others = $model->openOrdersOf($step->platform, $existing->recordId);
+
+        return ParcelLines::split($step, $existing, $others instanceof WP_Error ? [] : $others);
     }
 
     /** @param ModelGateway $model the gateway of the orders; a sale is looked up on its own side */
@@ -1157,13 +1299,30 @@ final class InboxScreen
      */
     public function settle(array $rows, ModelGateway $model, Intake $intake): bool
     {
+        // D-1611: a row he opened again by hand waits for his click; the run neither closes nor discards it again.
+        if (InboxTable::byHand($rows)) {
+            return false;
+        }
+
         $proposal = self::merged($rows);
         $existing = self::existing($model, $proposal);
 
         // ⚠️ *A shop's question writes nothing, yet it must stay until he discards it — closing it as «nothing new» took the «!»
         // and the mail with it (F32; JLC's question of 2026-12, Stefan 2026-12-23 «ist gar nicht in unser Tax reingekommen»).*
         if ($proposal->kind === ProposalKind::Other && ! $proposal->numberMissing && $existing instanceof ExistingOrder) {
-            return false;
+            // Stefan 2026-12-26 «verschiedene, die vielleicht schon verfallen sind, weil der Status … schon aktueller ist, dann sollen
+            // die auch verworfen werden»: a newer step of the same order already taken answers the question; it is discarded.
+            // An order already received has no open question left either (2027-01-01: AliExpress mails of delivered orders stayed).
+            if (($existing->receivedAt === null || trim($existing->receivedAt) === '') && ! $this->table->newerStepTaken($proposal->orderNumber, self::when($rows[0]))) {
+                return false;
+            }
+
+            foreach ($rows as $row) {
+                $this->table->close((int) $row['id'], InboxStatus::Discarded);
+                self::tellSource($row, InboxStatus::Discarded);
+            }
+
+            return true;
         }
 
         if ($existing === null && $this->laterPayment($rows, $model, $proposal)) {
@@ -1267,6 +1426,11 @@ final class InboxScreen
     private function notice(): string
     {
         return self::pendingNotice();
+    }
+
+    private static function orderMissingLabel(): string
+    {
+        return __('Order missing: the model has no order with this number yet.', 'taxmod');
     }
 
     private static function verdictLabel(IntakeVerdict $verdict, ?ProposalKind $kind = null): string

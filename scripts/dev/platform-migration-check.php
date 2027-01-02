@@ -141,7 +141,7 @@ $dauer = microtime(true);
 foreach ($stapel as $nr => $ops) {
     // *Die Einstellung «Link» hängt live an der Bestellnummer; die Nachbildung hat keine — sie wird hier nicht geprüft.*
     $ops     = array_values(array_filter($ops, static fn (array $op): bool => $op['op'] !== 'set_list'));
-    $antwort = wp_get_ability('taxmod/apply')->execute(['changes' => $umschreiben($ops)]);
+    $antwort = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => $umschreiben($ops)]);
 
     if (is_wp_error($antwort)) {
         $say(false, sprintf('Stapel %d: %s', $nr + 1, $antwort->get_error_message()));
@@ -187,7 +187,7 @@ foreach (['Mouser', 'PayPal', 'AliExpress'] as $name) {
 }
 
 foreach (array_reverse($akte) as $akt) {
-    $zurueck = wp_get_ability('taxmod/apply')->execute(['changes' => [['op' => 'undo_act', 'act' => $akt]]]);
+    $zurueck = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [['op' => 'undo_act', 'act' => $akt]]]);
     $say(! is_wp_error($zurueck), 'Undo Akt ' . $akt . (is_wp_error($zurueck) ? ': ' . $zurueck->get_error_message() : ''));
 }
 

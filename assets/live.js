@@ -360,6 +360,155 @@
 		return old;
 	}
 
+	/*
+	 * Stefan 24.12. «überall … nicht die Seite neu laden» (B1): a view put in place keeps the scripts and styles of the page it
+	 * replaces. One that needs a script or a style this page has not loaded is loaded the usual way instead (a GET, nothing is
+	 * sent twice), so nothing waits for code that never ran.
+	 */
+	function assetKey( node ) {
+		if ( node.tagName === 'SCRIPT' && node.getAttribute( 'src' ) ) {
+			return 'src:' + node.getAttribute( 'src' ).split( '?' )[ 0 ];
+		}
+
+		if ( node.tagName === 'LINK' && node.getAttribute( 'href' ) ) {
+			return 'href:' + node.getAttribute( 'href' ).split( '?' )[ 0 ];
+		}
+
+		return node.id ? 'id:' + node.id : '';
+	}
+
+	var ASSETS = 'script[src], script[id], link[rel="stylesheet"]';
+
+	function needsAssets( doc ) {
+		var have = {};
+
+		document.querySelectorAll( ASSETS ).forEach( function ( node ) {
+			have[ assetKey( node ) ] = true;
+		} );
+
+		return Array.prototype.some.call( doc.querySelectorAll( ASSETS ), function ( node ) {
+			var key = assetKey( node );
+
+			return key !== '' && ! have[ key ];
+		} );
+	}
+
+	window.taxmodNeedsAssets = function ( html ) {
+		return needsAssets( new DOMParser().parseFromString( html, 'text/html' ) );
+	};
+
+	/** The assets of doc this page lacks, in the answer's order. */
+	function missingAssets( doc ) {
+		var have = {};
+
+		document.querySelectorAll( ASSETS ).forEach( function ( node ) {
+			have[ assetKey( node ) ] = true;
+		} );
+
+		return Array.prototype.filter.call( doc.querySelectorAll( ASSETS ), function ( node ) {
+			var key = assetKey( node );
+
+			return key !== '' && ! have[ key ];
+		} );
+	}
+
+	// *Our own code (the modeller's and the logistics modules') starts as soon as it runs — `readyState` instead of waiting for
+	// DOMContentLoaded — so it may come after the page is in place; anyone else's might wait for an event that is long gone.*
+	var OWN = /\/wp-content\/plugins\/(wp-taxonomy-modeler|wp_tax_[a-z_]+)\//;
+
+	function ownAsset( node ) {
+		if ( node.tagName === 'LINK' ) {
+			return true;
+		}
+
+		if ( node.getAttribute( 'src' ) ) {
+			return OWN.test( node.getAttribute( 'src' ) );
+		}
+
+		// *An inline script WordPress prints with a handle (`…-js-extra`, `-js-before`, `-js-after`, `-js-translations`).*
+		return /^taxmod[-_]/.test( node.id || '' );
+	}
+
+	function loaded( element ) {
+		return new Promise( function ( done ) {
+			element.addEventListener( 'load', done );
+			element.addEventListener( 'error', done );
+		} );
+	}
+
+	/**
+	 * 2.0 R7 (Earth: 11 clicks loaded the page twice — fetched, then loaded again for a script it lacked): a view that only lacks
+	 * our own styles and scripts gets them added here and is put in place without a second load. Styles come first, so nothing
+	 * flashes unstyled; scripts follow the page, in their order, each after the one before. False when something else is missing
+	 * — then the page is loaded as before.
+	 */
+	function placeWithAssets( html, url, before, after ) {
+		var doc     = new DOMParser().parseFromString( html, 'text/html' );
+		var missing = missingAssets( doc );
+
+		if ( ! missing.every( ownAsset ) || typeof Promise === 'undefined' ) {
+			return false;
+		}
+
+		var styles = missing.filter( function ( node ) {
+			return node.tagName === 'LINK';
+		} ).map( function ( node ) {
+			var link = document.importNode( node, true );
+
+			document.head.appendChild( link );
+
+			return loaded( link );
+		} );
+
+		Promise.all( styles ).then( function () {
+			if ( before ) {
+				before();
+			}
+
+			place( html, url );
+
+			var scripts = missing.filter( function ( node ) {
+				return node.tagName === 'SCRIPT';
+			} );
+
+			return scripts.reduce( function ( chain, node ) {
+				return chain.then( function () {
+					var script = document.createElement( 'script' );
+
+					Array.prototype.forEach.call( node.attributes, function ( attr ) {
+						script.setAttribute( attr.name, attr.value );
+					} );
+
+					if ( node.getAttribute( 'src' ) ) {
+						script.async = false;
+						document.body.appendChild( script );
+
+						return loaded( script );
+					}
+
+					script.textContent = node.textContent;
+					document.body.appendChild( script );
+
+					return null;
+				} );
+			}, Promise.resolve() ).then( function () {
+				// *Prüftor 1.9.6: a script that starts only on DOMContentLoaded or taxmod:replaced (dialog-alone.js) came too late
+				// for both — said once more, now that it listens.*
+				var wrap = wrapIn( document );
+
+				if ( scripts.length > 0 && wrap ) {
+					wrap.dispatchEvent( new CustomEvent( 'taxmod:replaced', { bubbles: true, detail: { url: url || window.location.href } } ) );
+
+					if ( after ) {
+						after();
+					}
+				}
+			} );
+		} );
+
+		return true;
+	}
+
 	function place( html, url ) {
 		var doc   = new DOMParser().parseFromString( html, 'text/html' );
 		var fresh = wrapIn( doc );
@@ -506,15 +655,22 @@
 		return ! doc.querySelector( '.notice-error, .taxmod-toast-bad, .taxmod-conflict' );
 	}
 
-	function act( form, submitter ) {
-		var method = ( form.getAttribute( 'method' ) || 'get' ).toLowerCase();
-		var target = new URL( ( submitter && submitter.getAttribute( 'formaction' ) ) || form.getAttribute( 'action' ) || window.location.href, window.location.href );
-		var body   = new FormData( form );
-		var init   = { credentials: 'same-origin', method: method === 'post' ? 'POST' : 'GET' };
+	// *What one act sends, read from the form as it stands at the click: a later answer may redraw the fields before it goes.*
+	function requestOf( form, submitter ) {
+		var body = new FormData( form );
 
 		if ( submitter && submitter.name ) {
 			body.append( submitter.name, submitter.value );
 		}
+
+		return { key: actKey( form, submitter ), body: body, target: new URL( ( submitter && submitter.getAttribute( 'formaction' ) ) || form.getAttribute( 'action' ) || window.location.href, window.location.href ) };
+	}
+
+	function act( form, request ) {
+		var method = ( form.getAttribute( 'method' ) || 'get' ).toLowerCase();
+		var target = request.target;
+		var body   = request.body;
+		var init   = { credentials: 'same-origin', method: method === 'post' ? 'POST' : 'GET' };
 
 		if ( method === 'post' ) {
 			init.body = body;
@@ -552,6 +708,16 @@
 
 			return answer.text().then( function ( html ) {
 				var kept = keptBy( answer, html );
+
+				// *B1: the act is done; a view that needs code this page lacks is shown by loading its address (a GET) — unless it
+				// only lacks our own code, which comes along (R7).*
+				if ( window.taxmodNeedsAssets( html ) ) {
+					if ( ! placeWithAssets( html, answer.url ) ) {
+						window.location.href = answer.url;
+					}
+
+					return kept;
+				}
 
 				place( html, answer.url );
 
@@ -617,6 +783,137 @@
 		return field;
 	}
 
+	/*
+	 * Stefan 23.12. «mehrfach hintereinander reservieren während gespeichert wird scheint nicht zu funktionieren»: a second act
+	 * of a form still on its way was dropped without a word (the lock above). Another button of the same live form now waits its
+	 * turn: what the form held at that click is kept, sent once the act before it is answered, with a fresh mark of its own. The
+	 * same button again stays one act (a double click); a form that asks first or loads the page the usual way keeps the lock.
+	 *
+	 * ```mermaid
+	 * flowchart LR
+	 *   C[click while busy] --> K{same act or asks?}
+	 *   K -- yes --> X[dropped, D-1434]
+	 *   K -- no --> Q[queued, button marked] --> A[answer of the act before] --> S[sent with a fresh mark]
+	 * ```
+	 */
+	function actKey( form, submitter ) {
+		var to = ( submitter && submitter.getAttribute( 'formaction' ) ) || form.getAttribute( 'action' ) || '';
+
+		return to + '|' + ( submitter && submitter.name ? submitter.name + '=' + submitter.value : '' );
+	}
+
+	function queueOf( form ) {
+		if ( ! form.taxmodQueue ) {
+			form.taxmodQueue = [];
+		}
+
+		return form.taxmodQueue;
+	}
+
+	// *Redrawn by every answer: the buttons still waiting are marked again, as the server's page knows nothing of them.*
+	function showQueue( form ) {
+		var waiting = queueOf( form ).map( function ( one ) {
+			return one.key;
+		} );
+
+		Array.prototype.forEach.call( form.elements, function ( button ) {
+			if ( button.tagName !== 'BUTTON' && button.type !== 'submit' ) {
+				return;
+			}
+
+			if ( waiting.indexOf( actKey( form, button ) ) !== -1 ) {
+				button.setAttribute( 'data-taxmod-queued', '' );
+				button.setAttribute( 'aria-busy', 'true' );
+				button.disabled = true;
+			} else if ( button.hasAttribute( 'data-taxmod-queued' ) ) {
+				button.removeAttribute( 'data-taxmod-queued' );
+				button.removeAttribute( 'aria-busy' );
+				button.disabled = button.hasAttribute( 'data-taxmod-locked' );
+			}
+		} );
+	}
+
+	/*
+	 * Prüftor review of #971: a waiting act must not send back what the act before it changed. Only what the person changed on
+	 * the page — a field whose value differs from the one the server drew (`defaultValue`, `defaultChecked`, `defaultSelected`) —
+	 * is kept from the click; every other field is read again when the act goes, as the answer before it left the form.
+	 */
+	function changed( field ) {
+		if ( field.disabled || ! field.name || field.type === 'submit' || field.type === 'button' || field.type === 'file' ) {
+			return false;
+		}
+
+		if ( field.type === 'checkbox' || field.type === 'radio' ) {
+			return field.checked !== field.defaultChecked;
+		}
+
+		if ( field.tagName === 'SELECT' ) {
+			return Array.prototype.some.call( field.options, function ( option ) {
+				return option.selected !== option.defaultSelected;
+			} );
+		}
+
+		return field.type !== 'hidden' && 'defaultValue' in field && field.value !== field.defaultValue;
+	}
+
+	function typedOf( form ) {
+		var names = [];
+		var data  = new FormData( form );
+		var typed = {};
+
+		Array.prototype.forEach.call( form.elements, function ( field ) {
+			if ( changed( field ) && names.indexOf( field.name ) === -1 ) {
+				names.push( field.name );
+			}
+		} );
+
+		names.forEach( function ( name ) {
+			typed[ name ] = data.getAll( name );
+		} );
+
+		return typed;
+	}
+
+	// *The form as the last answer left it, with what the person had changed at the click laid over it.*
+	function freshBody( form, request ) {
+		var body = new FormData( form );
+
+		Object.keys( request.typed ).forEach( function ( name ) {
+			body.delete( name );
+			request.typed[ name ].forEach( function ( value ) {
+				body.append( name, value );
+			} );
+		} );
+
+		if ( request.button ) {
+			body.append( request.button[ 0 ], request.button[ 1 ] );
+		}
+
+		return body;
+	}
+
+	function wait( form, submitter ) {
+		if ( ! form.taxmodSending || ! submitter || form.hasAttribute( 'data-taxmod-confirm' ) ) {
+			return;
+		}
+
+		var key = actKey( form, submitter );
+
+		if ( key === form.taxmodSending || queueOf( form ).some( function ( one ) {
+			return one.key === key;
+		} ) ) {
+			return;
+		}
+
+		var request = requestOf( form, submitter );
+
+		request.queued = true;
+		request.typed  = typedOf( form );
+		request.button = submitter && submitter.name ? [ submitter.name, submitter.value ] : null;
+		queueOf( form ).push( request );
+		showQueue( form );
+	}
+
 	function lock( form, submitter ) {
 		form.setAttribute( 'aria-busy', 'true' );
 
@@ -654,6 +951,7 @@
 		if ( form.getAttribute( 'aria-busy' ) === 'true' ) {
 			event.preventDefault();
 			event.stopImmediatePropagation();
+			wait( form, event.submitter || null );
 
 			return;
 		}
@@ -709,25 +1007,50 @@
 		}
 
 		event.preventDefault();
+		send( form, submitter, requestOf( form, submitter ), false );
+	} );
+
+	// *One act of a live form; when it is answered, the next one waiting for this form goes (see `wait`).*
+	function send( form, submitter, request, reload ) {
+		var post = ( form.getAttribute( 'method' ) || 'get' ).toLowerCase() === 'post';
 
 		if ( post ) {
+			form.taxmodSending = request.key;
 			lock( form, submitter );
 		}
 
-		act( form, submitter ).then( function ( placed ) {
+		act( form, request ).then( function ( placed ) {
 			unlock( form, true );
+			next( form, reload );
 
 			// *F61 (Stefan 22.12. «auch in Wareneingang speichern führt nicht dazu … dass die Seite verlassen werden kann»): a form sent
 			// here and answered with its page, without an error, holds what the server keeps now — said as for any save, so save-state.js forgets its
 			// words and asks no more when the page is left. `live`: the page is up to date already, nothing to refresh behind a dialog.*
-			if ( post && placed === true && form.isConnected ) {
-				form.dispatchEvent( new CustomEvent( 'taxmod:saved', { bubbles: true, detail: { form: form, live: true } } ) );
+			// Prüftor Modeller 28.12. (FA 68494): an answer that draws the form anew puts another element in its place — the save is
+			// said on the one now standing under the same id, so «Speichern und weiter» goes on.
+			var now = form.isConnected ? form : ( form.id ? document.getElementById( form.id ) : null );
+
+			if ( post && placed === true && now instanceof HTMLFormElement ) {
+				now.dispatchEvent( new CustomEvent( 'taxmod:saved', { bubbles: true, detail: { form: now, live: true } } ) );
 			}
 		} ).catch( function ( failure ) {
 			unlock( form, false );
 
-			// *D-1434: one click acts once. The server has acted — showing its result is a page load, never the same form again.*
+			// *D-1434: one click acts once. The server has acted — showing its result is a page load, never the same form again.
+			// Acts still waiting go first; the page is loaded after the last of them.*
 			if ( failure && failure.answered ) {
+				next( form, true );
+
+				return;
+			}
+
+			// *Not sent at all: the waiting acts are given up with it, their buttons free again — the page loads anew.*
+			form.taxmodSending = '';
+			form.taxmodQueue   = [];
+			showQueue( form );
+
+			// *A waiting act has no button to send again with: the page is loaded, and shows what is booked.*
+			if ( request.queued ) {
 				window.location.reload();
 
 				return;
@@ -741,7 +1064,37 @@
 				form.submit();
 			}
 		} );
-	} );
+	}
+
+	// *The next act waiting for this form, sent with a fresh mark and the page's present address. False when none waits.*
+	function next( form, reload ) {
+		var request = queueOf( form ).shift();
+
+		form.taxmodSending = '';
+
+		if ( ! request ) {
+			if ( reload ) {
+				window.location.reload();
+			}
+
+			return false;
+		}
+
+		if ( form.isConnected ) {
+			request.body = freshBody( form, request );
+		}
+
+		request.body.set( '_taxmod_once', freshMark() );
+
+		if ( request.body.has( '_wp_http_referer' ) ) {
+			request.body.set( '_wp_http_referer', window.location.pathname + window.location.search );
+		}
+
+		send( form, null, request, reload );
+		showQueue( form );
+
+		return true;
+	}
 
 	/**
 	 * D-1560: the page says that it is working. His words 2026-11-21: «dann ist mir nicht ganz klar, wann er da was lädt …
@@ -832,6 +1185,68 @@
 		}
 	} );
 
+	/*
+	 * D1 (Stefan 24.12., «Ohne Preis» showed an old state): a change saved in another tab of this site leaves this page behind.
+	 * Every act says so to the other tabs (localStorage); a page that heard it is put in place anew once it is seen again —
+	 * never while something is typed, chosen or open here, so nothing begun is lost. It waits for the next look instead.
+	 *
+	 * ```mermaid
+	 * flowchart LR
+	 *   A[act in tab A] --> S[localStorage taxmod.changed] --> B[tab B: behind]
+	 *   B --> V{seen and nothing begun?}
+	 *   V -- yes --> R[refresh: page put in place]
+	 *   V -- no --> W[wait for the next look]
+	 * ```
+	 */
+	var CHANGED = 'taxmod.changed';
+	var behind  = false;
+
+	function told() {
+		try {
+			window.localStorage.setItem( CHANGED, String( Date.now() ) + '-' + Math.random().toString( 36 ).slice( 2 ) );
+		} catch ( e ) {
+			// No storage (private mode): the other tabs stay as they are, as before.
+		}
+	}
+
+	window.addEventListener( 'submit', function ( event ) {
+		var form = event.target;
+
+		if ( form && ( form.getAttribute( 'method' ) || 'get' ).toLowerCase() === 'post' && ! event.defaultPrevented ) {
+			told();
+		}
+	} );
+	document.addEventListener( 'taxmod:saved', told );
+
+	// *Begun here: a field changed and not saved, an open dialog, a form on its way.*
+	function begun() {
+		var wrap = wrapIn( document );
+
+		if ( ! wrap || wrap.querySelector( '[aria-busy="true"], .taxmod-dialog-switch:checked' ) ) {
+			return true;
+		}
+
+		return Array.prototype.some.call( wrap.querySelectorAll( 'form' ), function ( form ) {
+			return Array.prototype.some.call( form.elements, changed );
+		} ) || Array.prototype.some.call( document.querySelectorAll( 'input[form], select[form], textarea[form]' ), changed );
+	}
+
+	function catchUp() {
+		if ( behind && document.visibilityState === 'visible' && ! begun() ) {
+			behind = false;
+			refresh();
+		}
+	}
+
+	window.addEventListener( 'storage', function ( event ) {
+		if ( event.key === CHANGED ) {
+			behind = true;
+			catchUp();
+		}
+	} );
+	document.addEventListener( 'visibilitychange', catchUp );
+	window.addEventListener( 'focus', catchUp );
+
 	// *A page shown in a view dialog tells its opener; the frame is the same site, so its document is reachable.*
 	function tellOpener() {
 		try {
@@ -884,13 +1299,20 @@
 	var pushed     = false;
 
 	function sameView( link ) {
-		var page = link.closest( '.wrap[data-taxmod-live-links]' );
+		// *B1 (Stefan 24.12.): every Taxmod page (`ListPage::page` draws `.wrap.taxmod-page`), not only the model tree; a page that
+		// must load says so with `data-taxmod-links-reload`.*
+		var page = link.closest( '.wrap[data-taxmod-live-links]' ) || link.closest( '.wrap.taxmod-page:not([data-taxmod-links-reload])' );
 
 		if ( ! page || ( link.getAttribute( 'target' ) || '' ) !== '' || link.hasAttribute( 'download' ) || link.hasAttribute( 'data-taxmod-reload' ) ) {
 			return null;
 		}
 
 		var url = new URL( link.href, window.location.href );
+
+		// *A link that acts (it carries a nonce) loads as before: fetched and then loaded on a refusal, it would act twice.*
+		if ( url.searchParams.has( '_wpnonce' ) || url.searchParams.has( '_taxmod_once' ) ) {
+			return null;
+		}
 
 		if ( url.origin !== window.location.origin || url.pathname !== window.location.pathname || pageOf( url.href ) !== pageOf( window.location.href ) ) {
 			return null;
@@ -945,9 +1367,35 @@
 				said();
 
 				if ( ! part ) {
+					if ( needsAssets( new DOMParser().parseFromString( html, 'text/html' ) ) ) {
+						// *R7: our own missing code comes along; anything else loads the address as before.*
+						if ( ! placeWithAssets( html, '', function () {
+							window.history.pushState( { taxmod: true }, '', url );
+							pushed = true;
+						}, function () {
+							document.dispatchEvent( new CustomEvent( 'taxmod:navigated', { detail: { url: url } } ) );
+						} ) ) {
+							window.location.href = url;
+
+							return;
+						}
+
+						window.scrollTo( 0, 0 );
+						document.dispatchEvent( new CustomEvent( 'taxmod:navigated', { detail: { url: url } } ) );
+
+						return;
+					}
+
 					window.history.pushState( { taxmod: true }, '', url );
 					pushed = true;
 					place( html, '' );
+					// *Another view starts at its top, as a loaded page would; a jump (`#…`) is the page's own business below.*
+					if ( ! new URL( url, window.location.href ).hash ) {
+						document.querySelectorAll( '.taxmod-shell-main' ).forEach( function ( main ) {
+							main.scrollTop = 0;
+						} );
+						window.scrollTo( 0, 0 );
+					}
 					// *What a page load would do besides drawing — an anchor, a jump — is the page's own business.*
 					document.dispatchEvent( new CustomEvent( 'taxmod:navigated', { detail: { url: url } } ) );
 
@@ -979,6 +1427,20 @@
 				window.location.href = url;
 			} );
 	}
+
+	// *B1: a script that follows a link (the row click of admin.js) goes the same way as a click on it.*
+	window.taxmodFollow = function ( link ) {
+		var found = sameView( link );
+
+		if ( ! found || ! window.fetch || ! window.DOMParser ) {
+			window.location.href = link.href;
+
+			return;
+		}
+
+		carry( found.page, found.url );
+		go( found.url.toString(), '' );
+	};
 
 	// *On window, like the submit above: a link another script takes over (confirm, inherited rows) has said so before this decides.*
 	window.addEventListener( 'click', function ( event ) {

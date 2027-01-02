@@ -42,6 +42,88 @@ final class SummaryRenderer extends TypedFieldRenderer
 
     public const SEPARATOR = ' · ';
 
+    /**
+     * N27 (2.0): the setting at a node with a name rule that says what stands between its parts — one entry per gap, «|» between
+     * entries, «_» for a space (a setting is trimmed). Empty entry: the parts touch («74HCT125»); a missing one: « · ».
+     */
+    public const SEPARATORS = 'namens_trenner';
+
+    /**
+     * The setting at a node whose records are named after their holder (D-903): a text before the record's own word — «Rev_» turns
+     * «ESP32 BT2PS2 · 1» into «ESP32 BT2PS2 · Rev 1». «_» for a space, as in {@see self::SEPARATORS}.
+     */
+    public const PREFIX = 'namens_vorsatz';
+
+    /** The prefix of a setting: «_» for a space, trimmed around. */
+    public static function prefix(string $setting): string
+    {
+        return str_replace('_', ' ', trim($setting));
+    }
+
+    /**
+     * The word with the prefix before it, unless it already begins with it — letter case, spaces, «.», «_» and «-» aside, so «Rev 5»,
+     * «rev. A» and «rev_10» stay as they are. An empty word stays empty.
+     */
+    public static function withPrefix(string $word, string $prefix): string
+    {
+        $bare = static fn (string $text): string => mb_strtolower((string) preg_replace('/[\s._\-]+/u', '', $text));
+
+        if ($prefix === '' || trim($word) === '' || str_starts_with($bare($word), $bare($prefix))) {
+            return $word;
+        }
+
+        return $prefix . $word;
+    }
+
+    /**
+     * N27: what stands before each part of a name rule — gap `i` lies before the rule's field `i + 1`.
+     *
+     * @return list<string> the separators by gap; an unnamed gap is absent
+     */
+    public static function separators(string $setting): array
+    {
+        $setting = trim($setting);
+
+        return $setting === '' ? [] : array_map(static fn (string $entry): string => str_replace('_', ' ', trim($entry)), explode('|', $setting));
+    }
+
+    /**
+     * N27: the parts of a name joined, each with the separator before the rule field it came from; a part of the same field as
+     * the one before it (a list) and a field without a named gap take « · ».
+     *
+     * @param list<string>    $parts
+     * @param array<int, int> $starts rule field index → the index of its first part (fields in rule order)
+     * @param list<string>    $gaps   {@see separators()}
+     */
+    public static function joinParts(array $parts, array $starts, array $gaps): string
+    {
+        if ($gaps === []) {
+            return implode(self::SEPARATOR, $parts);
+        }
+
+        $out = '';
+
+        foreach ($parts as $k => $part) {
+            if ($k === 0) {
+                $out = $part;
+                continue;
+            }
+
+            $field = 0;
+
+            foreach ($starts as $index => $start) {
+                if ($start <= $k) {
+                    $field = $index;
+                }
+            }
+
+            $first = ($starts[$field] ?? -1) === $k;
+            $out  .= ($first && $field > 0 && isset($gaps[$field - 1]) ? $gaps[$field - 1] : self::SEPARATOR) . $part;
+        }
+
+        return $out;
+    }
+
     /** Kein einfacher Typ: gezeichnet wird ein Verweis auf einen Satz, und den gibt es nur an einer Aggregation. */
     public function handles(): array
     {
@@ -260,10 +342,11 @@ final class SummaryRenderer extends TypedFieldRenderer
         // es sagt, dass es sucht (D-1164).*
         $flach = count($baum) <= 1;
 
+        // Gesamttest 2.0 (26.12.): the search names the field it chooses for («Revision»), not the first group of the tree.
         return new RecordBrowser(
             $aeste,
             array_values($vorn),
-            (string) ($baum[0]['name'] ?? ''),
+            (string) (($worte['label'] ?? '') !== '' ? $worte['label'] : ($baum[0]['name'] ?? '')),
             (string) ($worte['search'] ?? ''),
             $flach ? '' : (string) ($worte['tree'] ?? ''),
             $flach
@@ -325,7 +408,7 @@ final class SummaryRenderer extends TypedFieldRenderer
      * als eine ebene und man müsste neu eingeben können». *Vorher baute jedes Modul ein eigenes Auswahlfeld mit Gruppen.*
      *
      * @param list<array{depth: int, name: string, records: array<int, string>, node?: int, newWord?: string, createWord?: string}> $baum
-     * @param array<string, string> $worte ok, cancel, tree, clear, search
+     * @param array<string, string> $worte ok, cancel, tree, clear, search; label: the field's name for title and search (else the tree's root)
      */
     public static function pick(string $fieldName, string $formId, array $baum, ?int $gewaehlt, array $worte, bool $mayBeNothing = true): RecordPicker
     {
@@ -370,7 +453,9 @@ final class SummaryRenderer extends TypedFieldRenderer
         }
 
         $nichts = $gewaehlt === null;
-        $jetzt  = $nichts ? CurrentChoice::nothing((string) ($baum[0]['name'] ?? '')) : CurrentChoice::named($wort ?? '#' . $gewaehlt);
+        // Gesamttest 2.0 (26.12.): a use that names its field («Revision») is titled by it; otherwise by the tree's root, as before.
+        $was    = (string) (($worte['label'] ?? '') !== '' ? $worte['label'] : ($baum[0]['name'] ?? ''));
+        $jetzt  = $nichts ? CurrentChoice::nothing($was) : CurrentChoice::named($wort ?? '#' . $gewaehlt);
 
         // ⚠️ **Kein Suchfeld mehr vor dem Dialog** ([D-1163](../../../docs/NewConcept/90-decision-log.md), ersetzt D-792 Zeile 153 hier) — *sein
         // Befund am 2026-11-04: «da erscheint ein Feld … weiß nicht, ob das eigentlich hidden sein soll», und sein Wunsch: «bei einfacher auswahl
@@ -388,7 +473,11 @@ final class SummaryRenderer extends TypedFieldRenderer
                 cancel: (string) ($worte['cancel'] ?? ''),
                 tree: (string) ($worte['tree'] ?? ''),
                 // *D-1436: the head shows the choice; the title says what is chosen — the tree's root.*
-                title: ChooserRenderer::title((string) ($worte['choose'] ?? ''), (string) ($baum[0]['name'] ?? ''))
+                title: ChooserRenderer::title((string) ($worte['choose'] ?? ''), $was),
+                // Earth-Test 196: the opener carries the same word as title and aria-label.
+                openerName: $was,
+                // WCAG 2.5.3: a shown choice stays the opener's name; the field's word is its tooltip then.
+                openerShowsChoice: ! $nichts
             ),
             ! $nichts,
             $href,

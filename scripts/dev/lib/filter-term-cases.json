@@ -25,5 +25,14 @@
   ["Elko 10 µF", "10 uf", false, true],
   ["44136", "17", false, false],
   ["44171", "17", false, true],
-  ["anything", "", true, true]
+  ["anything", "", true, true],
+  ["74LS125 DIP14", "74HCT125", false, true],
+  ["SN74HC125N", "74125", false, true],
+  ["74HCT126", "74HCT125", false, false],
+  ["Speicher DIP-28 27C256", "DIP-28 Speicher", false, true],
+  ["Spannungsregler TO-220", "TO-220 Regler", false, true],
+  ["Speicher DIP-28", "DIP-28 SOIC", false, false],
+  ["Elko 10 µF 16 V", "16v 10uf", false, true],
+  ["Kondensator 100 nF", "1 uf", false, false],
+  ["Kabel 2 m", "2 Kabel", false, true]
 ]

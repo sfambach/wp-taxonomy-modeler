@@ -158,6 +158,32 @@ final class DataEntryTest extends TestCase
         self::assertSame([], array_values(array_filter($this->records->valuesOf($satz->id), static fn (RelationRecord $r): bool => ! $r->isPreset())), 'back to the group value: the own row went');
     }
 
+    /** D-1909 (Polzahl aus der Bauform): a value the chosen node fixes is the only one the field takes; several allowed are the only ones. */
+    #[Test]
+    public function what_the_chosen_node_fixes_or_allows_is_the_only_value_the_field_takes(): void
+    {
+        $satz = $this->data->create($this->part->id);
+        $this->records->livePresets[$satz->id] = [$this->description->id => [new RelationRecord($satz->id, $this->description->id, '', TypedValue::ofText('18'), null, 0, 4711, true)]];
+
+        $this->data->put($satz->id, $this->description->id, TypedValue::ofText('18'));
+        self::assertSame([], array_values(array_filter($this->records->valuesOf($satz->id), static fn (RelationRecord $r): bool => ! $r->isPreset())), 'the fixed value is not stored');
+
+        try {
+            $this->data->put($satz->id, $this->description->id, TypedValue::ofText('20'));
+            self::fail('another value than the fixed one was taken');
+        } catch (NotYetStorable $e) {
+            self::assertStringContainsString('18', $e->getMessage());
+        }
+
+        $frei = $this->data->create($this->part->id);
+        $this->records->allowedByChoice[$frei->id] = [$this->description->id => [TypedValue::ofText('schmal'), TypedValue::ofText('breit')]];
+        $this->data->put($frei->id, $this->description->id, TypedValue::ofText('breit'));
+        self::assertSame('breit', $this->records->valuesOf($frei->id)[0]->value->text, 'an allowed value is stored');
+
+        $this->expectException(NotYetStorable::class);
+        $this->data->put($frei->id, $this->description->id, TypedValue::ofText('mittel'));
+    }
+
     /** D-1794: «Gruppenwert übernehmen» clears the own value; clearing a field that only shows the preset writes nothing. */
     #[Test]
     public function clearing_takes_the_group_value_and_a_preset_alone_is_nothing_to_clear(): void

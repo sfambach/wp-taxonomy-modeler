@@ -151,7 +151,8 @@
 
         var block = button.closest('.taxmod-timelog');
         var error = block.querySelector('.taxmod-duration-error');
-        var typed = block.querySelector('input.taxmod-timelog-typed');
+        // Stefan 2026-12-30: ✓ at an entry sends the duration of its own line.
+        var typed = button.value === 'change' ? button.closest('tr').querySelector('input.taxmod-timelog-change') : block.querySelector('input.taxmod-timelog-typed');
         var info = block.querySelector('input.taxmod-timelog-info');
 
         event.preventDefault();
@@ -196,6 +197,13 @@
             return;
         }
 
+        if (event.key === 'Enter' && event.target.closest('.taxmod-timelog input.taxmod-timelog-change')) {
+            event.preventDefault();
+            event.target.closest('tr').querySelector('button[name="timelog"][value="change"]').click();
+
+            return;
+        }
+
         if (event.key !== 'Enter' || !event.target.closest('.taxmod-timelog[data-taxmod-timelog-url] input.taxmod-timelog-typed')) {
             return;
         }
@@ -206,6 +214,58 @@
         if (add && !add.disabled) {
             add.click();
         }
+    });
+
+    /* Stefan 2026-12-23: «020000» was read as 20000 minutes. The box shows what it reads before anything is saved — the rules of
+       Taxmod\Core\Service\Duration::parse() (ISO 8601 basic hhmmss / 0hmm, the clock, a bare number = minutes, h/min/s). */
+    var factors = {s: 1, min: 60, h: 3600};
+
+    function read(typed) {
+        var text = typed.trim();
+        var part = text.match(/^(\d{1,3})\s*[.,\s]\s*(\d{2})\s*[.,\s]\s*(\d{2})(?:\s*h)?$/)
+            || text.match(/^(\d{2})(\d{2})(\d{2})$/)
+            || text.match(/^(\d{1,3})\s+(\d{2})()$/)
+            || text.match(/^(0\d)(\d{2})()$/)
+            || text.match(/^(\d+):([0-5]?\d)(?::([0-5]?\d))?(?:\s*h)?$/);
+
+        if (part) {
+            return Number(part[2]) > 59 || Number(part[3] || 0) > 59 ? null : part[1] * 3600 + part[2] * 60 + Number(part[3] || 0);
+        }
+
+        text = text.replace(/,/g, '.');
+
+        if (/^\d+(?:\.\d+)?$/.test(text)) {
+            return Number(text) * 60;
+        }
+
+        var total = 0;
+        var rest = text.replace(/(\d+(?:\.\d+)?)\s*([^\d\s.]+)/g, function (all, number, symbol) {
+            total = factors[symbol] === undefined ? NaN : total + number * factors[symbol];
+
+            return '';
+        });
+
+        return rest.trim() === '' && text !== '' && !isNaN(total) ? total : null;
+    }
+
+    document.addEventListener('input', function (event) {
+        var box = event.target.closest('.taxmod-duration input[type="text"], input.taxmod-timelog-typed');
+
+        if (!box) {
+            return;
+        }
+
+        var shown = box.parentNode.querySelector('.taxmod-duration-read');
+
+        if (!shown) {
+            shown = document.createElement('span');
+            shown.className = 'taxmod-duration-read description';
+            shown.setAttribute('aria-live', 'polite');
+            box.insertAdjacentElement('afterend', shown);
+        }
+
+        var seconds = read(box.value);
+        shown.textContent = seconds === null || clock(seconds) === box.value.trim() ? '' : ' = ' + clock(seconds);
     });
 
     setInterval(tick, 1000);

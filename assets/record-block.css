@@ -21,7 +21,15 @@
 }
 
 /* Vergleich (D-920): der Hauptsatz farbig hervorgehoben, die Vergleichsspalten treten zurück. */
-.taxmod-record-block .taxmod-comparison-wrap {
+.taxmod-record-block .taxmod-comparison-wrap,
+.taxmod-record-block .taxmod-table-scroll {
+	overflow-x: auto;
+}
+
+/* Breite Tabellen (Positionen, Quellen …) laufen auf dem Handy nicht aus dem Bild, sondern rollen im Beitrag
+   (Design-Durchgang 30.12.2026: 20 Projektbeiträge bis 485 px zu breit). Ohne Skript rollt der ganze Abschnitt. */
+.taxmod-record-block .taxmod-complex-block {
+	max-width: 100%;
 	overflow-x: auto;
 }
 
@@ -113,6 +121,16 @@
 
 .taxmod-block-record.is-main > span {
 	font-weight: 600;
+}
+
+/* Stefan 23.12.: «+» under the list and «Choose record» open the one tree dialog (D-1747). */
+.taxmod-block-tree-pick {
+	display: block;
+	margin: 0 0 1.4em;
+}
+
+.taxmod-block-record-single > p {
+	margin: 0 0 0.5em;
 }
 
 .taxmod-block-fields {

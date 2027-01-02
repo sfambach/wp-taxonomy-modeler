@@ -89,6 +89,17 @@ final class RenderedField
     ) {
     }
 
+    /** The same field, showing another piece — a result redrawn after the descent (D-1890). */
+    public function showing(?\Taxmod\Core\Description\Describes $piece): self
+    {
+        if ($piece === null || $piece === $this->result->piece) {
+            return $this;
+        }
+
+        return new self($this->relation, $this->type, $this->rendererName, $this->result->showing($piece), $this->readOnly, $this->valueId,
+            $this->hint, $this->rows, $this->summary, $this->rowActs, $this->after, $this->siteSettings);
+    }
+
     /**
      * Whether the model asked for this not to appear at all.
      *

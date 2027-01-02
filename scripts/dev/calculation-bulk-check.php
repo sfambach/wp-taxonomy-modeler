@@ -81,7 +81,7 @@ $n     = 400;
 
 echo "Wiese\n";
 
-$r = $apply->execute(['changes' => [
+$r = $apply->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_node', 'ref' => 'eur', 'name' => '__cb Euro', 'parent' => $units, 'class' => 'Unit'],
     ['op' => 'create_node', 'ref' => 'grp', 'name' => '__cb Beträge', 'parent' => UnitScaffold::unitValueId()],
     ['op' => 'create_node', 'ref' => 'ep', 'name' => '__cb Einstand', 'parent' => '@grp', 'class' => 'UnitValue'],
@@ -120,7 +120,7 @@ for ($start = 0; $start < $n; $start += 100) {
         $ch[] = ['op' => 'set_values', 'record' => "@p$i", 'values' => $werte];
     }
 
-    $apply->execute(['changes' => $ch, 'brief' => true]);
+    $apply->execute(['dry_run' => false, 'changes' => $ch, 'brief' => true]);
 }
 
 echo "Nachrechnen\n";

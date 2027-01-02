@@ -11,7 +11,7 @@ namespace Taxmod\Core\Description;
 final class FormView implements Describes
 {
     /**
-     * @param list<array{name: string, field: ?Describes, hint: string, relation?: int, addable?: bool}> $lines `field` null: the dividing
+     * @param list<array{name: string, field: ?Describes, hint: string, relation?: int, addable?: bool, follows?: int, follower?: int}> $lines `field` null: the dividing
      *        line of a nested form; `addable` (D-1571) true: an empty optional field, drawn hidden until «+» adds it; false: one with a
      *        value, which ✕ takes away
      * @param array<string, string> $addWords D-1571: `add`, `remove`, `choose`
@@ -40,7 +40,8 @@ final class FormView implements Describes
     public function toArray(): array
     {
         return ['form' => array_map(static fn (array $l): array => ['name' => $l['name'], 'field' => $l['field']?->toArray(), 'hint' => $l['hint']]
-            + (isset($l['addable']) ? ['relation' => $l['relation'] ?? 0, 'addable' => $l['addable']] : []), $this->lines)]
+            + (isset($l['addable']) ? ['relation' => $l['relation'] ?? 0, 'addable' => $l['addable']] : [])
+            + (isset($l['follows']) ? ['follows' => $l['follows'], 'follower' => $l['follower'] ?? 0] : []), $this->lines)]
             + ($this->dropEmptyLines ? ['drop_empty' => true] : []);
     }
 }

@@ -27,6 +27,10 @@ final class DialogBox implements Describes
         public readonly ?string $tree = null,
         /** The title, verb + subject (D-1436), where the head is a chooser's current choice; empty: the head is the title. */
         public readonly string $title = '',
+        /** Earth-Test 196: the opener's name for tooltip and screen reader — the word of the title (a chooser's field or tree root); empty: none. */
+        public readonly string $openerName = '',
+        /** WCAG 2.5.3 (Prüftor zu #998): the opener shows a choice — its visible text stays its name, `$openerName` is only the tooltip. */
+        public readonly bool $openerShowsChoice = false,
     ) {
     }
 
@@ -45,6 +49,8 @@ final class DialogBox implements Describes
             'cancel'       => $this->cancel,
             'open'         => $this->open,
             'tree'         => $this->tree,
+            'opener_name'  => $this->openerName,
+            'opener_shows_choice' => $this->openerShowsChoice,
         ];
     }
 }

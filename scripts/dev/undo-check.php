@@ -74,7 +74,7 @@ function fingerprint(): string
 /** @return array{0: int, 1: string} the act and an error, if any */
 function run(string $ability, array $changes): array
 {
-    $antwort = wp_get_ability($ability)->execute(['changes' => $changes]);
+    $antwort = wp_get_ability($ability)->execute(['dry_run' => false, 'changes' => $changes]);
 
     if (is_wp_error($antwort)) {
         return [0, $antwort->get_error_message()];
@@ -130,7 +130,7 @@ roundTrip('create_node with a field', [
     ['op' => 'add_field', 'ref' => 'f', 'node' => '@a', 'target' => $text?->id ?? 0, 'name' => '__un Farbe'],
 ]);
 
-$gebaut = wp_get_ability('taxmod/apply')->execute(['changes' => [
+$gebaut = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_node', 'ref' => 'a', 'name' => '__un Bauteile', 'parent' => $model->id],
     ['op' => 'create_node', 'ref' => 'b', 'name' => '__un Kabel', 'parent' => '@a'],
     ['op' => 'create_node', 'ref' => 'c', 'name' => '__un Stecker', 'parent' => '@a'],
@@ -160,7 +160,7 @@ roundTrip('remove_field', [['op' => 'remove_field', 'node' => $r['a'], 'field' =
 roundTrip('merge_field', [['op' => 'merge_field', 'node' => $r['a'], 'field' => $r['g'], 'into' => $r['f']]]);
 
 // D-1458: a doubled constant — the record that chose the double chooses the other, the double goes to the trash.
-$liste = wp_get_ability('taxmod/apply')->execute(['changes' => [
+$liste = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_node', 'ref' => 'l', 'name' => '__un Bauform', 'parent' => $konst->id],
     ['op' => 'create_node', 'ref' => 'x', 'name' => '__un THT', 'parent' => '@l'],
     ['op' => 'create_node', 'ref' => 'y', 'name' => '__un DIP', 'parent' => '@l'],
@@ -190,7 +190,7 @@ if (is_array($liste)) {
     check('trash_unused_constant: a value a record chooses is refused', str_contains($fehler, '1 value(s)'), $fehler === '' ? 'accepted' : $fehler);
     [, $fehler] = run('taxmod/apply', [['op' => 'trash_unused_constant', 'node' => $l['l']]]);
     check('trash_unused_constant: a list with values is refused', $fehler !== '', 'accepted');
-    $frei = wp_get_ability('taxmod/apply')->execute(['changes' => [['op' => 'create_node', 'ref' => 'z', 'name' => '__un Silber', 'parent' => $l['l']]]]);
+    $frei = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [['op' => 'create_node', 'ref' => 'z', 'name' => '__un Silber', 'parent' => $l['l']]]]);
     check('trash_unused_constant: the unused value is built', is_array($frei));
     check('constantsRoot: the door names the framework\'s Konstanten', (new \Taxmod\WordPress\ModelDoor())->constantsRoot() === $konst->id);
     check('constantUses: one query counts the chosen value only', (new \Taxmod\WordPress\ModelDoor())->constantUses([(int) $l['y'], (int) ($frei['refs']['z'] ?? 0)]) === [(int) $l['y'] => 1]);
@@ -227,18 +227,35 @@ check('an act already taken back is refused the second time', $undo === 0, $fehl
 [$undo, $fehler] = run('taxmod/apply', [['op' => 'undo_act', 'act' => 999999999]]);
 check('an unknown number is refused', $undo === 0 && $fehler !== '', $fehler);
 
+echo "\n== 3a. No record left without its node (Gesamttest 2.0 Lauf 8) ==\n";
+
+// *An act that created a node, a later act that put a record into it: taking the first back would leave the record without a node.*
+$gebautK     = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [['op' => 'create_node', 'ref' => 'k', 'name' => '__un Knoten mit Sätzen', 'parent' => $r['a']]]]);
+$knotenAkt   = is_array($gebautK) ? (int) ($gebautK['act'] ?? 0) : 0;
+$knoten      = is_array($gebautK) ? (int) ($gebautK['refs']['k'] ?? 0) : 0;
+[$satzAkt, $f] = run('taxmod/apply', [['op' => 'create_record', 'node' => $knoten]]);
+check('a node act and a record in its node are built', $knotenAkt > 0 && $knoten > 0 && $satzAkt > 0, is_wp_error($gebautK) ? $gebautK->get_error_message() : $f);
+$vorher      = fingerprint();
+[$undo, $fehler] = run('taxmod/apply', [['op' => 'undo_act', 'act' => $knotenAkt]]);
+check('undo of a node act whose node still holds records is refused', $undo === 0 && str_contains($fehler, 'still holds records') && str_contains($fehler, 'node ' . $knoten), $fehler === '' ? 'accepted' : $fehler);
+check('and the refusal names the act that wrote them', str_contains($fehler, (string) $satzAkt), $fehler);
+check('and nothing was written', fingerprint() === $vorher);
+[$undo] = run('taxmod/apply', [['op' => 'undo_act', 'act' => $satzAkt]]);
+[$undo2, $fehler] = run('taxmod/apply', [['op' => 'undo_act', 'act' => $knotenAkt]]);
+check('records taken back first, then the node act goes', $undo > 0 && $undo2 > 0, $fehler);
+
 echo "\n== 3b. No reference left pointing nowhere (D-1701) ==\n";
 
 // *An act that created a record, and a later act whose record points at it: removing the first would leave the pointer on nothing.*
-$verweis = wp_get_ability('taxmod/apply')->execute(['changes' => [
+$verweis = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [
     ['op' => 'add_field', 'ref' => 'v', 'node' => $r['c'], 'target' => $r['b'], 'name' => '__un Verweis', 'kind' => 'aggregation', 'multiplicity' => '0..1'],
 ]]);
 check('the reference field is built', is_array($verweis), is_wp_error($verweis) ? $verweis->get_error_message() : '');
 
 if (is_array($verweis)) {
     $feld = (int) $verweis['refs']['v'];
-    $ziel = wp_get_ability('taxmod/apply')->execute(['changes' => [['op' => 'create_record', 'ref' => 'p', 'node' => $r['b'], 'values' => [(string) $r['f'] => 'Posten']]]]);
-    $zeiger = wp_get_ability('taxmod/apply')->execute(['changes' => [['op' => 'create_record', 'ref' => 'q', 'node' => $r['c'], 'values' => [(string) $feld => (int) ($ziel['refs']['p'] ?? 0)]]]]);
+    $ziel = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [['op' => 'create_record', 'ref' => 'p', 'node' => $r['b'], 'values' => [(string) $r['f'] => 'Posten']]]]);
+    $zeiger = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [['op' => 'create_record', 'ref' => 'q', 'node' => $r['c'], 'values' => [(string) $feld => (int) ($ziel['refs']['p'] ?? 0)]]]]);
     check('a later record points at the first', is_array($ziel) && is_array($zeiger) && (int) $wpdb->get_var($wpdb->prepare(
         'SELECT COUNT(*) FROM ' . Schema::table('relation_records') . " WHERE value_ref_kind = 'record' AND value_ref = %d",
         (int) ($ziel['refs']['p'] ?? 0)
@@ -256,7 +273,7 @@ if (is_array($verweis)) {
     check('and then the record it pointed at', $undo > 0, $fehler);
 
     // *A record and its referrer written in one act go together: nothing is left behind to point.*
-    $beide = wp_get_ability('taxmod/apply')->execute(['changes' => [
+    $beide = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [
         ['op' => 'create_record', 'ref' => 'p', 'node' => $r['b'], 'values' => [(string) $r['f'] => 'Posten']],
         ['op' => 'create_record', 'ref' => 'q', 'node' => $r['c'], 'values' => [(string) $feld => '@p']],
     ]]);
@@ -265,9 +282,9 @@ if (is_array($verweis)) {
 
     // *Lager #673 (22.12.): an act creates a record and re-points an existing pointer at it — the undo writes the old value back,
     // so that pointer is no referrer.*
-    $alt    = wp_get_ability('taxmod/apply')->execute(['changes' => [['op' => 'create_record', 'ref' => 'a', 'node' => $r['b'], 'values' => [(string) $r['f'] => 'Alt']]]]);
-    $halter = wp_get_ability('taxmod/apply')->execute(['changes' => [['op' => 'create_record', 'ref' => 'h', 'node' => $r['c'], 'values' => [(string) $feld => (int) ($alt['refs']['a'] ?? 0)]]]]);
-    $um     = wp_get_ability('taxmod/apply')->execute(['changes' => [
+    $alt    = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [['op' => 'create_record', 'ref' => 'a', 'node' => $r['b'], 'values' => [(string) $r['f'] => 'Alt']]]]);
+    $halter = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [['op' => 'create_record', 'ref' => 'h', 'node' => $r['c'], 'values' => [(string) $feld => (int) ($alt['refs']['a'] ?? 0)]]]]);
+    $um     = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [
         ['op' => 'create_record', 'ref' => 'n', 'node' => $r['b'], 'values' => [(string) $r['f'] => 'Neu']],
         ['op' => 'set_values', 'record' => (string) (int) ($halter['refs']['h'] ?? 0), 'values' => [(string) $feld => '@n']],
     ]]);
@@ -280,7 +297,7 @@ if (is_array($verweis)) {
         is_array($um) && $undo > 0 && $zeigt === (int) ($alt['refs']['a'] ?? 0), $fehler);
 
     // *A module's veto (D-1701): the owner of the records refuses with its reason, and nothing is written.*
-    $eigen = wp_get_ability('taxmod/apply')->execute(['changes' => [['op' => 'create_record', 'node' => $r['b'], 'values' => [(string) $r['f'] => 'Buchung']]]]);
+    $eigen = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [['op' => 'create_record', 'node' => $r['b'], 'values' => [(string) $r['f'] => 'Buchung']]]]);
     $gefragt = [];
     $veto = static function (?string $answer, int $act, array $removed) use (&$gefragt, $eigen): ?string {
         $gefragt = $removed;
@@ -297,6 +314,79 @@ if (is_array($verweis)) {
     check('without the veto the same undo runs', $undo > 0, $fehler);
 
     run('taxmod/apply', [['op' => 'remove_field', 'node' => $r['c'], 'field' => $feld]]);
+}
+
+echo "\n== 3c. A chain taken back step by step (Rückweg-Test 26.12.) ==\n";
+
+// *Live 26.12.: act A hangs a record on a list, act B empties the list and hangs two on it again. Taking back B and then A — one
+// by one or in one act — must run; an undo of A while B stands, or after a real later change, must be refused and name it.*
+$liste = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [
+    ['op' => 'add_field', 'ref' => 'w', 'node' => $r['c'], 'target' => $r['b'], 'name' => '__un Revisionen', 'kind' => 'aggregation', 'multiplicity' => '0..*'],
+    ['op' => 'create_record', 'ref' => 'h', 'node' => $r['c']],
+    ['op' => 'create_record', 'ref' => 'x', 'node' => $r['b'], 'values' => [(string) $r['f'] => 'Rev 1']],
+    ['op' => 'create_record', 'ref' => 'y', 'node' => $r['b'], 'values' => [(string) $r['f'] => 'Rev 2']],
+]]);
+check('the list is built', is_array($liste), is_wp_error($liste) ? $liste->get_error_message() : '');
+
+if (is_array($liste)) {
+    $l      = $liste['refs'];
+    $setzen = static fn (array $saetze): array => run('taxmod/apply', [['op' => 'set_values', 'record' => (string) $l['h'], 'values' => [(string) $l['w'] => $saetze]]]);
+    $zurueck = static fn (int ...$akte): array => run('taxmod/apply', array_map(static fn (int $a): array => ['op' => 'undo_act', 'act' => $a], $akte));
+
+    foreach (['one by one' => false, 'in one act' => true] as $wie => $einAkt) {
+        $leer = fingerprint();
+        [$a, $f1] = $setzen([(int) $l['x']]);
+        $nachA = fingerprint();
+        [$b, $f2] = $setzen([(int) $l['x'], (int) $l['y']]);
+        $nachB = fingerprint();
+        check("chain {$wie}: A and B are written", $a > 0 && $b > 0 && $nachA !== $leer && $nachB !== $nachA, $f1 . $f2);
+
+        [$undo, $fehler] = $zurueck($a);
+        check("chain {$wie}: undo A while B stands is refused and names B", $undo === 0 && str_contains($fehler, (string) $b), $fehler === '' ? 'accepted' : $fehler);
+
+        if ($einAkt) {
+            [$undo, $fehler] = $zurueck($b, $a);
+            check("chain {$wie}: one act takes back B, then A", $undo > 0, $fehler);
+        } else {
+            [$undoB, $fehler] = $zurueck($b);
+            check("chain {$wie}: undo B runs", $undoB > 0 && fingerprint() === $nachA, $fehler);
+            [$undo, $fehler] = $zurueck($a);
+            check("chain {$wie}: and then undo A", $undo > 0, $fehler);
+        }
+
+        check("chain {$wie}: the list is as before A", fingerprint() === $leer);
+        [$redo, $fehler] = $zurueck($undo);
+        check("chain {$wie}: undoing that undo brings " . ($einAkt ? 'A and B' : 'A') . ' back', $redo > 0 && fingerprint() === ($einAkt ? $nachB : $nachA), $fehler);
+        $zurueck($redo);
+        check("chain {$wie}: and back to empty", fingerprint() === $leer);
+    }
+
+    // *The guard stays: B taken back, then a real change C on the same list — A is refused and C is named.*
+    [$a] = $setzen([(int) $l['x']]);
+    [$b] = $setzen([(int) $l['x'], (int) $l['y']]);
+    [$undoB] = $zurueck($b);
+    [$c] = $setzen([(int) $l['y']]);
+    $vorher = fingerprint();
+    [$undo, $fehler] = $zurueck($a);
+    check('a real change after the undone one still refuses the undo', $a > 0 && $undoB > 0 && $c > 0 && $undo === 0, $fehler === '' ? 'accepted' : $fehler);
+    check('and names that change', str_contains($fehler, (string) $c), $fehler);
+    check('and nothing was written', fingerprint() === $vorher);
+    $zurueck($c);
+    $zurueck($a);
+
+    // *And one act that takes B back and changes the list itself is a real change too.*
+    [$a] = $setzen([(int) $l['x']]);
+    [$b] = $setzen([(int) $l['x'], (int) $l['y']]);
+    [$gemischt, $fehler] = run('taxmod/apply', [
+        ['op' => 'undo_act', 'act' => $b],
+        ['op' => 'set_values', 'record' => (string) $l['h'], 'values' => [(string) $l['w'] => [(int) $l['y']]]],
+    ]);
+    [$undo, $fehler2] = $zurueck($a);
+    check('an act that takes B back and writes the list again still refuses A, naming it', $gemischt > 0 && $undo === 0 && str_contains($fehler2, (string) $gemischt), $fehler . ' ' . ($fehler2 === '' ? 'accepted' : $fehler2));
+    $zurueck($gemischt);
+    $zurueck($a);
+
+    run('taxmod/apply', [['op' => 'remove_field', 'node' => $r['c'], 'field' => $l['w']]]);
 }
 
 echo "\n== 4. write-data ==\n";

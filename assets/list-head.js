@@ -42,7 +42,18 @@
 		return node;
 	}
 
+	/**
+	 * Stefan 23.12. («stellt es einmal ein und dann bleibt es so»): a list's head — hidden columns, sort, grouping — is kept per user
+	 * on the server (`ListPage::saveListHead()`), so it is the same on every device; this browser's copy only bridges until the page
+	 * comes again.
+	 */
 	function load( key ) {
+		var kept = ( window.taxmodListHeadWords || {} ).heads || {};
+
+		if ( kept[ key ] && typeof kept[ key ] === 'object' ) {
+			return kept[ key ];
+		}
+
 		try {
 			return JSON.parse( window.localStorage.getItem( key ) || '{}' ) || {};
 		} catch ( e ) {
@@ -50,15 +61,35 @@
 		}
 	}
 
+	var sending = {};
+
 	function save( key, state ) {
+		var words = window.taxmodListHeadWords || {};
+
 		try {
 			window.localStorage.setItem( key, JSON.stringify( state ) );
 		} catch ( e ) {}
+
+		if ( ! words.ajax || ! words.nonce ) {
+			return;
+		}
+
+		( words.heads = words.heads || {} )[ key ] = state;
+		window.clearTimeout( sending[ key ] );
+		sending[ key ] = window.setTimeout( function () {
+			var body = new URLSearchParams();
+
+			body.set( 'action', 'taxmod_list_head' );
+			body.set( '_ajax_nonce', words.nonce );
+			body.set( 'key', key );
+			body.set( 'state', JSON.stringify( state ) );
+			window.fetch( words.ajax, { method: 'POST', credentials: 'same-origin', body: body } ).catch( function () {} );
+		}, 400 );
 	}
 
 	/**
 	 * D-1378: the one spelling a search compares, as `Wildcard::canonical()` — «µ» is «u», «Ω» is «ohm», no space between a number
-	 * and what follows, a decimal comma is a point. Change both or neither.
+	 * and its unit (at most four letters, or a sign), a decimal comma is a point. Change both or neither.
 	 */
 	function canonical( text ) {
 		return text
@@ -66,17 +97,50 @@
 			.replace( /(\d)[\s\u00A0\u2009\u202F]*[x\u00D7][\s\u00A0\u2009\u202F]*(?=\d)/g, '$1x' )
 			.replace( /[\u00B5\u03BC]/g, 'u' )
 			.replace( /[\u2126\u03A9\u03C9]/g, 'ohm' )
-			.replace( /(\d)[\s\u00A0\u2009\u202F]+(?=[^\d\s])/g, '$1' )
+			.replace( /(\d)[\s\u00A0\u2009\u202F]+(?=\p{L}{1,4}(?!\p{L})|[^\p{L}\d\s\u00A0\u2009\u202F])/gu, '$1' )
 			.replace( /(\d),(?=\d)/g, '$1.' );
 	}
 
+	/** N26: the families `src/Core/Listing/LogicPart.php` knows; change both or neither. */
+	var FAMILIES = [ '', 'l', 'h', 's', 'ls', 'as', 'als', 'f', 'c', 'hc', 'hct', 'hcu', 'ac', 'act', 'acq', 'ahc', 'ahct', 'lv', 'lvc',
+		'lvx', 'lvq', 'alvc', 'avc', 'auc', 'aup', 'abt', 'bct', 'fct', 'vhc', 'vhct', 'lcx' ];
+
+	/** N26: series and function number of a 74/54 logic IC type, as `LogicPart::of()`, or null. */
+	function logicPart( word ) {
+		var teile = /^[a-z]{0,3}(74|54)([a-z]{0,4}?)((?:[123]g)?\d{2,5})[a-z]{0,3}\d{0,3}$/.exec( word.trim().toLowerCase() );
+
+		return teile && FAMILIES.indexOf( teile[ 2 ] ) !== -1 ? { series: teile[ 1 ], number: teile[ 3 ] } : null;
+	}
+
 	/**
-	 * D-1357: «contains», ignoring case, «*» for any characters — the same rule as `src/Core/Listing/Wildcard.php`, which the
-	 * server uses; change both or neither.
+	 * D-1357: «contains», ignoring case, «*» for any characters, every word in any order — the same rule as
+	 * `src/Core/Listing/Wildcard.php`, which the server uses; change both or neither.
 	 */
+	function searchWords( term ) {
+		return canonical( term ).trim().split( /[\s\u00A0\u2009\u202F]+/ ).filter( function ( word ) {
+			return word !== '';
+		} );
+	}
+
 	function matches( text, term ) {
+		return searchWords( term ).every( function ( word ) {
+			return holdsWord( text, word );
+		} );
+	}
+
+	function holdsWord( text, term ) {
 		var at = 0;
 		var haystack = canonical( text );
+
+		// *N26 (Plan 2.0): a logic IC type also finds the same function in another family, as `LogicPart`.*
+		if ( term.indexOf( '*' ) === -1 && logicPart( term ) && haystack.split( /[^\p{L}\p{N}]+/u ).some( function ( word ) {
+			var other = logicPart( word );
+			var asked = logicPart( term );
+
+			return other !== null && other.series === asked.series && other.number === asked.number;
+		} ) ) {
+			return true;
+		}
 
 		return term.trim().split( '*' ).every( function ( part ) {
 			part = canonical( part );
@@ -150,7 +214,33 @@
 
 		var marked = cell.querySelector( '[data-taxmod-sort]' );
 
-		return ( marked ? marked.getAttribute( 'data-taxmod-sort' ) : cell.textContent ).replace( /\s+/g, ' ' ).trim();
+		return marked ? marked.getAttribute( 'data-taxmod-sort' ).replace( /\s+/g, ' ' ).trim() : spaced( cell );
+	}
+
+	/**
+	 * Earth r82 (30.12.): a cell's text with a space where a line breaks — «10<br><span>2 gebucht</span>» read «102 gebucht».
+	 */
+	function spaced( cell ) {
+		var copy = cell.cloneNode( true );
+
+		copy.querySelectorAll( 'br' ).forEach( function ( br ) {
+			br.replaceWith( ' ' );
+		} );
+		copy.querySelectorAll( 'div, p, li, ul, ol, table, tr, td, th' ).forEach( function ( block ) {
+			block.append( ' ' );
+		} );
+
+		return copy.textContent.replace( /\s+/g, ' ' ).trim();
+	}
+
+	/**
+	 * Earth r81 (30.12.): what the cell shows, without the sort value a date cell carries («2026-12-30» behind «30. Dezember 2026»)
+	 * — the head's own filter row reads what one sees as well, «Dezember» and «30.12.» find the date.
+	 */
+	function shownText( unit, index ) {
+		var cell = unit.rows[ 0 ].cells[ index ];
+
+		return cell ? spaced( cell ) : '';
 	}
 
 	/** A date (2026-11-07, 07.11.2026, with a time or not) or a number (1.234,5 · 12 Stk · #42) as a number; else null. */
@@ -232,25 +322,81 @@
 		return m ? parseFloat( m[ 0 ].replace( /\.(?=\d{3}(?!\d))/g, '' ).replace( ',', '.' ) ) : null;
 	}
 
-	function filterMatches( text, term, number ) {
+	var MONTHS = { januar: 1, january: 1, jan: 1, februar: 2, february: 2, feb: 2, 'märz': 3, maerz: 3, march: 3, 'mär': 3, mar: 3, april: 4, apr: 4,
+		mai: 5, may: 5, juni: 6, june: 6, jun: 6, juli: 7, july: 7, jul: 7, august: 8, aug: 8, september: 9, sept: 9, sep: 9,
+		oktober: 10, october: 10, okt: 10, oct: 10, november: 11, nov: 11, dezember: 12, december: 12, dez: 12, dec: 12 };
+
+	/**
+	 * Stefan 30.12. («Auf 30. Dezember … das scheint nicht zu klappen»): a date written out («30. Dezember 2026») is also read as
+	 * «30.12.2026» and «30.12.26», day and month with and without a leading zero, so the head's own filter finds it by «30.12.».
+	 */
+	function datesOf( text ) {
+		var out = [];
+		var iso = text.match( /^(\d{4})-(\d{2})-(\d{2})/ );
+
+		if ( iso ) {
+			text = +iso[ 3 ] + '. ' + [ 'januar', 'februar', 'märz', 'april', 'mai', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'dezember' ][ +iso[ 2 ] - 1 ] + ' ' + iso[ 1 ];
+		}
+
+		text.replace( /(\d{1,2})\.?\s+([A-Za-zÄÖÜäöü]+)\.?\s*(\d{4})?/g, function ( all, day, name, year ) {
+			var month = MONTHS[ name.toLowerCase() ];
+
+			if ( month ) {
+				var pad = function ( n ) {
+					return ( n < 10 ? '0' : '' ) + n;
+				};
+				[ String( +day ), pad( +day ) ].forEach( function ( d ) {
+					[ String( month ), pad( month ) ].forEach( function ( m ) {
+						out.push( d + '.' + m + '.' + ( year || '' ) );
+
+						if ( year ) {
+							out.push( d + '.' + m + '.' + year.slice( 2 ) );
+						}
+					} );
+				} );
+			}
+
+			return all;
+		} );
+
+		return out;
+	}
+
+	function filterMatches( text, term, number, own ) {
 		term = term.trim();
 
 		if ( term === '' ) {
 			return true;
 		}
 
-		var range = number ? rangeOf( term ) : null;
+		// Only the head's own row reads dates: a server box keeps the core's `FilterTerm`, the same rows here and there.
+		var textual = function () {
+			return matches( text, term ) || ( !! own && /^\d{1,2}\.\d{1,2}\.(\d{2}|\d{4})?$/.test( term ) && datesOf( text ).some( function ( date ) {
+				return date.indexOf( term ) === 0;
+			} ) );
+		};
+		// Earth r82 (30.12.): the head's own row has no names, so no column was known as a number and «>5», «1-2» found nothing.
+		// There a range is tried on a cell that starts with a number, and the words as before where it does not hold.
+		var range = number || own ? rangeOf( term ) : null;
 
 		if ( ! range ) {
-			return matches( text, term );
+			return textual();
 		}
 
 		var value = numberOf( text );
 
 		if ( value === null ) {
-			return false;
+			return !! own && textual();
 		}
 
+		if ( own ) {
+			return inRange( value, range ) || textual();
+		}
+
+		return inRange( value, range );
+	}
+
+	function inRange( value, range ) {
 		switch ( range[ 0 ] ) {
 			case '>': return value > range[ 1 ];
 			case '<': return value < range[ 1 ];
@@ -305,10 +451,21 @@
 		return parent && parent.classList.contains( 'taxmod-table-scroll' ) ? parent : table;
 	}
 
+	/**
+	 * Stefan 30.12. («oben die Toolbar zweizeilig mittlerweile wieder», Eingebucht): a form with nothing to see — hidden fields and
+	 * a default button only, as the receipt form between its bar and its list — stands between the bar and the list without
+	 * parting them; the head took it for «no bar» and drew a second one below.
+	 */
+	function unseen( node ) {
+		return node.tagName === 'FORM' && Array.prototype.every.call( node.children, function ( child ) {
+			return child.hidden || ( child.tagName === 'INPUT' && child.type === 'hidden' ) || child.getAttribute( 'aria-hidden' ) === 'true';
+		} );
+	}
+
 	function precedingNav( table ) {
 		var above = frame( table ).previousElementSibling;
 
-		while ( above && ( above.tagName === 'STYLE' || above.tagName === 'SCRIPT' ) ) {
+		while ( above && ( above.tagName === 'STYLE' || above.tagName === 'SCRIPT' || unseen( above ) ) ) {
 			above = above.previousElementSibling;
 		}
 
@@ -350,7 +507,7 @@
 			return;
 		}
 
-		var key = 'taxmod-list:' + location.pathname + ':' + ( new URLSearchParams( location.search ).get( 'page' ) || '' ) + ':'
+		var key = 'taxmod-list:' + word( 'user', '' ) + ':' + location.pathname + ':' + ( new URLSearchParams( location.search ).get( 'page' ) || '' ) + ':'
 			+ ( new URLSearchParams( location.search ).get( 'tab' ) || '' ) + ':' + position;
 		var state = load( key );
 		var all = unitsOf( body );
@@ -427,11 +584,17 @@
 		groupLabel.append( word( 'group', 'Group by' ) + ' ', group );
 
 		var bar = null;
-		var menu = nav ? nav.querySelector( '.taxmod-columns form' ) : null;
+		var menu = nav ? nav.querySelector( '.taxmod-columns .taxmod-columns-panel' ) : null;
 		var actions = nav ? null : element( 'div', 'alignleft actions' );
+
+		// Stefan 30.12. («oben die Toolbar zweizeilig mittlerweile wieder»): where the head draws the menu «Columns» itself, «Group
+		// by» goes into that menu as into the server's — the choice beside it in the bar pushed the bar into a second row.
+		var ownMenu = ! menu && nav && columns.length > 1;
 
 		if ( menu ) {
 			menu.prepend( groupLabel );
+		} else if ( ownMenu ) {
+			// Put into the panel below, once it is drawn.
 		} else if ( nav ) {
 			// Architecture gate 19.11.: in the bar the word is not left standing beside the choice — it goes into the choice itself.
 			groupLabel.textContent = '';
@@ -448,6 +611,136 @@
 			bar = element( 'div', 'tablenav top taxmod-list-head' );
 			bar.appendChild( actions );
 			actions.appendChild( groupLabel );
+		}
+
+		// Plan 2.0 (Stefan 23.12.: «Einblenden und Ausblenden von Spalten, das ist 'n gutes Ding»): a list whose server draws no
+		// menu «Columns» gets one here — every column can be hidden and shown, the choice stays per user and list, «Starting set»
+		// shows all again. Provisional: kept in this browser.
+		var hidden = Array.isArray( state.hidden ) ? state.hidden.slice() : [];
+		var applyHidden = function () {
+			Array.prototype.forEach.call( table.rows, function ( row ) {
+				if ( row.cells.length !== span ) {
+					return;
+				}
+
+				columns.forEach( function ( column ) {
+					var cell = row.cells[ column.index ];
+
+					if ( cell ) {
+						cell.classList.toggle( 'taxmod-column-off', hidden.indexOf( column.label ) !== -1 );
+					}
+				} );
+			} );
+		};
+		var keep = function () {
+			save( key, { sort: state.fromServer ? undefined : state.sort, desc: state.desc, group: state.group, hidden: hidden } );
+		};
+
+		if ( ! menu && columns.length > 1 ) {
+			var chooser = element( 'details', 'taxmod-columns alignleft actions' );
+			var panel = element( 'div', 'taxmod-columns-panel' );
+			chooser.appendChild( element( 'summary', 'button', word( 'columns', 'Columns' ) ) );
+
+			if ( ownMenu ) {
+				panel.appendChild( groupLabel );
+			}
+			columns.forEach( function ( column ) {
+				var box = element( 'input' );
+				var line = element( 'label', 'taxmod-block taxmod-nowrap' );
+				box.type = 'checkbox';
+				box.checked = hidden.indexOf( column.label ) === -1;
+				box.addEventListener( 'change', function () {
+					hidden = hidden.filter( function ( label ) {
+						return label !== column.label;
+					} );
+
+					if ( ! box.checked ) {
+						hidden.push( column.label );
+					}
+
+					keep();
+					applyHidden();
+				} );
+				line.append( box, ' ' + column.label );
+				panel.appendChild( line );
+			} );
+			var acts = element( 'p', 'taxmod-columns-acts' );
+			var reset = element( 'button', 'button button-small', word( 'startingSet', 'Starting set' ) );
+			reset.type = 'button';
+			reset.addEventListener( 'click', function () {
+				hidden = [];
+				panel.querySelectorAll( 'input[type=checkbox]' ).forEach( function ( box ) {
+					box.checked = true;
+				} );
+				keep();
+				applyHidden();
+			} );
+			acts.appendChild( reset );
+			panel.appendChild( acts );
+			chooser.appendChild( panel );
+
+			if ( ! actions ) {
+				actions = element( 'div', 'alignleft actions' );
+				( nav.querySelector( '.tablenav-pages' ) || nav.lastElementChild ).before( actions );
+			}
+
+			actions.appendChild( chooser );
+		}
+
+		applyHidden();
+
+		// N9 (Plan 2.0): «Export CSV» in the menu «Columns» of every list — the rows as they stand (search, filter, sort) and the
+		// columns shown, without ticks and actions; «;» and a byte order mark, so a German spreadsheet opens it as it is.
+		var columnsPanel = nav ? nav.querySelector( '.taxmod-columns .taxmod-columns-panel' ) : null;
+
+		if ( columnsPanel && ! columnsPanel.querySelector( '.taxmod-columns-csv' ) ) {
+			var csv = element( 'button', 'button button-small taxmod-columns-csv', word( 'csv', 'Export CSV' ) );
+			csv.type = 'button';
+			csv.addEventListener( 'click', function () {
+				var shown = columns.filter( function ( column ) {
+					return hidden.indexOf( column.label ) === -1 && ! column.cell.classList.contains( 'taxmod-column-off' );
+				} );
+				var quote = function ( text ) {
+					text = String( text ).replace( /\s+/g, ' ' ).trim();
+
+					return /[";\n]/.test( text ) ? '"' + text.replace( /"/g, '""' ) + '"' : text;
+				};
+				var lines = [ shown.map( function ( column ) {
+					return quote( column.label );
+				} ).join( ';' ) ];
+
+				Array.prototype.forEach.call( body.rows, function ( row ) {
+					if ( row.hidden || row.classList.contains( 'no-items' ) || row.classList.contains( 'taxmod-list-details' ) || row.classList.contains( 'taxmod-list-more' ) || ! row.cells[ shown.length ? shown[ 0 ].index : 0 ] ) {
+						return;
+					}
+
+					lines.push( shown.map( function ( column ) {
+						var cell = row.cells[ column.index ];
+
+						var copy = cell ? cell.cloneNode( true ) : null;
+
+						// *What only a screen reader hears («Öffnet in neuem Tab») is no value.*
+						if ( copy ) {
+							copy.querySelectorAll( '.screen-reader-text' ).forEach( function ( hint ) {
+								hint.remove();
+							} );
+						}
+
+						return quote( copy ? copy.textContent || '' : '' );
+					} ).join( ';' ) );
+				} );
+
+				var link = element( 'a' );
+				link.href = URL.createObjectURL( new Blob( [ '\ufeff' + lines.join( '\r\n' ) ], { type: 'text/csv;charset=utf-8' } ) );
+				link.download = ( ( document.querySelector( '.taxmod-masthead-screen' ) || {} ).textContent || 'liste' ).trim().replace( /[^\w\u00C0-\u017F-]+/g, '-' ) + '-' + new Date().toISOString().slice( 0, 10 ) + '.csv';
+				document.body.appendChild( link );
+				link.click();
+				link.remove();
+				window.setTimeout( function () {
+					URL.revokeObjectURL( link.href );
+				}, 1000 );
+			} );
+			( columnsPanel.querySelector( '.taxmod-columns-acts' ) || columnsPanel ).appendChild( csv );
 		}
 
 		if ( ! serverFilter ) {
@@ -543,7 +836,7 @@
 			state.fromServer = false;
 
 			if ( ! column.server ) {
-				save( key, { sort: state.sort, desc: state.desc, group: state.group } );
+				save( key, { sort: state.sort, desc: state.desc, group: state.group, hidden: hidden } );
 			}
 
 			draw();
@@ -555,7 +848,7 @@
 		} ) ? String( state.group ) : '';
 		group.addEventListener( 'change', function () {
 			state.group = group.value === '' ? undefined : +group.value;
-			save( key, { sort: state.fromServer ? undefined : state.sort, desc: state.desc, group: state.group } );
+			keep();
 			draw();
 		} );
 
@@ -656,9 +949,12 @@
 		function draw() {
 			var narrowing = local();
 			var needle = narrowing && search ? search.value.trim() : '';
-			var active = narrowing ? filters.filter( function ( input ) {
-				return input.value.trim() !== '';
-			} ) : [];
+			// Stefan 30.12. («Der Kopffilter scheint allgemein nicht mehr zu funktionieren»): the head's own filter row (no name,
+			// the server never hears of it) narrows the drawn rows always — it was left out whenever the page had a search of the
+			// server's and was not marked complete, that is on nearly every list. The server's boxes (`f[…]`) only where it answers.
+			var active = filters.filter( function ( input ) {
+				return input.value.trim() !== '' && ( narrowing || ! input.name );
+			} );
 			var units = all.slice();
 			var byPage = typeof state.sort === 'number' && ! state.fromServer && columns.some( function ( c ) {
 				return c.index === state.sort && ( ! c.server || complete );
@@ -715,12 +1011,15 @@
 			units.forEach( function ( unit ) {
 				// As `ListView::holdsEveryWord()`: each word of the search in some cell, «10k THT» across name and group.
 				var texts = textsOf( unit );
-				var keep = canonical( needle ).trim().split( /\s+/ ).every( function ( word ) {
-					return word === '' || texts.some( function ( text ) {
+				var keep = searchWords( needle ).every( function ( word ) {
+					return texts.some( function ( text ) {
 						return matches( text, word );
 					} );
 				} ) && active.every( function ( input ) {
-					return filterMatches( cellText( unit, +input.dataset.column ), input.value, numbers[ input.name ] || false );
+					var column = +input.dataset.column;
+
+					return filterMatches( cellText( unit, column ), input.value, numbers[ input.name ] || false, ! input.name )
+						|| ( ! input.name && filterMatches( shownText( unit, column ), input.value, false, true ) );
 				} );
 
 				if ( groupBy !== null ) {
@@ -790,7 +1089,10 @@
 			}
 
 			table.classList.toggle( 'taxmod-list-grouped', groupBy !== null );
-			count.textContent = shown === all.length ? said : word( 'count', '%1$d of %2$d' ).replace( '%1$d', shown ).replace( '%2$d', all.length );
+			// Stefan 30.12.: a list of several pages says that the head's own filter narrows this page only.
+			var onePage = ! nav || ! nav.querySelector( '.pagination-links' ) || complete;
+			count.textContent = shown === all.length ? said : word( onePage ? 'count' : 'countPage', onePage ? '%1$d of %2$d' : '%1$d of %2$d on this page' )
+				.replace( '%1$d', shown ).replace( '%2$d', all.length );
 		}
 
 		if ( bar ) {
@@ -819,6 +1121,49 @@
 		}
 	} );
 
+	// Plan 2.0 (found 23.12.): a list page may draw the menu «Columns» inside its own form (the Lager's bulk form), where the
+	// browser drops the inner form — «Apply» then sent the outer form and the choice was lost. The panel's fields go out in a
+	// form of their own instead.
+	document.addEventListener( 'click', function ( event ) {
+		var button = event.target && event.target.closest ? event.target.closest( '.taxmod-columns-panel input[type=submit]' ) : null;
+		var panel = button ? button.closest( '.taxmod-columns-panel' ) : null;
+
+		if ( ! panel ) {
+			return;
+		}
+
+		event.preventDefault();
+		var own = document.createElement( 'form' );
+		own.method = 'post';
+		own.action = panel.getAttribute( 'data-action' ) || '';
+		own.hidden = true;
+		panel.querySelectorAll( 'input' ).forEach( function ( input ) {
+			if ( ( input.type === 'checkbox' && ! input.checked ) || input.type === 'submit' ) {
+				return;
+			}
+
+			var copy = document.createElement( 'input' );
+			copy.type = 'hidden';
+			copy.name = input.name;
+			copy.value = input.value;
+			own.appendChild( copy );
+		} );
+		var pressed = document.createElement( 'input' );
+		pressed.type = 'hidden';
+		pressed.name = button.name;
+		pressed.value = button.value;
+		own.appendChild( pressed );
+		// *Inside the page and sent as a submit: live.js answers it in place, the page does not load (Stefan 24.12. «nicht neu laden»).*
+		( document.querySelector( '#wpbody-content .wrap' ) || document.querySelector( '.wrap' ) || document.body ).appendChild( own );
+
+		// *A click on its own button fires the submit event the live forms listen for; a script's submit would load the page.*
+		var send = document.createElement( 'button' );
+		send.type   = 'submit';
+		send.hidden = true;
+		own.appendChild( send );
+		send.click();
+	} );
+
 	document.addEventListener( 'submit', function ( event ) {
 		var form = event.target;
 
@@ -828,10 +1173,119 @@
 		}
 	}, true );
 
+	/**
+	 * Earth 28.12. (Modeller #1007): a bar without bulk actions (`form.taxmod-no-bulk`) needs no ticks — its list loses the tick
+	 * column and «Select all». A list whose ticks drive buttons of their own (any other control naming the form) keeps them.
+	 */
+	function untick( root ) {
+		( root || document ).querySelectorAll( 'form.taxmod-no-bulk[id]' ).forEach( function ( form ) {
+			var named = document.querySelectorAll( '[form="' + form.id + '"]' );
+			var own = Array.prototype.some.call( named, function ( control ) {
+				return ! ( control.type === 'checkbox' && control.name === 'selected[]' );
+			} );
+
+			if ( own ) {
+				return;
+			}
+
+			var tables = [];
+			var bar = form.closest( '.taxmod-list-bar' );
+
+			for ( var next = bar ? bar.nextElementSibling : null; next && ! next.classList.contains( 'taxmod-list-bar' ); next = next.nextElementSibling ) {
+				var found = next.matches( 'table.taxmod-list' ) ? next : next.querySelector( 'table.taxmod-list' );
+
+				if ( found ) {
+					tables.push( found );
+					break;
+				}
+			}
+
+			named.forEach( function ( tick ) {
+				var cell = tick.closest( 'th, td' );
+				var table = tick.closest( 'table.taxmod-list' );
+
+				if ( cell ) {
+					cell.hidden = true;
+				}
+
+				if ( table && tables.indexOf( table ) < 0 ) {
+					tables.push( table );
+				}
+			} );
+
+			tables.forEach( function ( table ) {
+				table.querySelectorAll( ':scope > thead > tr > .check-column, :scope > tfoot > tr > .check-column' ).forEach( function ( cell ) {
+					cell.hidden = true;
+				} );
+			} );
+		} );
+	}
+
+	/**
+	 * Earth 28.12.: ticks whose form is not on the page at all (a list under a bar without bulk choice, e.g. Nummernkreise,
+	 * Fertigung › Projekte/Revisionen) send nowhere — their cells and their table's tick column go.
+	 */
+	function untickOrphans( root ) {
+		( root || document ).querySelectorAll( 'table.taxmod-list input[type="checkbox"][name="selected[]"][form]' ).forEach( function ( tick ) {
+			if ( document.getElementById( tick.getAttribute( 'form' ) ) ) {
+				return;
+			}
+
+			var cell = tick.closest( 'th, td' );
+			var table = tick.closest( 'table.taxmod-list' );
+
+			if ( cell ) {
+				cell.hidden = true;
+			}
+
+			table.querySelectorAll( ':scope > thead > tr > .check-column, :scope > tfoot > tr > .check-column' ).forEach( function ( head ) {
+				head.hidden = true;
+			} );
+		} );
+	}
+
+	/**
+	 * Earth 28.12. (r14, r15): a list none of whose rows carries a tick — no checkbox in any row's tick cell, whatever its name
+	 * (empty cells, or only the «no-items» row) — loses its tick column —
+	 * the head and foot cell and each row's first cell, so head and rows keep the same number of columns. Field ticks stay.
+	 */
+	function untickEmpty( root ) {
+		( root || document ).querySelectorAll( 'table.taxmod-list' ).forEach( function ( table ) {
+			var heads = table.querySelectorAll( ':scope > thead > tr > .check-column, :scope > tfoot > tr > .check-column' );
+
+			// Earth r15: a row tick is any checkbox in a row's tick cell, whatever its name (purchases[] in goods in, positions[] in demand).
+			if ( ! heads.length || table.querySelector( ':scope > tbody > tr > .check-column input[type="checkbox"], :scope > tbody input[type="checkbox"][name="selected[]"]' ) ) {
+				return;
+			}
+
+			heads.forEach( function ( head ) {
+				head.hidden = true;
+			} );
+
+			// The head's own rows below it (the filter row this script adds) have their first cell under the tick column too.
+			table.querySelectorAll( ':scope > thead > tr, :scope > tfoot > tr' ).forEach( function ( row ) {
+				if ( row.firstElementChild && ! row.firstElementChild.hasAttribute( 'colspan' ) ) {
+					row.firstElementChild.hidden = true;
+				}
+			} );
+
+			table.querySelectorAll( ':scope > tbody > tr:not(.taxmod-list-details):not(.no-items)' ).forEach( function ( row ) {
+				var first = row.firstElementChild;
+
+				if ( first && ( first.classList.contains( 'check-column' ) || ( first.children.length === 0 && first.textContent.trim() === '' ) ) ) {
+					first.hidden = true;
+				}
+			} );
+		} );
+	}
+
 	function start( root, prefix ) {
 		( root || document ).querySelectorAll( 'table.taxmod-list' ).forEach( function ( table, i ) {
 			enhance( table, ( prefix || '' ) + i );
 		} );
+		untick( root );
+		untickOrphans( root );
+		untickEmpty( root );
 	}
 
 	if ( document.readyState === 'loading' ) {

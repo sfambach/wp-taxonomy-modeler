@@ -67,4 +67,24 @@ final class SelectMarkupTest extends TestCase
             SelectMarkup::sortAlphabetically(true);
         }
     }
+
+    #[Test]
+    public function a_choice_the_form_demands_keeps_its_empty_entry_and_is_required(): void
+    {
+        $markup = SelectMarkup::select(\Taxmod\Core\Description\Choosing::offer('kind', [3 => 'Sale', 4 => 'Waste'], required: true));
+
+        self::assertStringContainsString(' required', $markup);
+        self::assertStringContainsString('<option value="" selected>', $markup);
+        self::assertStringNotContainsString('value="3" selected', $markup);
+        self::assertStringNotContainsString(' required', SelectMarkup::select(\Taxmod\Core\Description\Choosing::offer('kind', [3 => 'Sale', 4 => 'Waste'])));
+    }
+
+    #[Test]
+    public function a_locked_choice_is_never_required(): void
+    {
+        $markup = SelectMarkup::select(\Taxmod\Core\Description\Choosing::offer('kind', [], required: true));
+
+        self::assertStringContainsString(' disabled', $markup);
+        self::assertStringNotContainsString(' required', $markup);
+    }
 }

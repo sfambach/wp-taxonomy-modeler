@@ -21,6 +21,7 @@ use Taxmod\WordPress\Admin\ListPage;
  * ```
  *
  * Stefan 2026-12-18: every event may carry the entry's info («optionale Info dazu»); 🗑 at an entry's line takes it away.
+ * Stefan 2026-12-30: ✓ at an entry's line sets its duration («reduzieren»), settled ones too where the module allows it.
  *
  * @see docs/NewConcept/90-decision-log.md D-1629
  */
@@ -55,7 +56,7 @@ final class TimeLogRest
             'permission_callback' => static fn (): bool => current_user_can(Rights::WRITE_DATA),
             'args'                => [
                 'record' => ['type' => 'integer', 'required' => true, 'sanitize_callback' => 'absint'],
-                'action' => ['type' => 'string', 'required' => true, 'enum' => ['start', 'stop', 'add', 'remove']],
+                'action' => ['type' => 'string', 'required' => true, 'enum' => ['start', 'stop', 'add', 'remove', 'change']],
                 'typed'  => ['type' => 'string', 'default' => '', 'sanitize_callback' => 'sanitize_text_field'],
                 'info'   => ['type' => 'string', 'default' => '', 'sanitize_callback' => 'sanitize_text_field'],
                 'entry'  => ['type' => 'integer', 'default' => 0, 'sanitize_callback' => 'absint'],
@@ -88,11 +89,12 @@ final class TimeLogRest
                 'start'  => $times->start($record, $person, $now, $info),
                 'stop'   => $times->stop($record, $person, $now, $info),
                 'remove' => $times->remove($record, absint($request->get_param('entry'))),
+                'change' => $times->change($record, absint($request->get_param('entry')), (float) (new Duration(self::NOTATION))->parse($typed)),
                 default  => $times->add($record, $person, (float) (new Duration(self::NOTATION))->parse($typed), null, $info),
             };
         } catch (NotADuration) {
             /* translators: %s: what was typed */
-            return new \WP_Error('taxmod_not_a_duration', sprintf(__('«%s» is not a time this field understands. Examples: 1:30:00, 90 min, 1,5 h.', 'taxmod'), $typed), ['status' => 400]);
+            return new \WP_Error('taxmod_not_a_duration', sprintf(__('«%s» is not a time this field understands. Examples: 1:30:00, 013000, 90 min, 1,5 h.', 'taxmod'), $typed), ['status' => 400]);
         } catch (DomainError $refused) {
             return new \WP_Error('taxmod_timelog_refused', $refused->getMessage(), ['status' => 409]);
         }

@@ -33,6 +33,9 @@ final class ModelGateway
 
     private string $surchargeNumber = '';
 
+    /** How many orders {@see self::surchargeOrder()} found in the weeks before the payment, the last time it was asked. */
+    private int $surchargeCandidates = 0;
+
     private ?self $sales = null;
 
     /** The firms «platform» points at once it is a reference (D-1487); `null` while it is text. Read with the orders. */
@@ -138,6 +141,35 @@ final class ModelGateway
         return $order !== null && ($merchant === '' || $merchant === mb_strtolower(trim($platform))) ? $order : null;
     }
 
+    /**
+     * D-1927: the orders of a shop not yet received, whose purchases a parcel of another order may hold.
+     *
+     * @return list<ExistingOrder>|WP_Error
+     */
+    public function openOrdersOf(string $platform, int $except): array|WP_Error
+    {
+        if ($this->orders === null) {
+            $loaded = $this->loadOrders();
+
+            if ($loaded instanceof WP_Error) {
+                return $loaded;
+            }
+
+            $this->orders = $loaded;
+        }
+
+        $open = [];
+
+        foreach ($this->orders as $key => $order) {
+            if ($order->recordId !== $except && ($order->receivedAt === null || $order->receivedAt === '') && $order->lines !== []
+                && mb_strtolower($this->platforms[$key] ?? '') === mb_strtolower($this->canonical($platform))) {
+                $open[] = $order;
+            }
+        }
+
+        return $open;
+    }
+
     /** The order a proposal without a number belongs to, by seller or title within 14 days (LooseMatch). */
     public function findLoose(OrderProposal $proposal): ExistingOrder|WP_Error|null
     {
@@ -224,6 +256,7 @@ final class ModelGateway
         $rates = new EcbRates();
         $newest = null;
         $newestNumber = '';
+        $this->surchargeCandidates = 0;
 
         foreach ($this->orders as $key => $order) {
             if (mb_strtolower($this->platforms[$key] ?? '') !== mb_strtolower($this->canonical($payment->platform))) {
@@ -235,6 +268,10 @@ final class ModelGateway
                 return null;
             }
 
+            if (LooseMatch::surchargeMatches($payment, $order)) {
+                $this->surchargeCandidates++;
+            }
+
             if (LooseMatch::surchargeMatches($payment, $order) && ($newest === null || (string) $order->orderDate > (string) $newest->orderDate)) {
                 $newest = $order;
                 $newestNumber = $this->numbers[$key] ?? '';
@@ -244,6 +281,15 @@ final class ModelGateway
         $this->surchargeNumber = $newestNumber;
 
         return $newest;
+    }
+
+    /**
+     * Whether {@see self::surchargeOrder()} found exactly one order in those weeks — then the later payment is unambiguous and
+     * is taken without asking (Stefan 2026-12-26 «alles, was eindeutig ist, möchten wir nicht mehr erfragen»).
+     */
+    public function surchargeUnique(): bool
+    {
+        return $this->surchargeCandidates === 1;
     }
 
     /** The order number of the order {@see self::surchargeOrder()} found last. */

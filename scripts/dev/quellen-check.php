@@ -49,7 +49,7 @@ $pruefe = static function (bool $gut, string $was) use (&$fehler): void {
     $fehler += $gut ? 0 : 1;
 };
 
-$geruest = $apply->execute(['changes' => [
+$geruest = $apply->execute(['dry_run' => false, 'changes' => [
     // *Die Bezeichnung ist geerbt, wie an den echten Quellen — sie steht am Elternknoten.*
     ['op' => 'create_node', 'ref' => 'p', 'name' => '__qu Ding', 'parent' => $model],
     ['op' => 'add_field', 'ref' => 'name', 'node' => '@p', 'target' => $text->id, 'name' => '__qu Bezeichnung', 'multiplicity' => '0..1'],
@@ -78,7 +78,7 @@ $pruefe((bool) preg_match('~href="https://example\.org/kopie\.zip"[^>]*>__qu Dat
 
 // ⚠️ *Die Liste der Quellen an einem Halter bleibt eine Tabelle ihrer Sätze, auch mit ausdrücklich gewählter Tabelle an der Stelle —
 // sonst fiel sie auf die Zusammenfassung zurück, und die Kopfzeile liess sich nicht abschalten (D-999).*
-$halter = $apply->execute(['changes' => [
+$halter = $apply->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_node', 'ref' => 'h', 'name' => '__qu Revision', 'parent' => $model],
     ['op' => 'add_field', 'ref' => 'qs', 'node' => '@h', 'target' => $geruest['refs']['q'], 'name' => '__qu Quellen', 'kind' => 'aggregation', 'multiplicity' => '0..*'],
     ['op' => 'set_setting', 'node' => '@h', 'attribute' => 'renderer', 'value' => 'complex'],
@@ -100,7 +100,7 @@ if (is_array($halter)) {
     $pruefe((bool) preg_match('~Gerberdateien.*>__qu Webseite</a>~s', $liste), 'with the inherited name of the source in front');
 }
 
-$falsch = $apply->execute(['changes' => [
+$falsch = $apply->execute(['dry_run' => false, 'changes' => [
     ['op' => 'set_setting', 'node' => $medium->id, 'field' => $geruest['refs']['web'], 'attribute' => 'gibt_es_nicht', 'value' => '1'],
 ]]);
 $pruefe(is_wp_error($falsch), 'an unknown setting is refused');

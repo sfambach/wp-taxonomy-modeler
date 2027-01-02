@@ -43,14 +43,15 @@ $plugin = (new ReflectionClass(Plugin::class))->newInstanceWithoutConstructor();
 $model = (new ReflectionMethod($plugin, 'frameworkNodes'))->invoke($plugin)->rootOf(Branch::Model);
 $text  = (new WpdbNodeRepository())->byImplementations([TextType::class])[TextType::class] ?? null;
 
-$built = wp_get_ability('taxmod/apply')->execute(['changes' => [
+$built = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_node', 'ref' => 'n', 'name' => '__cf Platz', 'parent' => $model->id],
     ['op' => 'create_node', 'ref' => 'sub', 'name' => '__cf Unterplatz', 'parent' => '@n'],
     ['op' => 'add_field', 'ref' => 'kind', 'node' => '@n', 'target' => $text?->id ?? 0, 'name' => '__cf Art'],
     ['op' => 'add_field', 'ref' => 'note', 'node' => '@n', 'target' => $text?->id ?? 0, 'name' => '__cf Notiz'],
     ['op' => 'add_field', 'ref' => 'quiet', 'node' => '@n', 'target' => $text?->id ?? 0, 'name' => '__cf Ohne Knopf'],
+    ['op' => 'add_field', 'ref' => 'head', 'node' => '@n', 'target' => $text?->id ?? 0, 'name' => '__cf Im Kopf'],
     ['op' => 'create_record', 'ref' => 'r', 'node' => '@n'],
-    ['op' => 'set_values', 'record' => '@r', 'values' => ['@kind' => 'Regal', '@note' => 'alt']],
+    ['op' => 'set_values', 'record' => '@r', 'values' => ['@kind' => 'Regal', '@note' => 'alt', '@head' => 'Kopfwert']],
 ]]);
 
 check('the test record is built', is_array($built), is_wp_error($built) ? $built->get_error_message() : '');
@@ -59,10 +60,10 @@ if (! is_array($built)) {
     exit(1);
 }
 
-['n' => $node, 'sub' => $sub, 'kind' => $kind, 'note' => $note, 'quiet' => $quiet, 'r' => $record] = $built['refs'];
+['n' => $node, 'sub' => $sub, 'kind' => $kind, 'note' => $note, 'quiet' => $quiet, 'head' => $head, 'r' => $record] = $built['refs'];
 
 add_filter(Plugin::CLAIMED_FIELDS_FILTER, static fn (array $claims, int $recordId): array => $recordId === $record
-    ? $claims + [$kind => ['label' => 'Art wechseln …', 'url' => 'https://example.test/dialog?r=' . $record], $quiet => ['label' => 'Ohne wechseln', 'url' => ''], 999999 => ['label' => 'x', 'url' => 'https://example.test/']]
+    ? $claims + [$kind => ['label' => 'Art wechseln …', 'url' => 'https://example.test/dialog?r=' . $record], $quiet => ['label' => 'Ohne wechseln', 'url' => ''], $head => ['label' => 'Im Kopf', 'url' => 'https://example.test/head', 'head' => true], 999999 => ['label' => 'x', 'url' => 'https://example.test/']]
     : $claims, 10, 2);
 
 $editor = (string) apply_filters(Plugin::RECORD_EDITOR_FILTER, '', $record, admin_url('admin.php?page=x'), []);
@@ -72,10 +73,13 @@ check('the claimed field has no control', ! str_contains($editor, 'taxmod_value[
 check('a claim without address has no control', ! str_contains($editor, 'taxmod_value[' . $record . '][' . $quiet . ']'));
 check('a claim without address shows no button', ! str_contains($editor, 'Ohne wechseln'));
 check('the other field keeps its control', str_contains($editor, 'taxmod_value[' . $record . '][' . $note . ']'));
+// Stefan 2027-01-01: a field the module shows in the page's head is not drawn in the form at all.
+check('a head claim has no control', ! str_contains($editor, 'taxmod_value[' . $record . '][' . $head . ']'));
+check('a head claim is not shown again in the form', ! str_contains($editor, 'Kopfwert') && ! str_contains($editor, 'example.test/head'));
 check('a claim on a field the node lacks is ignored', ! str_contains($editor, 'https://example.test/"'));
 
 $screen = $plugin->screen();
-$_POST  = ['node_record_id' => (string) $record, 'taxmod_value' => [$record => [$kind => 'Box', $note => 'neu']]];
+$_POST  = ['node_record_id' => (string) $record, 'taxmod_value' => [$record => [$kind => 'Box', $note => 'neu', $head => 'Fremd']]];
 (new ReflectionMethod($screen, 'saveRecord'))->invoke($screen, $node);
 $_POST = [];
 
@@ -89,6 +93,7 @@ foreach (wp_get_ability('taxmod/read-node')->execute(['node' => $node])['records
 
 $encoded = (string) wp_json_encode($values);
 check('a form save leaves the claimed field alone', str_contains($encoded, 'Regal') && ! str_contains($encoded, 'Box'), $encoded);
+check('a form save leaves a head claim alone', str_contains($encoded, 'Kopfwert') && ! str_contains($encoded, 'Fremd'), $encoded);
 check('a form save writes the other field', str_contains($encoded, 'neu'), $encoded);
 
 check('the record editor offers «Move» into a child (D-1343)', str_contains($editor, 'taxmod-move-record-' . $record) && str_contains($editor, 'name="target" value="' . $sub . '"'));

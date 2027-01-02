@@ -83,6 +83,14 @@ final class ListPage
     /** The admin-ajax action that keeps how a side tree was left: its open branches (his wish 2026-11-09). */
     public const TREE_STATE_ACTION = 'taxmod_tree_state';
 
+    /** Stefan 23.12.: how a user left a list's head (`list-head.js`) — hidden columns, sort, grouping — kept on the server. */
+    public const LIST_HEAD_ACTION = 'taxmod_list_head';
+
+    private const LIST_HEAD_META = 'taxmod_list_heads';
+
+    /** A user keeps at most this many list heads; the oldest goes first. */
+    private const MOST_LIST_HEADS = 300;
+
     /** User meta: tree id => `chosen` (the branch last opened) and `open` (the branches folded open). */
     private const TREE_STATE_META = 'taxmod_tree_state';
 
@@ -148,12 +156,14 @@ final class ListPage
         }
 
         return '<details class="taxmod-columns alignleft actions"><summary class="button">' . esc_html__('Columns', 'taxmod') . '</summary>'
-            . '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" class="taxmod-columns-panel">'
+            // Plan 2.0: the fields stand in a panel of their own — a page may draw this inside its own form, where the browser drops
+            // the inner one; list-head.js then sends the panel's fields alone.
+            . '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '"><div class="taxmod-columns-panel" data-action="' . esc_url(admin_url('admin-post.php')) . '">'
             . wp_nonce_field(self::COLUMNS_ACTION, '_wpnonce', true, false)
             . '<input type="hidden" name="action" value="' . esc_attr(self::COLUMNS_ACTION) . '"><input type="hidden" name="list" value="' . esc_attr($listId) . '">'
             . '<input type="hidden" name="return" value="' . esc_attr($returnUrl) . '">' . $boxes
             . '<p class="taxmod-columns-acts">' . get_submit_button(__('Apply', 'taxmod'), 'primary small', 'apply', false) . ' '
-            . get_submit_button(__('Starting set', 'taxmod'), 'small', 'reset', false) . '</p></form></details>';
+            . get_submit_button(__('Starting set', 'taxmod'), 'small', 'reset', false) . '</p></div></form></details>';
     }
 
     /** Whether the request asks a list waiting for a search to show all of it (D-1147). */
@@ -232,6 +242,46 @@ final class ListPage
 
         self::keepTreeState($tree, ['open' => array_values(array_unique(array_filter(array_map('absint', (array) wp_unslash($_POST['open'] ?? [])))))]);
         wp_send_json_success();
+    }
+
+    /**
+     * Stefan 23.12. «Der stellt es einmal ein und dann bleibt es so. Und bis er's wieder verändert.»: the head of one list as this
+     * user left it, the same on every device; «Starting set» sends an empty choice.
+     */
+    public static function saveListHead(): void
+    {
+        if (! current_user_can('read')) {
+            wp_send_json_error(['message' => __('Not allowed.', 'taxmod')], 403);
+        }
+
+        check_ajax_referer(self::LIST_HEAD_ACTION);
+
+        $key   = substr(sanitize_text_field(wp_unslash((string) ($_POST['key'] ?? ''))), 0, 200);
+        $given = json_decode(wp_unslash((string) ($_POST['state'] ?? '')), true);
+
+        if ($key === '' || ! is_array($given)) {
+            wp_send_json_error(['message' => __('No list named.', 'taxmod')], 400);
+        }
+
+        $state = array_filter([
+            'hidden' => array_values(array_map(static fn ($label): string => sanitize_text_field((string) $label), array_filter((array) ($given['hidden'] ?? []), 'is_scalar'))),
+            'sort'   => is_int($given['sort'] ?? null) ? $given['sort'] : null,
+            'desc'   => ($given['desc'] ?? false) === true,
+            'group'  => is_scalar($given['group'] ?? null) ? sanitize_text_field((string) $given['group']) : null,
+        ], static fn ($value): bool => $value !== null && $value !== []);
+        $all   = self::listHeads();
+        unset($all[$key]);
+        $all[$key] = $state;
+        update_user_meta(get_current_user_id(), self::LIST_HEAD_META, array_slice($all, -self::MOST_LIST_HEADS, null, true));
+        wp_send_json_success();
+    }
+
+    /** @return array<string, array<string, mixed>> the list heads the current user left, by the key `list-head.js` gives them */
+    public static function listHeads(): array
+    {
+        $all = get_user_meta(get_current_user_id(), self::LIST_HEAD_META, true);
+
+        return is_array($all) ? $all : [];
     }
 
     /** Forgets how every side tree was left (Benutzereinstellungen). */
@@ -618,12 +668,13 @@ final class ListPage
     {
         // D-1675 (1): the head of every page — «Modul › Seite» left, the log line in the middle over the remaining width, the
         // version right. The module is the menu the page hangs under, so a module needs to say nothing (Logistik, not «Taxmod Stock»).
+        // Stefan 2026-12-28: the scan field stands between the log line and the version ({@see HeadScan}).
         $module = self::menuTitle($plugin);
         $title  = '<span class="taxmod-masthead-module">' . esc_html($module) . '</span><span class="taxmod-masthead-sep" aria-hidden="true">›</span>'
             . '<span class="taxmod-masthead-screen">' . esc_html($screen) . '</span>';
 
         return '<div class="taxmod-masthead"><h1 class="wp-heading-inline taxmod-masthead-title" title="' . esc_attr($module . ' › ' . $screen) . '">' . ($hint === '' ? $title : HintMarkup::behind($title, $hint)) . '</h1>'
-            . self::messages() . '<span class="taxmod-version">' . esc_html($module . ' · ' . $version) . '</span></div><hr class="wp-header-end">';
+            . self::messages() . HeadScan::markup() . '<span class="taxmod-version">' . esc_html($module . ' · ' . $version) . '</span></div><hr class="wp-header-end">';
     }
 
     /**
@@ -1396,13 +1447,43 @@ final class ListPage
     }
 
     /**
+     * B14 (Plan 2.0, ideen-nach-1.0: «Stückpreise mit 2–4 Nachkommastellen als Baustein … heute je Seite von Hand»): a price of
+     * one piece — at least two places, up to four where the cents do not tell it («0,0123 €» for a resistor, «1,80 €» for a
+     * board), in the site's language like {@see self::money()}.
+     */
+    public static function unitPrice(float|int|string $amount, string $currency = 'EUR'): string
+    {
+        $value  = (float) str_replace(',', '.', (string) $amount);  // G21: the formatter itself, reading a stored decimal
+        $places = 2;
+
+        while ($places < 4 && abs(round($value, $places) - round($value, 4)) > 0.000001) {
+            $places++;
+        }
+
+        $currency = strtoupper(trim($currency)) ?: 'EUR';
+
+        if (class_exists(\NumberFormatter::class)) {
+            $format = new \NumberFormatter((string) get_locale(), \NumberFormatter::CURRENCY);
+            $format->setAttribute(\NumberFormatter::MIN_FRACTION_DIGITS, 2);
+            $format->setAttribute(\NumberFormatter::MAX_FRACTION_DIGITS, $places);
+            $shown = $format->formatCurrency(round($value, $places), $currency);
+
+            if (is_string($shown) && $shown !== '') {
+                return $shown;
+            }
+        }
+
+        return number_format_i18n($value, $places) . "\u{00A0}" . $currency;
+    }
+
+    /**
      * D-1500: an amount of money in the site's language — «1.234,50 €» on a German site. `$currency` is the ISO 4217 code
      * (EUR, USD, CNY …); where PHP's intl is missing, the number in the site's decimal sign and the code follow.
      */
     public static function money(float|int|string $amount, string $currency = 'EUR'): string
     {
         $currency = strtoupper(trim($currency)) ?: 'EUR';
-        $value    = (float) str_replace(',', '.', (string) $amount);
+        $value    = (float) str_replace(',', '.', (string) $amount);  // G21: the formatter itself, reading a stored decimal
 
         if (class_exists(\NumberFormatter::class)) {
             $shown = (new \NumberFormatter((string) get_locale(), \NumberFormatter::CURRENCY))->formatCurrency($value, $currency);
@@ -1452,7 +1533,7 @@ final class ListPage
     }
 
     /**
-     * D-1612: the one field for a duration — a box a person types a time into («1:30:00», «90 min», «1,5 h»), shown as a clock
+     * D-1612: the one field for a duration — a box a person types a time into («1:30:00», «020000», «90 min», «1,5 h»), shown as a clock
      * «h:mm:ss», and where the field has a stopwatch its ▶/⏸ beside it. ▶/⏸ are an event to the server ({@see
      * \Taxmod\WordPress\StopwatchRest}, Stefan 2026-12-01 «sollte das nicht einfach ein Event sein»): it saves a time typed in
      * the box, takes the moment and answers the new state, and the page shows it without loading again. The server counts, the
@@ -1473,11 +1554,12 @@ final class ListPage
             'size' => 8, 'placeholder' => __('1:30:00 or 90 min', 'taxmod'),
         ]);
 
+        // The script also shows what a typed time is read as (Stefan 2026-12-23, «020000»), with or without a stopwatch.
+        wp_enqueue_script(\Taxmod\WordPress\Plugin::STOPWATCH_SCRIPT);
+
         if ($stopwatch === null) {
             return '<span class="taxmod-duration">' . $box . '</span>';
         }
-
-        wp_enqueue_script(\Taxmod\WordPress\Plugin::STOPWATCH_SCRIPT);
 
         $form   = (string) ($stopwatch['form'] ?? $options['form'] ?? '');
         $button = \Taxmod\WordPress\Draw\ControlMarkup::button($running
@@ -1558,7 +1640,7 @@ final class ListPage
             $rows   .= '<tr class="taxmod-timelog-step' . ($here ? ' taxmod-timelog-current' : '') . ($entries === [] && ! $here ? ' taxmod-timelog-idle' : '') . '">'
                 . '<th scope="row">' . $toggle . esc_html($kinds[$kind] ?? $kind) . '</th><td class="taxmod-timelog-time">' . $cell . '</td><td class="taxmod-timelog-acts">' . $button . '</td>'
                 . '<td class="taxmod-timelog-note"><span class="description">' . $count . '</span></td></tr>'
-                . self::timeLogEntries($kind, $entries, $clock, $now);
+                . self::timeLogEntries($record, $kind, $entries, $clock, $now);
 
             if ($here) {
                 $rows .= '<tr class="taxmod-timelog-current taxmod-timelog-add"><th scope="row"><label for="taxmod-timelog-' . $record . '">'
@@ -1578,12 +1660,12 @@ final class ListPage
     }
 
     /**
-     * The entries of one step under its row, closed until ▸ opens them: when, who, how long, its info; 🗑 at each one no settlement
-     * has taken (Rückweg an der Zeile, D-1611), «settled» at the others.
+     * The entries of one step under its row, closed until ▸ opens them: when, who, how long, its info; a new duration with ✓ and 🗑 at
+     * each one no settlement has taken (Rückweg an der Zeile, D-1611) or whose module still allows it, «settled» beside a settled one.
      *
      * @param list<array<string, mixed>> $entries oldest first
      */
-    private static function timeLogEntries(string $kind, array $entries, \Taxmod\Core\Service\Duration $clock, string $now): string
+    private static function timeLogEntries(int $record, string $kind, array $entries, \Taxmod\Core\Service\Duration $clock, string $now): string
     {
         $rows = '';
 
@@ -1598,8 +1680,12 @@ final class ListPage
                 $clock->shown($seconds) . ($runs ? ' ' . __('running', 'taxmod') : '') . ($entry['start'] === null ? ' ' . __('(by hand)', 'taxmod') : ''),
                 (string) ($entry['info'] ?? ''),
             ], static fn (string $part): bool => $part !== '');
-            $act     = $entry['settled'] !== 0 ? '<span class="description">' . esc_html__('settled', 'taxmod') . '</span>'
-                : self::iconButton('trash', __('Remove this time', 'taxmod'), name: 'timelog', value: 'remove', attributes: ['data-taxmod-timelog-entry' => (string) $entry['id']]);
+            // Stefan 2026-12-30 «löschen oder reduzieren wenn der preis zu hoch ist»: a settled entry too, while its module allows it.
+            $edit    = ! $runs && \Taxmod\WordPress\TimeEntries::mayEdit($record, $entry);
+            $act     = ($entry['settled'] !== 0 ? '<span class="description">' . esc_html__('settled', 'taxmod') . '</span> ' : '')
+                . (! $edit ? '' : '<input type="text" class="taxmod-timelog-change" size="8" value="' . esc_attr($clock->shown($seconds)) . '" aria-label="' . esc_attr__('New duration', 'taxmod') . '"> '
+                    . self::iconButton('yes', __('Change this time', 'taxmod'), name: 'timelog', value: 'change', attributes: ['data-taxmod-timelog-entry' => (string) $entry['id']]) . ' '
+                    . self::iconButton('trash', __('Remove this time', 'taxmod'), name: 'timelog', value: 'remove', attributes: ['data-taxmod-timelog-entry' => (string) $entry['id']]));
             $rows   .= '<tr class="taxmod-timelog-entry" data-taxmod-timelog-of="' . esc_attr($kind) . '" hidden><td colspan="4">' . esc_html(implode(' · ', $parts)) . ' ' . $act . '</td></tr>';
         }
 
@@ -2080,6 +2166,8 @@ final class ListPage
             . 'var b=document.createElement("button");b.type="button";b.className="button button-small";b.textContent=' . $retry . ';'
             . 'b.onclick=function(){delete el.dataset.state;load(el)};el.append(p," ",b)}).finally(function(){running--;next()})}'
             . 'function load(el){if(el.dataset.state){return}el.dataset.state="loading";queue.push(el);next()}'
+            // Stefan 30.12. (print preview): a module may start a lazy part before it opens — the print dialog when the pointer rests on its button.
+            . 'window.taxmodListLoad=load;'
             . 'window.taxmodListShow=function(b,show){var row=b.closest("tr"),d=row.nextElementSibling;if(!d||!d.classList.contains("taxmod-list-details")){return}'
             . 'if(show===undefined){show=d.hidden}d.hidden=!show;b.setAttribute("aria-expanded",String(show));row.classList.toggle("taxmod-list-open",show);'
             . 'if(show){d.querySelectorAll(".taxmod-list-lazy").forEach(load)}};'

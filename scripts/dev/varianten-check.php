@@ -76,7 +76,7 @@ $baum  = $tree->execute(['depth' => 1]);
 
 echo "Model\n";
 
-$built = $apply->execute(['changes' => [
+$built = $apply->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_node', 'ref' => 'm', 'name' => '__va Material', 'parent' => $baum['root']],
     ['op' => 'add_field', 'ref' => 'name', 'node' => '@m', 'target' => $text?->id ?? 0, 'name' => '__va Name'],
     ['op' => 'add_field', 'ref' => 'farbe', 'node' => '@m', 'target' => $text?->id ?? 0, 'name' => '__va Farbe'],
@@ -132,7 +132,7 @@ check('three variants cost no more reads than one (CD-7)', $forThree <= $forOne,
 
 echo "Writing (step 4)\n";
 
-$set = static fn (int $record, array $values): mixed => $apply->execute(['changes' => [['op' => 'set_values', 'record' => $record, 'values' => $values]]]);
+$set = static fn (int $record, array $values): mixed => $apply->execute(['dry_run' => false, 'changes' => [['op' => 'set_values', 'record' => $record, 'values' => $values]]]);
 $why = static fn (mixed $answer): string => is_wp_error($answer) ? $answer->get_error_message() : 'accepted';
 
 $answer = $set($ref['v1'], [(string) $ref['name'] => 'own name']);
@@ -145,7 +145,7 @@ $answer = $set($ref['v1'], [(string) $ref['von'] => (string) $ref['v1']]);
 check('a record is no variant of itself', is_wp_error($answer), $why($answer));
 $answer = $set($ref['p'], [(string) $ref['von'] => (string) $ref['v1']]);
 check('a record with variants is no variant', is_wp_error($answer), $why($answer));
-$answer = $apply->execute(['changes' => [
+$answer = $apply->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_record', 'ref' => 'v4', 'node' => $ref['m']],
     ['op' => 'set_values', 'record' => '@v4', 'values' => [(string) $ref['von'] => (string) $ref['v1']]],
 ]]);
@@ -156,69 +156,69 @@ check('a change at the parent shows at every variant', ! is_wp_error($answer) &&
 
 echo "Making variants (D-1478)\n";
 
-$made = $apply->execute(['changes' => [
+$made = $apply->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_record', 'ref' => 'a', 'node' => $ref['m'], 'values' => [(string) $ref['name'] => 'TFT 1,8', (string) $ref['farbe'] => 'rot']],
     ['op' => 'create_record', 'ref' => 'b', 'node' => $ref['m'], 'values' => [(string) $ref['name'] => 'TFT 1,8', (string) $ref['farbe'] => 'grün']],
     ['op' => 'create_record', 'ref' => 'c', 'node' => $ref['m'], 'values' => [(string) $ref['name'] => 'TFT 2,4']],
 ]]);
 $r      = is_array($made) ? $made['refs'] : [];
-$answer = $apply->execute(['changes' => [['op' => 'make_variants', 'records' => [$r['a'] ?? 0, $r['c'] ?? 0]]]]);
+$answer = $apply->execute(['dry_run' => false, 'changes' => [['op' => 'make_variants', 'records' => [$r['a'] ?? 0, $r['c'] ?? 0]]]]);
 check('make_variants refuses a difference outside «Je Variante», naming the field', is_wp_error($answer) && str_contains($why($answer), '__va Name'), $why($answer));
-$answer = $apply->execute(['changes' => [['op' => 'make_variants', 'ref' => 'vater', 'records' => [$r['a'] ?? 0, $r['b'] ?? 0]]]]);
+$answer = $apply->execute(['dry_run' => false, 'changes' => [['op' => 'make_variants', 'ref' => 'vater', 'records' => [$r['a'] ?? 0, $r['b'] ?? 0]]]]);
 $vater  = is_array($answer) ? (int) ($answer['refs']['vater'] ?? 0) : 0;
 $shown  = (new ModelDoor())->records($ref['m']);
 check('make_variants: a new parent holds the shared name', $vater > 0 && ($shown[$vater][$ref['name']] ?? []) === ['TFT 1,8'], $why($answer));
 check('make_variants: each keeps its id and its own colour', ($shown[$r['a']][$ref['farbe']] ?? []) === ['rot'] && ($shown[$r['b']][$ref['von']] ?? []) === [(string) $vater]);
-$added  = $apply->execute(['changes' => [['op' => 'add_variant', 'ref' => 'neu', 'record' => $r['a'] ?? 0, 'values' => [(string) $ref['farbe'] => 'blau']]]]);
+$added  = $apply->execute(['dry_run' => false, 'changes' => [['op' => 'add_variant', 'ref' => 'neu', 'record' => $r['a'] ?? 0, 'values' => [(string) $ref['farbe'] => 'blau']]]]);
 $neu    = is_array($added) ? (int) ($added['refs']['neu'] ?? 0) : 0;
 $shown  = (new ModelDoor())->records($ref['m']);
 check('add_variant at a variant adds a sibling under the same parent', $neu > 0 && ($shown[$neu][$ref['von']] ?? []) === [(string) $vater] && ($shown[$neu][$ref['farbe']] ?? []) === ['blau'], $why($added));
 $links  = (new ModelDoor())->variantParents([$ref['m']]);
 check('variantParents names each variant with its parent (D-1479)', ($links[$r['a'] ?? 0] ?? 0) === $vater && ($links[$ref['v1']] ?? 0) === $ref['p'] && ! isset($links[$vater]), wp_json_encode($links));
 // D-1701: the sibling added since points at the new parent — undoing make_variants first is refused, naming it; the sibling goes first.
-$undo   = $apply->execute(['changes' => [['op' => 'undo_act', 'act' => (int) ($answer['act'] ?? 0)]]]);
+$undo   = $apply->execute(['dry_run' => false, 'changes' => [['op' => 'undo_act', 'act' => (int) ($answer['act'] ?? 0)]]]);
 check('undo of make_variants is refused while a later variant points at its parent (D-1701)', is_wp_error($undo) && str_contains($why($undo), '#' . $neu), $why($undo));
-$apply->execute(['changes' => [['op' => 'undo_act', 'act' => (int) ($added['act'] ?? 0)]]]);
-$undo   = $apply->execute(['changes' => [['op' => 'undo_act', 'act' => (int) ($answer['act'] ?? 0)]]]);
+$apply->execute(['dry_run' => false, 'changes' => [['op' => 'undo_act', 'act' => (int) ($added['act'] ?? 0)]]]);
+$undo   = $apply->execute(['dry_run' => false, 'changes' => [['op' => 'undo_act', 'act' => (int) ($answer['act'] ?? 0)]]]);
 $shown  = (new ModelDoor())->records($ref['m']);
 check('undo takes make_variants back as one act', ! is_wp_error($undo) && ($shown[$r['a']][$ref['name']] ?? []) === ['TFT 1,8'] && ! isset($shown[$vater]), $why($undo));
 
 echo "Joining and releasing variants (D-1765)\n";
 
-$made   = $apply->execute(['changes' => [
+$made   = $apply->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_record', 'ref' => 'g1', 'node' => $ref['m'], 'values' => [(string) $ref['name'] => 'GBS-8200', (string) $ref['farbe'] => 'rot']],
     ['op' => 'create_record', 'ref' => 'g2', 'node' => $ref['m'], 'values' => [(string) $ref['name'] => 'GBS-8200', (string) $ref['farbe'] => 'grün']],
     ['op' => 'create_record', 'ref' => 'g3', 'node' => $ref['m'], 'values' => [(string) $ref['name'] => 'GBS-8200', (string) $ref['farbe'] => 'blau']],
     ['op' => 'create_record', 'ref' => 'g4', 'node' => $ref['m'], 'values' => [(string) $ref['name'] => 'GBS-8220']],
 ]]);
 $r      = is_array($made) ? $made['refs'] : [];
-$joined = $apply->execute(['changes' => [['op' => 'join_variants', 'into' => $r['g1'] ?? 0, 'records' => [$r['g2'] ?? 0]]]]);
+$joined = $apply->execute(['dry_run' => false, 'changes' => [['op' => 'join_variants', 'into' => $r['g1'] ?? 0, 'records' => [$r['g2'] ?? 0]]]]);
 $shown  = (new ModelDoor())->records($ref['m']);
 $gp     = (int) (($shown[$r['g1'] ?? 0][$ref['von']] ?? ['0'])[0]);
 check('join_variants at a free record makes a new group of both', ! is_wp_error($joined) && $gp > 0 && ($shown[$r['g2'] ?? 0][$ref['von']] ?? []) === [(string) $gp], $why($joined));
-$answer = $apply->execute(['changes' => [['op' => 'join_variants', 'into' => $r['g2'] ?? 0, 'records' => [$r['g4'] ?? 0]]]]);
+$answer = $apply->execute(['dry_run' => false, 'changes' => [['op' => 'join_variants', 'into' => $r['g2'] ?? 0, 'records' => [$r['g4'] ?? 0]]]]);
 check('join_variants refuses a difference outside «Je Variante», naming the field', is_wp_error($answer) && str_contains($why($answer), '__va Name'), $why($answer));
-$answer = $apply->execute(['changes' => [['op' => 'join_variants', 'into' => $r['g2'] ?? 0, 'records' => [$r['g3'] ?? 0]]]]);
+$answer = $apply->execute(['dry_run' => false, 'changes' => [['op' => 'join_variants', 'into' => $r['g2'] ?? 0, 'records' => [$r['g3'] ?? 0]]]]);
 $shown  = (new ModelDoor())->records($ref['m']);
 check('join_variants at a variant joins its parent\'s group, keeping the own colour', ! is_wp_error($answer) && ($shown[$r['g3'] ?? 0][$ref['von']] ?? []) === [(string) $gp] && ($shown[$r['g3'] ?? 0][$ref['farbe']] ?? []) === ['blau'] && ($shown[$r['g3'] ?? 0][$ref['name']] ?? []) === ['GBS-8200'], $why($answer));
-$answer = $apply->execute(['changes' => [['op' => 'join_variants', 'into' => $gp, 'records' => [$r['g1'] ?? 0]]]]);
+$answer = $apply->execute(['dry_run' => false, 'changes' => [['op' => 'join_variants', 'into' => $gp, 'records' => [$r['g1'] ?? 0]]]]);
 check('join_variants refuses a record that already is a variant', is_wp_error($answer), $why($answer));
-$freed  = $apply->execute(['changes' => [['op' => 'release_variants', 'records' => [$r['g3'] ?? 0]]]]);
+$freed  = $apply->execute(['dry_run' => false, 'changes' => [['op' => 'release_variants', 'records' => [$r['g3'] ?? 0]]]]);
 $shown  = (new ModelDoor())->records($ref['m']);
 check('release_variants: the record stands free with the parent\'s values as its own', ! is_wp_error($freed) && ($shown[$r['g3'] ?? 0][$ref['von']] ?? []) === [] && ($shown[$r['g3'] ?? 0][$ref['name']] ?? []) === ['GBS-8200'] && isset($shown[$gp]), $why($freed));
-$answer = $apply->execute(['changes' => [['op' => 'release_variants', 'records' => [$r['g3'] ?? 0]]]]);
+$answer = $apply->execute(['dry_run' => false, 'changes' => [['op' => 'release_variants', 'records' => [$r['g3'] ?? 0]]]]);
 check('release_variants refuses a record that is no variant', is_wp_error($answer), $why($answer));
-$all    = $apply->execute(['changes' => [['op' => 'release_variants', 'records' => [$r['g1'] ?? 0, $r['g2'] ?? 0]]]]);
+$all    = $apply->execute(['dry_run' => false, 'changes' => [['op' => 'release_variants', 'records' => [$r['g1'] ?? 0, $r['g2'] ?? 0]]]]);
 $shown  = (new ModelDoor())->records($ref['m']);
 check('release_variants of the last variants: the parent stays, never deleted (Prüftor 13.12.)', ! is_wp_error($all) && isset($shown[$gp]) && ($shown[$gp][$ref['name']] ?? []) === ['GBS-8200'] && ($shown[$r['g1'] ?? 0][$ref['von']] ?? []) === [] && ($shown[$r['g1'] ?? 0][$ref['name']] ?? []) === ['GBS-8200'], $why($all));
-$undo   = $apply->execute(['changes' => [['op' => 'undo_act', 'act' => (int) ($all['act'] ?? 0)]]]);
+$undo   = $apply->execute(['dry_run' => false, 'changes' => [['op' => 'undo_act', 'act' => (int) ($all['act'] ?? 0)]]]);
 $shown  = (new ModelDoor())->records($ref['m']);
 check('undo takes release_variants back as one act', ! is_wp_error($undo) && ($shown[$r['g1'] ?? 0][$ref['von']] ?? []) === [(string) $gp], $why($undo));
 
 echo "A path from a data element does not block (GBS-8200, 15.12.)\n";
 
 $pathType = (new WpdbNodeRepository())->byImplementations([\Taxmod\Core\Model\Type\PathType::class])[\Taxmod\Core\Model\Type\PathType::class] ?? null;
-$made     = $apply->execute(['changes' => [
+$made     = $apply->execute(['dry_run' => false, 'changes' => [
     // As live: the field points at a data element «Path» below the type, not at the seeded type node itself.
     ['op' => 'create_node', 'ref' => 'weg', 'name' => '__va Path', 'parent' => $pathType?->id ?? 0],
     ['op' => 'add_field', 'ref' => 'wegfeld', 'node' => $ref['m'], 'target' => '@weg', 'name' => '__va Weg', 'kind' => 'composition'],
@@ -234,28 +234,28 @@ foreach (['w1' => 't1', 'w2' => 't2'] as $satz => $teil) {
     $wpdb->insert($wpdb->prefix . 'taxmod_relation_records', ['node_record_id' => $r[$satz] ?? 0, 'relation_id' => $r['wegfeld'] ?? 0, 'locale' => '', 'position' => 0, 'version' => 1, 'value_ref' => $r[$teil] ?? 0, 'value_ref_kind' => 'record']);
 }
 check('the path field stands, with stored leftovers that differ', is_array($made) && isset($r['w1'], $r['w2']), $why($made));
-$answer = $apply->execute(['changes' => [['op' => 'make_variants', 'records' => [$r['w1'] ?? 0, $r['w2'] ?? 0]]]]);
+$answer = $apply->execute(['dry_run' => false, 'changes' => [['op' => 'make_variants', 'records' => [$r['w1'] ?? 0, $r['w2'] ?? 0]]]]);
 check('make_variants passes over a path field (drawn, never stored)', ! is_wp_error($answer), $why($answer));
 
 echo "Merging a doubled record (D-1480)\n";
 
-$made   = $apply->execute(['changes' => [
+$made   = $apply->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_record', 'ref' => 'x', 'node' => $ref['m'], 'values' => [(string) $ref['name'] => 'LCD 1602']],
     ['op' => 'create_record', 'ref' => 'y', 'node' => $ref['m'], 'values' => [(string) $ref['name'] => 'LCD 1602']],
     ['op' => 'create_record', 'ref' => 'z', 'node' => $ref['m'], 'values' => [(string) $ref['name'] => 'LCD 1602', (string) $ref['farbe'] => 'gelb']],
 ]]);
 $r      = is_array($made) ? $made['refs'] : [];
-$answer = $apply->execute(['changes' => [['op' => 'merge_record', 'from' => $r['z'] ?? 0, 'into' => $r['x'] ?? 0]]]);
+$answer = $apply->execute(['dry_run' => false, 'changes' => [['op' => 'merge_record', 'from' => $r['z'] ?? 0, 'into' => $r['x'] ?? 0]]]);
 check('merge_record refuses a value into lacks, naming the field', is_wp_error($answer) && str_contains($why($answer), '__va Farbe'), $why($answer));
 $veto   = static fn (array $out, int $from): array => $from === ($r['y'] ?? -1) ? ['veto' => 'Mindestbestand differs'] : $out;
 add_filter('taxmod_merge_record', $veto, 10, 2);
-$answer = $apply->execute(['changes' => [['op' => 'merge_record', 'from' => $r['y'] ?? 0, 'into' => $r['x'] ?? 0]]]);
+$answer = $apply->execute(['dry_run' => false, 'changes' => [['op' => 'merge_record', 'from' => $r['y'] ?? 0, 'into' => $r['x'] ?? 0]]]);
 remove_filter('taxmod_merge_record', $veto, 10);
 check('a module veto refuses the merge', is_wp_error($answer) && str_contains($why($answer), 'Mindestbestand differs'), $why($answer));
-$answer = $apply->execute(['changes' => [['op' => 'merge_record', 'from' => $r['y'] ?? 0, 'into' => $r['x'] ?? 0]]]);
+$answer = $apply->execute(['dry_run' => false, 'changes' => [['op' => 'merge_record', 'from' => $r['y'] ?? 0, 'into' => $r['x'] ?? 0]]]);
 $shown  = (new ModelDoor())->records($ref['m']);
 check('merge_record trashes from and names it', ! is_wp_error($answer) && ! isset($shown[$r['y'] ?? 0]) && in_array($r['y'] ?? 0, $answer['applied'][0]['merged']['trashed'] ?? [], true), $why($answer));
-$undo   = $apply->execute(['changes' => [['op' => 'undo_act', 'act' => (int) ($answer['act'] ?? 0)]]]);
+$undo   = $apply->execute(['dry_run' => false, 'changes' => [['op' => 'undo_act', 'act' => (int) ($answer['act'] ?? 0)]]]);
 $shown  = (new ModelDoor())->records($ref['m']);
 check('undo takes merge_record back as one act', ! is_wp_error($undo) && isset($shown[$r['y'] ?? 0]), $why($undo));
 

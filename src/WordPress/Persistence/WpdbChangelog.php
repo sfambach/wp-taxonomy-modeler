@@ -400,13 +400,15 @@ final class WpdbChangelog implements Changelog
      * @param string $actor '' for all, an {@see ActorKind} value, or {@see self::ACTOR_UNKNOWN}
      * @return list<array<string, string|null>>
      */
-    public static function latestActs(int $limit, string $actor = ''): array
+    public static function latestActs(int $limit, string $actor = '', int $object = 0): array
     {
         global $wpdb;
 
         $journal = Schema::table('changelog');
         $kind    = ActorKind::tryFrom($actor);
         $where   = $kind !== null ? $wpdb->prepare(' AND actor_kind = %s', $kind->value) : ($actor === self::ACTOR_UNKNOWN ? ' AND actor_kind IS NULL' : '');
+        // Abhakliste 24 (2.0): only the acts that touched this record or node — through the owner index, one query.
+        $where  .= $object > 0 ? $wpdb->prepare(" AND change_group_id IN (SELECT change_group_id FROM {$journal} WHERE owner_id = %d AND change_group_id IS NOT NULL)", $object) : '';
 
         $acts = Query::rows('die letzten Akte lesen', $wpdb->prepare(
             "SELECT change_group_id AS act, MIN(at) AS at, MAX(by_user_id) AS by_user, COUNT(*) AS n,
@@ -433,6 +435,82 @@ final class WpdbChangelog implements Changelog
         }
 
         return array_map(static fn (array $a): array => $a + ['undone_by' => $durch[(int) $a['act']] ?? null], $acts);
+    }
+
+    /** How many journal rows {@see self::actsOfRecords()} reads at most for the acts it lists — a bulk act is cut, not read whole. */
+    private const ACT_ROWS = 2000;
+
+    /**
+     * Stefan 30.12. (Bedarf «Änderungen»): the latest acts that touched any of these records — a record and its parts, e.g. a demand
+     * and its positions —, newest first, each with its rows on records and values, so a module can say in its own words what changed
+     * and offer «Undo» on the act. Three reads, whatever the number of acts.
+     *
+     * @param list<int> $records
+     * @return list<array{act: int, at: string, by_user: ?int, actor_kind: ?string, undone_by: ?int, entries: list<array{record: int, kind: string, what: string, relation: int, before: ?string, after: ?string}>}>
+     */
+    public static function actsOfRecords(array $records, int $limit): array
+    {
+        global $wpdb;
+
+        $records = array_values(array_unique(array_filter(array_map('intval', $records), static fn (int $id): bool => $id > 0)));
+
+        if ($records === [] || $limit <= 0) {
+            return [];
+        }
+
+        $journal = Schema::table('changelog');
+        $places  = implode(',', array_fill(0, count($records), '%d'));
+        $acts    = Query::rows('Akte von Saetzen lesen', $wpdb->prepare(
+            "SELECT change_group_id AS act, MIN(at) AS at, MAX(by_user_id) AS by_user, MAX(actor_kind) AS actor_kind
+             FROM {$journal} WHERE change_group_id IN (SELECT change_group_id FROM {$journal}
+                 WHERE owner_id IN ({$places}) AND owner_kind IN ('record', 'record_value') AND change_group_id IS NOT NULL)
+             GROUP BY change_group_id ORDER BY change_group_id DESC LIMIT %d",
+            ...[...$records, $limit]
+        ));
+
+        if ($acts === []) {
+            return [];
+        }
+
+        $ids     = array_map(static fn (array $a): int => (int) $a['act'], $acts);
+        $inActs  = implode(',', array_fill(0, count($ids), '%d'));
+        $entries = [];
+
+        foreach (Query::rows('Zeilen der Akte lesen', $wpdb->prepare(
+            "SELECT change_group_id, owner_id, owner_kind, what, before_state, after_state FROM {$journal}
+             WHERE change_group_id IN ({$inActs}) AND owner_kind IN ('record', 'record_value') ORDER BY id LIMIT %d",
+            ...[...$ids, self::ACT_ROWS]
+        )) as $row) {
+            $before = FrozenState::parse(FieldSeal::openState($row['before_state']));
+            $after  = FrozenState::parse(FieldSeal::openState($row['after_state']));
+
+            $entries[(int) $row['change_group_id']][] = [
+                'record'   => (int) $row['owner_id'],
+                'kind'     => (string) $row['owner_kind'],
+                'what'     => (string) $row['what'],
+                'relation' => (int) ($after?->field('relation') ?? $before?->field('relation') ?? 0),
+                'before'   => $row['owner_kind'] === 'record_value' ? $before?->field('value') : null,
+                'after'    => $row['owner_kind'] === 'record_value' ? $after?->field('value') : null,
+            ];
+        }
+
+        $undone = [];
+
+        foreach (Query::rows('Ruecknahmen der Akte lesen', $wpdb->prepare(
+            "SELECT owner_id, change_group_id FROM {$journal} WHERE what = 'act undone' AND owner_id IN ({$inActs})",
+            ...$ids
+        )) as $row) {
+            $undone[(int) $row['owner_id']] = (int) $row['change_group_id'];
+        }
+
+        return array_map(static fn (array $a): array => [
+            'act'        => (int) $a['act'],
+            'at'         => (string) $a['at'],
+            'by_user'    => $a['by_user'] === null ? null : (int) $a['by_user'],
+            'actor_kind' => $a['actor_kind'] === null ? null : (string) $a['actor_kind'],
+            'undone_by'  => $undone[(int) $a['act']] ?? null,
+            'entries'    => $entries[(int) $a['act']] ?? [],
+        ], $acts);
     }
 
     /**
@@ -464,6 +542,63 @@ final class WpdbChangelog implements Changelog
 
         foreach ($rows ?: [] as $row) {
             $out[(int) $row['owner_id']] = (int) $row['act'];
+        }
+
+        return $out;
+    }
+
+    /**
+     * Prüftor 29.12. (way back from the changelog, never from a store beside the model): the latest act that set or appended a
+     * value of field `$relation` on each record, read for {@see \Taxmod\WordPress\ModelDoor::valueSetInAct()}. `how` says which:
+     * `set` replaced the value (`before` is the one replaced, null: the field was empty), `appended` put values beside the ones a
+     * list field had (Earth 29.12.: a «Teilenummer» list field logs «value appended», DataEntry) — `values` are all that act
+     * wrote into the field, so a way back takes only those away. `after` is the last of them. A record without either is left out.
+     *
+     * @param list<int> $records
+     * @return array<int, array{act: int, at: string, how: 'set'|'appended', before: ?string, after: ?string, values: list<string>, confirmed_by: ?int}> record → its latest setting
+     */
+    public static function valuesSetInActs(array $records, int $relation): array
+    {
+        global $wpdb;
+
+        $records = array_values(array_unique(array_filter(array_map('intval', $records), static fn (int $id): bool => $id > 0)));
+
+        if ($records === [] || $relation <= 0) {
+            return [];
+        }
+
+        $table = Schema::table('changelog');
+        $rows  = Query::rows('Wert-Akte von Saetzen lesen', $wpdb->prepare(
+            "SELECT owner_id, change_group_id, what, at, before_state, after_state, confirmed_by FROM {$table}
+             WHERE owner_kind = 'record_value' AND what IN ('value set', 'value appended') AND change_group_id IS NOT NULL
+               AND owner_id IN (" . implode(',', array_fill(0, count($records), '%d')) . ')
+             ORDER BY id DESC',
+            ...$records
+        ));
+        $out = [];
+
+        foreach ($rows ?: [] as $row) {
+            $record = (int) $row['owner_id'];
+            $act    = (int) $row['change_group_id'];
+            $after  = FrozenState::parse(FieldSeal::openState($row['after_state']));
+
+            if ($after === null || (int) $after->field('relation') !== $relation) {
+                continue;
+            }
+
+            if (isset($out[$record])) {
+                // Read newest first: the earlier values the same act appended join its list, in the order they were written.
+                if ($out[$record]['act'] === $act && $out[$record]['how'] === 'appended' && $row['what'] === 'value appended') {
+                    array_unshift($out[$record]['values'], (string) $after->field('value'));
+                }
+
+                continue;
+            }
+
+            $before       = FrozenState::parse(FieldSeal::openState($row['before_state']));
+            $out[$record] = ['act' => $act, 'at' => (string) $row['at'], 'how' => $row['what'] === 'value appended' ? 'appended' : 'set',
+                'before' => $before?->field('value'), 'after' => $after->field('value'), 'values' => [(string) $after->field('value')],
+                'confirmed_by' => $row['confirmed_by'] === null ? null : (int) $row['confirmed_by']];
         }
 
         return $out;

@@ -149,7 +149,7 @@ $adr    = $editor->addField($chip->id, $ganz, '__rf Adressleitungen');
 $groesse = $editor->addField($chip->id, $dezimal, '__rf Größe');
 $editor->setMultiplicity($chip->id, $groesse->id, Multiplicity::ZeroToOne);
 
-$antwort = wp_get_ability('taxmod/apply')->execute(['changes' => [
+$antwort = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [
     ['op' => 'set_addons', 'node' => (string) $dezimal, 'field' => (string) $groesse->id, 'addons' => [
         ['name' => 'calculate', 'fields' => ['operation' => 'plus', 'field' => (string) $breite->id]],
         ['name' => 'calculate', 'fields' => ['operation' => 'times_two_to_the', 'field' => (string) $adr->id]],

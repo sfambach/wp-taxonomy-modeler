@@ -32,6 +32,15 @@ final class TimeEntries
     /** `apply_filters(STATUS_FILTER, '', $record)` → the key of the step the record stands in; '' when no module knows it. */
     public const STATUS_FILTER = 'taxmod_record_status';
 
+    /**
+     * Stefan 2026-12-30 «mit der option sie zu löschen oder zu reduzieren wenn der preis zu hoch ist»: `apply_filters(EDITABLE_FILTER,
+     * false, $record, $entry)` → true where the module lets a settled entry still be removed or changed (its pieces not sold yet).
+     */
+    public const EDITABLE_FILTER = 'taxmod_time_entry_editable';
+
+    /** `do_action(CHANGED_ACTION, $record, $kind)`: a settled entry was removed or changed, in the act of that change — the module prices again. */
+    public const CHANGED_ACTION = 'taxmod_time_entry_changed';
+
     public function __construct(private readonly ModelDoor $door = new ModelDoor())
     {
     }
@@ -180,15 +189,64 @@ final class TimeEntries
      */
     public function remove(int $record, int $entry): int
     {
+        $found = $this->editable($record, $entry);
+
+        return (int) ModelDoor::inAct(function () use ($record, $entry, $found): void {
+            $this->door->write([['op' => 'remove_record', 'record' => (string) $entry]]);
+            $this->changed($record, $found);
+        })['act'];
+    }
+
+    /**
+     * ✓ at an entry's line (Stefan 2026-12-30 «reduzieren»): its duration becomes `$seconds`, one act. A running entry is refused;
+     * 0 is 🗑.
+     *
+     * @return int the act
+     */
+    public function change(int $record, int $entry, float $seconds): int
+    {
+        $found = $this->editable($record, $entry);
+
+        if ($found['start'] !== null && $found['end'] === null) {
+            throw ModelDoorRefused::because(__('This time is running; stop it first.', 'taxmod'));
+        }
+
+        if ($seconds <= 0.0) {
+            return $this->remove($record, $entry);
+        }
+
+        $fields = $this->fields();
+
+        return (int) ModelDoor::inAct(function () use ($record, $entry, $found, $seconds, $fields): void {
+            $this->door->putAmount($entry, $fields['duration'], $seconds);
+            $this->changed($record, $found);
+        })['act'];
+    }
+
+    /** Whether 🗑/✓ are offered at an entry: an open one always, a settled one where its module allows it. @param array<string, mixed> $entry */
+    public static function mayEdit(int $record, array $entry): bool
+    {
+        return (int) $entry['settled'] === 0 || apply_filters(self::EDITABLE_FILTER, false, $record, (int) $entry['id']) === true;
+    }
+
+    /** @return array<string, mixed> the entry, when this record's and editable */
+    private function editable(int $record, int $entry): array
+    {
         $found = $this->logsOf([$record])[$record]->entry($entry) ?? throw ModelDoorRefused::because('This entry is not one of this record.');
 
-        if ($found['settled'] !== 0) {
+        if (! self::mayEdit($record, $found)) {
             throw ModelDoorRefused::because(__('This time is settled; it can only go with the storno of its settlement.', 'taxmod'));
         }
 
-        return (int) ModelDoor::inAct(function () use ($entry): void {
-            $this->door->write([['op' => 'remove_record', 'record' => (string) $entry]]);
-        })['act'];
+        return $found;
+    }
+
+    /** @param array<string, mixed> $entry */
+    private function changed(int $record, array $entry): void
+    {
+        if ((int) $entry['settled'] !== 0) {
+            do_action(self::CHANGED_ACTION, $record, (string) ($entry['kind'] ?? ''));
+        }
     }
 
     /**

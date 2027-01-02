@@ -51,6 +51,9 @@ final class WpdbRecordRepository implements RecordRepository
             LivePresetReads::defaultWritten();
         }
 
+        // *Known from here on: a value written onto it next does not make the presets read again.*
+        LivePresetReads::knowRecord((int) $wpdb->insert_id, $record->nodeId, $record->recordType === RecordType::User && $record->relationId === 0);
+
         return (int) $wpdb->insert_id;
     }
 
@@ -79,6 +82,28 @@ final class WpdbRecordRepository implements RecordRepository
         return array_map('strval', Query::column('Texte mit Anfang lesen', $wpdb->prepare(
             'SELECT DISTINCT value_text FROM ' . Schema::table('relation_records') . ' WHERE value_text LIKE %s',
             $wpdb->esc_like($prefix) . '%'
+        )));
+    }
+
+    /**
+     * {@see self::textsStartingWith()} for several beginnings in one pass over the value rows.
+     *
+     * @param  list<string> $prefixes
+     * @return list<string>
+     */
+    public function textsStartingWithAny(array $prefixes): array
+    {
+        global $wpdb;
+
+        $prefixes = array_values(array_unique(array_filter($prefixes, static fn (string $p): bool => $p !== '')));
+
+        if ($prefixes === []) {
+            return [];
+        }
+
+        return array_map('strval', Query::column('Texte mit Anfängen lesen', $wpdb->prepare(
+            'SELECT DISTINCT value_text FROM ' . Schema::table('relation_records') . ' WHERE ' . implode(' OR ', array_fill(0, count($prefixes), 'value_text LIKE %s')),
+            ...array_map(static fn (string $p): string => $wpdb->esc_like($p) . '%', $prefixes)
         )));
     }
 
@@ -163,6 +188,34 @@ final class WpdbRecordRepository implements RecordRepository
         ));
 
         return array_map($this->hydrate(...), $rows ?: []);
+    }
+
+    /** @var array<int, array{0: int, 1: list<array<string, mixed>>}> node → the generation of presets it was read at, its default rows */
+    private static array $defaultRows = [];
+
+    public function defaultsOfNode(int $nodeId): array
+    {
+        BlockStamps::noteRead($nodeId);
+        global $wpdb;
+
+        // ⚠️ *Slow pages 24.12.2026: every part a booking created read all records of its node to find the preset — tens of thousands
+        // of rows for a ledger line, once per line. Kept for the request until a `default` record may have changed
+        // ({@see LivePresetReads::generation()}): even over the index, a node of 20 000 records cost 7 ms per created part.*
+        $generation = LivePresetReads::generation();
+
+        if (isset(self::$defaultRows[$nodeId]) && self::$defaultRows[$nodeId][0] === $generation) {
+            return array_map($this->hydrate(...), self::$defaultRows[$nodeId][1]);
+        }
+
+        $rows = Query::rows('Vorgabesaetze des Knotens lesen', $wpdb->prepare(
+            'SELECT id, version, node_id, node_version, created_at, record_type, relation_id FROM ' . Schema::table('node_records') . "
+             WHERE node_id = %d AND relation_id = 0 AND record_type = 'default' ORDER BY id ASC",
+            $nodeId
+        )) ?: [];
+
+        self::$defaultRows[$nodeId] = [$generation, $rows];
+
+        return array_map($this->hydrate(...), $rows);
     }
 
     /**
@@ -250,6 +303,13 @@ final class WpdbRecordRepository implements RecordRepository
         return LivePresetReads::forRecords($recordIds);
     }
 
+    public function allowedByChoiceOf(int $recordId, int $relationId): array
+    {
+        LivePresetReads::forRecords([$recordId]);
+
+        return LivePresetReads::allowedAt($recordId, $relationId);
+    }
+
     /**
      * One row of `relation_records` as the core knows it — for a reader of the same table beside this one.
      *
@@ -286,23 +346,60 @@ final class WpdbRecordRepository implements RecordRepository
     }
 
     /**
-     * D-1794: whether any preset can live at all, in one short read — a node with «Vorbelegung lebend» switched on, or a
-     * `default` record that presets a read-only field (such a preset lives without the switch).
+     * D-1794 + D-1909: in one short read, whether a node's preset can live (a node with «Vorbelegung lebend» switched on, or a `default`
+     * record that presets a read-only field) and whether any field follows a chosen node (the field setting `$follows`).
+     *
+     * @return array{0: bool, 1: bool}
      */
-    public static function anyPresetLives(string $switch): bool
+    public static function whatLives(string $switch, string $follows): array
     {
         global $wpdb;
 
         // ⚠️ *Starts with SELECT: a statement in brackets would count as a write (Query::watchWrites) and empty the request's memory.*
-        return Query::value('Lebende Vorbelegungen suchen', $wpdb->prepare(
-            'SELECT EXISTS(SELECT 1 FROM ' . Schema::table('settings_value') . ' WHERE attribut = %s AND node_id IS NOT NULL AND relation_id IS NULL AND aktiv = 1 AND wert_int = 1)
+        $row = Query::rows('Lebende Vorbelegungen und abgeleitete Felder suchen', $wpdb->prepare(
+            'SELECT (EXISTS(SELECT 1 FROM ' . Schema::table('settings_value') . ' WHERE attribut = %s AND node_id IS NOT NULL AND relation_id IS NULL AND aktiv = 1 AND wert_int = 1)
              OR EXISTS(SELECT 1 FROM ' . Schema::table('node_records') . ' s
               JOIN ' . Schema::table('relation_records') . ' w ON w.node_record_id = s.id
               JOIN ' . Schema::table('relations') . " r ON r.id = w.relation_id
-              WHERE s.record_type = 'default' AND s.relation_id = 0 AND r.read_only = 1)",
-            $switch
-        )) === '1';
+              WHERE s.record_type = 'default' AND s.relation_id = 0 AND r.read_only = 1)) AS preset,
+             EXISTS(SELECT 1 FROM " . Schema::table('settings_value') . ' WHERE attribut = %s AND relation_id IS NOT NULL AND wert_kante_id IS NOT NULL AND aktiv = 1) AS follows',
+            $switch,
+            $follows
+        ))[0] ?? [];
+
+        return [(string) ($row['preset'] ?? '0') === '1', (string) ($row['follows'] ?? '0') === '1'];
     }
+
+    /**
+     * D-1909: the rows of these records on these fields, in one read — for the fields a record follows a chosen node through.
+     *
+     * @param list<int> $records
+     * @param list<int> $fields
+     * @return array<int, list<RelationRecord>>
+     */
+    public static function rowsOnFields(array $records, array $fields): array
+    {
+        global $wpdb;
+
+        if ($records === [] || $fields === []) {
+            return [];
+        }
+
+        $out = [];
+
+        foreach (Query::rows('Gewaehlte Knoten fuer abgeleitete Felder lesen', $wpdb->prepare(
+            'SELECT id, node_record_id, relation_id, locale, position, value_int, value_decimal, value_text, value_date, value_ref, value_ref_kind, value_precision FROM '
+            . Schema::table('relation_records') . ' WHERE relation_id IN (' . implode(',', array_fill(0, count($fields), '%d')) . ') AND node_record_id IN ('
+            . implode(',', array_fill(0, count($records), '%d')) . ')',
+            ...$fields,
+            ...$records
+        )) as $row) {
+            $out[(int) $row['node_record_id']][] = self::wert($row);
+        }
+
+        return $out;
+    }
+
 
     /**
      * Every stored value of these fields, whichever record holds it — for the check that measures which stored values a validator
@@ -483,7 +580,7 @@ final class WpdbRecordRepository implements RecordRepository
 
         foreach (LivePresetReads::forRecords(array_keys($nachSatz), array_fill_keys(array_keys($nachSatz), $nodeId)) as $satz => $felder) {
             foreach ($felder as $feld => $zeilen) {
-                if (LivePresetReads::isReadOnly($feld) || ! isset($nachSatz[$satz][$feld])) {
+                if (LivePresetReads::isReadOnly($feld, $satz) || ! isset($nachSatz[$satz][$feld])) {
                     $nachSatz[$satz][$feld] = array_map(static fn (RelationRecord $z): string => $z->value->rawValue(), $zeilen);
                 }
             }
@@ -1139,20 +1236,16 @@ final class WpdbRecordRepository implements RecordRepository
 
         foreach ($conditions as $bedingung) {
             $knoten = array_values(array_filter(array_map('intval', $bedingung['nodes'])));
-            [$like, $muster] = self::likeAny('v.value_text')($bedingung['text']);
-            $sql   .= ' AND (EXISTS (SELECT 1 FROM ' . Schema::table('relation_records') . ' v WHERE v.node_record_id = r.id AND ' . $like . ')';
-            $params = [...$params, ...$muster];
+            [$woerter, $mehr] = $this->everyWord($ids, null, (string) $bedingung['text']);
+            $sql   .= ' AND (' . $woerter;
+            $params = [...$params, ...$mehr];
 
             if ($knoten !== []) {
                 $sql   .= ' OR r.node_id IN (' . implode(',', array_fill(0, count($knoten), '%d')) . ')';
                 $params = [...$params, ...$knoten];
             }
 
-            $term    = (string) $bedingung['text'];
-            $offen   = $this->confidentialMatches($ids, null, static fn (string $text): bool => Wildcard::matches($text, $term));
-            [$oder, $mehr] = self::orIdIn($offen);
-            $sql    .= $oder . ')';
-            $params  = [...$params, ...$mehr];
+            $sql .= ')';
         }
 
         // *Live-Check 64: Sätze unter einem Knoten, dessen Name trifft, zuerst — sonst verdrängten neuere Treffer im Text (Mainboards mit
@@ -1201,11 +1294,9 @@ final class WpdbRecordRepository implements RecordRepository
             }
 
             if ($bedingung['op'] === 'contains') {
-                $term            = (string) ($values[0] ?? '');
-                [$like, $muster] = self::likeAny('v.value_text')($term);
-                [$oder, $mehr]   = self::orIdIn($this->confidentialMatches($ids, $feld > 0 ? $feld : null, static fn (string $text): bool => Wildcard::matches($text, $term)));
-                $where .= ' AND (' . $exists . ' AND ' . $like . ')' . $oder . ')';
-                $params = [...$params, ...($feld > 0 ? [$feld] : []), ...$muster, ...$mehr];
+                [$woerter, $mehr] = $this->everyWord($ids, $feld > 0 ? $feld : null, (string) ($values[0] ?? ''));
+                $where .= ' AND ' . $woerter;
+                $params = [...$params, ...$mehr];
 
                 continue;
             }
@@ -1315,6 +1406,10 @@ final class WpdbRecordRepository implements RecordRepository
     private function hydrate(array $row): NodeRecord
     {
         BlockStamps::noteRead((int) $row['node_id']);
+
+        if (isset($row['record_type'], $row['relation_id'])) {
+            LivePresetReads::knowRecord((int) $row['id'], (int) $row['node_id'], (string) $row['record_type'] === 'user' && (int) $row['relation_id'] === 0);
+        }
 
         return new NodeRecord(
             (int) $row['id'],
@@ -1508,6 +1603,29 @@ final class WpdbRecordRepository implements RecordRepository
      */
     private function confidentialMatches(?array $nodeIds, ?int $relationId, \Closure $test): array
     {
+        $treffer = [];
+
+        foreach ($this->confidentialTexts($nodeIds, $relationId) as $record => $texte) {
+            foreach ($texte as $text) {
+                if ($test($text)) {
+                    $treffer[] = $record;
+
+                    break;
+                }
+            }
+        }
+
+        return $treffer;
+    }
+
+    /**
+     * D-1514: the opened texts of the confidential edges, by record — one read, so several tests (the words of a search) share it.
+     *
+     * @param list<int>|null $nodeIds null: every node
+     * @return array<int, list<string>>
+     */
+    private function confidentialTexts(?array $nodeIds, ?int $relationId): array
+    {
         global $wpdb;
 
         $kanten = array_keys(FieldSeal::confidentialRelations());
@@ -1531,17 +1649,45 @@ final class WpdbRecordRepository implements RecordRepository
             $params = [...$params, ...$nodeIds];
         }
 
-        $treffer = [];
+        $texte = [];
 
         foreach (Query::rows('Vertrauliche Werte zum Suchen lesen', $wpdb->prepare($sql . $wo, ...$params)) ?: [] as $r) {
             $text = FieldSeal::openText((string) $r['value_text']);
 
-            if ($text !== null && $text !== FieldSeal::LOCKED && $test($text)) {
-                $treffer[(int) $r['node_record_id']] = true;
+            if ($text !== null && $text !== FieldSeal::LOCKED) {
+                $texte[(int) $r['node_record_id']][] = $text;
             }
         }
 
-        return array_keys($treffer);
+        return $texte;
+    }
+
+    /**
+     * A «contains» term as SQL: every word of it (Wildcard::typedWords, any order) in some text value of the record — on `$field` only
+     * where given — or in an opened confidential value. One EXISTS per word; the confidential values are read once for all words.
+     *
+     * @param list<int> $ids
+     * @return array{0: string, 1: list<int|string>}
+     */
+    private function everyWord(array $ids, ?int $field, string $term): array
+    {
+        // *An empty term keeps what it kept before: a record with any text value.*
+        $woerter = Wildcard::typedWords($term) ?: [''];
+
+        $texte = $this->confidentialTexts($ids, $field);
+        $teile = [];
+        $params = [];
+
+        foreach ($woerter as $wort) {
+            [$like, $muster] = self::likeAny('v.value_text')($wort);
+            $passend = array_keys(array_filter($texte, static fn (array $werte): bool => array_filter($werte, static fn (string $text): bool => Wildcard::matches($text, $wort)) !== []));
+            [$oder, $mehr] = self::orIdIn($passend);
+            $teile[] = '(EXISTS (SELECT 1 FROM ' . Schema::table('relation_records') . ' v WHERE v.node_record_id = r.id'
+                . ($field !== null ? ' AND v.relation_id = %d' : '') . ' AND ' . $like . ')' . $oder . ')';
+            $params = [...$params, ...($field !== null ? [$field] : []), ...$muster, ...$mehr];
+        }
+
+        return ['(' . implode(' AND ', $teile) . ')', $params];
     }
 
     /**
@@ -1579,7 +1725,14 @@ final class WpdbRecordRepository implements RecordRepository
             $patterns = array_slice($weiter, 0, 48);
         }
 
-        return $patterns;
+        // N26 (Plan 2.0): a logic IC type also as the same function in every other family; Wildcard::matches() reads it the same way.
+        if (! str_contains($term, '*')) {
+            foreach (\Taxmod\Core\Listing\LogicPart::alike($term) as $alike) {
+                $patterns[] = '%' . $wpdb->esc_like($alike) . '%';
+            }
+        }
+
+        return array_values(array_unique($patterns));
     }
 
     /** D-1378: «column LIKE one of the spellings» with its placeholders, for prepare(). */

@@ -46,7 +46,7 @@ $pruefe = static function (bool $gut, string $was) use (&$fehler): void {
     $fehler += $gut ? 0 : 1;
 };
 
-$geruest = $apply->execute(['changes' => [
+$geruest = $apply->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_node', 'ref' => 'n', 'name' => '__bl Ding', 'parent' => $model],
     ['op' => 'add_field', 'ref' => 't', 'node' => '@n', 'target' => $media->id, 'name' => '__bl Titelbild', 'multiplicity' => '0..1'],
     ['op' => 'add_field', 'ref' => 'b', 'node' => '@n', 'target' => $media->id, 'name' => '__bl Bilder', 'multiplicity' => '0..*'],
@@ -95,10 +95,10 @@ $pruefe(! array_key_exists('backup', is_array($probe) ? $probe : []) || $probe['
 $abgelehnt = $apply->execute(['dry_run' => true, 'changes' => [['op' => 'rename_node', 'node' => $ref['n'], 'name' => '__probe y'], ['op' => 'rename_node', 'node' => '999999999', 'name' => 'z']]]);
 $pruefe(is_array($abgelehnt) && ($abgelehnt['fits'] ?? null) === false && str_contains((string) ($abgelehnt['refused'] ?? ''), 'Change 1'), 'a dry run that would be refused names the change — ' . wp_json_encode($abgelehnt));
 
-$ohne = $apply->execute(['changes' => [['op' => 'merge_field', 'node' => $ref['n'], 'field' => $ref['t'], 'into' => $ref['b']]]]);
+$ohne = $apply->execute(['dry_run' => false, 'changes' => [['op' => 'merge_field', 'node' => $ref['n'], 'field' => $ref['t'], 'into' => $ref['b']]]]);
 $pruefe(is_wp_error($ohne), 'without first a record holding both fields is still refused (D-941)');
 
-$mit = $apply->execute(['changes' => [['op' => 'merge_field', 'node' => $ref['n'], 'field' => $ref['t'], 'into' => $ref['b'], 'first' => true]]]);
+$mit = $apply->execute(['dry_run' => false, 'changes' => [['op' => 'merge_field', 'node' => $ref['n'], 'field' => $ref['t'], 'into' => $ref['b'], 'first' => true]]]);
 $pruefe(is_array($mit), 'merge_field with first goes through — ' . (is_wp_error($mit) ? $mit->get_error_message() : 'ok'));
 $pruefe($liste((int) $ref['r'], (int) $ref['b']) === ['media:3', 'media:1', 'media:2'], 'the title picture is place 1, the others move back, the one in both stands once');
 $pruefe($liste((int) $ref['s'], (int) $ref['b']) === ['media:7'], 'a record with only a title picture gets a list of one');

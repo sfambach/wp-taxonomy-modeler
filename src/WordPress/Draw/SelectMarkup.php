@@ -139,7 +139,7 @@ final class SelectMarkup
             $markup .= ' ' . self::e($merkmal) . '="' . self::e($wert) . '"';
         }
 
-        $markup .= ($wahl->operable ? '' : ' disabled') . '>';
+        $markup .= ($wahl->operable ? '' : ' disabled') . ($wahl->required && $wahl->operable ? ' required' : '') . '>';
 
         if ($wahl->mayBeNothing) {
             $markup .= '<option value=""' . ($now === null || $now === '' ? ' selected' : '') . '>' . self::e($wahl->nothingWord) . '</option>';

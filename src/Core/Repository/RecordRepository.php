@@ -37,6 +37,14 @@ interface RecordRepository
     public function countOfNode(int $nodeId): int;
 
     /**
+     * The `default` records of one node, oldest first — what {@see self::ofNode()} gives, the user records left out in the query: a node
+     * with thousands of records answers with its one or two presets.
+     *
+     * @return list<NodeRecord>
+     */
+    public function defaultsOfNode(int $nodeId): array;
+
+    /**
      * Der Satz dieser Verwendungsstelle, falls einer angelegt ist.
      *
      * ⚠️ *Seit [D-667](../../../docs/NewConcept/90-decision-log.md): ein Satz **ohne** Kante gehört
@@ -115,6 +123,14 @@ interface RecordRepository
      * @return array<int, array<int, list<RelationRecord>>> record → field → rows; a record without live presets is absent
      */
     public function livePresetsOf(array $recordIds): array;
+
+    /**
+     * D-1909 (Polzahl aus der Bauform): the values the node chosen in another field allows on this field of the record — empty where
+     * it says nothing or fixes one value (a fixed value comes with {@see self::livePresetsOf()}, its row marked `fixed`).
+     *
+     * @return list<\Taxmod\Core\Model\TypedValue>
+     */
+    public function allowedByChoiceOf(int $recordId, int $relationId): array;
 
     /**
      * Die Werte aller Sätze eines Knotens, aber nur in den genannten Feldern — **eine Abfrage** (`CD-7`,

@@ -61,6 +61,62 @@ $pruefe($vorschau !== null && ($daumen === $medium || $vorschau->thumbnail !== $
 $abmessung = image_get_intermediate_size($id, 'medium');
 $pruefe(! is_array($abmessung) || abs($abmessung['width'] / max(1, $abmessung['height']) - 3.0) < 0.05, 'the preview keeps the proportion of the picture');
 
+// Grundlast 29.12.: a page asking a few pictures reads those, not every media value of the model (a scan over all value rows);
+// only a page asking more than SINGLE_READS times reads them all at once.
+$scans = 0;
+$zaehle = static function (string $sql) use (&$scans): string {
+    if (str_contains($sql, 'DISTINCT value_text') && str_contains($sql, 'media:')) {
+        $scans++;
+    }
+
+    return $sql;
+};
+add_filter('query', $zaehle);
+$bibliothek = new WpMediaLibrary();
+$einzeln    = $bibliothek->filesFor([$id])[$id] ?? null;
+$pruefe($einzeln !== null && $scans === 0, 'a few pictures are read alone, without a scan of all media values');
+
+// The first question above was one of them.
+for ($i = 1; $i < WpMediaLibrary::SINGLE_READS; $i++) {
+    $bibliothek->filesFor([PHP_INT_MAX - $i]);
+}
+
+// Earth r68: the pictures of a list asked together, after SINGLE_READS single questions, are read as asked, without the scan.
+$bibliothek->filesFor([PHP_INT_MAX - 100, PHP_INT_MAX - 101, PHP_INT_MAX - 102]);
+$pruefe($scans === 0, 'a question for several pictures together reads those, even after SINGLE_READS single ones');
+
+for ($i = 1; $i <= 2; $i++) {
+    $bibliothek->filesFor([PHP_INT_MAX - 200 - $i]);
+}
+
+$pruefe($scans === 1, 'past SINGLE_READS single asks every media id is read once, all at once');
+$pruefe(($bibliothek->filesFor([$id])[$id] ?? null)?->url === $einzeln?->url, 'a known picture still answers after that');
+remove_filter('query', $zaehle);
+
+// Grundlast 29.12. (Earth 39279): the state word of an own post is read for the address asked, not by four scans of every value row.
+wp_set_current_user(1);
+$entwurf = wp_insert_post(['post_title' => '__mp Entwurf', 'post_status' => 'draft', 'post_type' => 'post']);
+$adressen = 0;
+$zaehleAdressen = static function (string $sql) use (&$adressen): string {
+    if (str_contains($sql, 'DISTINCT value_text') && str_contains($sql, 'http')) {
+        $adressen++;
+    }
+
+    return $sql;
+};
+add_filter('query', $zaehleAdressen);
+$zustaende = new WpMediaLibrary();
+$wort      = $zustaende->postStateOf(home_url('/?p=' . $entwurf));
+$pruefe($wort !== '' && $adressen === 0, 'a draft says its state, read without a scan of all own addresses');
+
+for ($i = 1; $i <= WpMediaLibrary::SINGLE_READS + 2; $i++) {
+    $zustaende->postStateOf(home_url('/?p=' . (PHP_INT_MAX - $i)));
+}
+
+$pruefe($adressen === 1, 'past SINGLE_READS asks all own addresses are read in one pass');
+remove_filter('query', $zaehleAdressen);
+wp_delete_post($entwurf, true);
+
 $css = (string) file_get_contents(__DIR__ . '/../../assets/record-block.css');
 $pruefe(preg_match('/\.taxmod-record-block \.taxmod-media-thumb\s*\{[^}]*max-width:\s*100%;[^}]*height:\s*auto;/', $css) === 1, 'record-block.css fits a media picture by width');
 

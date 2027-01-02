@@ -6,6 +6,7 @@ wp_tax_label
 wp_tax_log_sales
 wp_tax_manufacturing
 wp_tax_shipping
+wp_tax_development
 wp_tax_shop
 wp_tax_mail
 wp_tax_api_amazon

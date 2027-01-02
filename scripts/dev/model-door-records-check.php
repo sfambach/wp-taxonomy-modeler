@@ -80,7 +80,7 @@ $baum  = $tree->execute(['depth' => 1]);
 
 echo "Model\n";
 
-$built = $apply->execute(['changes' => [
+$built = $apply->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_node', 'ref' => 'm', 'name' => '__nf Material', 'parent' => $baum['root']],
     ['op' => 'add_field', 'ref' => 'name', 'node' => '@m', 'target' => $text?->id ?? 0, 'name' => '__nf Name'],
     ['op' => 'add_field', 'ref' => 'farbe', 'node' => '@m', 'target' => $text?->id ?? 0, 'name' => '__nf Farbe'],
@@ -131,7 +131,7 @@ $stored = $viaAbility($ref['m']);
 check('records() gives what read-node answers — every record, every stored value (D-1489)', array_keys($whole) == array_keys($stored)
     && $whole[$ref['p']] == $stored[$ref['p']] && $whole[$ref['leer']] === [] && $whole[$ref['nurlang']] == $stored[$ref['nurlang']], wp_json_encode([$whole[$ref['p']] ?? null, $stored[$ref['p']] ?? null]));
 
-$kinds = $apply->execute(['changes' => [
+$kinds = $apply->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_node', 'ref' => 'k', 'name' => '__nf Werte', 'parent' => $baum['root']],
     ['op' => 'add_field', 'ref' => 'zahl', 'node' => '@k', 'target' => 1173, 'name' => '__nf Menge'],
     ['op' => 'add_field', 'ref' => 'ganz', 'node' => '@k', 'target' => 1171, 'name' => '__nf Anzahl'],
@@ -173,7 +173,7 @@ check('a variant shows its parent\'s name (D-1208)', ($whole[$ref['v1']][$ref['n
 check('a «Je Variante» field: the variant\'s own value, and the parent\'s where it has none', ($whole[$ref['v1']][$ref['farbe']] ?? []) === ['weiß'] && ($whole[$ref['v2']][$ref['farbe']] ?? []) === ['blau'], wp_json_encode([$whole[$ref['v1']] ?? null, $whole[$ref['v2']] ?? null]));
 check('the parent link of a variant is there', ($whole[$ref['v1']][$ref['von']] ?? []) === [(string) $ref['p']]);
 
-$hidden = $apply->execute(['changes' => [['op' => 'hide_field', 'node' => $ref['m'], 'field' => $ref['farbe'], 'hidden' => true]]]);
+$hidden = $apply->execute(['dry_run' => false, 'changes' => [['op' => 'hide_field', 'node' => $ref['m'], 'field' => $ref['farbe'], 'hidden' => true]]]);
 
 if (is_wp_error($hidden)) {
     check('a hidden field can be set up', false, $hidden->get_error_message());
@@ -205,6 +205,17 @@ check('a door reads a node once', $first > 0 && $wpdb->num_queries === $before, 
 
 $wrote  = $door->write([['op' => 'set_values', 'record' => $ref['leer'], 'values' => [(string) $ref['name'] => 'jetzt mit Namen']]]);
 check('after a write through the door the node is read afresh', ($door->records($ref['m'])[$ref['leer']][$ref['name']] ?? []) === ['jetzt mit Namen'], wp_json_encode($wrote['act'] ?? null));
+
+// Prüftor/Earth 29.12. (D-1883): the way back reads what an act wrote — «value set» for a single field, «value appended» for a list.
+$listAct = ModelDoor::confirming(static fn (): array => $door->write([['op' => 'set_values', 'record' => $ref['leer'], 'values' => [(string) $ref['tags'] => ['values' => ['neu-1', 'neu-2']]]]]));
+$listSet = ModelDoor::valueSetInAct([(int) $ref['leer']], (int) $ref['tags'])[(int) $ref['leer']] ?? [];
+$textSet = ModelDoor::valueSetInAct([(int) $ref['leer']], (int) $ref['name'])[(int) $ref['leer']] ?? [];
+check('a list field\'s values appended in one confirmed act are read back as appended, all of them, with who confirmed',
+    ($listSet['how'] ?? '') === 'appended' && ($listSet['values'] ?? []) === ['neu-1', 'neu-2'] && ($listSet['act'] ?? 0) === (int) ($listAct['act'] ?? -1)
+    && ($listSet['confirmed_by'] ?? null) === get_current_user_id(), wp_json_encode([$listSet, $listAct['act'] ?? null]));
+check('a single field set by an unconfirmed write is read back as set, with its value before and none confirming',
+    ($textSet['how'] ?? '') === 'set' && ($textSet['after'] ?? '') === 'jetzt mit Namen' && ($textSet['values'] ?? []) === ['jetzt mit Namen'] && array_key_exists('confirmed_by', $textSet) && $textSet['confirmed_by'] === null,
+    wp_json_encode($textSet));
 
 $page = $node->execute(['node' => $ref['m'], 'fields' => [$ref['name']], 'limit' => 2]);
 check('read-node with fields and a page still answers the page', count($page['records'] ?? []) === 2 && ($page['records'][0]['values'][0]['value'] ?? null) === 'OLED 0,91', wp_json_encode($page['records'] ?? null));

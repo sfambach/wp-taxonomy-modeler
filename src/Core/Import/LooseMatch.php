@@ -68,7 +68,7 @@ final class LooseMatch
     }
 
     /** How far back a later payment may reach for its order: JLC asks while the boards are made, within weeks. */
-    private const SURCHARGE_DAYS = 60;
+    public const SURCHARGE_DAYS = 60;
 
     /**
      * ⚠️ *A payment no order of its days matches (see {@see self::paymentMatches()}) is a later payment for an order of the same

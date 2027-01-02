@@ -40,7 +40,7 @@ final class ComparisonTableMarkup
         foreach ($columns as $column) {
             $main  = $column['id'] === $mainId;
             $word  = $main ? $mainWord : $otherWord;
-            $head .= '<th class="' . self::NAME . '-value ' . self::NAME . ($main ? '-main' : '-other') . '">'
+            $head .= '<th scope="col" class="' . self::NAME . '-value ' . self::NAME . ($main ? '-main' : '-other') . '">'
                 . ($word === '' ? '' : '<span class="' . self::NAME . '-role">' . self::e($word) . '</span>')
                 . self::e($column['label']) . '</th>';
         }
@@ -57,7 +57,7 @@ final class ComparisonTableMarkup
 
                 if ($group !== $previous) {
                     $previous = $group;
-                    $body    .= '<tr class="' . self::NAME . '-head"><th colspan="' . (count($columns) + 1) . '">' . self::e($group) . '</th></tr>';
+                    $body    .= '<tr class="' . self::NAME . '-head"><th scope="colgroup" colspan="' . (count($columns) + 1) . '">' . self::e($group) . '</th></tr>';
                 }
 
                 $labels = [implode(' · ', array_values(array_filter($labels, static fn (string $l): bool => $l !== '')))];
@@ -95,7 +95,7 @@ final class ComparisonTableMarkup
         $kopf = '';
 
         foreach ($labelHeads as $label) {
-            $kopf .= '<th>' . self::e($label) . '</th>';
+            $kopf .= '<th scope="col">' . self::e($label) . '</th>';
         }
 
         return '<table class="' . self::NAME . '"><thead><tr>' . $kopf . $head . '</tr></thead><tbody>' . $body . '</tbody></table>';

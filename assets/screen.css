@@ -13,6 +13,7 @@
 	--taxmod-ink: #1d2327;
 	--taxmod-mute: #646970;
 	--taxmod-red: #d63638;
+	--taxmod-yellow: #dba617;
 	color: var(--taxmod-ink);
 }
 
@@ -107,6 +108,7 @@
 .taxmod-page .taxmod-masthead .taxmod-messages.is-ok .taxmod-messages-last::before { background: #00a32a; }
 .taxmod-page .taxmod-masthead .taxmod-messages.is-bad .taxmod-messages-last::before { background: var(--taxmod-red); }
 .taxmod-page .taxmod-masthead .taxmod-messages.is-info .taxmod-messages-last::before { background: var(--taxmod-blue); }
+.taxmod-page .taxmod-masthead .taxmod-messages.is-warn .taxmod-messages-last::before { background: var(--taxmod-yellow); }
 .taxmod-page .taxmod-masthead .taxmod-messages-list {
 	width: 100%;
 	max-width: none;
@@ -118,6 +120,75 @@
 .taxmod-page .taxmod-masthead > .notice {
 	flex-basis: 100%;
 	margin: 0;
+}
+/* Stefan 2026-12-28 «Scan-Modul zentral in den Kopf» (HeadScan, assets/head-scan.js): the round scan field between the log line and
+   the version; the log line gives way down to its 160 px. Narrow: title and version, then the field over the whole width, then the log. */
+.taxmod-page .taxmod-head-scan {
+	flex: 0 1 300px;
+	min-width: 180px;
+	margin: 0;
+}
+.taxmod-page .taxmod-head-scan .taxmod-scan-field {
+	display: flex;
+	width: 100%;
+	height: 30px;
+	padding: 0 4px 0 12px;
+	border: 1px solid var(--taxmod-blue);
+	border-radius: 15px;
+	background: #fff;
+	box-sizing: border-box;
+}
+.taxmod-page .taxmod-head-scan #taxmod-head-scan-code {
+	flex: 1 1 auto;
+	min-width: 0;
+	height: 28px;
+	min-height: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	box-shadow: none;
+	line-height: 28px;
+}
+.taxmod-page .taxmod-head-scan #taxmod-head-scan-code:focus {
+	outline: none;
+	box-shadow: none;
+}
+.taxmod-page .taxmod-head-scan .taxmod-scan-field:focus-within {
+	box-shadow: 0 0 0 1px var(--taxmod-blue);
+}
+.taxmod-page .taxmod-head-scan .button.taxmod-scan-button {
+	min-height: 0;
+	height: 24px;
+	border-radius: 12px;
+}
+@media (max-width: 782px) {
+	.taxmod-page .taxmod-masthead {
+		flex-wrap: wrap;
+		gap: 8px;
+	}
+	.taxmod-page .taxmod-masthead-title {
+		flex: 1 1 0;
+	}
+	.taxmod-page .taxmod-masthead .taxmod-head-scan {
+		flex: 1 1 100%;
+		order: 3;
+	}
+	.taxmod-page .taxmod-head-scan .taxmod-scan-field {
+		height: 40px;
+		border-radius: 20px;
+	}
+	.taxmod-page .taxmod-head-scan #taxmod-head-scan-code {
+		height: 38px;
+		font-size: 16px;
+	}
+	.taxmod-page .taxmod-head-scan .button.taxmod-scan-button {
+		height: 32px;
+		min-width: 36px;
+	}
+	.taxmod-page .taxmod-masthead .taxmod-messages {
+		flex: 1 1 100%;
+		order: 4;
+	}
 }
 .taxmod-page .taxmod-version {
 	margin: 0;
@@ -229,6 +300,23 @@
 	color: var(--taxmod-ink);
 	clip-path: none;
 }
+/* Stefan 30.12.2026: the view that feeds the process (Mindestbestand) — a box like «Alle», before the first stage, which starts straight. */
+/* A box, not the first arrow: straight on both sides, as wide as its word; its empty count stays grey when open, like «Alle»'s. */
+.taxmod-page .taxmod-steps li.taxmod-steps-lead {
+	flex: 0 0 auto;
+	margin: 0 12px 0 0;
+}
+.taxmod-page .taxmod-steps li.taxmod-steps-lead > .taxmod-step {
+	padding: 10px 16px;
+	clip-path: none;
+}
+.taxmod-page .taxmod-steps-total .taxmod-step.is-active.is-empty .taxmod-step-count {
+	color: #a7aaad;
+}
+.taxmod-page .taxmod-steps li.taxmod-steps-lead + li:not(.taxmod-steps-ends) > .taxmod-step {
+	padding-left: 12px;
+	clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 50%, calc(100% - 18px) 100%, 0 100%);
+}
 .taxmod-page .taxmod-steps-total .taxmod-step.is-active {
 	box-shadow: inset 0 -4px 0 var(--taxmod-ink);
 }
@@ -315,6 +403,9 @@
 /* Stefan 2026-12-18: the head of every record page — the text left (at most 70 %), the pictures directly right of it, one row 64 px
    high, each shown whole (Materialkopf 12.12.); what does not fit drops out. */
 .taxmod-page .taxmod-record-head {
+	/* Stefan 29.12. «wenn der Barcode vergrößert ist, ist er hinter den Buttons»: the edge panels' `.taxmod-record-head` (admin.css)
+	 * faded this head to 70 % — its pictures pale, and the enlarged QR code see-through over the bar below. The page head is whole. */
+	opacity: 1;
 	display: flex;
 	gap: 16px;
 	align-items: flex-start;
@@ -323,9 +414,15 @@
 .taxmod-page .taxmod-record-head p {
 	margin: 0;
 }
+/* The text takes at most a quarter of the width, the pictures the rest (Stefan 24.12.); without pictures it has the whole line. */
 .taxmod-page .taxmod-record-head-text {
 	flex: 0 1 auto;
-	max-width: 70%;
+	max-width: 25%;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+.taxmod-page .taxmod-record-head-text:only-child {
+	max-width: none;
 }
 .taxmod-page .taxmod-record-head-line {
 	color: #50575e;
@@ -334,8 +431,14 @@
 .taxmod-page .taxmod-record-head-text > :not(:first-child) {
 	margin-top: 6px;
 }
+/* A fact stays on one line while it fits; a longer one breaks inside its own box instead of running into the pictures. */
 .taxmod-page .taxmod-record-head-fact {
-	white-space: nowrap;
+	display: inline-block;
+	max-width: 100%;
+	vertical-align: top;
+}
+.taxmod-page .taxmod-record-head-fact:not(:last-child)::after {
+	content: "\00a0·";
 }
 .taxmod-page .taxmod-record-head-images {
 	flex: 1 1 0;
@@ -346,7 +449,29 @@
 	height: 64px;
 	overflow: hidden;
 }
-.taxmod-page .taxmod-record-head-images a {
+/* On a narrow screen a quarter is too thin to read: the text gets the whole line and the pictures go under it (WordPress's breakpoint). */
+@media (max-width: 782px) {
+	.taxmod-page .taxmod-record-head {
+		flex-direction: column;
+		gap: 8px;
+	}
+	.taxmod-page .taxmod-record-head-text {
+		max-width: none;
+	}
+	.taxmod-page .taxmod-record-head-images {
+		flex: none;
+		width: 100%;
+	}
+}
+/* Stefan 2026-12-31: with WP Usefull Blocks the pictures are its gallery — the title picture large, the strip beside it, «Bild
+   öffnen» on it. Its box has a size of its own, small (Stefan 2027-01-01 «Bilder in den Kasten bitte kleiner»): the head takes
+   its height from it, no fixed height here. */
+.taxmod-page .taxmod-record-head-images.taxmod-record-head-gallery {
+	display: block;
+	height: auto;
+	overflow: visible;
+}
+.taxmod-page .taxmod-record-head-images:not(.taxmod-record-head-gallery) a {
 	flex: none;
 	display: block;
 	height: 64px;
@@ -359,6 +484,46 @@
 	object-fit: contain;
 	border-radius: 4px;
 	background: #f0f0f1;
+}
+
+/* Stefan 2026-12-28: the QR code at the right end of the head opens the picture upload on the phone. 64 px like the pictures; pointed
+   at, it grows so a phone reads it from the screen. */
+.taxmod-page .taxmod-record-head-code {
+	flex: none;
+	order: 1;
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	margin-left: auto;
+	color: #50575e;
+	font-size: 11px;
+	line-height: 1.2;
+	text-decoration: none;
+}
+.taxmod-page .taxmod-record-head-code .taxmod-qr {
+	display: block;
+	width: 64px;
+	height: 64px;
+	transform-origin: top right;
+	transition: transform .15s ease-out;
+	background: #fff;
+}
+.taxmod-page .taxmod-record-head-code:hover .taxmod-qr,
+.taxmod-page .taxmod-record-head-code:focus-visible .taxmod-qr {
+	position: relative;
+	z-index: 10;
+	transform: scale(3);
+	box-shadow: 0 2px 12px rgba(0, 0, 0, .25);
+}
+@media (max-width: 782px) {
+	.taxmod-page .taxmod-record-head-code {
+		margin-left: 0;
+	}
+	/* On a narrow screen the code stands at the left under the pictures: it grows to the right, not out of the page. */
+	.taxmod-page .taxmod-record-head-code .taxmod-qr {
+		transform-origin: top left;
+	}
 }
 
 /* D-1671: the bar — buttons white with a grey frame, corners 6 px, icon + text; «← Zurück» first. */
@@ -385,7 +550,7 @@
 	border-color: var(--taxmod-blue);
 	color: var(--taxmod-blue);
 }
-.taxmod-page :is(.taxmod-record-bar, .taxmod-toolbar, .taxmod-list-bar) .button:not(.button-primary) {
+.taxmod-page :is(.taxmod-record-bar, .taxmod-toolbar, .taxmod-list-bar) .button:not(.button-primary, .taxmod-record-create) {
 	min-height: 34px;
 	border-color: #c3c4c7;
 	border-radius: 6px;
@@ -500,13 +665,14 @@
 
 /* Stefan 04.12. «entweder alle eckig oder alle rund … warum sehen die in der Leiste anders aus»: one button — white, grey frame,
  * corners 6 px, one height — in every bar and in every row; only the main function of a row stays filled blue (D-1683). */
-.taxmod-page :is(.taxmod-record-bar, .taxmod-toolbar, .taxmod-list-bar) :is(.button, input[type="search"], select) {
+.taxmod-page :is(.taxmod-record-bar, .taxmod-toolbar, .taxmod-list-bar) :is(.button:not(.taxmod-record-create), input[type="search"], select) {
 	box-sizing: border-box;
 	height: 32px;
 	min-height: 32px;
 	line-height: 30px;
 }
-.taxmod-page :is(.taxmod-record-bar, .taxmod-toolbar, .taxmod-list-bar) .button {
+/* Earth r104: the chooser's «+ «Wort» anlegen» in a dialog inside a bar keeps its own height — it wraps (admin.css). */
+.taxmod-page :is(.taxmod-record-bar, .taxmod-toolbar, .taxmod-list-bar) .button:not(.taxmod-record-create) {
 	padding-top: 0;
 	padding-bottom: 0;
 }
@@ -526,6 +692,39 @@
 }
 .taxmod-page .taxmod-tiles {
 	grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+}
+/* Earth r67 (30.12.2026, D-1895, «Eingang» in the logistics frame): a tile is as narrow as its column (≈ 154 px at 880 px), but the
+ * form «Bestellnummer · Diese Bestellung abrufen» asked 179 px and reached into the next tile, at 390 px off the screen. Tiles that hold a form
+ * get columns of at least 200 px, and the form wraps inside its tile: the field on a row of its own, the button over lines. */
+.taxmod-page .taxmod-tile-actions {
+	min-width: 0;
+}
+.taxmod-page .taxmod-tile-actions > form {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: 6px;
+	min-width: 0;
+	max-width: 100%;
+}
+.taxmod-page .taxmod-tile-actions > form input:not([type="hidden"]) {
+	flex: 1 1 100%;
+	box-sizing: border-box;
+	width: 100%;
+	min-width: 0;
+}
+.taxmod-page .taxmod-tiles:has(.taxmod-tile-actions form) {
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+}
+/* As specific as admin.css's control height (:is(.taxmod-page, .taxmod-shell-main) :is(.button, …):not(…):not(…)), so the button may grow. */
+.taxmod-page .taxmod-tile-actions .button.button:not(.taxmod-icon-button):not(.button-link) {
+	max-width: 100%;
+	height: auto;
+	min-height: 30px;
+	padding-top: 3px;
+	padding-bottom: 3px;
+	line-height: 1.3;
+	white-space: normal;
 }
 /* A list inside a tab (Stefan 04.12., «Bestand»): its head «Was (n)» without a box of its own. */
 .taxmod-page .taxmod-record-panel .taxmod-page-head {
@@ -585,6 +784,17 @@
 .taxmod-page textarea {
 	border-color: #c3c4c7;
 	border-radius: 6px;
+}
+/* Stefan 28.12.2026: a long text grows with its words (assets/grow.js, or the browser itself), at most as high as the window. */
+.taxmod-page textarea[data-taxmod-grow] {
+	max-height: 85vh;
+	overflow-y: auto;
+}
+@supports (field-sizing: content) {
+	.taxmod-page textarea[data-taxmod-grow] {
+		field-sizing: content;
+		min-height: 6em;
+	}
 }
 /* D-1672 (2), D-1673 for the read-only table (Table::plain) as well: no frame, small grey capitals in the head, rows grey and white
  * alternating like the list (Stefan 16.12.2026). */
@@ -750,11 +960,70 @@
 .taxmod-page .taxmod-steps-ends .taxmod-step-label {
 	line-height: 1.05;
 }
+/* Earth r66 (30.12.2026, Einkauf & Wareneingang, 11 tiles): at 1400 px the bar was cut off on the right («Archiv» half, «Alle»
+ * gone), at 390 px it rolled sideways. A long bar now wraps onto a second row instead: a stage keeps the room its word and number
+ * need, the boxes before and after (Mindestbestand, Alle) break their word like a stage, and the numbers shrink with the window. */
+.taxmod-page .taxmod-steps ol {
+	flex-wrap: wrap;
+	row-gap: 6px;
+	/* the tiles overlap by 6 px (margin-right: -6px); the last of a row keeps its edge inside the card */
+	box-sizing: border-box;
+	padding-right: 6px;
+}
+.taxmod-page .taxmod-steps li {
+	min-width: 96px;
+}
+/* Only a long bar can wrap; there a tile alone on the second row does not stretch over the whole width. */
+.taxmod-page .taxmod-steps ol:has(> li:nth-child(9)) > li {
+	max-width: 240px;
+}
+.taxmod-page .taxmod-steps li.taxmod-steps-ends {
+	min-width: 140px;
+}
+/* Stefan 30.12.2026 («sehr gequetscht … bei den Halbpfeilen»): the stacked ends hold word and number side by side in half the
+ * height — they take more room than a stage, not less. */
+.taxmod-page .taxmod-steps ol > li.taxmod-steps-ends {
+	flex: 1 1 160px;
+	min-width: 150px;
+}
+/* The room comes from the boxes before and after and from the stages' least width; the bar stays one row where it was one. */
+.taxmod-page .taxmod-steps ol > li:not(.taxmod-steps-ends):not(.taxmod-steps-lead):not(.taxmod-steps-total) {
+	min-width: 84px;
+}
+.taxmod-page .taxmod-steps ol > li.taxmod-steps-lead,
+.taxmod-page .taxmod-steps ol > li.taxmod-steps-total {
+	flex-basis: 100px;
+	min-width: 88px;
+}
+.taxmod-page .taxmod-steps-ends .taxmod-step {
+	padding: 2px 14px 2px 24px;
+}
+/* Stefan 30.12.2026 («die Zahl ist immer noch so an den rechten Rand gequetscht»): where the stack ends in an arrow (a stage
+ * follows), the number keeps clear of the arrow's tip (18 px) like a stage's word does. */
+.taxmod-page .taxmod-steps-ends:has(+ li:not(.taxmod-steps-total)) .taxmod-step {
+	padding-right: 30px;
+}
+.taxmod-page .taxmod-steps li.taxmod-steps-lead,
+.taxmod-page .taxmod-steps li.taxmod-steps-total {
+	flex: 0 1 120px;
+	min-width: 96px;
+}
+.taxmod-page .taxmod-step-count {
+	font-size: clamp(22px, 2.2vw, 34px);
+}
 
 /* Nacht-Review 12.12. (D9, N3; Stefan 12.12. «Zur Liste … abgedriftet»): the search of a bar. In the list bar it was what the
  * other controls left over (78 px for «Material, Nummer, Gruppe …»): it asks for 12em now and takes the next line where the bar is
  * full. In the bar of a record WordPress's own `p.search-box { margin: 11px 0; float: right }` made its group 54 px high, and
  * the buttons beside it — centred on that — stood 11 px lower than «Zur Liste». */
+/* Stefan 31.12. (tablet upright, Fertigung › Bereitstellung: «15 Materialien», empty table): WordPress gives `.tablenav` a fixed
+ * 30 px. When the bar wraps, its floats hang out below it and the table's rolling frame (overflow-x, a block formatting context)
+ * stood beside them, 46 px wide, its rows out of sight. The bar holds its floats and grows with them. Only where nothing else
+ * lays it out: a page with a list gets the flex bar of ListPage::detailsStyle() (same weight, later), which wins (Prüftor #1127). */
+:where(.taxmod-page) .tablenav.taxmod-list-bar {
+	display: flow-root;
+	height: auto;
+}
 .taxmod-page .tablenav.taxmod-list-bar > :is(form:has(> p.search-box), p.search-box) {
 	flex: 4 1 12em;
 	min-width: 12em;
@@ -1000,14 +1269,25 @@
 	right: 0;
 	background: inherit;
 }
+/* Stefan 01.01.2027 (Postfach on the tablet: three buttons of a row stood one under the other): D-1751 holds for a plain grid too —
+ * a last cell of buttons takes four side by side, a form around a button no longer puts it on a line of its own. */
+.taxmod-page table.taxmod-grid > tbody > tr:not(.no-items) > td:last-child:not([colspan]):has(.button) {
+	min-width: 144px;
+}
+.taxmod-page table.taxmod-grid > tbody > tr > td:last-child:not([colspan]):has(.button) > :is(form, div):not([hidden]):not([class*="taxmod-dialog"]) {
+	display: inline-block;
+	vertical-align: middle;
+}
 .taxmod-page table.taxmod-grid > tbody > tr > td > form.taxmod-control-row {
 	flex-wrap: nowrap;
 }
 
 /* Stefan 15.12.2026 (Platzart › «Beiträge»: «im Grunde ist Beiträge ein Link … Eingabe im Dialog, Anzeige als Link, + und Müll»):
  * the list of links that assets/link-list.js puts in place of a table of addresses with captions. The table stays in the form,
- * hidden, and sends as before; the dialog holds its fields while open. */
-.taxmod-page .taxmod-record-editor .taxmod-form-field > table.taxmod-table.taxmod-table-horizontal[data-taxmod-link-list][data-taxmod-link-list] {
+ * hidden, and sends as before; the dialog holds its fields while open. Stefan 25.12.: a row without an address stays visible with
+ * its fields, the rows done are hidden — on every form, the logistics modules' too. */
+table.taxmod-table.taxmod-table-horizontal[data-taxmod-link-list][data-taxmod-link-list]:not(.taxmod-link-list-has-new),
+table.taxmod-table.taxmod-table-horizontal[data-taxmod-link-list][data-taxmod-link-list] > tbody > tr.taxmod-link-list-done {
 	display: none;
 }
 .taxmod-link-list {
@@ -1035,6 +1315,9 @@
 	flex-wrap: wrap;
 	align-items: center;
 	gap: 4px;
+}
+.taxmod-link-list-kind {
+	color: #50575e;
 }
 .taxmod-link-list-link {
 	margin-right: 4px;
@@ -1214,3 +1497,112 @@ span.taxmod-link-list-link {
 .taxmod-presets p { margin: 0.25em 0; }
 .taxmod-presets .taxmod-preset-own { display: inline-flex; align-items: center; gap: 0.25em; margin-right: 0.75em; }
 .taxmod-presets .taxmod-acts { display: inline-flex; }
+/* Stefan 30.12.2026 («die Pfeile sollten immer rechts sein»): a sortable head's word may wrap, its sort arrows stay to its right. */
+.taxmod-page :is(th.sortable, th.sorted) > a {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+}
+.taxmod-page :is(th.sortable, th.sorted) > a > span:not(.sorting-indicators) {
+	min-width: 0;
+	float: none;
+}
+.taxmod-page :is(th.sortable, th.sorted) > a > .sorting-indicators {
+	flex: 0 0 auto;
+	float: none;
+}
+
+/* Stefan 01.01.2027: the shared date and time picker (assets/moment-picker.js) — a field in TT.MM.JJJJ HH:MM, a calendar button, one dialog.
+   The dialog hangs on <body>, outside .taxmod-page, so its colours carry their fallbacks. */
+.taxmod-moment {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px;
+	max-width: 100%;
+}
+/* Earth r137 (D-1934): at 390 px the field shrank to «20.12» — it keeps room for the whole value, the box wraps instead. */
+.taxmod-moment .taxmod-moment-typed {
+	flex: 0 0 auto;
+	width: auto;
+	min-width: calc(16ch + 1.5em);
+	max-width: 100%;
+	box-sizing: border-box;
+}
+.taxmod-moment .taxmod-moment-typed[size="10"] {
+	min-width: calc(10ch + 1.5em);
+}
+.taxmod-moment .taxmod-moment-wrong,
+.taxmod-moment-dialog .taxmod-moment-wrong {
+	border-color: var(--taxmod-red, #d63638);
+	box-shadow: 0 0 0 1px var(--taxmod-red, #d63638);
+}
+.taxmod-moment-dialog .taxmod-dialog-body {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	min-width: 17em;
+}
+.taxmod-moment-bar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+}
+.taxmod-moment-month {
+	font-weight: 600;
+	text-align: center;
+	flex: 1 1 auto;
+}
+.taxmod-moment-grid {
+	display: grid;
+	grid-template-columns: repeat(7, 1fr);
+	gap: 2px;
+}
+.taxmod-moment-weekday {
+	text-align: center;
+	font-size: 12px;
+	color: var(--taxmod-mute, #646970);
+}
+.taxmod-moment-day {
+	border: 1px solid transparent;
+	border-radius: 50%;
+	background: none;
+	width: 2.2em;
+	height: 2.2em;
+	padding: 0;
+	justify-self: center;
+	cursor: pointer;
+}
+.taxmod-moment-day:hover,
+.taxmod-moment-day:focus-visible {
+	background: var(--taxmod-blue-pale, #f0f6fc);
+	border-color: var(--taxmod-blue, #2271b1);
+}
+.taxmod-moment-day.taxmod-moment-today {
+	border-color: var(--taxmod-blue, #2271b1);
+}
+.taxmod-moment-day.taxmod-moment-picked {
+	background: var(--taxmod-blue, #2271b1);
+	color: #fff;
+}
+.taxmod-moment-clock {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+}
+.taxmod-moment-clock-word {
+	margin-right: 4px;
+}
+.taxmod-moment-clock input {
+	width: 4.2em;
+}
+.taxmod-moment-note:empty {
+	display: none;
+}
+.taxmod-moment-note {
+	color: var(--taxmod-red, #d63638);
+}
+.taxmod-moment-dialog .taxmod-dialog-foot {
+	flex-wrap: wrap;
+}

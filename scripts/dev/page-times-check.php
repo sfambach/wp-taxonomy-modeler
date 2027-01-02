@@ -194,7 +194,7 @@ if ($apply === null || $preview === null || $model === 0 || $text === 0) {
         ['op' => 'create_node', 'ref' => $kennung . $i, 'name' => '__pt Art ' . $kennung . $i, 'parent' => $unter],
         ['op' => 'create_record', 'ref' => $kennung . 's' . $i, 'node' => '@' . $kennung . $i],
     ], range($von, $bis)));
-    $geruest = $apply->execute(['changes' => [
+    $geruest = $apply->execute(['dry_run' => false, 'changes' => [
         ['op' => 'create_node', 'ref' => 'teil', 'name' => '__pt Teil', 'parent' => $model],
         ['op' => 'add_field', 'node' => '@teil', 'name' => '__pt Name', 'target' => $text, 'kind' => 'composition', 'multiplicity' => '0..1'],
         ['op' => 'create_node', 'ref' => 'halter', 'name' => '__pt Halter', 'parent' => $model],
@@ -214,7 +214,7 @@ if ($apply === null || $preview === null || $model === 0 || $text === 0) {
             return is_array($answer) ? (int) $answer['total_queries'] : -1;
         };
         $wenige = $ask();
-        $mehr   = $apply->execute(['changes' => $kinder((int) $geruest['refs']['teil'], 'b', 1, 12)]);
+        $mehr   = $apply->execute(['dry_run' => false, 'changes' => $kinder((int) $geruest['refs']['teil'], 'b', 1, 12)]);
         $viele  = is_wp_error($mehr) ? -2 : $ask();
 
         // The first count also pays for what the request keeps afterwards (repositories, resolver), so more nodes may cost fewer, never more.
@@ -223,7 +223,7 @@ if ($apply === null || $preview === null || $model === 0 || $text === 0) {
         // ⚠️ *`CD-7`, gemessen am 2026-11-26 an einer Revision: je Zeile der Stückliste fragte ein Modul den Knoten des gewählten Satzes
         // einzeln nach, um seine Seite zu nennen (D-1483) — 33 Einzelabfragen. Der Filter bekommt den Knoten jetzt mit, wo die Zeichnung
         // den Satz schon gelesen hat.*
-        $wahl    = $apply->execute(['changes' => [['op' => 'set_values', 'record' => (int) $geruest['refs']['satz'], 'values' => [(string) $geruest['refs']['wahl'] => (int) $geruest['refs']['as2']]]]]);
+        $wahl    = $apply->execute(['dry_run' => false, 'changes' => [['op' => 'set_values', 'record' => (int) $geruest['refs']['satz'], 'values' => [(string) $geruest['refs']['wahl'] => (int) $geruest['refs']['as2']]]]]);
         $gehoert = [];
         $lauscht = static function ($heim, int $satz, int $knoten, int $eigener = -1) use (&$gehoert) {
             $gehoert[$satz][] = [$knoten, $eigener];
@@ -243,7 +243,7 @@ if ($apply === null || $preview === null || $model === 0 || $text === 0) {
         // gewählten Satzes für sich: Felder, Einstellungen und Knoten je Zeile neu. Jede Zeile hier wählt einen Satz eines **anderen**
         // Knotens, sonst verdeckte das Gedächtnis gleicher Abfragen den Fehler. Die Sätze unter dem Ziel liegen über der Schwelle.*
         $schwelle = \Taxmod\Core\Service\Rendering::SUCHEN_AB;
-        $liste    = $apply->execute(['changes' => [
+        $liste    = $apply->execute(['dry_run' => false, 'changes' => [
             ['op' => 'create_node', 'ref' => 'zeile', 'name' => '__pt Zeile', 'parent' => $model],
             ['op' => 'add_field', 'ref' => 'zwahl', 'node' => '@zeile', 'name' => '__pt Zeilenwahl', 'target' => (int) $geruest['refs']['teil'], 'kind' => 'aggregation', 'multiplicity' => '0..1'],
             ['op' => 'create_node', 'ref' => 'kopf', 'name' => '__pt Kopf', 'parent' => $model],
@@ -255,7 +255,7 @@ if ($apply === null || $preview === null || $model === 0 || $text === 0) {
             array_map(static fn (int $satz): string => 'neu' . $satz, $saetze),
             array_map(static fn (int $satz): array => [(string) $liste['refs']['zwahl'] => $satz], $saetze),
         );
-        $setze    = static fn (array $refs): mixed => $apply->execute(['changes' => [[
+        $setze    = static fn (array $refs): mixed => $apply->execute(['dry_run' => false, 'changes' => [[
             'op'     => 'set_values',
             'record' => (int) $liste['refs']['kopfsatz'],
             'values' => [(string) $liste['refs']['liste'] => $zeilen(array_map(static fn (string $ref): int => (int) $refs[$ref], array_values(array_filter(array_keys($refs), static fn (string $ref): bool => preg_match('/^[ab]s\d+$/', $ref) === 1))))],
@@ -291,7 +291,7 @@ if ($apply === null || $model === 0 || $datum === 0) {
     $say(false, 'Gerüst fehlt (apply, Model, Datum)');
 } else {
     $tage   = static fn (string $kennung, array $days): array => array_map(static fn (int $i, string $day): array => ['op' => 'create_record', 'ref' => $kennung . $i, 'node' => '@buch', 'values' => ['@tag' => $day]], array_keys($days), $days);
-    $fenster = $apply->execute(['changes' => [
+    $fenster = $apply->execute(['dry_run' => false, 'changes' => [
         ['op' => 'create_node', 'ref' => 'buch', 'name' => '__pt Buch', 'parent' => $model],
         ['op' => 'add_field', 'ref' => 'tag', 'node' => '@buch', 'name' => '__pt Tag', 'target' => $datum, 'kind' => 'composition', 'multiplicity' => '0..1'],
         ...$tage('d', ['2026-11-27', '2026-11-28 09:15:00', '2026-11-29']),
@@ -312,7 +312,7 @@ if ($apply === null || $model === 0 || $datum === 0) {
             return [$ids, $wpdb->num_queries - $vorher];
         };
         [$einer, $wenige] = $liest();
-        $mehr             = $apply->execute(['changes' => array_map(static fn (array $c): array => ['node' => $buch, 'values' => [(string) $feld => $c['values']['@tag']]] + $c, $tage('e', array_fill(0, 12, '2026-10-01')))]);
+        $mehr             = $apply->execute(['dry_run' => false, 'changes' => array_map(static fn (array $c): array => ['node' => $buch, 'values' => [(string) $feld => $c['values']['@tag']]] + $c, $tage('e', array_fill(0, 12, '2026-10-01')))]);
         [$noch, $viele]   = is_wp_error($mehr) ? [[], -2] : $liest();
 
         $say($einer === [(int) $fenster['refs']['d1']] && $noch === $einer, 'recordsDated trifft nur den Satz des Tages, auch mit Uhrzeit');
@@ -358,6 +358,15 @@ $say(count($letzte['f'] ?? []) <= PageTimesLog::DETAIL_TOP && count($letzte['x']
 $say(! str_contains((string) wp_json_encode($schwer), 'geheim') && ! str_contains((string) wp_json_encode($schwer), '4711'), 'kein Wert in den Einzelheiten');
 $say(get_option(PageTimesLog::DETAIL_OPTION) !== false && ! array_key_exists(PageTimesLog::DETAIL_OPTION, wp_load_alloptions()), 'der Ring der Einzelheiten wird nicht mit jeder Seite geladen');
 delete_option(PageTimesLog::DETAIL_OPTION);
+
+// 26.12.: the cron's loopback (1 s) does not keep a Taxmod answer waiting — handed over first, or left to the next request.
+$getVorher = $_GET;
+$_GET      = ['page' => 'taxmod-probe'];
+add_action('shutdown', '_wp_cron');
+\Taxmod\WordPress\Admin\AnswerBeforeCron::handOver();
+$uebergeben = \Taxmod\WordPress\Admin\AnswerBeforeCron::handedOver() !== null;
+$say($uebergeben || has_action('shutdown', '_wp_cron') === false, 'eine Taxmod-Seite wartet nicht auf den Cron-Aufruf (' . ($uebergeben ? 'Antwort vorher übergeben' : 'Cron dem nächsten Aufruf überlassen') . ')');
+$_GET = $getVorher;
 
 printf("\n%s\n", $failed === 0 ? 'all green' : sprintf('%d FEHLER', $failed));
 

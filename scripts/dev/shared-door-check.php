@@ -43,7 +43,7 @@ $text  = (new \Taxmod\WordPress\Persistence\WpdbNodeRepository())->byImplementat
 if ($apply === null || $model === 0 || $text === 0) {
     $say(false, 'Gerüst fehlt (apply, Model, Text)');
 } else {
-    $geruest = $apply->execute(['changes' => [
+    $geruest = $apply->execute(['dry_run' => false, 'changes' => [
         ['op' => 'create_node', 'ref' => 'k', 'name' => '__sd Knoten', 'parent' => $model],
         ['op' => 'add_field', 'ref' => 'f', 'node' => '@k', 'name' => '__sd Name', 'target' => $text, 'kind' => 'composition', 'multiplicity' => '0..1'],
         ['op' => 'create_record', 'ref' => 's', 'node' => '@k', 'values' => ['@f' => 'vorher']],
@@ -70,7 +70,7 @@ if ($apply === null || $model === 0 || $text === 0) {
         delete_option('__sd_nebenbei');
 
         $stand       = ModelDoor::writes();
-        $geschrieben = wp_get_ability('taxmod/write-data')?->execute(['changes' => [['op' => 'set_values', 'record' => $satz, 'values' => [(string) $feld => 'nachher']]]]);
+        $geschrieben = wp_get_ability('taxmod/write-data')?->execute(['dry_run' => false, 'changes' => [['op' => 'set_values', 'record' => $satz, 'values' => [(string) $feld => 'nachher']]]]);
         $say(! is_wp_error($geschrieben) && ModelDoor::shared()->table($knoten)->first($satz, $feld) === 'nachher', 'nach einem Schreiben über eine andere Tür liest die geteilte den neuen Wert');
         $say(ModelDoor::writes() > $stand, 'ModelDoor::writes() zählt das Schreiben mit — Module vergleichen ihn statt eigener Zähler');
 
@@ -86,9 +86,9 @@ if ($apply === null || $model === 0 || $text === 0) {
 
             return $GLOBALS['wpdb']->num_queries - $vorher;
         };
-        wp_get_ability('taxmod/write-data')?->execute(['changes' => [['op' => 'set_values', 'record' => $satz, 'values' => [(string) $feld => 'wieder']]]]);
+        wp_get_ability('taxmod/write-data')?->execute(['dry_run' => false, 'changes' => [['op' => 'set_values', 'record' => $satz, 'values' => [(string) $feld => 'wieder']]]]);
         $say($anweisungen(static fn (): array => ModelDoor::shared()->fields($knoten)) === 0, 'nach einem Satz-Schreiben fragt fields() nicht neu (CD-7)');
-        $apply->execute(['changes' => [['op' => 'add_field', 'node' => $knoten, 'name' => '__sd Zweites', 'target' => $text, 'kind' => 'composition', 'multiplicity' => '0..1']]]);
+        $apply->execute(['dry_run' => false, 'changes' => [['op' => 'add_field', 'node' => $knoten, 'name' => '__sd Zweites', 'target' => $text, 'kind' => 'composition', 'multiplicity' => '0..1']]]);
         $say(in_array('__sd Zweites', array_column(ModelDoor::shared()->fields($knoten), 'name'), true), 'nach einem neuen Feld kennt fields() es');
 
         // D-1644 S2: in einem Akt bleiben Knoten über Satz-Schreiben hinweg bekannt; der Satz selbst wird neu gelesen.

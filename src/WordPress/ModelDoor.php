@@ -6,6 +6,7 @@ use Taxmod\Core\Addon\VariantAddon;
 use Taxmod\Core\Addon\VariantOfAddon;
 use Taxmod\Core\Exception\ModelDoorRefused;
 use Taxmod\Core\Model\RecordType;
+use Taxmod\Core\Model\Setting\InheritedSettingValues;
 use Taxmod\Core\Model\Setting\NodeProperties;
 use Taxmod\Core\Model\Variants;
 use Taxmod\Core\Rules\RuleBook;
@@ -217,6 +218,25 @@ final class ModelDoor
     }
 
     /**
+     * The node each of these fields points to, in one query (CD-7) — e.g. Lager's stale roles: a field role whose field is gone has
+     * no entry. 0 and unknown ids are left out.
+     *
+     * @param list<int> $relations
+     * @return array<int, int> relation id → node id
+     */
+    public function targetsOf(array $relations): array
+    {
+        $ids = array_values(array_filter(array_map('intval', $relations), static fn (int $id): bool => $id > 0));
+        $out = [];
+
+        foreach ($ids === [] ? [] : (new Persistence\WpdbRelationRepository())->byIds($ids) as $id => $relation) {
+            $out[(int) $id] = (int) $relation->toNodeId;
+        }
+
+        return $out;
+    }
+
+    /**
      * D-1762 (Fertigung, Bestück-Reihenfolge nach Höhe): every field that points at this node — e.g. each «Höhe» of the Feldkatalog
      * element, wherever it is used. One query, whatever the number of owners (CD-7); setting edges are left out.
      *
@@ -345,6 +365,66 @@ final class ModelDoor
     public function ownPropertiesOf(array $nodes, string $key): array
     {
         return array_intersect_key(self::propertyTypes()->own((new Persistence\WpdbSettingsRepository())->valuesNamed($key), $key), array_flip(array_map('intval', $nodes)));
+    }
+
+    /**
+     * The values of these setting edges at these nodes, as stored (ids for parts and choices, text otherwise) — with `$inherit` the
+     * node's own, else the nearest ancestor's (D-1259), without it only the node's own. An empty list inherits; a list is taken
+     * whole, never merged with the one above (the development module joins the levels itself). A relation that is no setting edge
+     * is left out. At most five reads for any number of nodes (CD-7): edges, nodes, the settings records of every path, their
+     * values and whether a group preset is live.
+     *
+     * @param list<int> $nodes
+     * @param list<int> $relations setting edges
+     * @return array<int, array<int, list<string>>> node id → relation id → values; every known node and every setting edge asked
+     */
+    public function settingValuesOf(array $nodes, array $relations, bool $inherit = true): array
+    {
+        $nodes     = array_values(array_unique(array_filter(array_map('intval', $nodes), static fn (int $id): bool => $id > 0)));
+        $relations = array_values(array_unique(array_filter(array_map('intval', $relations), static fn (int $id): bool => $id > 0)));
+
+        if ($nodes === [] || $relations === []) {
+            return [];
+        }
+
+        $settingEdges = [];
+
+        foreach ((new Persistence\WpdbRelationRepository())->byIds($relations) as $id => $relation) {
+            if ($relation->isSetting()) {
+                $settingEdges[] = (int) $id;
+            }
+        }
+
+        if ($settingEdges === []) {
+            return [];
+        }
+
+        $paths = [];
+
+        foreach ((new Persistence\WpdbNodeRepository())->byIds($nodes) as $node) {
+            $paths[$node->id] = $inherit ? [...$node->ancestorIds(), $node->id] : [$node->id];
+        }
+
+        $holderOf = [];
+
+        foreach ((new WpdbRecordRepository())->ofNodes(array_values(array_unique(array_merge(...array_values($paths))))) as $node => $records) {
+            foreach ($records as $record) {
+                if ($record->recordType === RecordType::Settings && $record->relationId === 0) {
+                    $holderOf[(int) $record->id] = (int) $node;
+                }
+            }
+        }
+
+        $wanted = array_flip($settingEdges);
+        $own    = [];
+
+        foreach ($this->rawValuesOf(array_keys($holderOf)) as $record => $values) {
+            foreach (array_intersect_key($values, $wanted) as $relation => $list) {
+                $own[$holderOf[$record]][$relation] = array_merge($own[$holderOf[$record]][$relation] ?? [], $list);
+            }
+        }
+
+        return InheritedSettingValues::resolve($paths, $own, $settingEdges, $inherit);
     }
 
     /**
@@ -760,11 +840,13 @@ final class ModelDoor
      * @param array<int, string> $values characters by relation id where there is no record yet; leave out what is not known
      * @param array<int, int>    $roots  relation id → a node below the field's target: the chooser offers only that branch (D-1298);
      *                                   a node outside the target is ignored. The handler still checks what came back.
+     * @param list<int>          $required relations whose choice this form demands an answer for, though the model lets them stay empty:
+     *                                     the select keeps its empty entry and carries `required`. The handler still checks the answer.
      * @return array<int, string> relation id → control markup, escaped
      */
-    public function controls(int $node, array $relations, string $prefix, string $formId = '', int $record = 0, array $values = [], array $roots = []): array
+    public function controls(int $node, array $relations, string $prefix, string $formId = '', int $record = 0, array $values = [], array $roots = [], array $required = []): array
     {
-        $controls = apply_filters(Plugin::FIELD_CONTROLS_FILTER, [], $node, $relations, $prefix, $formId, $record, $values, $roots);
+        $controls = apply_filters(Plugin::FIELD_CONTROLS_FILTER, [], $node, $relations, $prefix, $formId, $record, $values, $roots, $required);
 
         return is_array($controls) ? $controls : [];
     }
@@ -1075,6 +1157,12 @@ final class ModelDoor
         return $out;
     }
 
+    /** Whether any record holds exactly the text `$text` (e.g. `media:<id>` — is the picture still in use). */
+    public function holdsText(string $text): bool
+    {
+        return $text !== '' && in_array($text, (new WpdbRecordRepository())->textsStartingWith($text), true);
+    }
+
     /**
      * Only these records with their values, in one query — for a few records of a node too large to read whole. A variant
      * comes with the values it shows (D-1208).
@@ -1354,6 +1442,17 @@ final class ModelDoor
     }
 
     /**
+     * Plan 2.0 (Stefan 23.12., Material-Liste): the parts of a category's naming rule in their order — a module lists them as
+     * columns of their own beside the name, so the main values line up and compare. Empty where the category names none.
+     *
+     * @return list<int> relation ids
+     */
+    public function nameParts(int $node): array
+    {
+        return $this->keyFieldsOf($node);
+    }
+
+    /**
      * The fields a category computes its name from (`composed_of` of its name field), without the name field itself.
      *
      * @return list<int>
@@ -1396,6 +1495,21 @@ final class ModelDoor
      * The conversions (factor, offset) of these nodes; a node without one is absent. D-1770: a unit under a «Größe» carries that
      * quantity, and the quantity's reference unit is there as × 1, marked `reference` (still the base, no conversion, for a writer).
      *
+     * @param list<int> $ids
+     * @return array<int, array{factor: string, offset: string, quantity?: int, reference?: bool}>
+     */
+    /**
+     * Stage 2.0 item B17 (D-1770): the conversions of unit and prefix nodes for the writer of computed fields (one read, CD-7).
+     *
+     * @param list<int> $ids
+     * @return array<int, array{factor: string, offset: string, quantity?: int, reference?: bool}>
+     */
+    public function unitConversions(array $ids): array
+    {
+        return $this->conversionsOfNodes(array_values(array_unique(array_map('intval', $ids))));
+    }
+
+    /**
      * @param list<int> $ids
      * @return array<int, array{factor: string, offset: string, quantity?: int, reference?: bool}>
      */
@@ -1545,6 +1659,93 @@ final class ModelDoor
         $partRows = $parts === [] ? [] : $repository->valuesOfMany(array_keys($parts));
 
         return (new \Taxmod\Core\Service\Amounts($rows, $partRows, $this->conversionsIn($partRows)))->of(array_keys($wanted));
+    }
+
+    /**
+     * Stage 2.0 item B2 (plausibility hints, provisional): every unit value of these records in its base unit, with the symbol of
+     * the reference unit of its quantity — «100 nF» as 1.0E-7 with «F», «50 V» as 50 with «V» — so a module can weigh a key value
+     * against a form without naming any field. A unit outside a quantity answers with its own symbol; a part without one number,
+     * or without a unit, is left out. One read for the values, one for the parts, one for the conversions, the unit catalogue once (CD-7).
+     *
+     * @param list<int> $records
+     * @return array<int, list<array{field: int, base: float, symbol: string}>> record id → its unit values; a record without one is absent
+     */
+    public function quantitiesOf(array $records): array
+    {
+        $records = array_values(array_unique(array_filter(array_map('intval', $records))));
+
+        if ($records === []) {
+            return [];
+        }
+
+        $this->fresh();
+        [, $unitField] = $this->unitValueFields();
+        $repository = new WpdbRecordRepository();
+        $rows       = $repository->valuesOfMany($records);
+        $parts      = [];
+
+        foreach ($rows as $values) {
+            foreach ($values as $value) {
+                if ($value->value->reference !== null && $value->value->referenceSpace === \Taxmod\Core\Model\ReferenceSpace::Record) {
+                    $parts[$value->value->reference] = true;
+                }
+            }
+        }
+
+        $partRows = $parts === [] ? [] : $repository->valuesOfMany(array_keys($parts));
+        $unitOf   = [];
+
+        foreach ($partRows as $part => $values) {
+            foreach ($values as $value) {
+                if ($value->relationId === $unitField && $value->value->reference !== null) {
+                    $unitOf[(int) $part] = (int) $value->value->reference;
+                }
+            }
+        }
+
+        if ($unitOf === []) {
+            return [];
+        }
+
+        $symbol = $this->shapeAnswers['reference-symbols'] ??= $this->referenceSymbols();
+        $own    = $this->symbolsOf(array_values(array_diff(array_unique(array_values($unitOf)), array_keys($symbol))));
+        $conversions = $this->conversionsIn(array_intersect_key($partRows, $unitOf));
+        $out    = [];
+
+        foreach ($rows as $record => $values) {
+            foreach ($values as $value) {
+                $part = $value->value->reference;
+
+                if ($part === null || $value->value->referenceSpace !== \Taxmod\Core\Model\ReferenceSpace::Record || ! isset($unitOf[$part])) {
+                    continue;
+                }
+
+                $base = \Taxmod\Core\Service\Amounts::baseOf($partRows[$part], $conversions);
+                $sign = $symbol[$unitOf[$part]] ?? $own[$unitOf[$part]] ?? '';
+
+                if ($base !== null && $sign !== '') {
+                    $out[(int) $record][] = ['field' => (int) $value->relationId, 'base' => (float) $base, 'symbol' => $sign];
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    /** @return array<int, string> unit id → the symbol of the reference unit of its quantity (D-1770) */
+    private function referenceSymbols(): array
+    {
+        $out = [];
+
+        foreach ($this->unitCatalogue()['quantities'] as $quantity) {
+            $sign = $quantity['units'][$quantity['reference']]['symbol'] ?? '';
+
+            foreach ($sign === '' ? [] : array_keys($quantity['units']) as $unit) {
+                $out[(int) $unit] = $sign;
+            }
+        }
+
+        return $out;
     }
 
     /**
@@ -2144,7 +2345,7 @@ final class ModelDoor
             throw ModelDoorRefused::because('taxmod/write-data is not available — is the Taxonomy Modeller active?');
         }
 
-        $result = $ability->execute(['changes' => $changes, 'expect' => $expect]);
+        $result = $ability->execute(['changes' => $changes, 'expect' => $expect, 'dry_run' => false]);
 
         if (is_wp_error($result) && $result->get_error_code() === 'taxmod_conflict') {
             $data = $result->get_error_data();
@@ -2232,6 +2433,46 @@ final class ModelDoor
         return Persistence\WpdbChangelog::createdInActs($records);
     }
 
+    /**
+     * Stefan 30.12. (Bedarf «Änderungen»): the latest acts that touched these records, newest first, with their rows — so a module
+     * lists a record's changes in its own words and offers «Undo» ({@see \Taxmod\WordPress\Admin\ChangesScreen::undoButton()}).
+     * `entries`: per row the record, `record` (created/moved/removed) or `record_value` (a value set, appended, cleared …), the
+     * field (relation id, 0 for a record row) and the raw value before and after (null: none).
+     *
+     * @param list<int> $records
+     * @return list<array{act: int, at: string, by_user: ?int, actor_kind: ?string, undone_by: ?int, entries: list<array{record: int, kind: string, what: string, relation: int, before: ?string, after: ?string}>}>
+     */
+    public static function actsOf(array $records, int $limit = 30): array
+    {
+        return Persistence\WpdbChangelog::actsOfRecords($records, $limit);
+    }
+
+    /**
+     * Prüftor 29.12.: the latest act that set or appended field `$field` on each record, from the changelog — so a module's way
+     * back finds what one of its acts wrote into a field (e.g. a maker number taken over) without a store of its own. `how`
+     * `appended` (a list field): `values` are what the act put beside the others, and only they are to be taken away.
+     *
+     * @param list<int> $records
+     * @return array<int, array{act: int, at: string, how: 'set'|'appended', before: ?string, after: ?string, values: list<string>, confirmed_by: ?int}> record → act, when, how, value before (null: empty) and after, what it wrote, who confirmed it
+     */
+    public static function valueSetInAct(array $records, int $field): array
+    {
+        return Persistence\WpdbChangelog::valuesSetInActs($records, $field);
+    }
+
+    /**
+     * Prüftor 29.12.: `$work` writes as confirmed by the signed-in person — e.g. «Übernehmen» of an AI proposal; the changelog names
+     * them (`confirmed_by`), so a way back can tell such an act from other writes without a store of its own.
+     *
+     * @template T
+     * @param callable(): T $work
+     * @return T
+     */
+    public static function confirming(callable $work): mixed
+    {
+        return Persistence\ChangeActor::confirming(get_current_user_id(), $work);
+    }
+
     /** D-1629: the number of the act running now inside {@see inAct()}, once something in it was written; null outside or before. */
     public static function actNow(): ?int
     {
@@ -2269,6 +2510,8 @@ final class ModelDoor
             throw ModelDoorRefused::because($name . ' is not available — is the Taxonomy Modeller active?');
         }
 
+        // D-1884: a door writes for real unless its caller asked for a dry run — said out loud, as the abilities require.
+        $input += in_array($name, ['taxmod/apply', 'taxmod/write-data'], true) ? ['dry_run' => false] : [];
         $result = $ability->execute($input);
 
         if (is_wp_error($result)) {

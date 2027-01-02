@@ -206,9 +206,16 @@ function processWords(string $c): int
 function ownControls(string $c): int
 {
     $count = 0;
+    $lines = explode("\n", $c);
 
-    foreach (explode("\n", $c) as $line) {
+    foreach ($lines as $at => $line) {
         $line = trim($line);
+        // Design-Nachtcheck 25.12.: a script that sets the type on the next line (`copy.type = 'hidden'`) makes no control.
+        $next = trim($lines[$at + 1] ?? '');
+
+        if (preg_match('/^\w+\.type\s*=\s*[\'"](?:hidden|checkbox|radio|submit|button|file)[\'"]/i', $next) === 1) {
+            continue;
+        }
 
         if (str_starts_with($line, '//') || str_starts_with($line, '*') || str_starts_with($line, '/*') || str_contains($line, '// G20:')
             || preg_match('/<input\b|<textarea\b|<select\b|el\(\s*[\'"](?:input|select|textarea)[\'"]|createElement\(\s*[\'"](?:input|select|textarea)[\'"]/i', $line) !== 1
@@ -237,7 +244,7 @@ function ownButtons(string $c): int
     foreach (explode("\n", $c) as $line) {
         $line = trim($line);
 
-        if (str_starts_with($line, '//') || str_starts_with($line, '*') || str_starts_with($line, '/*') || str_contains($line, '// G20:')) {
+        if (str_starts_with($line, '//') || str_starts_with($line, '*') || str_starts_with($line, '/*') || str_contains($line, '// G20:') || str_contains($line, '// S5:')) {
             continue;
         }
 
@@ -309,13 +316,134 @@ function listBars(string $c): int
     return max(0, $bars);
 }
 
+/**
+ * G32 (Stefan 21.12. «gleiche Darstellung = gleicher Baustein», 28.12. «eine Seite für Auflistungen, eine für Detailansichten»):
+ * a page is one of the page kinds, and `Screen::settings()` is the kind for settings only. A list, a cockpit or a message page drawn
+ * as «settings» escapes every check meant for lists. Counted: a call outside a file named `*Settings*`; a real settings page in
+ * another file says so with `G32:` on its line or the line above.
+ */
+function settingsKindOutsideSettings(string $f, string $c): int
+{
+    if (preg_match('/Settings[^\/]*\.php$/', $f) === 1) {
+        return 0;
+    }
+
+    $lines = explode("\n", $c);
+    $count = 0;
+
+    foreach ($lines as $i => $line) {
+        if (preg_match('/^\s*(?:\*|\/\/|\/\*)/', $line) === 1 || ! str_contains($line, 'Screen::settings(')) {
+            continue;
+        }
+
+        $count += str_contains($line, 'G32:') || str_contains($lines[$i - 1] ?? '', 'G32:') ? 0 : 1;
+    }
+
+    return $count;
+}
+
+/**
+ * G33 (Stefan 28.12., the module «Entwicklung»: «keine Buttons und nix»): a counted list — a heading «Projects (%d)» — is a list of
+ * records and is drawn as one: `Screen::list` with `kinds`/`count`, its bar and `Table::list`. Counted: a section whose `title` is
+ * such a heading in a file that draws no list bar at all.
+ */
+function countedListWithoutBar(string $c): int
+{
+    $counted = preg_match_all("/'title'\s*=>\s*sprintf\((?:\s*\/\*[^*]*\*\/)?\s*__\(\s*'[^']*\(%d\)'/", $c);
+
+    return $counted > 0 && listBars($c) === 0 && ! str_contains($c, "'kinds'") ? $counted : 0;
+}
+
+/**
+ * G34 (Stefan 01.01.2027 «Shop Selector ist nicht mit Suche, ist nicht diese Bauansicht»): a firm — a shop, a supplier — is chosen
+ * with the shared chooser `FirmChoice::field` (tree and search, D-1684, D-1508), never a plain list. Counted: a `SelectMarkup::of(`
+ * that the register's firms feed (`->firms(` or `firmTree(` within five lines around it). A call naming `// G34: <Grund>` in those
+ * lines is not counted.
+ */
+function plainFirmSelects(string $c): int
+{
+    $lines = explode("\n", $c);
+    $count = 0;
+
+    foreach ($lines as $i => $line) {
+        if (! str_contains($line, 'SelectMarkup::of(')) {
+            continue;
+        }
+
+        $near = implode("\n", array_slice($lines, max(0, $i - 5), 11));
+
+        if (preg_match('/->firms\(|firmTree\(/', $near) === 1 && ! str_contains($near, '// G34:')) {
+            ++$count;
+        }
+    }
+
+    return $count;
+}
+
 /** Rules counted in a module's scripts too (assets/*.js), because a control made by script is still a control of its own. */
+/**
+ * Stefan 2026-12-18 «jede Detailansicht bekommt den Kopf», 2026-12-28 «Kopf fehlt» on the revision page (G30): the parts of a
+ * record page ({@see \Taxmod\WordPress\Admin\Screen::record()}) — an array literal with `'kind'`, `'back'` and `'details'` —
+ * without `'head'`. Counted wherever the parts are put together, also in a helper that hands them to the page (ProjectPages).
+ * A part list naming `// G30: <Grund>` inside it is not counted.
+ */
+function recordPartsWithoutHead(string $c): int
+{
+    $found = 0;
+    $seen  = [];
+
+    if (preg_match_all("/'kind'\\s*=>/", $c, $m, PREG_OFFSET_CAPTURE) === 0) {
+        return 0;
+    }
+
+    foreach ($m[0] as [, $at]) {
+        // The array literal the key stands in: back to its unmatched `[`, forward to the matching `]`.
+        $depth = 0;
+        $open  = -1;
+
+        for ($i = $at; $i >= 0; $i--) {
+            $ch = $c[$i];
+            $depth += $ch === ']' ? 1 : ($ch === '[' ? -1 : 0);
+
+            if ($depth < 0) {
+                $open = $i;
+                break;
+            }
+        }
+
+        if ($open < 0 || isset($seen[$open])) {
+            continue;
+        }
+
+        $seen[$open] = true;
+        $depth       = 0;
+        $close       = strlen($c) - 1;
+
+        for ($i = $open; $i < strlen($c); $i++) {
+            $depth += $c[$i] === '[' ? 1 : ($c[$i] === ']' ? -1 : 0);
+
+            if ($depth === 0) {
+                $close = $i;
+                break;
+            }
+        }
+
+        $parts = substr($c, $open, $close - $open + 1);
+
+        if (str_contains($parts, "'back'") && str_contains($parts, "'details'") && ! str_contains($parts, "'head'") && ! str_contains($parts, '// G30:')) {
+            $found++;
+        }
+    }
+
+    return $found;
+}
+
 const SCRIPT_RULES = ['G20 own control in module'];
 
 $rules = [
     'G1 confirm()'      => ['D-804, D-1063', static fn (string $f, string $c): int => preg_match(SHARED_BLOCKS, $f) ? 0 : preg_match_all('/(?<!::)\bconfirm\(/', $c)],
-    'G2 own <h1>'       => ['D-989', static fn (string $f, string $c): int => preg_match(SHARED_BLOCKS, $f) || preg_match(PUBLIC_PAGES, $f) ? 0 : preg_match_all('/^(?!.*<body).*<h1[ >]/m', $c)], // a print sheet is its own document
-    'G3 inline style/script' => ['D-1068', static fn (string $f, string $c): int => preg_match(SHARED_BLOCKS, $f) ? 0 : preg_match_all('/<(style|script)[ >]|\\son(click|change|submit|input|key\\w+)=/', $c)],
+    'G2 own <h1>'       => ['D-989', static fn (string $f, string $c): int => preg_match(SHARED_BLOCKS, $f) || preg_match(PUBLIC_PAGES, $f) ? 0 : preg_match_all('/^(?!.*<body)(?!.*\/\/ S5:).*<h1[ >]/m', $c)], // a print sheet is its own document
+    'G3 inline style/script' => ['D-1068', static fn (string $f, string $c): int => preg_match(SHARED_BLOCKS, $f) ? 0 : preg_match_all('/^(?!.*\/\/ S5:).*(?:<(style|script)[ >]|\\son(click|change|submit|input|key\\w+)=)/m', $c)],
     'G4 SQL outside data layer' => ['D-1186', static fn (string $f, string $c): int => preg_match(MODELLER_DATA_ACCESS, $f) || str_ends_with($f, 'LegacyProposals.php') ? 0 : ownTableQueries($c)], // LegacyProposals: the mail module's one-time move out of its old table (audit P1.6)
     'G5 modeller internals' => ['D-1186', static fn (string $f, string $c, bool $module): int => $module ? preg_match_all('/Taxmod\\\\WordPress\\\\Persistence\\\\/', $c) : 0],
     'G6 ability outside gateway' => ['D-1186', static fn (string $f, string $c, bool $module): int => $module && ! str_ends_with($f, 'ModelGateway.php') ? preg_match_all("/wp_get_ability\(\s*'taxmod\//", $c) : 0],
@@ -331,7 +459,7 @@ $rules = [
     'G12 bare wp_die' => ['D-1254', static fn (string $f, string $c): int => preg_match(SHARED_BLOCKS, $f) ? 0 : bareDies($c)],
     // D-1394: a module names a role (ModelDoor::roles()), never a model id. Counts 12-digit model ids in src/. Measured; failing
     // once the first module has moved to the shared role table.
-    'G13 model id in code' => ['D-1394', static fn (string $f, string $c): int => preg_match_all('/(?<![\\d.])1490001\\d{5}(?!\\d)/', $c)],
+    'G13 model id in code' => ['D-1394', static fn (string $f, string $c): int => preg_match_all('/(?<![\\d.])1490001\\d{5}(?!\\d)/', preg_replace('/^\\s*(?:\\*|\\/\\/|\\/\\*).*$/m', '', $c) ?? $c)],
     // D-1403 (the page template, his word 16.11. «keine buttons für alles dafür für angeharkt, keine bulk funktion ? toolbar wieder
     // vergessen»): an act on ticked rows is a choice of the bulk selection (ListPage::bulkBar), never a button of its own — so no
     // button label speaks of «the ticked ones» (a dialog title inside a bulk choice may). Measured, failing once the last finding is fixed.
@@ -353,7 +481,7 @@ $rules = [
     'G20 own control in module' => ['D-1654', static fn (string $f, string $c, bool $module): int => $module && ! preg_match(PUBLIC_PAGES, $f) ? ownControls($c) : 0],
     // D-1501: a number a person typed is read by DecimalText::typed (trims spaces, non-breaking ones too, both decimal signs), never
     // by a module's own `str_replace(',', '.')`. Redundancy review R1 (02.12.). A ceiling that only sinks.
-    'G21 hand-read number in module' => ['D-1501', static fn (string $f, string $c, bool $module): int => $module ? preg_match_all("/str_replace\\(\\s*['\"],['\"]\\s*,\\s*['\"]\\.['\"]/", $c) : 0],
+    'G21 hand-read number in module' => ['D-1501', static fn (string $f, string $c, bool $module): int => $module ? preg_match_all("/^(?!.*\\/\\/ G21:).*str_replace\\(\\s*['\"],['\"]\\s*,\\s*['\"]\\.['\"]/m", $c) : 0],
     // D-1661: every button comes from the renderer's building block. A ceiling that only sinks (modules at 0 since R12).
     'G22 own button' => ['D-1661', static fn (string $f, string $c): int => preg_match(BUTTON_DRAWERS, $f) || preg_match(PUBLIC_PAGES, $f) ? 0 : ownButtons($c)],
     // D-1665: a page is one of the four page kinds (Screen), its bar is Bar, the bar at the top StatusBar, its table Table. A ceiling that only sinks.
@@ -372,10 +500,18 @@ $rules = [
     // Stefan 22.12. («Angebot gespeichert.» as a bar under the bar): what an act did is said in the message field beside the heading
     // (D-1203, assets/messages.js). An `inline` notice stays where it is drawn, so a success notice is never inline. A ceiling per repository that only sinks.
     'G29 success message as a bar' => ['D-1203', static fn (string $f, string $c): int => preg_match_all('/notice-success[^"\'\n]*\binline\b/', $c)],
+    // Stefan 2026-12-18/28: every record page opens with its head — number and path, its main data, its pictures. A ceiling per
+    // repository that only sinks.
+    'G30 record page without head' => ['D-1788', static fn (string $f, string $c): int => preg_match(PAGE_DRAWERS, $f) ? 0 : recordPartsWithoutHead($c)],
     // D-1068: how a page looks is said once, in the modeller's admin.css, by a named class. A value that comes from data (a colour
     // from the Stammdaten, a width from a number) is handed over as a CSS variable — `style="--taxmod-…:…"` — and is not counted.
     // An attribute array's `'style' => 'width:…'` is the same inline style and is counted too.
     // A ceiling per repository that only sinks.
+    // G32/G33 (Stefan 28.12.): one page for lists, one for details — a list never hides in the settings kind or in a plain grid.
+    'G32 settings kind outside settings' => ['D-1665', static fn (string $f, string $c): int => preg_match(SHARED_BLOCKS, $f) ? 0 : settingsKindOutsideSettings($f, $c)],
+    'G33 counted list without the list block' => ['D-1500, D-1665', static fn (string $f, string $c): int => preg_match(SHARED_BLOCKS, $f) ? 0 : countedListWithoutBar($c)],
+    // G34 (Stefan 01.01.2027): a firm is chosen with the shared chooser, not a plain list of the register's firms.
+    'G34 firm chosen in a plain list' => ['D-1508, D-1684', static fn (string $f, string $c, bool $module): int => $module ? plainFirmSelects($c) : 0],
     'G7 style= attribute' =>['D-1068', static fn (string $f, string $c): int => preg_match_all('/style=\\\\?["\'](?!--)|[\'"]style[\'"]\\s*=>\\s*[\'"](?!--)[a-z-]+\\s*:/', $c)],
 ];
 

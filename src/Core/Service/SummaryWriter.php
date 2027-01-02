@@ -33,6 +33,9 @@ final class SummaryWriter
     /** Wie viele Stufen nach oben ein Teil seinen Besitzer meldet — Einheitenwert im Teil im Satz. */
     private const STUFEN = 3;
 
+    /** The field setting keeping a «Je Variante» field out of a variant's name ({@see \Taxmod\Core\Model\NodeClass\NodeAttributes::$nicht_im_namen}). */
+    public const NOT_IN_NAME = 'nicht_im_namen';
+
     public function __construct(
         private readonly RecordRepository $records,
         private readonly RelationRepository $relations,
@@ -235,9 +238,15 @@ final class SummaryWriter
         $eigen  = $this->data->variantFieldsOf($knotenId)['own'];
         $knoten = $this->nodes->find($knotenId);
         $aus    = [];
+        $kanten = $knoten === null || $eigen === [] ? [] : array_values(array_filter(
+            $this->relations->fieldRelationsOf($this->framework->inheritanceOwnersOf($knoten)),
+            static fn (\Taxmod\Core\Model\Relation $kante): bool => isset($eigen[$kante->id]) && $kante->id !== $ausser
+        ));
+        // Stefan 30.12.2026: «Herkunft nie im Namen» — a field marked so at its use site stays out of a variant's name (one read, CD-7).
+        $einstellungen = $kanten === [] ? [] : $this->rendering->settingsForUseSites($kanten);
 
-        foreach ($knoten === null || $eigen === [] ? [] : $this->relations->fieldRelationsOf($this->framework->inheritanceOwnersOf($knoten)) as $kante) {
-            if (! isset($eigen[$kante->id]) || $kante->id === $ausser) {
+        foreach ($kanten as $kante) {
+            if (($einstellungen[$kante->id][self::NOT_IN_NAME] ?? null)?->value->asBool() === true) {
                 continue;
             }
 

@@ -25,6 +25,11 @@
  * place (assets/live.js) says `taxmod:saved` with `live` — its words are forgotten, what the server drew back is the new snapshot.
  * Prüftor 22.12.: not when the server answered with an error (live.js says nothing then), and not when words were typed while
  * the save was on its way — those stay unsaved and leaving still asks.
+ * F62 (Stefan 28.12.2026, Fertigung 147524: «hätte ich darauf hingewiesen werden müssen. Und dann noch speichern können»): a
+ * form or button marked `data-taxmod-leaves` (a status step, ControlMarkup::LEAVES) replaces what the page shows, so another
+ * form's unsaved words would be lost. Its submit asks first in the same dialog: «Speichern und weiter» saves that form and, once
+ * it is saved in place (`taxmod:saved` with `live`), sends the step as it was asked; «Ohne Speichern weiter» sends it at once;
+ * «Abbrechen» stays. A save that fails sends nothing more.
  */
 ( function () {
 	'use strict';
@@ -37,7 +42,7 @@
 	var leaving = false;
 	// Prüftor 22.12. (F61): forms typed into while they were being saved in place — the server has not got those words.
 	var typedWhileSaving = new WeakSet();
-	var words = window.taxmodLeaveWords || { title: 'Unsaved changes', text: 'This page has changes that are not saved yet.', save: 'Save', discard: 'Discard', several: 'Several forms on this page have changes that are not saved yet. Save each with its own «Save», or discard them.' };
+	var words = window.taxmodLeaveWords || { title: 'Unsaved changes', text: 'This page has changes that are not saved yet.', save: 'Save', discard: 'Discard', several: 'Several forms on this page have changes that are not saved yet. Save each with its own «Save», or discard them.', stepText: 'This page has changes that are not saved yet. Save them before going on?', saveGo: 'Save and go on', goOn: 'Go on without saving' };
 
 	function buttons( root ) {
 		return Array.prototype.slice.call( ( root || document ).querySelectorAll( '.taxmod-save' ) );
@@ -321,6 +326,204 @@
 		}
 	} );
 
+	// F62: a status step (`data-taxmod-leaves`) asks before another form's unsaved words are lost. On the window and in the
+	// capture phase, so it is heard before the live acts (live.js) and the confirm dialog take the submit.
+	var stepping = new WeakSet();
+
+	function leavesWith( form, submitter ) {
+		return form.hasAttribute( 'data-taxmod-leaves' ) || !! ( submitter && submitter.hasAttribute && submitter.hasAttribute( 'data-taxmod-leaves' ) );
+	}
+
+	/** The step as it was asked, kept apart from the page: a save in place may redraw the form and its dialog. */
+	function stepCopy( form, submitter ) {
+		var copy = document.createElement( 'form' );
+		var data = new FormData( form );
+
+		if ( submitter && submitter.name ) {
+			data.append( submitter.name, submitter.value );
+		}
+
+		copy.method = form.getAttribute( 'method' ) || 'post';
+		copy.action = ( submitter && submitter.getAttribute( 'formaction' ) ) || form.getAttribute( 'action' ) || window.location.href;
+		copy.hidden = true;
+		data.forEach( function ( value, name ) {
+			// A one-time mark of the step not sent is left behind; live.js gives the copy a fresh one (D-1434).
+			if ( name === '_taxmod_once' || typeof value !== 'string' ) {
+				return;
+			}
+
+			var field   = document.createElement( 'input' );
+			field.type  = 'hidden';
+			field.name  = name;
+			field.value = value;
+			copy.appendChild( field );
+		} );
+
+		return copy;
+	}
+
+	function go( copy ) {
+		stepping.add( copy );
+		( document.querySelector( '.wrap' ) || document.body ).appendChild( copy );
+		// The shared way of sending (requestSubmit, else the patched submit), as «Speichern» does.
+		save( copy );
+	}
+
+	/*
+	 * Prüftor Fertigung 28.12.2026 (FA 68494): a save that asks itself (reservations held in planning) or loads its page leaves
+	 * the page — the step waits in this tab's storage and follows on the page the save came back to, once, if that page shows no
+	 * error and is the same view. A save that failed, a step older than a minute or another view drop it.
+	 */
+	var LATER   = 'taxmod.stepAfterSave';
+	var waiting = null;
+
+	// The save's own question answered «Abbrechen» (or ✕): nothing left, so no step follows later either.
+	document.addEventListener( 'click', function ( event ) {
+		if ( waiting && event.target instanceof Element && event.target.closest( '.taxmod-confirm .taxmod-dialog-cancel' ) ) {
+			waiting = null;
+		}
+	}, true );
+
+	// Only a page that really goes keeps the step for the next one.
+	window.addEventListener( 'pagehide', function () {
+		if ( waiting ) {
+			keep( waiting );
+		}
+	} );
+
+	function keep( copy ) {
+		try {
+			window.sessionStorage.setItem( LATER, JSON.stringify( {
+				at: Date.now(),
+				view: window.location.search,
+				action: copy.action,
+				fields: Array.prototype.map.call( copy.elements, function ( field ) {
+					return [ field.name, field.value ];
+				} ),
+			} ) );
+		} catch ( e ) {
+			// No storage: the step is pressed again by hand, as before.
+		}
+	}
+
+	function forget() {
+		try {
+			window.sessionStorage.removeItem( LATER );
+		} catch ( e ) {
+			// Nothing kept.
+		}
+	}
+
+	function sameView( was ) {
+		var now = new URLSearchParams( window.location.search );
+		var ok  = true;
+
+		new URLSearchParams( was ).forEach( function ( value, name ) {
+			ok = ok && now.get( name ) === value;
+		} );
+
+		return ok;
+	}
+
+	function resume() {
+		var later = null;
+
+		try {
+			later = JSON.parse( window.sessionStorage.getItem( LATER ) || 'null' );
+		} catch ( e ) {
+			later = null;
+		}
+
+		forget();
+
+		if ( ! later || Date.now() - later.at > 60000 || ! sameView( later.view ) || document.querySelector( '.notice-error, .taxmod-toast-bad, .taxmod-conflict' ) ) {
+			return;
+		}
+
+		var copy    = document.createElement( 'form' );
+		copy.method = 'post';
+		copy.action = later.action;
+		copy.hidden = true;
+		later.fields.forEach( function ( pair ) {
+			var field   = document.createElement( 'input' );
+			field.type  = 'hidden';
+			field.name  = pair[ 0 ];
+			field.value = pair[ 1 ];
+			copy.appendChild( field );
+		} );
+		go( copy );
+	}
+
+	window.addEventListener( 'submit', function ( event ) {
+		var form      = event.target;
+		var submitter = event.submitter || null;
+
+		if ( ! ( form instanceof HTMLFormElement ) || stepping.has( form ) || ! leavesWith( form, submitter ) || typeof window.taxmodChoose !== 'function' ) {
+			return;
+		}
+
+		var forms = pending().filter( function ( other ) {
+			return other !== form;
+		} );
+
+		if ( forms.length === 0 ) {
+			return;
+		}
+
+		event.preventDefault();
+		event.stopImmediatePropagation();
+
+		var copy    = stepCopy( form, submitter );
+
+		// Never a dialog in a dialog (D-1747): the step's own dialog (reason, confirmation) closes, what it holds is in the copy.
+		Array.prototype.forEach.call( form.querySelectorAll( '.taxmod-dialog-switch' ), function ( open ) {
+			open.checked = false;
+		} );
+		var goOn    = { label: words.goOn || words.discard, run: function () {
+			forms.forEach( function ( other ) {
+				unsaved.delete( other );
+			} );
+			go( copy );
+		} };
+		var saveGo  = { label: words.saveGo || words.save, primary: true, run: function () {
+			var target = forms[ 0 ];
+
+			function saved( done ) {
+				var form = done.detail && done.detail.form ? done.detail.form : done.target;
+
+				if ( form !== target && ! ( target.id && form && form.id === target.id ) ) {
+					return;
+				}
+
+				document.removeEventListener( 'taxmod:saved', saved );
+				document.removeEventListener( 'taxmod:replaced', failed );
+				waiting = null;
+
+				// Saved in place: the step follows. A save that loads the page leaves it — the kept step follows there (resume).
+				if ( done.detail && done.detail.live && ! typedWhileSaving.has( target ) ) {
+					go( copy );
+				}
+			}
+
+			// live.js says `taxmod:replaced` after a save it put in place; without `taxmod:saved` first the server refused it.
+			function failed() {
+				waiting = null;
+				setTimeout( function () {
+					document.removeEventListener( 'taxmod:saved', saved );
+					document.removeEventListener( 'taxmod:replaced', failed );
+				}, 0 );
+			}
+
+			document.addEventListener( 'taxmod:saved', saved );
+			document.addEventListener( 'taxmod:replaced', failed );
+			waiting = copy;
+			save( target );
+		} };
+
+		// One page load saves one form: with several unsaved only «Ohne Speichern weiter» goes on.
+		window.taxmodChoose( words.title, forms.length > 1 ? words.several : ( words.stepText || words.text ), forms.length > 1 ? [ goOn ] : [ saveGo, goOn ] );
+	}, true );
+
 	// The browser's arrows, reload, closing: only the browser itself may ask.
 	window.addEventListener( 'beforeunload', function ( event ) {
 		if ( ! leaving && pending().length > 0 ) {
@@ -349,9 +552,11 @@
 		document.addEventListener( 'DOMContentLoaded', function () {
 			rememberAll();
 			showAll( document );
+			resume();
 		} );
 	} else {
 		rememberAll();
 		showAll( document );
+		resume();
 	}
 }() );

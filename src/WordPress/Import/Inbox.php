@@ -15,6 +15,7 @@ use Taxmod\Core\Import\IntakeVerdict;
 use Taxmod\Core\Import\ModelLookup;
 use Taxmod\Core\Import\OrderComparison;
 use Taxmod\Core\Import\OrderProposal;
+use Taxmod\Core\Import\ProposalRefresh;
 use Taxmod\Core\Import\RestartingSource;
 use Taxmod\Core\Import\SearchingSource;
 use Taxmod\WordPress\Plugin;
@@ -249,7 +250,7 @@ final class Inbox
             $receivedAt = self::moment($incoming->evidence['received_at'] ?? null);
 
             if ($this->table->has($source->key(), (string) $proposal->externalId)) {
-                $filed += (int) $this->reopenedForModel($source, $incoming, $intake);
+                $filed += (int) ($this->refreshedOpen($source, $incoming, $sources) || $this->reopenedForModel($source, $incoming, $intake));
 
                 continue;
             }
@@ -292,6 +293,26 @@ final class Inbox
         }
 
         $this->table->reopen($id, $incoming);
+
+        return true;
+    }
+
+    /**
+     * The open row of a mail read again (backlog, search) takes the new reading when it brings the items or the total the
+     * first one lacked ({@see ProposalRefresh}), and is completed again by the enriching sources.
+     *
+     * @param array<string, ImportSource> $sources
+     */
+    private function refreshedOpen(ImportSource $source, IncomingProposal $incoming, array $sources): bool
+    {
+        $row = $this->table->openRow($source->key(), (string) $incoming->proposal->externalId);
+
+        if ($row === null || ! ProposalRefresh::fills($row['proposal'], $incoming->proposal)) {
+            return false;
+        }
+
+        $this->table->reopen($row['id'], $incoming);
+        $this->enrich($row['id'], $incoming->proposal, $sources);
 
         return true;
     }

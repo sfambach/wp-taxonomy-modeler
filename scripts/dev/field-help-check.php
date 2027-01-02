@@ -34,7 +34,7 @@ $fw     = (new ReflectionMethod($plugin, 'frameworkNodes'))->invoke($plugin);
 $text   = (new WpdbNodeRepository())->byImplementations([TextType::class])[TextType::class] ?? null;
 
 $apply = static function (array $changes): array {
-    $antwort = wp_get_ability('taxmod/apply')->execute(['changes' => $changes]);
+    $antwort = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => $changes]);
 
     if (is_wp_error($antwort)) {
         echo '  FAIL setup refused: ' . $antwort->get_error_message() . "\n";

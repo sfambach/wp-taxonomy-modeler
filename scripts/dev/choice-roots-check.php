@@ -38,7 +38,7 @@ wp_set_current_user((int) ($admin[0] ?? 1));
 
 $tree  = wp_get_ability('taxmod/read-tree')->execute(['depth' => 1]);
 $model = (int) (array_values(array_filter($tree['rows'], static fn (array $r): bool => $r['parent'] === $tree['root'] && $r['name'] === 'Model'))[0]['id'] ?? 0);
-$built = wp_get_ability('taxmod/apply')->execute(['changes' => [
+$built = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_node', 'ref' => 'p', 'name' => '__crc Wurzelbaum', 'parent' => $model],
     ['op' => 'create_node', 'ref' => 'a', 'name' => '__crc Ast A', 'parent' => '@p'],
     ['op' => 'create_node', 'ref' => 'a1', 'name' => '__crc Blatt A1', 'parent' => '@a'],
@@ -57,7 +57,7 @@ if (! is_array($built)) {
 }
 
 $ref = $built['refs'];
-$set = wp_get_ability('taxmod/apply')->execute(['changes' => [
+$set = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [
     ['op' => 'set_setting', 'node' => $ref['p'], 'field' => $ref['knoten'], 'attribute' => 'renderer', 'value' => 'chooser'],
     ['op' => 'create_record', 'ref' => 'rule', 'node' => $ref['r']],
 ]]);

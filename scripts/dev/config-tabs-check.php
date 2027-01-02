@@ -187,6 +187,19 @@ $umgezogen = SettingsScreen::moduleTab('stock');
 $pruefe(str_contains($umgezogen, '__ct-stock') && str_contains($umgezogen, 'name="tab" value="stock"') && str_contains($umgezogen, 'name="action" value="' . SettingsScreen::ACTION . '"') && ! str_contains($umgezogen, 'nav-tab'), 'on its new page the tab is the same form, posting to the same save, without the tab bar');
 $pruefe(SettingsScreen::shows('stock') && ! SettingsScreen::shows('ctsrc'), 'a module\'s forms after the page know which tab was drawn');
 $pruefe(SettingsScreen::moduleTab('__nicht_da') === '', 'an unknown tab draws nothing');
+
+// Stefan 28.12.2026: a tab names its process; another module adds lines to it, drawn in the tab's form and saved with it.
+add_filter(SettingsScreen::TABS_FILTER, static fn (array $tabs): array => $tabs + ['ctproc' => ['title' => 'Proc', 'process' => 'Production', 'render' => static fn (): string => '<p id="__ct-proc"></p>', 'save' => static function (array $post): void {}]]);
+$pruefe((SettingsScreen::movableTabs()['ctproc']['process'] ?? '') === 'production' && (SettingsScreen::movableTabs()['stock']['process'] ?? null) === '', 'a tab names its process (sanitized), a technical tab none');
+$gespeichert = null;
+$zeilen = static function (array $lines, string $tab) use (&$gespeichert): array { return $tab === 'ctproc' ? [...$lines, ['label' => 'Start page', 'control' => '<select id="__ct-line"></select>', 'save' => static function (array $post) use (&$gespeichert): void { $gespeichert = $post; }], ['label' => 'No save', 'control' => '<i id="__ct-nosave"></i>']] : $lines; };
+add_filter(SettingsScreen::TAB_LINES_FILTER, $zeilen, 10, 2);
+$prozess = SettingsScreen::moduleTab('ctproc');
+$pruefe(str_contains($prozess, '__ct-line') && ! str_contains($prozess, '__ct-nosave') && strpos($prozess, '__ct-line') < strpos($prozess, '</form>') && strpos($prozess, '__ct-proc') < strpos($prozess, '__ct-line'), 'added lines stand under the tab\'s settings, inside its form; a line without save is left out');
+$pruefe(count(SettingsScreen::tabLines('ctproc')) === 1 && SettingsScreen::tabLines('stock') === [], 'added lines belong to their tab only');
+(SettingsScreen::tabLines('ctproc')[0]['save'])(['x' => '1']);
+$pruefe($gespeichert === ['x' => '1'], 'an added line saves what was posted');
+remove_filter(SettingsScreen::TAB_LINES_FILTER, $zeilen, 10);
 remove_filter(SettingsScreen::TAB_URL_FILTER, $woanders, 10);
 $pruefe(str_contains(SettingsScreen::tabUrl('stock'), 'page=taxmod-settings&tab=stock'), 'unanswered, a tab stays on Configuration — the way back is the answer leaving');
 

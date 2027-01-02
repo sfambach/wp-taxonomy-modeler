@@ -64,6 +64,32 @@ final class ImportIntakeTest extends TestCase
     }
 
     #[Test]
+    public function an_aliexpress_shipping_notice_is_taken_by_itself_though_its_sum_differs(): void
+    {
+        // 2027-01-01, AliExpress 3078631771197970: «versendet» brings the tracking number; its sum is the parcel's, not the order's.
+        $existing = new ExistingOrder(141219, [], values: ['platform' => 'AliExpress', 'total' => '17.34 EUR']);
+        $notice = new OrderProposal('AliExpress', '3078631771197970', ProposalKind::Shipped, total: '5.14', trackingNumbers: ['LP00123456789012']);
+        $intake = new Intake(DutyTable::initial(), ['mail']);
+
+        self::assertSame(IntakeVerdict::Update, $intake->decide('mail', $notice, $existing));
+        self::assertTrue(\Taxmod\Core\Import\OrderComparison::hasConflict($notice, $existing), 'the page still shows the differing sum');
+        self::assertFalse(\Taxmod\Core\Import\OrderComparison::blocksAutoTake($notice, $existing), 'a notice is taken for its status');
+
+        $confirmation = new OrderProposal('AliExpress', '3078631771197970', ProposalKind::Ordered, total: '5.14');
+        self::assertTrue(\Taxmod\Core\Import\OrderComparison::blocksAutoTake($confirmation, $existing), 'a confirmation that differs stays his choice');
+    }
+
+    #[Test]
+    public function a_mail_of_kind_other_brings_no_order_fields(): void
+    {
+        // 2027-01-01, AliExpress 3078635632347970: a summary of four orders, dated the day it was sent.
+        $existing = new ExistingOrder(136147, [], '2026-12-22', values: ['platform' => 'AliExpress', 'ordered_at' => '2026-12-12', 'total' => '5.14 EUR']);
+        $other = new OrderProposal('AliExpress', '3078635632347970', ProposalKind::Other, '2026-12-25', total: '23.80', lines: [new ProposalLine('74ACT00SCX', 5.0, '1.03')]);
+
+        self::assertSame(IntakeVerdict::Nothing, (new Intake(DutyTable::initial(), ['mail']))->decide('mail', $other, $existing));
+    }
+
+    #[Test]
     public function an_order_in_the_model_is_an_update_only_when_it_brings_something(): void
     {
         $intake = new Intake(DutyTable::initial(), ['ebay', 'mail']);

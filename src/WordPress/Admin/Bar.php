@@ -114,16 +114,21 @@ final class Bar
             $dialogs .= $dialog;
         }
 
+        // Stefan 28.12.2026 (Logistik › Kontakte, «Mehrfachaktion angezeigt obwohl es keine gibt»): a list with no action for ticked
+        // rows draws no choice and no «Apply». The form itself stays, empty and unseen, for row buttons that name it (`form=`);
+        // Earth 28.12.: marked `taxmod-no-bulk`, so list-head.js takes away the tick column unless another control names the form.
+        $none = $options === '<option value="">' . esc_html__('Bulk actions') . '</option>' && $dialogs === '';
+
         // WordPress's own words, untranslated here, so the bar reads like every other admin list (D-1433 G).
         // D-1462: one row — bulk actions, the page's filters, «Filter row», «Columns», expand and collapse as icons, the search on
         // the right, the count last. Architecture gate 18.11.: «Gefordert sind eine Zeile und das Suchfeld rechts darin.»
-        return self::barRow('<form method="post" id="' . esc_attr($formId) . '" action="' . esc_url(admin_url('admin-post.php')) . '" class="alignleft actions bulkactions" onsubmit="' . esc_attr(self::confirmBulk($formId)) . '">'
+        return self::barRow('<form method="post" id="' . esc_attr($formId) . '" action="' . esc_url(admin_url('admin-post.php')) . '" class="alignleft actions bulkactions' . ($none ? ' taxmod-no-bulk" hidden' : '"') . ' onsubmit="' . esc_attr(self::confirmBulk($formId)) . '">'
             . wp_nonce_field($nonceAction, '_wpnonce', true, false)
-            . '<label class="screen-reader-text" for="' . esc_attr($formId) . '-action">' . esc_html__('Select bulk action') . '</label>'
-            . '<select name="' . ($route === '' ? 'action' : 'bulk') . '" id="' . esc_attr($formId) . '-action">' . $options . '</select> '
+            . ($none ? '' : '<label class="screen-reader-text" for="' . esc_attr($formId) . '-action">' . esc_html__('Select bulk action') . '</label>'
+                . '<select name="' . ($route === '' ? 'action' : 'bulk') . '" id="' . esc_attr($formId) . '-action">' . $options . '</select> ')
             . ($route === '' ? '' : '<input type="hidden" name="action" value="' . esc_attr($route) . '">')
             . self::marks($seeing)
-            . get_submit_button(__('Apply'), 'action', '', false) . '</form>'
+            . ($none ? '' : get_submit_button(__('Apply'), 'action', '', false)) . '</form>'
             . ($dialogs === '' ? '' : '<div class="taxmod-bulk-asks">' . $dialogs . '</div>'), $count, $filters, $expandable, $search, $pages);
     }
 
@@ -230,7 +235,7 @@ final class Bar
             . "var s=this.querySelector('select');if(!s.value){return false}"
             // A dialog that only fills the ticked rows of a form ({@see ListPage::fillAction()}) counts those rows itself.
             . "var o=s.options[s.selectedIndex];if(o.dataset.taxmodAsk&&(o.dataset.taxmodOwn||document.querySelector('[data-taxmod-fill][for=\"'+o.dataset.taxmodAsk+'\"]'))){var w=document.getElementById(o.dataset.taxmodAsk);w.checked=true;w.dispatchEvent(new Event('change',{bubbles:true}));return false}"
-            . 'if(n===0){alert(' . $none . ');return false}'
+            . 'if(n===0){window.taxmodMessage?taxmodMessage(' . $none . ",'bad'):alert(" . $none . ');return false}'
             . "if(o.dataset.taxmodAsk){var w=document.getElementById(o.dataset.taxmodAsk);w.checked=true;w.dispatchEvent(new Event('change',{bubbles:true}));return false}"
             . "var r=window.taxmodBulkRows?taxmodBulkRows('" . esc_js($formId) . "'," . self::PREVIEW_ROWS . "):{rows:[],rest:0};"
             . 'taxmodConfirm(' . $message . ".replace('%1\$s',s.options[s.selectedIndex].text).replace('%2\$d',n),function(){f.dataset.taxmodOk=1;f.requestSubmit()},"

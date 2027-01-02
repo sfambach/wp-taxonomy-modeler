@@ -332,6 +332,8 @@ final class Surroundings
         public readonly array $unitPrefixes = [],
         /** F55: this choice is the prefix of a unit value that follows its unit — 'on' shown, 'off' hidden (the unit takes none). */
         public readonly string $prefixFollows = '',
+        /** A module's form demands an answer here ({@see \Taxmod\Core\Service\Rendering::withRequiredAt()}); the model may allow none. */
+        public readonly bool $required = false,
     ) {
     }
 

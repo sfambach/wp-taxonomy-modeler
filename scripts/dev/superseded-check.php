@@ -94,8 +94,13 @@
  * With the notes in place, sixteen more valid rows count as citing a replaced one, for example
  * `D-1671`–`D-1683` (design from `D-1668`) and `D-1419`/`D-1580` (`D-1146`). They are history,
  * not reliance: each describes the build as it stood, and the index (03) names the valid successor.*
+ *
+ * ⚠️ **Raised to 131 on 2026-12-24 (decision: D-1817).** *Logistik 1.9.0 overrules `D-956`, `D-1043`
+ * and `D-1181` (the stored place stock replaces computed lots). Six older rows cite them as the build
+ * stood then: `D-1058`, `D-1083`, `D-1209`, `D-1744` (`D-956`), `D-1223` (`D-1043`), `D-1342` (`D-1181`).
+ * History, not reliance; rewriting them would falsify it.*
  */
-const HINGENOMMEN = 125;
+const HINGENOMMEN = 131;
 
 $log = dirname(__DIR__, 2) . '/docs/NewConcept/90-decision-log.md';
 

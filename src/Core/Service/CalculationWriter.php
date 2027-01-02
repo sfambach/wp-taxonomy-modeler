@@ -79,7 +79,70 @@ final class CalculationWriter
          * @var (\Closure(): array<int, int>)|null
          */
         private readonly ?\Closure $fromEdges = null,
+        /**
+         * Stage 2.0 item B17 (D-1770): the conversions of unit and prefix nodes, node → factor, offset and quantity — summands in
+         * different units of one quantity meet over its reference unit. Without it two units stay not reckonable.
+         *
+         * @var (\Closure(list<int>): array<int, array{factor: string, offset: string, quantity?: int, reference?: bool}>)|null
+         */
+        private readonly ?\Closure $conversions = null,
     ) {
+    }
+
+    /** @var array<int, array{factor: string, offset: string, quantity?: int, reference?: bool}|false> */
+    private array $conversionCache = [];
+
+    /**
+     * Stage 2.0 item B17 (D-1770): a part's way to its quantity's reference unit — value × factor + offset, the prefix first. `null`
+     * where one of its nodes has no conversion or the unit names no quantity.
+     *
+     * @param  array<int, list<RelationRecord>> $teile
+     * @return array{quantity: int, factor: float, offset: float}|null
+     */
+    private function zurBezugseinheit(int $teilId, array $teile): ?array
+    {
+        if ($this->conversions === null) {
+            return null;
+        }
+
+        $knoten = [];
+
+        foreach ($teile[$teilId] ?? [] as $zeile) {
+            if ($zeile->relationId !== $this->rateFieldId && $zeile->locale === '' && $zeile->value->reference !== null && $zeile->value->referenceSpace === \Taxmod\Core\Model\ReferenceSpace::Node) {
+                $knoten[] = (int) $zeile->value->reference;
+            }
+        }
+
+        $fehlen = array_values(array_filter($knoten, fn (int $id): bool => ! isset($this->conversionCache[$id])));
+
+        if ($fehlen !== []) {
+            $gelesen = ($this->conversions)($fehlen);
+
+            foreach ($fehlen as $id) {
+                $this->conversionCache[$id] = $gelesen[$id] ?? false;
+            }
+        }
+
+        $menge = null;
+        $faktor = 1.0;
+        $offset = 0.0;
+
+        foreach ($knoten as $id) {
+            $c = $this->conversionCache[$id];
+
+            if ($c === false) {
+                return null;
+            }
+
+            $faktor *= (float) $c['factor'];
+
+            if (isset($c['quantity'])) {
+                $menge = (int) $c['quantity'];
+                $offset = (float) $c['offset'];
+            }
+        }
+
+        return $menge === null ? null : ['quantity' => $menge, 'factor' => $faktor, 'offset' => $offset];
     }
 
     /**
@@ -161,7 +224,16 @@ final class CalculationWriter
         }
 
         $weiter = [...$this->verweiserMitVia($this->amZielEinesVia($betroffen)), ...$this->zieleUeberFrom($betroffen)];
-        $verweiser = array_values(array_unique(array_filter($weiter, static fn (int $id): bool => ! isset($gesehen[$id]))));
+        // Material 141433 (Stefan 30.12., «Wert» 94 € for 40 × 0,235 €): a receipt converting packs writes the purchase and creates
+        // its lot in one act — both reckoned in this stage, the lot from the values read before it, so from the purchase's old
+        // Einstandspreis (2,35 € per pack). A referrer reckoned in this very stage is reckoned once more in the next when this stage
+        // changed a value; one seen in an earlier stage still ends a circle.
+        $nochmal   = $geaendert > 0 ? array_fill_keys($betroffen, true) : [];
+        $verweiser = array_values(array_unique(array_filter($weiter, static fn (int $id): bool => ! isset($gesehen[$id]) || isset($nochmal[$id]))));
+
+        foreach ($verweiser as $id) {
+            unset($gesehen[$id]);
+        }
 
         return $verweiser === [] ? $geaendert : $geaendert + $this->refreshStufe($verweiser, $stufe + 1, $gesehen);
     }
@@ -598,7 +670,16 @@ final class CalculationWriter
                         $faktorMuster ??= $teilId;
                     } else {
                         if ($einheit !== null && $einheit !== $form) {
-                            return null;
+                            // Stage 2.0 item B17 (D-1770): a summand of another unit of the same quantity is taken over the
+                            // reference unit into the unit of the first summand; units of different quantities stay apart.
+                            $von = $this->zurBezugseinheit($teilId, $teile);
+                            $nach = $muster === null ? null : $this->zurBezugseinheit($muster, $teile);
+
+                            if ($von === null || $nach === null || $von['quantity'] !== $nach['quantity'] || $nach['factor'] == 0.0) {
+                                return null;
+                            }
+
+                            $zahl = (int) round((($zahl / self::SCALE * $von['factor'] + $von['offset']) - $nach['offset']) / $nach['factor'] * self::SCALE);
                         }
 
                         $einheit ??= $form;

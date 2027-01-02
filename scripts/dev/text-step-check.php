@@ -169,7 +169,7 @@ echo "Ein Teil gibt seine Zahl (Einheitenwert)\n";
 
 // ⚠️ *Am Schalter sind «Pole» und «Stellungen» Datenelemente unter «Anzahl» — Teile mit eigenem Satz (D-1640, D-1553).*
 [$wertFeld] = (new ReflectionMethod($door, 'unitValueFields'))->invoke($door);
-$gebaut = wp_get_ability('taxmod/apply')->execute(['changes' => [
+$gebaut = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_node', 'ref' => 'a', 'name' => '__ts Anzahl', 'parent' => \Taxmod\WordPress\Persistence\UnitScaffold::unitValueId(), 'class' => 'UnitValue'],
     ['op' => 'create_node', 'ref' => 'k', 'name' => '__ts Teilschalter', 'parent' => $model->id],
     ['op' => 'add_field', 'ref' => 'p', 'node' => '@k', 'target' => '@a', 'name' => '__ts Pole', 'kind' => 'composition'],

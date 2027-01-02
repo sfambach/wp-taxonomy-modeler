@@ -26,7 +26,7 @@ foreach ([
     'the tree\'s search field is not round'      => str_contains((string) file_get_contents(dirname(__DIR__, 2) . '/assets/admin.css'), 'border-radius: 20px;'),
     'a use cannot open the tree dialog directly'  => str_contains((string) file_get_contents(dirname(__DIR__, 2) . '/src/WordPress/Admin/RecordPick.php'), 'public static function browseButton('),
     // D-1387 under D-1619 (Prüftor-Grenzlauf 01.12.): a plain name the use opens with stays the search text of the dialog.
-    'a use cannot open the dialog with a search word' => str_contains((string) file_get_contents(dirname(__DIR__, 2) . '/src/WordPress/Admin/RecordPick.php'), "'title', 'term'])")
+    'a use cannot open the dialog with a search word' => str_contains((string) file_get_contents(dirname(__DIR__, 2) . '/src/WordPress/Admin/RecordPick.php'), "'title', 'term'")
         && str_contains($script, "getAttribute( 'data-browse-term' )") && str_contains($script, "'.taxmod-browse-filter' ).value = begriff;"),
     // D-1619 F1 (Stefan 01.12. 12:43 «nur einen Dialog … überall gleich»): the choice of a node opens the same tree dialog, built from
     // the chooser's own radios, and chooses through them; the old dialog stays only where no script runs (D-730).

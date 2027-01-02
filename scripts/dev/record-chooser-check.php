@@ -67,7 +67,7 @@ foreach ($namen as $ref => $wort) {
     $aenderungen[] = ['op' => 'set_values', 'record' => '@' . $ref, 'values' => ['@name' => '__rc ' . $wort]];
 }
 
-$geruest = $apply->execute(['changes' => $aenderungen]);
+$geruest = $apply->execute(['dry_run' => false, 'changes' => $aenderungen]);
 
 $pruefe(is_array($geruest), 'sandbox' . (is_wp_error($geruest) ? ' — ' . $geruest->get_error_message() : ''));
 
@@ -160,7 +160,7 @@ $frage(['name' => 'lager[zweiter]']);
 $zweiter = $wpdb->num_queries - $vorher;
 $pruefe($zweiter < $flach && $zweiter <= 2, "a second chooser in the same request reads the records no second time — {$flach} queries, then {$zweiter}");
 
-$tiefer = $apply->execute(['changes' => array_merge(...array_map(static fn (int $i): array => [
+$tiefer = $apply->execute(['dry_run' => false, 'changes' => array_merge(...array_map(static fn (int $i): array => [
     ['op' => 'create_record', 'ref' => 'k' . $i, 'node' => $r['ort']],
     ['op' => 'set_values', 'record' => '@k' . $i, 'values' => [(string) $r['name'] => '__rc Ebene ' . $i]],
 ], range(1, 4)))]);
@@ -175,7 +175,9 @@ foreach (range(1, 4) as $i) {
 $vorher = $wpdb->num_queries;
 $tief   = $frage([]);
 $dann   = $wpdb->num_queries - $vorher;
-$pruefe($tiefe($tief, $vater) === 7 && $dann === $flach, "no query per level — {$flach} queries at depth 3, {$dann} at depth 7");
+// *At most the same: since 24.12. a write onto a record of known kind no longer asks for live presets again, so the deeper count,
+// taken after such writes, may be one lower.*
+$pruefe($tiefe($tief, $vater) === 7 && $dann <= $flach, "no query per level — {$flach} queries at depth 3, {$dann} at depth 7");
 
 // D-1090, his word «links baum rechts detail»: the same tree on the page, a click opens the record, records can be dropped on records.
 $fest = $frage(['inline' => true, 'pick_url' => admin_url('admin.php?page=lager&ort={id}'), 'drag' => true, 'preselected' => $r['regal'], 'suffix' => [$r['kiste'] => '(12)']]);
@@ -195,6 +197,10 @@ $editor = (string) apply_filters(Plugin::RECORD_EDITOR_FILTER, '', $r['einer'], 
 $ast    = static fn (string $html, string $wort): bool => (bool) preg_match('~<summary[^>]*>(?:(?!</summary>).)*' . preg_quote($wort, '~') . '~s', $html);
 $pruefe($ast($editor, '__rc Haus') && $ast($editor, '__rc Keller') && $ast($editor, '__rc Regal'), 'D-1521: the record editor shows records that carry a parent as a tree (Haus › Keller › Regal are branches)');
 $pruefe(! $ast($editor, '__rc Werkbank') && str_contains($editor, '__rc Werkbank'), 'D-1521: a record without children is a leaf, not a branch');
+
+// Earth r103: «+ «Wort» anlegen · Gruppe» is a WordPress .button (one line, fixed height) — it must wrap, not be cut.
+$css = (string) file_get_contents(dirname(__DIR__, 2) . '/assets/admin.css');
+$pruefe((bool) preg_match('~\.wp-core-ui \.button\.taxmod-record-create \{[^}]*height: auto;[^}]*white-space: normal;~', $css), 'Earth r103: the create row of the chooser wraps (white-space normal, height auto) instead of being cut');
 
 wp_set_current_user(0);
 $pruefe($frage([]) === '', 'nothing for someone who may not shape the model');

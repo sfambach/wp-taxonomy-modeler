@@ -503,9 +503,12 @@ final class NodesScreen
         // 43508: 48 Dialoge = 682 KB von 1 MB, 21× derselbe «Wählen: Einheit» — Stefan: «Dialoge erst bei Klick».*
         $koerper = new \Taxmod\Core\Renderer\SharedBodies();
 
-        return '<div class="taxmod-preview-side taxmod-record-editor" id="taxmod-preview-edit">'
+        // Picture upload (Stefan 2026-12-28): the record the mask names its pictures after, read by assets/picture-upload.js.
+        return '<div class="taxmod-preview-side taxmod-record-editor" id="taxmod-preview-edit" data-taxmod-picture-record="' . $recordId . '">'
             // A22: on a module's page the refused save comes back here — the same dialog, and «anyway» comes back here too.
             . $this->conflictDialog($knoten->id, $returnTo)
+            // Earth r84: a refused save comes back to the module's page — its words stand here, not only in the address.
+            . $this->refusalOnModulePage()
             // A22, D-089: who else has this record open — advisory only.
             . EditPresence::notice($recordId)
             . self::reviewNote($recordId)
@@ -525,7 +528,8 @@ final class NodesScreen
                 ),
                 [Control::saving('do', 'save_record', __('Save', 'taxmod'), __('Write these values', 'taxmod'))->at(Address::ofRecord($knoten->id, $recordId)), $this->moveRecordControl($satz, $knoten)]
             ), ...$toolbar]) . '</div>'
-            . $this->claimedRows($recordId, $felder, $claimed)
+            // On a module's page the fields it shows in the head are not drawn again (Stefan 2027-01-01); the modeller's own preview keeps them.
+            . $this->claimedRows($recordId, $felder, array_filter($claimed, static fn (array $claim): bool => ! ($claim['head'] ?? false)))
             . $this->presetsLine($knoten, $recordId, [self::RETURN_TO => $returnTo])
             . \Taxmod\WordPress\Draw\Markup::of($this->rendering->withRootsAt(self::rootLists($roots))->withSharedRecordBodies($koerper)->withoutSharedPicker()->withPartActs(__('Add row', 'taxmod'), __('Remove this row', 'taxmod'), __('Add several', 'taxmod'), __('Insert a row below this one', 'taxmod'), __('Remove from this list — the record itself stays', 'taxmod'))
                 ->withRecordLinks(fn (int $andererSatz, int $knoten = 0, int $eigener = 0): string => $this->recordAddress($andererSatz, $knoten, $eigener))
@@ -551,6 +555,8 @@ final class NodesScreen
                     addWords: ['add' => __('+ Setting', 'taxmod'), 'remove' => __('Remove this setting', 'taxmod'), 'choose' => __('— choose —', 'taxmod')],
                 ))
             . \Taxmod\WordPress\Draw\SharedTemplates::of($koerper->bodies(), new \Taxmod\WordPress\Draw\EdgeDrawer(), $this->grosseKoerperAuslagern(...))
+            // Picture upload (Stefan 2026-12-28): the mask «+ media library» at a picture list opens first.
+            . \Taxmod\WordPress\Media\PictureUpload::dialog()
             . '</div>' . RecordPick::words();
     }
 
@@ -634,7 +640,7 @@ final class NodesScreen
     /**
      * The fields a module changes only through its own dialog (D-1334), checked: a field of the node, a label, an address.
      *
-     * @return array<int, array{label: string, url: string}> relation id → the module's button
+     * @return array<int, array{label: string, url: string, head: bool}> relation id → the module's button
      */
     private function claimedFields(int $recordId, int $nodeId): array
     {
@@ -653,7 +659,9 @@ final class NodesScreen
 
             // An empty address: read-only without a button, the module's page offers the dialog itself (Stefan 2026-11-18, «Rolle wechseln» doppelt).
             if (isset($fields[(int) $relationId]) && $label !== '') {
-                $out[(int) $relationId] = ['label' => $label, 'url' => $url];
+                // Stefan 2027-01-01 («es soll sich in den gesamten Kopf integrieren»): a claim the module shows in the page's head is
+                // not drawn again in the form — still read-only, and the save still leaves it alone.
+                $out[(int) $relationId] = ['label' => $label, 'url' => $url, 'head' => is_array($claim) && ($claim['head'] ?? false) === true];
             }
         }
 
@@ -664,7 +672,7 @@ final class NodesScreen
      * A claimed field as the record shows it, with the module's button instead of a control (D-1334).
      *
      * @param list<Relation>                                 $felder
-     * @param array<int, array{label: string, url: string}> $claimed
+     * @param array<int, array{label: string, url: string, head?: bool}> $claimed
      */
     private function claimedRows(int $recordId, array $felder, array $claimed): string
     {
@@ -764,9 +772,10 @@ final class NodesScreen
      * @param list<int>          $relations
      * @param array<int, string> $values    characters by relation id, for a record not yet written
      * @param array<int, int|list<int>> $roots relation id → a node below the field's target, the only branch offered (D-1298), or several (D-1546)
+     * @param list<int>          $required  relations whose choice the form demands an answer for, though the model allows none
      * @return array<int, string> relation id → control markup, escaped; posted as `prefix[relation id]`
      */
-    public function fieldControls(int $nodeId, array $relations, string $prefix, string $formId = '', int $recordId = 0, array $values = [], array $roots = []): array
+    public function fieldControls(int $nodeId, array $relations, string $prefix, string $formId = '', int $recordId = 0, array $values = [], array $roots = [], array $required = []): array
     {
         $gefragt = array_flip($relations);
         $felder  = array_values(array_filter($this->editor->fieldsOf($nodeId), static fn (Relation $r): bool => isset($gefragt[$r->id])));
@@ -806,7 +815,7 @@ final class NodesScreen
         // D-1298: a module's form asks for these fields to fill them in, so a node reference is a choice here even where the chain chose
         // `reference` for showing it.
         $rendering = $this->rendering->withRootsAt($several)->withoutSharedRecordBodies()->withoutSharedPicker()->withRecordCreation(...$this->recordCreation())
-            ->withChoiceAt(array_map(static fn (Relation $r): int => $r->id, $felder));
+            ->withChoiceAt(array_map(static fn (Relation $r): int => $r->id, $felder))->withRequiredAt(array_map('absint', $required));
 
         // D-1538: a part field (a unit value) shows the part the record holds, addressed by its id, as the record editor does.
         // A part handed in, in the form typed() gives back, stands in its controls instead — a form drawn again after a GET keeps them.
@@ -847,7 +856,7 @@ final class NodesScreen
             $roh = $submitted[$relation->id] ?? null;
 
             if ($relation->kind === RelationKind::Composition && is_array($roh) && ! isset($roh['values'])) {
-                $filled = self::typedParts($roh);
+                $filled = $this->typedParts($roh, $relation->toNodeId);
 
                 if ($filled !== []) {
                     $parts[$relation->id] = $filled;
@@ -934,23 +943,33 @@ final class NodesScreen
      * @param array<int|string, mixed> $byPart
      * @return array<string, array<int, string|array<string, mixed>>>
      */
-    private static function typedParts(array $byPart, int $depth = 0): array
+    private function typedParts(array $byPart, int $partNode, int $depth = 0): array
     {
-        $out = [];
+        $out   = [];
+        $inner = [];
 
-        foreach ($depth > 3 ? [] : $byPart as $partKey => $inner) {
-            if (! is_array($inner)) {
+        // 29.12. (project 147787, the section texts of a post): a part's text field kept one line whatever its renderer — every list,
+        // table and code line of a section text ran into one. Each inner field keeps its kind of text, as at the record (D-1735).
+        foreach ($depth > 3 || $partNode <= 0 ? [] : $this->editor->fieldsOf($partNode) as $relation) {
+            $inner[$relation->id] = $relation;
+        }
+
+        foreach ($depth > 3 ? [] : $byPart as $partKey => $innerValues) {
+            if (! is_array($innerValues)) {
                 continue;
             }
 
             $filled = [];
 
-            foreach ($inner as $relationId => $one) {
+            foreach ($innerValues as $relationId => $one) {
                 if (absint($relationId) === 0) {
                     continue;
                 }
 
-                $value = is_array($one) ? (isset($one['values']) ? [] : self::typedParts($one, $depth + 1)) : self::typedText((string) $one);
+                $field = $inner[absint($relationId)] ?? null;
+                $value = is_array($one)
+                    ? (isset($one['values']) ? [] : $this->typedParts($one, $field?->toNodeId ?? 0, $depth + 1))
+                    : ($field === null ? self::typedText((string) $one) : $this->typedFor($field, (string) $one));
 
                 if ($value !== '' && $value !== []) {
                     $filled[absint($relationId)] = $value;
@@ -975,7 +994,7 @@ final class NodesScreen
      * @param list<int> $fields
      * @param ?\Closure  $links  Where a referenced record leads; null draws no links into the administration (the block, the scanner).
      */
-    public function recordForReaders(int $recordId, int $onlyField, string $locale, array $fields = [], bool $except = false, ?\Closure $links = null): string
+    public function recordForReaders(int $recordId, int $onlyField, string $locale, array $fields = [], bool $except = false, ?\Closure $links = null, bool $postsAmongSources = false): string
     {
         $satz   = $this->data->find($recordId) ?? throw new \InvalidArgumentException("No record {$recordId}.");
         $knoten = $this->editor->find($satz->nodeId) ?? throw new \InvalidArgumentException("No node {$satz->nodeId}.");
@@ -1002,6 +1021,26 @@ final class NodesScreen
             $gezeigte = array_values(array_filter($gezeigte, static fn (Relation $r): bool => in_array($r->id, $fields, true) !== $except));
         }
 
+        $teile = self::rankedParts($this->rendering->partsOfRecord($recordId, $felder));
+
+        // Stefan 2026-12-30: on a module's record page the own posts are the first rows of «Quellen», not a section of their own.
+        $merge = $postsAmongSources ? \Taxmod\Core\Service\PostsAmongSources::fromRoles(\Taxmod\WordPress\Roles::current()) : null;
+
+        if ($merge !== null) {
+            // A module's own rows after the posts (Stefan 2026-12-30: the original page and our repository at a revision).
+            $mehr = array_values(array_filter(
+                (array) apply_filters(\Taxmod\WordPress\Plugin::RECORD_SOURCES_FILTER, [], $recordId),
+                static fn (mixed $one): bool => is_array($one) && is_string($one['address'] ?? null)
+            ));
+            $mehr = array_map(static fn (array $one): array => [
+                'label'    => sanitize_text_field((string) ($one['label'] ?? '')),
+                'address'  => esc_url_raw((string) $one['address']),
+                'category' => absint($one['category'] ?? 0),
+            ], $mehr);
+
+            [$gezeigte, $teile] = $merge->merge($gezeigte, $teile, $mehr);
+        }
+
         return \Taxmod\WordPress\Draw\Markup::of(($links === null ? $this->rendering : $this->rendering->withRecordLinks($links))->nodeAsForm(
             $knoten,
             $gezeigte,
@@ -1012,7 +1051,7 @@ final class NodesScreen
             Level::FrontEnd,
             false,
             $this->rendering->containerChosenFor($knoten) ? '' : \Taxmod\Core\Renderer\TableRenderer::NAME,
-            self::rankedParts($this->rendering->partsOfRecord($recordId, $felder)),
+            $teile,
             recordId: $recordId
         ));
     }
@@ -1031,16 +1070,20 @@ final class NodesScreen
      */
     public function recordView(int $recordId, string $hostUrl): string
     {
-        return $this->recordForReaders($recordId, 0, $this->localeFromRequest(), links: $this->hostLinks($hostUrl));
+        return $this->recordForReaders($recordId, 0, $this->localeFromRequest(), links: $this->hostLinks($hostUrl), postsAmongSources: true);
     }
 
     /** How many pictures a record head draws at most; the page shows of them as many as fit in one row. */
     private const HEAD_PICTURES = 12;
 
+    /** WP Usefull Blocks' shared gallery (Stefan 2026-12-31); unanswered, the head draws its own strip. */
+    public const HEAD_GALLERY_FILTER = 'wp_usefull_blocks_gallery_html';
+
     /**
      * The head of a record page (Stefan 2026-12-18: «der soll ja die wichtigsten Daten eines Objekts zeigen. Und das Bild.»), one for
      * every module: the text left — number and path, the fields `head_fields` names, the module's own facts —, the pictures right of
-     * it, the title picture first, each shown whole (Materialkopf, his word 2026-12-12). A record without pictures of its own shows
+     * it, the title picture first, each shown whole (Materialkopf, his word 2026-12-12) — or, with WP Usefull Blocks, as its gallery
+     * (2026-12-31). A record without pictures of its own shows
      * those of the records it refers to that the module names (his choice 2026-12-18: «Bilder des Bezugsobjekts»).
      *
      * ```mermaid
@@ -1052,14 +1095,20 @@ final class NodesScreen
      * ```
      *
      * @param list<int>                         $pictureRecords records whose pictures stand in when the record has none, in order
-     * @param list<array{0: string, 1: string}> $facts          label (plain), value (escaped HTML) — computed by the module
+     * @param list<array{0: string, 1: string, 2?: int}> $facts label (plain), value (escaped HTML) — computed by the module; a third
+     *                                                  entry names the head field (relation id) it stands for, which then is not
+     *                                                  drawn a second time (R9 2.0: an order's derived «Status» over the stored one)
      * @param string                            $line           escaped HTML in place of «Nr. · path»; '' draws that
      * @param string                            $text           escaped HTML below the facts (a description, chips …)
+     * @param bool                              $code           the QR code to the phone page (D-1860); off on that page itself
      */
-    public function recordHead(int $recordId, array $pictureRecords = [], array $facts = [], string $line = '', string $text = ''): string
+    public function recordHead(int $recordId, array $pictureRecords = [], array $facts = [], string $line = '', string $text = '', bool $code = true): string
     {
         $satz   = $recordId > 0 ? $this->data->find($recordId) : null;
         $fields = $satz === null ? [] : $this->rendering->headFieldsOf($satz->nodeId);
+        $taken  = array_flip(array_filter(array_map(static fn (array $fact): int => (int) ($fact[2] ?? 0), $facts)));
+        $fields = array_values(array_filter($fields, static fn ($field): bool => ! isset($taken[(int) $field->id])));
+        $facts  = array_map(static fn (array $fact): array => [$fact[0], $fact[1]], $facts);
         $words  = $fields === [] ? [] : $this->fieldTexts([$recordId], $fields);
 
         foreach ($fields as $field) {
@@ -1083,13 +1132,54 @@ final class NodesScreen
 
         $html = '<div class="taxmod-record-head"><div class="taxmod-record-head-text">'
             . ($line === '' ? '' : '<p class="taxmod-record-head-line">' . $line . '</p>')
-            . ($facts === [] ? '' : '<p class="taxmod-record-head-facts">' . implode(' · ', array_map(
+            // The «·» between two facts is drawn by the stylesheet after each fact but the last, so it wraps with its fact.
+            . ($facts === [] ? '' : '<p class="taxmod-record-head-facts">' . implode(' ', array_map(
                 static fn (array $fact): string => '<span class="taxmod-record-head-fact">' . esc_html($fact[0]) . ': <strong>' . $fact[1] . '</strong></span>',
                 $facts
             )) . '</p>')
             . $text . '</div>';
 
-        return $html . $pictures . '</div>';
+        // Stefan 2026-12-28 («Das wäre dann was für den Seitenkopf»): a QR code that opens the picture upload on the phone.
+        $code = $code && $satz !== null && $this->pictureField($recordId) > 0 ? \Taxmod\WordPress\Media\PictureUpload::headCode($recordId) : '';
+
+        // Before the pictures in the markup (a module reads the pictures box up to the head's end), drawn last by the stylesheet.
+        return $html . $code . $pictures . '</div>';
+    }
+
+    /**
+     * The record's picture list — the field with the role `images` (D-1205), where the record's node has it; 0 where not.
+     * The phone page and the head's QR code hang pictures there.
+     */
+    public function pictureField(int $recordId): int
+    {
+        $field = (int) \Taxmod\WordPress\Roles::current()->find('fields', 'images');
+        $satz  = $field > 0 && $recordId > 0 ? $this->data->find($recordId) : null;
+
+        if ($satz === null) {
+            return 0;
+        }
+
+        foreach ($this->editor->fieldsOf($satz->nodeId) as $relation) {
+            if ($relation->id === $field) {
+                return $field;
+            }
+        }
+
+        return 0;
+    }
+
+    /** The record's name as a search shows it ({@see recordWords()}) — what its pictures are named after (picture upload, 2026-12-28). */
+    public function recordName(int $recordId): string
+    {
+        $satz = $recordId > 0 ? $this->data->find($recordId) : null;
+
+        return $satz === null ? '' : trim((string) ($this->recordWords([$recordId], $satz->nodeId)[$recordId] ?? ''));
+    }
+
+    /** The page a record is opened on — its module's where one owns it (D-1483), else the modeller's. */
+    public function recordPage(int $recordId): string
+    {
+        return $this->recordAddress($recordId);
     }
 
     /** The node's names below its data branch, joined by «›» — where the record lies. */
@@ -1102,8 +1192,9 @@ final class NodesScreen
     }
 
     /**
-     * The pictures of the first of these records that has any: «Titelbild», then «Bilder» (roles `title_image`, `images`), each once.
-     * WordPress cuts its size «thumbnail» square, so the head takes «medium» and shows it whole. A click opens the picture.
+     * The pictures of the first of these records that has any: «Titelbild», then «Bilder» (roles `title_image`, `images`), each once —
+     * in WP Usefull Blocks' gallery where it answers {@see self::HEAD_GALLERY_FILTER}, else as a strip: WordPress cuts its size
+     * «thumbnail» square, so the strip takes «medium» and shows it whole. A click opens the picture.
      *
      * @param list<int> $records
      */
@@ -1117,6 +1208,30 @@ final class NodesScreen
         }
 
         $values = $this->data->valuesOfMany($records);
+        // The relations whose element is the role relations' element — every candidate relation of these records in one read (CD-7).
+        $candidates = [];
+
+        foreach ($values as $list) {
+            foreach ($list as $wert) {
+                if (! in_array($wert->relationId, $fields, true) && str_starts_with((string) ($wert->value->text ?? ''), 'media:')) {
+                    $candidates[$wert->relationId] = true;
+                }
+            }
+        }
+
+        $pictureRelations = [];
+
+        if ($candidates !== []) {
+            $known    = $this->editor->relationsByIds([...$fields, ...array_keys($candidates)]);
+            $elements = array_fill_keys(array_map(static fn (int $f): int => isset($known[$f]) ? $known[$f]->toNodeId : 0, $fields), true);
+            unset($elements[0]);
+
+            foreach (array_keys($candidates) as $relation) {
+                if (isset($known[$relation]) && isset($elements[$known[$relation]->toNodeId])) {
+                    $pictureRelations[$relation] = true;
+                }
+            }
+        }
 
         foreach ($records as $record) {
             $media = [];
@@ -1131,9 +1246,44 @@ final class NodesScreen
                 }
             }
 
-            $out = '';
+            // 2026-12-28 (Stefan, supplier logo in the order head, as the gate asked): a node whose «Bilder» is a
+            // relation of its own (e.g. «Organisation», 149000112510) holds no value under the role's relation — then a value counts
+            // when its relation carries the same field catalog element as a role relation; no other picture field (schematic, sheet).
+            foreach ($media === [] ? ($values[$record] ?? []) : [] as $wert) {
+                $raw = (string) ($wert->value->text ?? '');
+                $id  = str_starts_with($raw, 'media:') ? (int) substr($raw, 6) : 0;
 
-            foreach (array_slice($media, 0, self::HEAD_PICTURES) as $id) {
+                if ($id > 0 && isset($pictureRelations[$wert->relationId]) && ! in_array($id, $media, true)) {
+                    $media[] = $id;
+                }
+            }
+
+            $out   = '';
+            $shown = array_slice($media, 0, self::HEAD_PICTURES);
+
+            // Grundlast 29.12. (Prüftor, Earth 39279): the head's pictures and their metadata in two reads, not two per picture.
+            _prime_post_caches($shown, false, true);
+
+            // Stefan 2026-12-31 («so eine coole Galerie … ein großes Bild und dann die kleinen Formate»): where WP Usefull Blocks
+            // answers, its shared gallery draws the pictures — the title picture large, the others in a strip beside it, arrows,
+            // and «Bild öffnen», which opens the picture whole in a new tab (a file is no page of Taxmod, D-1680). Without that
+            // plugin, or one too old to answer, the head keeps the strip of whole pictures below ("auf Standardmittel zurückgreifen").
+            $gallery = $shown === [] ? '' : (string) apply_filters(self::HEAD_GALLERY_FILTER, '', $shown, [
+                'size'          => 'large',
+                'link_to'       => 'media',
+                'link_target'   => '_blank',
+                'open_button'   => true,
+                'arrows'        => true,
+                'focus_caption' => true,
+                'image_crop'    => false,
+                'layout'        => 'side',
+            ]);
+
+            if ($gallery !== '') {
+                return '<div class="taxmod-record-head-images taxmod-record-head-gallery">' . $gallery . '</div>';
+            }
+
+            foreach ($shown as $id) {
                 $image = (string) wp_get_attachment_image($id, 'medium', false, ['class' => 'taxmod-record-head-image', 'loading' => 'lazy', 'decoding' => 'async']);
                 $url   = (string) wp_get_attachment_url($id);
 
@@ -2223,6 +2373,7 @@ final class NodesScreen
             . ' data-browse-filter="' . esc_attr__('Search the tree …', 'taxmod') . '"'
             . ' data-node-filter="' . esc_attr__('Search the tree …', 'taxmod') . '"'
             . ' data-no-hits="' . esc_attr__('Nothing found.', 'taxmod') . '"'
+            . ' data-other-family="' . esc_attr__('other logic family', 'taxmod') . '"'
             . ' data-searching="' . esc_attr__('Searching …', 'taxmod') . '"'
             . ' data-ok="' . esc_attr__('OK', 'taxmod') . '"'
             . ' data-take="' . esc_attr__('Take', 'taxmod') . '"'
@@ -2465,7 +2616,7 @@ final class NodesScreen
         $aus = [];
 
         foreach ($ids as $id) {
-            $aus[] = ['id' => $id, 'word' => (string) ($worte[$id] ?? '#' . $id), 'node' => $orte[$id] ?? '', 'match' => isset($passend[$id])];
+            $aus[] = ['id' => $id, 'word' => (string) ($worte[$id] ?? '#' . $id), 'node' => $orte[$id] ?? '', 'match' => isset($passend[$id]), 'other' => self::otherFamily((string) ($worte[$id] ?? ''), $woerter)];
         }
 
         wp_send_json_success($aus);
@@ -2537,10 +2688,27 @@ final class NodesScreen
         $aus = [];
 
         foreach (array_slice(\Taxmod\Core\Listing\SearchRank::ordered($ids, $worte, $woerter, $orte), 0, self::SUCHTREFFER) as $id) {
-            $aus[] = ['id' => $id, 'word' => (string) ($worte[$id] ?? '#' . $id), 'node' => $orte[$id] ?? '', 'match' => $id === $richt];
+            $aus[] = ['id' => $id, 'word' => (string) ($worte[$id] ?? '#' . $id), 'node' => $orte[$id] ?? '', 'match' => $id === $richt, 'other' => self::otherFamily((string) ($worte[$id] ?? ''), $woerter)];
         }
 
         wp_send_json_success($aus);
+    }
+
+    /**
+     * N26 (Plan 2.0): a hit found only as the same function in another logic family — level and supply may differ, so the
+     * chooser marks it; nothing is replaced on its own.
+     *
+     * @param list<string> $terms
+     */
+    private static function otherFamily(string $word, array $terms): bool
+    {
+        foreach ($terms as $term) {
+            if (\Taxmod\Core\Listing\LogicPart::otherFamily($word, $term)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -4109,7 +4277,8 @@ final class NodesScreen
             [__('Display', 'taxmod'), Purpose::Display, false, Level::FrontEnd, $visibility['shown'], '', ''],
             [__('Admin', 'taxmod'), Purpose::Edit, true, Level::Admin, $changeable, '', $formular],
         ] as [$title, $purpose, $editable, $level, $gezeigte, $breite, $formId]) {
-            $html .= '<div class="taxmod-preview-side' . $breite . '"' . ($formId === '' ? '' : ' id="taxmod-preview-edit"') . '>'
+            // Picture upload (Stefan 2026-12-28): the edited record for the mask, as on a module's page ({@see recordEditor()}).
+            $html .= '<div class="taxmod-preview-side' . $breite . '"' . ($formId === '' ? '' : ' id="taxmod-preview-edit" data-taxmod-picture-record="' . $satz . '"') . '>'
                 . '<h4>' . esc_html($title) . '</h4>'
                 . ($formId === '' ? '' : self::reviewNote($satz))
                 // D-1308: the buttons above the form, as the toolbar.
@@ -4133,6 +4302,7 @@ final class NodesScreen
                     // ⚠️ *Damit die Zeilen eines mehrfachen Feldes wissen, aus welchem Satz sie lesen (D-842).*
                     recordId: $satz
                 ))
+                . ($formId === '' ? '' : \Taxmod\WordPress\Media\PictureUpload::dialog())
                 . '</div>';
         }
 
@@ -5631,6 +5801,8 @@ final class NodesScreen
             new Control('word:hint:wahl_vorgabe', '', __('The choice that stands chosen for a new record of this group; it can be changed.', 'taxmod')),
             new Control('word:hint:raster_felder', '', __('Two fields that a record\'s name shows as a grid: first the rows, then the total. The name then reads rows×(total/rows), e.g. 2×20 polig; without rows 1×40.', 'taxmod')),
             new Control('word:hint:mass_felder', '', __('Fields that a record\'s name shows as one measure, in this order: the numbers joined by ×, the shared unit once, e.g. 6 × 6 × 13 mm. An empty field drops out.', 'taxmod')),
+            new Control('word:hint:' . \Taxmod\Core\Renderer\SummaryRenderer::SEPARATORS, '', __('What stands between the parts of the name rule, gap by gap: entries separated by |, _ for a space, an empty entry joins two parts. «||_·_» turns Series · Family · Number · Package into 74HCT125 · DIP-14. Empty: « · » everywhere.', 'taxmod')),
+            new Control('word:hint:' . \Taxmod\Core\Renderer\SummaryRenderer::PREFIX, '', __('Text before the own word of a record that is named after its holder, _ for a space: «Rev_» turns «ESP32 BT2PS2 · 1» into «ESP32 BT2PS2 · Rev 1». Left out where the word already begins with it.', 'taxmod')),
             new Control('word:hint:zahlen_verbinder', '', __('What joins the two numbers of such a value in a record\'s name: × for a grid (20 × 4 characters). It always stands between two spaces, as SI and DIN 1338 write a multiplication sign. Empty: they read as a range, 4 … 20.', 'taxmod')),
         ];
     }
@@ -10362,6 +10534,12 @@ final class NodesScreen
             // the domain's own words, so it survives the redirect rather than being replaced by
             // a generic failure the person cannot act on.
             $message = $error->getMessage();
+
+            // D-1909 (Earth r84): a value the chosen node does not allow, said in the person's language with the value.
+            if ($error instanceof \Taxmod\Core\Exception\NotYetStorable && $error->choiceSays !== null) {
+                /* translators: 1: the field, e.g. «Breite»; 2: what is allowed, e.g. «mittel». */
+                $message = sprintf(__('«%1$s» follows the chosen value of another field: only %2$s is possible here. Nothing was saved.', 'taxmod'), $error->choiceSays['attribute'], $error->choiceSays['allowed']);
+            }
         } catch (\InvalidArgumentException) {
             $message = __('Unknown action.', 'taxmod');
         } finally {
@@ -10515,8 +10693,35 @@ final class NodesScreen
      */
     private static function typedText(string $raw): string
     {
-        return trim(str_replace('&lt;', '<', self::keepingOctets(wp_unslash($raw), 'sanitize_text_field')));
+        return trim(str_replace('&lt;', '<', self::keepingOctets(self::keepingPlaceholders(wp_unslash($raw)), 'sanitize_text_field')));
     }
+
+    /**
+     * A placeholder in angle brackets is text, not a tag: «tcp://<IP-der-Bridge>:8888» was stored as «tcp://:8888» (29.12., project
+     * 147787). Only a word that names no HTML element and carries no attribute (no «=», no quotes) is kept; its «<» goes through the
+     * filter as «&lt;» and comes back as «<» with the others. A real tag such as «<b>» is still taken out.
+     */
+    private static function keepingPlaceholders(string $text): string
+    {
+        $kept = (string) preg_replace_callback('/<([\p{L}\p{N}][\p{L}\p{N} ._:\/-]*)>/u', static function (array $m): string {
+            $name = strtolower((string) preg_split('/[\s\/]/', $m[1])[0]);
+
+            return in_array($name, self::HTML_ELEMENTS, true) ? $m[0] : '&lt;' . $m[1] . '>';
+        }, $text);
+
+        // Earth r105: a «<» that cannot open a tag — «<->», «<=», «< 5V» — is text as well: «Spannungsregler 230V <-> 5V» lost its
+        // arrow. A tag, a comment or a doctype starts with a letter, «/», «!» or «?»; only such a «<» is left to the filter.
+        return (string) preg_replace('/<(?![\p{L}\/!?])/u', '&lt;', $kept);
+    }
+
+    /** The element names a placeholder may not take: what WordPress and a browser would read as a tag. */
+    private const HTML_ELEMENTS = ['a', 'abbr', 'address', 'area', 'article', 'aside', 'audio', 'b', 'base', 'bdi', 'bdo', 'blockquote', 'body', 'br',
+        'button', 'canvas', 'caption', 'cite', 'code', 'col', 'colgroup', 'data', 'datalist', 'dd', 'del', 'details', 'dfn', 'dialog', 'div', 'dl',
+        'dt', 'em', 'embed', 'fieldset', 'figcaption', 'figure', 'footer', 'form', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'head', 'header', 'hr',
+        'html', 'i', 'iframe', 'img', 'input', 'ins', 'kbd', 'label', 'legend', 'li', 'link', 'main', 'map', 'mark', 'math', 'menu', 'meta',
+        'meter', 'nav', 'noscript', 'object', 'ol', 'optgroup', 'option', 'output', 'p', 'param', 'picture', 'pre', 'progress', 'q', 'rp', 'rt',
+        'ruby', 's', 'samp', 'script', 'section', 'select', 'slot', 'small', 'source', 'span', 'strong', 'style', 'sub', 'summary', 'sup', 'svg',
+        'table', 'tbody', 'td', 'template', 'textarea', 'tfoot', 'th', 'thead', 'time', 'title', 'tr', 'track', 'u', 'ul', 'var', 'video', 'wbr'];
 
     /**
      * Sanitises a text but keeps its percent-encoded octets.
@@ -10547,7 +10752,7 @@ final class NodesScreen
             // D-1735: a multi-line field (textarea, code) keeps its line breaks; every other text stays one line.
             return $this->rendering->isMultiline($relation)
                 // A browser sends a text area's breaks as \r\n; stored is one kind of break, \n.
-                ? trim(str_replace(["\r\n", "\r", '&lt;'], ["\n", "\n", '<'], self::keepingOctets(wp_unslash($raw), 'sanitize_textarea_field')))
+                ? trim(str_replace(["\r\n", "\r", '&lt;'], ["\n", "\n", '<'], self::keepingOctets(self::keepingPlaceholders(wp_unslash($raw)), 'sanitize_textarea_field')))
                 : self::typedText($raw);
         }
 
@@ -11140,6 +11345,18 @@ final class NodesScreen
             $formular,
             __('Show the current state', 'taxmod')
         );
+    }
+
+    /** The refusal of the last act on a module's page (D-1909, Earth r84): the module draws no notice of its own. */
+    private function refusalOnModulePage(): string
+    {
+        if (! isset($_GET['taxmod_message'])) {
+            return '';
+        }
+
+        $message = sanitize_text_field(wp_unslash($_GET['taxmod_message']));
+
+        return $message === '' || $message === 'ok' ? '' : '<div class="taxmod-toast taxmod-toast-bad" role="alert">' . esc_html($message) . '</div>';
     }
 
     private function notice(): string

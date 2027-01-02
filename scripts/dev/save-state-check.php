@@ -36,6 +36,13 @@ foreach ([
         && str_contains($admin, "melder.dispatchEvent( new Event( 'change', { bubbles: true } ) );"),
     'a switch list does not report add and remove'            => str_contains($admin, "mitglied.dispatchEvent( new Event( 'change', { bubbles: true } ) );")
         && str_contains($admin, "feld.dispatchEvent( new Event( 'change', { bubbles: true } ) );"),
+    // F62 (Stefan 28.12.2026, Fertigung 147524): a status step asks before another form's unsaved words are lost.
+    'F62: a status step does not ask first'                   => str_contains($script, "form.hasAttribute( 'data-taxmod-leaves' )")
+        && str_contains($script, "window.addEventListener( 'submit', function ( event ) {\n\t\tvar form      = event.target;")
+        && str_contains($markup, "public const LEAVES = 'data-taxmod-leaves';"),
+    'F62: the question has no «Speichern und weiter» / «Ohne Speichern weiter»' => str_contains($script, '[ saveGo, goOn ]')
+        && str_contains($plugin, "'saveGo'   => __('Save and go on', 'taxmod')") && str_contains($plugin, "'goOn'     => __('Go on without saving', 'taxmod')"),
+    'F62: «Speichern und weiter» does not wait for the save in place' => str_contains($script, "if ( done.detail && done.detail.live && ! typedWhileSaving.has( target ) ) {\n\t\t\t\t\tgo( copy );"),
 ] as $what => $green) {
     if (! $green) {
         echo "FAIL {$what}\n";

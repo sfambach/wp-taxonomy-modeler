@@ -29,6 +29,9 @@ final class ChangesScreen
 
     private const ACTOR_PARAM = 'actor';
 
+    /** Abhakliste 24 (2.0): the record or node whose acts the list shows. */
+    private const OBJECT_PARAM = 'object';
+
     public static function boot(): void
     {
         add_action('admin_menu', static function (): void {
@@ -47,9 +50,10 @@ final class ChangesScreen
     public function render(): string
     {
         $rows  = '';
-        $actor = self::actorAsked();
+        $actor  = self::actorAsked();
+        $object = absint(wp_unslash((string) ($_GET[self::OBJECT_PARAM] ?? '')));
 
-        foreach ($this->latest($actor) as $act) {
+        foreach ($this->latest($actor, $object) as $act) {
             $rows .= $this->row($act);
         }
 
@@ -62,7 +66,10 @@ final class ChangesScreen
             . '<form method="get" id="' . esc_attr(self::FILTER_FORM) . '" action="' . esc_url(admin_url('admin.php')) . '">'
             . '<input type="hidden" name="page" value="' . esc_attr(self::PAGE) . '"></form>'
             . Bar::bulk(self::FORM, self::ACTION, [self::ACTION => __('Undo', 'taxmod')], sprintf(/* translators: %d: number of changes */ _n('the latest %d change', 'the latest %d changes', self::LIMIT, 'taxmod'), self::LIMIT),
-                ListPage::filters(self::FILTER_FORM, [[self::ACTOR_PARAM, self::actorChoices(), $actor, __('Actor', 'taxmod')]]), false)
+                ListPage::filters(self::FILTER_FORM, [[self::ACTOR_PARAM, self::actorChoices(), $actor, __('Actor', 'taxmod')]])
+                . '<div class="alignleft actions"><label class="screen-reader-text" for="' . esc_attr(self::FILTER_FORM . '-object') . '">' . esc_html__('Record or node number', 'taxmod') . '</label>'
+                . ListPage::field(\Taxmod\Core\Description\InputKind::Number, self::OBJECT_PARAM, $object > 0 ? (string) $object : '', ['form' => self::FILTER_FORM, 'id' => self::FILTER_FORM . '-object', 'min' => '1', 'placeholder' => __('Record or node no.', 'taxmod')]) . ' '
+                . ListPage::button(__('Show its changes', 'taxmod'), '', false, '', '', self::FILTER_FORM) . '</div>', false)
             . Table::list([
                 [__('No.', 'taxmod'), '6em'],
                 [__('When', 'taxmod'), '11em'],
@@ -108,9 +115,9 @@ final class ChangesScreen
     }
 
     /** @return list<array<string, string|null>> */
-    private function latest(string $actor): array
+    private function latest(string $actor, int $object): array
     {
-        return WpdbChangelog::latestActs(self::LIMIT, $actor);
+        return WpdbChangelog::latestActs(self::LIMIT, $actor, $object);
     }
 
     /** The actor filter's value from the address, only one the list knows. */
@@ -172,11 +179,7 @@ final class ChangesScreen
             ? sprintf(/* translators: %s: change number */ __('taken back by %s', 'taxmod'), $act['undone_by'])
             : '';
         // *A plain POST form (D-1408 updates the page in place); taken back already, the row offers nothing — its undo is the newer row.*
-        $button = $act['undone_by'] !== null ? '' : '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" class="taxmod-inline">'
-            . '<input type="hidden" name="action" value="' . esc_attr(self::ACTION) . '">'
-            . '<input type="hidden" name="act" value="' . esc_attr((string) (int) $act['act']) . '">'
-            . wp_nonce_field(self::ACTION, '_wpnonce', true, false)
-            . ListPage::button(__('Undo', 'taxmod')) . '</form>';
+        $button = $act['undone_by'] !== null ? '' : self::undoButton((int) $act['act']);
 
         return ListPage::row(self::FORM, (string) $act['act'], [
             esc_html((string) $act['act']),
@@ -189,7 +192,25 @@ final class ChangesScreen
         ], $button, '');
     }
 
-    private static function notice(): string
+    /**
+     * Stefan 30.12. (Bedarf «Änderungen»): «Undo» for one act as a module's change list draws it — the same POST, guard and answer as
+     * this page's rows, back to the page it was pressed on. '' for whoever may not undo.
+     */
+    public static function undoButton(int $act): string
+    {
+        if ($act <= 0 || ! current_user_can(\Taxmod\WordPress\Rights::CONFIGURE)) {
+            return '';
+        }
+
+        return '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" class="taxmod-inline">'
+            . '<input type="hidden" name="action" value="' . esc_attr(self::ACTION) . '">'
+            . '<input type="hidden" name="act" value="' . esc_attr((string) $act) . '">'
+            . wp_nonce_field(self::ACTION, '_wpnonce', true, false)
+            . ListPage::button(__('Undo', 'taxmod'), icon: 'undo') . '</form>';
+    }
+
+    /** The message after «Undo» — public, so a module's change list shows it on its own page too (Stefan 30.12.). */
+    public static function notice(): string
     {
         $undone = sanitize_text_field(wp_unslash((string) ($_GET['taxmod_undone'] ?? '')));
 

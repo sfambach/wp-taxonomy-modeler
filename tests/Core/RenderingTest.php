@@ -233,6 +233,114 @@ final class RenderingTest extends TestCase
     }
 
     #[Test]
+    public function the_media_files_of_the_fields_are_asked_in_one_call(): void
+    {
+        // Grundlast 29.12. (Prüftor): one call for the pictures of a record, not one read per picture.
+        $calls = [];
+        $bibliothek = new class ($calls) implements \Taxmod\Core\Port\MediaLibrary {
+            /** @param list<list<int>> $calls */
+            public function __construct(public array &$calls)
+            {
+            }
+
+            public function filesFor(array $ids): array
+            {
+                $this->calls[] = array_values($ids);
+
+                return [];
+            }
+
+            public function document(string $key): ?\Taxmod\Core\Port\MediaFile
+            {
+                return null;
+            }
+
+            public function postStateOf(string $address): string
+            {
+                return '';
+            }
+        };
+        $rendering = new Rendering(
+            $this->nodes,
+            $this->framework,
+            ShippedRenderers::registry(),
+            $this->typeNodes,
+            new Labels($this->labelStore, 'en_US'),
+            ShippedConverters::registry(),
+            resolver: $this->resolver,
+            relations: $this->relations,
+            records: $this->records,
+            addons: \Taxmod\Core\Addon\ShippedAddons::registry(),
+            media: $bibliothek,
+        );
+        $part  = $this->thing('Part');
+        $front = $this->editor->addField($part->id, $this->type('text')->id, 'front');
+        $back  = $this->editor->addField($part->id, $this->type('text')->id, 'back');
+
+        $rendering->fieldsFor([$front, $back], [$front->id => TypedValue::ofText('media:11'), $back->id => TypedValue::ofText('media:12')], Purpose::Display, 'v');
+
+        self::assertSame([11, 12], $calls[0] ?? null);
+    }
+
+    #[Test]
+    public function the_pictures_of_a_list_field_are_asked_in_one_call(): void
+    {
+        // Grundlast 30.12. (Earth, material 46750 with 13 pictures): asked one by one, the library passed its SINGLE_READS and read
+        // every media id of the model. The list asks its pictures together, before it draws them.
+        $calls = [];
+        $bibliothek = new class ($calls) implements \Taxmod\Core\Port\MediaLibrary {
+            /** @param list<list<int>> $calls */
+            public function __construct(public array &$calls)
+            {
+            }
+
+            public function filesFor(array $ids): array
+            {
+                $this->calls[] = array_values(array_map('intval', $ids));
+
+                return [];
+            }
+
+            public function document(string $key): ?\Taxmod\Core\Port\MediaFile
+            {
+                return null;
+            }
+
+            public function postStateOf(string $address): string
+            {
+                return '';
+            }
+        };
+        $rendering = new Rendering(
+            $this->nodes,
+            $this->framework,
+            ShippedRenderers::registry(),
+            $this->typeNodes,
+            new Labels($this->labelStore, 'en_US'),
+            ShippedConverters::registry(),
+            resolver: $this->resolver,
+            relations: $this->relations,
+            records: $this->records,
+            addons: \Taxmod\Core\Addon\ShippedAddons::registry(),
+            media: $bibliothek,
+        );
+        $part    = $this->thing('Part');
+        $bilder  = $this->editor->addField($part->id, $this->type('media')->id, 'pictures');
+        $this->editor->setMultiplicity($part->id, $bilder->id, \Taxmod\Core\Model\Multiplicity::ZeroToMany);
+        $bilder  = $this->relations->byId($bilder->id) ?? $bilder;
+        $satz    = $this->records->add(new NodeRecord(0, $part->id, 1, '2026-12-30 12:00:00', RecordType::User));
+
+        foreach ([31, 32, 33] as $position => $id) {
+            $this->records->putValue(RelationRecord::direct($satz, $bilder->id, TypedValue::ofText('media:' . $id), '', $position));
+        }
+
+        $rendering->fieldsFor([$bilder], [], Purpose::Display, 'v', recordId: $satz);
+
+        // The first question holds them all; the single ones after it are answered from the library's memory.
+        self::assertSame([31, 32, 33], $calls[0] ?? null, 'calls: ' . json_encode($calls));
+    }
+
+    #[Test]
     public function a_subtype_of_a_type_is_still_that_type(): void
     {
         // ⚠️ A node `Description` under `text` has no `SimpleType` of its own name and stores
@@ -2415,6 +2523,40 @@ final class RenderingTest extends TestCase
         self::assertSame('SSD1306', $name($einfach), 'a variant without own words carries the parent name');
     }
 
+    /**
+     * Live 23.12.2026: a node whose name rule composes «Bezeichnung» is named by it in every picker — its own word list does not
+     * name the maker twice or drop the version.
+     */
+    #[Test]
+    public function a_composed_name_is_the_word_of_its_records(): void
+    {
+        $cpu         = $this->thing('CPU');
+        $text        = $this->type('Text');
+        $bezeichnung = $this->editor->addField($cpu->id, $text->id, 'Bezeichnung');
+        $hersteller  = $this->editor->addField($cpu->id, $text->id, 'Hersteller');
+        $typ         = $this->editor->addField($cpu->id, $text->id, 'Typ');
+        $version     = $this->editor->addField($cpu->id, $text->id, 'Version');
+
+        $satz = $this->records->add(new NodeRecord(0, $cpu->id, 1, '2026-12-23 15:00:00', RecordType::User));
+        $this->records->putValue(RelationRecord::direct($satz, $bezeichnung->id, TypedValue::ofText('Intel 80386 · V1.3')));
+        $this->records->putValue(RelationRecord::direct($satz, $hersteller->id, TypedValue::ofText('Intel')));
+        $this->records->putValue(RelationRecord::direct($satz, $typ->id, TypedValue::ofText('80386')));
+        $this->records->putValue(RelationRecord::direct($satz, $version->id, TypedValue::ofText('V1.3')));
+
+        $editor = new SettingsEditor($this->settings, $this->nodes, $this->resolver, ShippedRenderers::registry(), ShippedConverters::registry());
+        $editor->setMembers($cpu, SummaryRenderer::FIELDS, [$hersteller->id, $typ->id, $version->id], $bezeichnung);
+        $editor->setMembers($cpu, SummaryRenderer::FIELDS, [$hersteller->id, $bezeichnung->id]);
+        $this->neuZeichnen();
+
+        $feld  = \Taxmod\Core\Model\Relation::attribute(99, $cpu->id, $cpu->id, RelationKind::Aggregation, 'search', 0);
+        $texte = $this->rendering->summaryTextsOf([['relation' => $feld, 'records' => [$satz]]])[99] ?? [];
+
+        self::assertSame('Intel 80386 · V1.3', $texte[$satz] ?? null, 'the stored name, not maker twice or without its version');
+
+        $gewaehlt = $this->rendering->summaryTextsOf([['relation' => $feld, 'records' => [$satz], 'fields' => [$typ->id]]])[99] ?? [];
+        self::assertSame('80386', $gewaehlt[$satz] ?? null, 'a choice of fields at the edge still holds');
+    }
+
     /** D-1478: «Als Varianten zusammenfassen» — a new parent takes the shared values, a difference outside «Je Variante» refuses. */
     #[Test]
     public function records_become_variants_of_a_new_parent_with_their_shared_values(): void
@@ -2710,6 +2852,39 @@ final class RenderingTest extends TestCase
         self::assertDoesNotMatchRegularExpression('/class="taxmod-ref-check"[^>]*name=/', $html, 'Haken werden nicht geschickt');
     }
 
+    /** Stefan 28.12. («Großbrief vom Maxi nicht unterscheiden»): a module's words follow each offered record and each one chosen. */
+    #[Test]
+    public function a_module_adds_words_to_the_records_a_choice_offers(): void
+    {
+        $text        = $this->type('Text');
+        $versandart  = $this->thing('Versandart');
+        $bezeichnung = $this->editor->addField($versandart->id, $text->id, 'Bezeichnung');
+        $angebot     = $this->thing('Angebot');
+        $arten       = $this->editor->addField($angebot->id, $versandart->id, 'Versandarten', RelationKind::Aggregation);
+        $arten       = $this->editor->setMultiplicity($angebot->id, $arten->id, \Taxmod\Core\Model\Multiplicity::ZeroToMany);
+        $gross       = $this->records->add(new NodeRecord(0, $versandart->id, 1, '2026-12-28 20:00:00', RecordType::User));
+        $maxi        = $this->records->add(new NodeRecord(0, $versandart->id, 1, '2026-12-28 20:00:00', RecordType::User));
+        $this->records->putValue(RelationRecord::direct($gross, $bezeichnung->id, TypedValue::ofText('Brief Groß')));
+        $this->records->putValue(RelationRecord::direct($maxi, $bezeichnung->id, TypedValue::ofText('Brief Maxi')));
+        $this->neuZeichnen();
+
+        $satz = $this->records->add(new NodeRecord(0, $angebot->id, 1, '2026-12-28 20:00:00', RecordType::User));
+        $this->records->putValue(RelationRecord::direct($satz, $arten->id, TypedValue::ofRecordReference($gross), '', 0));
+
+        $gefragt   = [];
+        $rendering = $this->rendering->withPartActs('Add row', 'Remove this row')->withDialogWords('OK', 'Cancel', 'Tree', search: 'Search')
+            ->withOfferWords(static function (int $knoten, array $saetze) use (&$gefragt, $versandart, $gross): array {
+                $gefragt[] = $knoten;
+
+                return $knoten === $versandart->id ? [$gross => '1,80 € · bis 35,3 × 25 × 2 cm, 500 g'] : [];
+            });
+        $html      = \Taxmod\WordPress\Draw\Markup::of($rendering->nodeAsForm($angebot, [$arten], [], Purpose::Edit, 'v[' . $satz . ']', recordParts: $rendering->partsOfRecord($satz, [$arten]), recordId: $satz));
+
+        self::assertStringContainsString('>Brief Groß · 1,80 € · bis 35,3 × 25 × 2 cm, 500 g</option>', $html);
+        self::assertStringContainsString('>Brief Maxi</option>', $html, 'without words the record keeps its own');
+        self::assertContains($versandart->id, $gefragt, 'asked with the target node');
+    }
+
     /** Stefan 22.12. («versandart + macht nix»): a list of record references whose target is still empty stays a record chooser. */
     #[Test]
     public function a_list_of_references_to_an_empty_node_stays_a_record_chooser(): void
@@ -2930,7 +3105,7 @@ final class RenderingTest extends TestCase
 
     /** ⚠️ *D-955: neben «Part» die Datenblätter des Bauteils — eine Spalte aus dem verwiesenen Satz, und eine Quelle mit Adresse ist ein Link.* */
     #[Test]
-    public function a_table_shows_chosen_fields_of_the_referenced_record_and_a_source_links_to_its_address(): void
+    public function a_table_shows_chosen_fields_of_the_referenced_record_and_a_source_is_a_symbol_linking_to_its_address(): void
     {
         $quelle   = $this->thing('Quelle');
         $name     = $this->editor->addField($quelle->id, $this->type('Text')->id, 'name');
@@ -2969,7 +3144,8 @@ final class RenderingTest extends TestCase
         self::assertStringContainsString('LM7905', $gezeigt, 'der Verweis selbst');
         self::assertStringContainsString('>Quellen<', $gezeigt, 'eine Spalte mit dem Namen des Feldes');
         self::assertMatchesRegularExpression('/>Part<.*>Anzahl<.*>Quellen</s', $gezeigt, 'am Ende der Zeile');
-        self::assertMatchesRegularExpression('/href="https:\/\/example\.com\/lm79\.pdf"[^>]*>Datenblatt LM7905</', $gezeigt, 'die Quelle führt zu ihrer Adresse');
+        self::assertMatchesRegularExpression('/<a class="taxmod-media taxmod-media-symbol" href="https:\/\/example\.com\/lm79\.pdf" title="Datenblatt LM7905" aria-label="Datenblatt LM7905"/', $gezeigt, 'D-1890: die Quelle ist ein Symbol mit ihrem Namen als Titel und führt zu ihrer Adresse');
+        self::assertStringNotContainsString('>Datenblatt LM7905<', $gezeigt, 'D-1890: der Name steht nicht als Text in der Zeile');
     }
 
     /** ⚠️ *D-955: die Sammeltabelle für Leser — Sätze ohne Akte zeigen keine leeren Formulare und keine Aktspalte.* */
@@ -4178,6 +4354,113 @@ final class RenderingTest extends TestCase
         self::assertSame('4 × 20 Zeichen', $name(), 'der Knoten «Raster» sagt «×», gesetzt wie ein Malzeichen (D-1194)');
     }
 
+    /** D-1715 in the summary too: Earth r42 showed «1,1 €» in the choice of shipping methods, where the data element asks for 2. */
+    #[Test]
+    public function a_summary_shows_the_decimals_its_data_element_asks_for(): void
+    {
+        $einheiten = $this->editor->createNode('Base units', $this->branchRoot['constants']->id);
+        $euro      = $this->editor->createNode('€', $einheiten->id, \Taxmod\Core\Model\NodeClass\Unit::class);
+        $geld      = $this->editor->createNode('Geldbetrag', $this->branchRoot['compositions']->id, \Taxmod\Core\Model\NodeClass\UnitValue::class);
+        $betrag    = $this->editor->addField($geld->id, $this->type('Decimal')->id, 'wert');
+        $einheit   = $this->editor->addField($geld->id, $einheiten->id, 'einheit', RelationKind::Aggregation);
+        $preis     = $this->thing('Preis');
+        $feld      = $this->editor->addField($preis->id, $geld->id, 'betrag');
+
+        $teil = $this->records->add(new NodeRecord(0, $geld->id, 1, '2026-12-29 10:00:00', RecordType::User));
+        $this->records->putValue(RelationRecord::direct($teil, $betrag->id, TypedValue::ofDecimal('1.1')));
+        $this->records->putValue(RelationRecord::direct($teil, $einheit->id, TypedValue::ofReference($euro->id)));
+        $satz = $this->records->add(new NodeRecord(0, $preis->id, 1, '2026-12-29 10:00:00', RecordType::User));
+        $this->records->putValue(RelationRecord::direct($satz, $feld->id, TypedValue::ofRecordReference($teil)));
+
+        $wort = function () use ($einheiten, $feld, $satz): ?string {
+            $this->resolver->forget();
+            $rendering = new Rendering(
+                $this->nodes,
+                new FixedFramework($this->wurzel, $this->nodes->byId($this->wurzel->id + 1), $this->branchRoot, self::INSTALLATION, self::ROLE_IDS, ['units' => $einheiten]),
+                ShippedRenderers::registry(),
+                $this->typeNodes,
+                new Labels($this->labelStore, 'en_US'),
+                ShippedConverters::registry(),
+                resolver: $this->resolver,
+                relations: $this->relations,
+                records: $this->records,
+                addons: \Taxmod\Core\Addon\ShippedAddons::registry(),
+            );
+
+            return $rendering->summaryTextsOf([['relation' => $feld, 'records' => [$satz], 'fields' => [$feld->id]]])[$feld->id][$satz] ?? null;
+        };
+
+        self::assertSame('1.1 €', $wort(), 'as stored while the data element asks for nothing');
+        (new SettingsEditor($this->settings, $this->nodes, $this->resolver, ShippedRenderers::registry(), ShippedConverters::registry()))->put($geld, \Taxmod\Core\Model\NodeClass\UnitValue::MIN_NACHKOMMASTELLEN, '2');
+        self::assertSame('1.10 €', $wort(), '«Geldbetrag» asks for 2 decimals, the summary shows them');
+    }
+
+    /** D-1715 at the field's target: Earth r44 — the Kompaktbrief's price part lies at the general unit value, its field points at «Preis». */
+    #[Test]
+    public function a_part_at_the_general_unit_value_shows_the_decimals_of_its_fields_target(): void
+    {
+        $einheiten = $this->editor->createNode('Base units', $this->branchRoot['constants']->id);
+        $euro      = $this->editor->createNode('€', $einheiten->id, \Taxmod\Core\Model\NodeClass\Unit::class);
+        $allgemein = $this->editor->createNode('Einheitenwert', $this->branchRoot['compositions']->id, \Taxmod\Core\Model\NodeClass\UnitValue::class);
+        $betrag    = $this->editor->addField($allgemein->id, $this->type('Decimal')->id, 'wert');
+        $einheit   = $this->editor->addField($allgemein->id, $einheiten->id, 'einheit', RelationKind::Aggregation);
+        $geld      = $this->editor->createNode('Geldbetrag', $allgemein->id, \Taxmod\Core\Model\NodeClass\UnitValue::class);
+        $preisWert = $this->editor->createNode('Preis', $geld->id, \Taxmod\Core\Model\NodeClass\UnitValue::class);
+        $brief     = $this->thing('Briefprodukt');
+        $feld      = $this->editor->addField($brief->id, $preisWert->id, 'Preis');
+
+        $teil = $this->records->add(new NodeRecord(0, $allgemein->id, 1, '2026-12-29 10:00:00', RecordType::User));
+        $this->records->putValue(RelationRecord::direct($teil, $betrag->id, TypedValue::ofDecimal('1.1')));
+        $this->records->putValue(RelationRecord::direct($teil, $einheit->id, TypedValue::ofReference($euro->id)));
+        $satz = $this->records->add(new NodeRecord(0, $brief->id, 1, '2026-12-29 10:00:00', RecordType::User));
+        $this->records->putValue(RelationRecord::direct($satz, $feld->id, TypedValue::ofRecordReference($teil)));
+
+        $wort = function () use ($einheiten, $feld, $satz): ?string {
+            $this->resolver->forget();
+            $rendering = new Rendering($this->nodes, new FixedFramework($this->wurzel, $this->nodes->byId($this->wurzel->id + 1), $this->branchRoot, self::INSTALLATION, self::ROLE_IDS, ['units' => $einheiten]), ShippedRenderers::registry(), $this->typeNodes, new Labels($this->labelStore, 'en_US'), ShippedConverters::registry(), resolver: $this->resolver, relations: $this->relations, records: $this->records, addons: \Taxmod\Core\Addon\ShippedAddons::registry());
+
+            return $rendering->summaryTextsOf([['relation' => $feld, 'records' => [$satz], 'fields' => [$feld->id]]])[$feld->id][$satz] ?? null;
+        };
+
+        self::assertSame('1.1 €', $wort(), 'as stored while nothing asks for more');
+        (new SettingsEditor($this->settings, $this->nodes, $this->resolver, ShippedRenderers::registry(), ShippedConverters::registry()))->put($geld, \Taxmod\Core\Model\NodeClass\UnitValue::MIN_NACHKOMMASTELLEN, '2');
+        self::assertSame('1.10 €', $wort(), 'the field points at «Preis» below «Geldbetrag» 2 — the part at the general unit value follows it');
+
+        // Earth r45: the owner's page — its preview draws the unit value part by its summary, asked of the part alone.
+        $this->resolver->forget();
+        $rendering = new Rendering($this->nodes, new FixedFramework($this->wurzel, $this->nodes->byId($this->wurzel->id + 1), $this->branchRoot, self::INSTALLATION, self::ROLE_IDS, ['units' => $einheiten]), ShippedRenderers::registry(), $this->typeNodes, new Labels($this->labelStore, 'en_US'), ShippedConverters::registry(), resolver: $this->resolver, relations: $this->relations, records: $this->records, addons: \Taxmod\Core\Addon\ShippedAddons::registry());
+        $felder = $this->editor->fieldsOf($brief->id);
+        $html   = \Taxmod\WordPress\Draw\Markup::of($rendering->nodeAsForm($brief, $felder, [$feld->id => TypedValue::ofRecordReference($teil)], Purpose::Display, '', '', \Taxmod\Core\Renderer\Level::Admin, false, '', $rendering->partsOfRecord($satz, $felder), recordId: $satz));
+        self::assertStringContainsString('1.10', $html, 'the preview of the owner shows the part as its field\'s target asks');
+    }
+
+    /** D-1715 at the data element's own records too: Earth r43 still read «1,1 €» in the preview and the list of records. */
+    #[Test]
+    public function a_data_elements_own_record_shows_the_decimals_it_asks_for(): void
+    {
+        $einheiten = $this->editor->createNode('Base units', $this->branchRoot['constants']->id);
+        $euro      = $this->editor->createNode('€', $einheiten->id, \Taxmod\Core\Model\NodeClass\Unit::class);
+        $geld      = $this->editor->createNode('Geldbetrag', $this->branchRoot['compositions']->id, \Taxmod\Core\Model\NodeClass\UnitValue::class);
+        $betrag    = $this->editor->addField($geld->id, $this->type('Decimal')->id, 'wert');
+        $einheit   = $this->editor->addField($geld->id, $einheiten->id, 'einheit', RelationKind::Aggregation);
+        $teil      = $this->records->add(new NodeRecord(0, $geld->id, 1, '2026-12-29 10:00:00', RecordType::User));
+        $this->records->putValue(RelationRecord::direct($teil, $betrag->id, TypedValue::ofDecimal('1.1')));
+        $this->records->putValue(RelationRecord::direct($teil, $einheit->id, TypedValue::ofReference($euro->id)));
+
+        $html = function () use ($einheiten, $geld, $betrag, $einheit, $euro, $teil): string {
+            $this->resolver->forget();
+            $rendering = new Rendering($this->nodes, new FixedFramework($this->wurzel, $this->nodes->byId($this->wurzel->id + 1), $this->branchRoot, self::INSTALLATION, self::ROLE_IDS, ['units' => $einheiten]), ShippedRenderers::registry(), $this->typeNodes, new Labels($this->labelStore, 'en_US'), ShippedConverters::registry(), resolver: $this->resolver, relations: $this->relations, records: $this->records, addons: \Taxmod\Core\Addon\ShippedAddons::registry());
+            $felder = $this->editor->fieldsOf($geld->id);
+            $werte  = [$betrag->id => TypedValue::ofDecimal('1.1'), $einheit->id => TypedValue::ofReference($euro->id)];
+
+            return \Taxmod\WordPress\Draw\Markup::of($rendering->nodeAsForm($geld, $felder, $werte, Purpose::Display, '', '', \Taxmod\Core\Renderer\Level::Admin, false, '', [], recordId: $teil));
+        };
+
+        self::assertStringNotContainsString('1.10', $html(), 'as stored while the data element asks for nothing');
+        (new SettingsEditor($this->settings, $this->nodes, $this->resolver, ShippedRenderers::registry(), ShippedConverters::registry()))->put($geld, \Taxmod\Core\Model\NodeClass\UnitValue::MIN_NACHKOMMASTELLEN, '2');
+        self::assertStringContainsString('1.10', $html(), '«Geldbetrag» asks for 2 decimals, its own record shows them');
+    }
+
     /** ⚠️ *D-1215, sein Wort: «bei der versogungspannung ist nur 3.3 5v zu sehen das ist unschön», und «... ist auch ok».* */
     #[Test]
     public function a_unit_value_shown_to_readers_is_its_name_not_its_bare_parts(): void
@@ -4645,6 +4928,51 @@ final class RenderingTest extends TestCase
         self::assertNull($this->wertIn((int) $this->wertIn($daneben, $stueck->id)?->reference, $wert->id), 'a reference no step reads through changes nothing');
     }
 
+    /**
+     * Material 141433 (Stefan 30.12.): the purchase's calculated «Einstandspreis» and its lot reading it through «Kauf» are reckoned in
+     * one run (a receipt converting packs) — the lot follows the new Einstandspreis, not the one it read before the run wrote it.
+     */
+    #[Test]
+    public function a_referrer_reckoned_with_its_purchase_in_one_run_follows_the_new_value(): void
+    {
+        $betrag   = $this->thing('Einheitenwert');
+        $wert     = $this->editor->addField($betrag->id, $this->type('Decimal')->id, 'wert');
+        $einheit  = $this->editor->addField($betrag->id, $this->type('Text')->id, 'einheit');
+        $eStueck  = $this->editor->createNode('Preis je Stück', $betrag->id);
+        $eLanded  = $this->editor->createNode('Einstandspreis', $betrag->id);
+        $eWert    = $this->editor->createNode('Wert je Stück', $betrag->id);
+        $kauf     = $this->thing('Kauf');
+        $preis    = $this->editor->addField($kauf->id, $eStueck->id, 'Preis je Stück', RelationKind::Composition);
+        $landed   = $this->editor->addField($kauf->id, $eLanded->id, 'Einstandspreis', RelationKind::Composition);
+        $posten   = $this->thing('Posten');
+        $ausKauf  = $this->editor->addField($posten->id, $kauf->id, 'Kauf', RelationKind::Aggregation);
+        $stueck   = $this->editor->addField($posten->id, $eWert->id, 'Wert je Stück', RelationKind::Composition);
+        [$rechner, $daten, $einsteller] = $this->rechenwerk();
+
+        $einsteller->putAddons($this->nodes->byId($eLanded->id), [
+            ['name' => 'calculate', 'fields' => ['operation' => 'plus', 'field' => (string) $preis->id]],
+        ], $landed);
+        $einsteller->putAddons($this->nodes->byId($eWert->id), [
+            ['name' => 'calculate', 'fields' => ['operation' => 'plus', 'field' => (string) $landed->id, 'via' => (string) $ausKauf->id]],
+        ], $stueck);
+
+        $einkauf = $daten->create($kauf->id)->id;
+        $teil    = (int) $this->wertIn($einkauf, $preis->id)?->reference;
+        $daten->put($teil, $wert->id, TypedValue::ofDecimal('2.35'));
+        $daten->put($teil, $einheit->id, TypedValue::ofText('EUR'));
+        $rechner->refresh([$teil]);
+        $satz = $daten->create($posten->id)->id;
+        $daten->put($satz, $ausKauf->id, TypedValue::ofRecordReference($einkauf));
+        $rechner->refresh([$satz]);
+        self::assertSame('2.35', $this->wertIn((int) $this->wertIn($satz, $stueck->id)?->reference, $wert->id)?->decimal, 'the pack price before');
+
+        $daten->put($teil, $wert->id, TypedValue::ofDecimal('0.235'));
+        $rechner->refresh([$teil, $einkauf, $satz]);
+
+        self::assertSame('0.235', $this->wertIn((int) $this->wertIn($einkauf, $landed->id)?->reference, $wert->id)?->decimal, 'the purchase reckoned anew');
+        self::assertSame('0.235', $this->wertIn((int) $this->wertIn($satz, $stueck->id)?->reference, $wert->id)?->decimal, 'the lot follows in the same run');
+    }
+
     /** D-1629: a backward step sums the records pointing here — per kind with `where`/`equals`, all without — and follows a changed entry. */
     #[Test]
     public function a_backward_step_sums_the_pointing_records_and_follows_their_change(): void
@@ -4759,6 +5087,30 @@ final class RenderingTest extends TestCase
         self::assertSame(['units' => 30000, 'shape' => 901], $rechner->rechnen([[$plus, 1], [$durch, 2], [$plus, 3]], [1 => $wert(901), 2 => $wert(902), 3 => $wert(903)], $teile));
         self::assertNull($rechner->rechnen([[$plus, 1], [$plus, 4]], [1 => $wert(901), 4 => $wert(904)], $teile), 'zwei Summanden, zwei Einheiten');
         self::assertSame(['units' => 60000, 'shape' => 902], $rechner->rechnen([[$plus, 1], [$mal, 2]], [1 => TypedValue::ofInt(2), 2 => $wert(902)], $teile), 'ohne Summanden-Einheit die des Faktors');
+    }
+
+    /** Stage 2.0 item B17 (D-1770): summands in units of one quantity meet over its reference unit; other quantities stay apart. */
+    #[Test]
+    public function summands_of_one_quantity_meet_over_its_reference_unit(): void
+    {
+        [, $daten] = $this->rechenwerk();
+        $umrechnung = static fn (array $ids): array => array_intersect_key([
+            8571 => ['factor' => '0.001', 'offset' => '0', 'quantity' => 77],
+            4038 => ['factor' => '1', 'offset' => '0', 'quantity' => 77, 'reference' => true],
+            4062 => ['factor' => '1', 'offset' => '273.15', 'quantity' => 78],
+        ], array_flip($ids));
+        $rechner = new \Taxmod\Core\Service\CalculationWriter($this->records, $this->relations, $this->nodes, $this->framework, $this->typeNodes, $this->resolver, $daten, conversions: $umrechnung);
+        $plus  = \Taxmod\Core\Addon\CalculationOperation::Plus;
+        $teil  = static fn (int $id, string $zahl, int $einheit): array => [
+            new \Taxmod\Core\Model\RelationRecord($id, 4234, '', TypedValue::ofDecimal($zahl)),
+            new \Taxmod\Core\Model\RelationRecord($id, 4236, '', TypedValue::ofReference($einheit)),
+        ];
+        $teile = [901 => $teil(901, '6', 8571), 904 => $teil(904, '2', 4038), 905 => $teil(905, '20', 4062)];
+        $wert  = static fn (int $teilId): TypedValue => TypedValue::ofRecordReference($teilId);
+
+        self::assertSame(['units' => 20060000, 'shape' => 901], $rechner->rechnen([[$plus, 1], [$plus, 4]], [1 => $wert(901), 4 => $wert(904)], $teile), '6 mm + 2 m = 2006 mm');
+        self::assertSame(['units' => 20060, 'shape' => 904], $rechner->rechnen([[$plus, 4], [$plus, 1]], [1 => $wert(901), 4 => $wert(904)], $teile), '2 m + 6 mm = 2,006 m');
+        self::assertNull($rechner->rechnen([[$plus, 1], [$plus, 5]], [1 => $wert(901), 5 => $wert(905)], $teile), 'Länge und Temperatur bleiben getrennt');
     }
 
     /** D-1477: a field choosing a constant offers its target («all») and every level below, with the way from the target. */
@@ -4901,5 +5253,77 @@ final class RenderingTest extends TestCase
 
         self::assertSame([$syn->id => 'Synonym', $alt->id => 'Altname'], $this->rendering->offeredFor($feld));
         self::assertArrayNotHasKey($liste->id, $this->rendering->fieldsFor([$feld], [], Purpose::Edit, 'v')[0]->result->piece->options);
+    }
+
+    /** Stefan 2026-12-30 (revision #48255): «es ist im Prinzip auch eine Quelle und ist dann Typ Beitrag … die Überschrift Beiträge fällt weg». */
+    #[Test]
+    public function a_readers_view_draws_the_own_posts_as_the_first_rows_of_the_sources(): void
+    {
+        $text        = $this->type('Text');
+        $kategorien  = $this->editor->createNode('Kategorien', $this->branchRoot['constants']->id);
+        $eigener     = $this->editor->createNode('Eigener Beitrag', $kategorien->id, \Taxmod\Core\Model\NodeClass\Constant::class);
+        $this->editor->createNode('Gerber', $kategorien->id, \Taxmod\Core\Model\NodeClass\Constant::class);
+        $quelle      = $this->thing('Quellenverzeichnis');
+        $bezeichnung = $this->editor->addField($quelle->id, $text->id, 'Bezeichnung');
+        $webseite    = $this->editor->addField($quelle->id, $text->id, 'Webseite');
+        $kategorie   = $this->editor->addField($quelle->id, $kategorien->id, 'Kategorie', RelationKind::Aggregation);
+        $medium      = $this->thing('Medium');
+        $adresse     = $this->editor->addField($medium->id, $text->id, 'Adresse');
+        $beschrift   = $this->editor->addField($medium->id, $text->id, 'Beschriftung');
+        $revision    = $this->thing('Revision');
+        $quellen     = $this->editor->addField($revision->id, $quelle->id, 'Quellen', RelationKind::Aggregation);
+        $quellen     = $this->editor->setMultiplicity($revision->id, $quellen->id, \Taxmod\Core\Model\Multiplicity::ZeroToMany);
+        $beitraege   = $this->editor->addField($revision->id, $medium->id, 'Beiträge');
+        $beitraege   = $this->editor->setMultiplicity($revision->id, $beitraege->id, \Taxmod\Core\Model\Multiplicity::ZeroToMany);
+        $this->einstellung($revision, 'renderer', TypedValue::ofText(ComplexRenderer::NAME));
+
+        $gerber = $this->records->add(new NodeRecord(0, $quelle->id, 1, '2026-12-30 10:00:00', RecordType::User));
+        $this->records->putValue(RelationRecord::direct($gerber, $bezeichnung->id, TypedValue::ofText('Gerberdateien rev0.1')));
+        $this->records->putValue(RelationRecord::direct($gerber, $webseite->id, TypedValue::ofText('https://example.org/gerber.zip')));
+        $satz = $this->records->add(new NodeRecord(0, $revision->id, 1, '2026-12-30 10:00:00', RecordType::User));
+        $teil = $this->records->add(new NodeRecord(0, $medium->id, 1, '2026-12-30 10:00:00', RecordType::User));
+        $this->records->putValue(RelationRecord::direct($teil, $adresse->id, TypedValue::ofText('https://example.org/?p=13506')));
+        $this->records->putValue(RelationRecord::direct($teil, $beschrift->id, TypedValue::ofText('MCE-Blaster')));
+        $this->records->putValue(RelationRecord::direct($satz, $beitraege->id, TypedValue::ofRecordReference($teil), '', 0));
+
+        $merge = \Taxmod\Core\Service\PostsAmongSources::fromRoles(\Taxmod\Core\Role\RoleMap::fromArray([
+            'fields' => ['sources' => $quellen->id, 'posts' => $beitraege->id, 'medium_address' => $adresse->id, 'medium_caption' => $beschrift->id,
+                'label' => $bezeichnung->id, 'source_website' => $webseite->id, 'source_category' => $kategorie->id],
+            'values' => ['category_own_post' => $eigener->id],
+        ]));
+        self::assertNotNull($merge);
+
+        $zeichne = function (bool $mitQuelle) use ($merge, $revision, $quellen, $beitraege, $satz, $gerber): string {
+            if ($mitQuelle) {
+                $this->records->putValue(RelationRecord::direct($satz, $quellen->id, TypedValue::ofRecordReference($gerber), '', 0));
+            }
+
+            [$felder, $teile] = $merge->merge([$quellen, $beitraege], $this->rendering->partsOfRecord($satz, [$quellen, $beitraege]));
+
+            return \Taxmod\WordPress\Draw\Markup::of($this->rendering->nodeAsForm($revision, $felder, [], Purpose::Display, '', recordParts: $teile, recordId: $satz));
+        };
+
+        $nurBeitrag = $zeichne(false);
+        self::assertStringContainsString('<h4 class="taxmod-complex-heading">Quellen', $nurBeitrag, 'ohne eigene Quelle steht der Beitrag unter «Quellen»');
+        self::assertStringNotContainsString('Beiträge', $nurBeitrag, 'kein eigener Abschnitt «Beiträge»');
+        self::assertStringContainsString('Eigener Beitrag', $nurBeitrag, 'Typ Beitrag');
+
+        $beides = $zeichne(true);
+        self::assertSame(2, substr_count($beides, '<tr class="taxmod-table-row">'), 'eine Tabelle, Beitrag und Quelle');
+        self::assertLessThan(strpos($beides, 'Gerberdateien rev0.1'), strpos($beides, 'MCE-Blaster'), 'der Beitrag zuerst');
+        self::assertStringContainsString('https://example.org/?p=13506', $beides, 'die Adresse des Beitrags ist der Link');
+        self::assertStringNotContainsString('Beiträge', $beides);
+        self::assertSame([[$quellen], []], $merge->merge([$quellen, $beitraege], []), 'ohne Beiträge fällt nur der leere Abschnitt weg');
+
+        // Stefan 2026-12-30: a module adds the project's original page and repository after the posts.
+        [$felder, $teile] = $merge->merge([$quellen, $beitraege], $this->rendering->partsOfRecord($satz, [$quellen, $beitraege]), [
+            ['label' => 'sfambach/mceblaster @ v0.1', 'address' => 'https://github.com/sfambach/mceblaster/tree/v0.1', 'category' => 0],
+            ['label' => 'ohne Adresse', 'address' => '', 'category' => 0],
+        ]);
+        $mehr = \Taxmod\WordPress\Draw\Markup::of($this->rendering->nodeAsForm($revision, $felder, [], Purpose::Display, '', recordParts: $teile, recordId: $satz));
+
+        self::assertSame(3, substr_count($mehr, '<tr class="taxmod-table-row">'), 'Beitrag, Repo, Quelle — die Zeile ohne Adresse fällt weg');
+        self::assertLessThan(strpos($mehr, 'Gerberdateien rev0.1'), strpos($mehr, 'sfambach/mceblaster @ v0.1'), 'nach dem Beitrag, vor den eigenen Quellen');
+        self::assertLessThan(strpos($mehr, 'sfambach/mceblaster @ v0.1'), strpos($mehr, 'MCE-Blaster'), 'der Beitrag zuerst');
     }
 }

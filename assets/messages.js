@@ -2,7 +2,7 @@
  * The message field beside the heading (D-1203): every Taxmod page says what just happened in the same place, without a
  * reload, and keeps the last messages to look back at. `window.taxmodMessage( text, tone )` or the event `taxmod:message`
  * write to it — tone `ok`,
- * `bad` or `info`; notices WordPress drew on a reloaded page are moved into it as well. A page without the field keeps
+ * `bad`, `warn` or `info`; notices WordPress drew on a reloaded page are moved into it as well. A page without the field keeps
  * the old toast top right.
  *
  * Loaded with the stylesheet on every Taxmod page (D-1187), like the confirm dialog.
@@ -72,7 +72,7 @@
 		} );
 
 		var node = document.createElement( 'div' );
-		node.className = 'taxmod-toast ' + ( tone === 'bad' ? 'taxmod-toast-bad' : 'taxmod-toast-ok' );
+		node.className = 'taxmod-toast ' + ( tone === 'bad' ? 'taxmod-toast-bad' : ( tone === 'warn' ? 'taxmod-toast-warn' : ( tone === 'info' ? 'taxmod-toast-info' : 'taxmod-toast-ok' ) ) );
 		node.setAttribute( 'role', 'status' );
 		node.textContent = text;
 		if ( echo ) {
@@ -84,7 +84,7 @@
 
 	function say( text, tone ) {
 		text = String( text || '' ).trim();
-		tone = tone === 'bad' || tone === 'info' ? tone : 'ok';
+		tone = tone === 'bad' || tone === 'warn' || tone === 'info' ? tone : 'ok';
 
 		if ( text === '' ) {
 			return;
@@ -122,6 +122,15 @@
 					old.parentNode.removeChild( old );
 				} );
 			}, 10000 );
+		} else if ( tone === 'bad' && last.scrollWidth > last.clientWidth ) {
+			// D-1909, Earth r86: a refusal longer than the field was cut to «… richtet s…» — it stands whole until clicked away.
+			toast( text, tone, true );
+			var whole = document.querySelector( '.taxmod-toast[data-taxmod-echo]' );
+
+			whole.classList.add( 'taxmod-toast-stay' );
+			whole.addEventListener( 'click', function () {
+				whole.remove();
+			} );
 		}
 	}
 
@@ -148,8 +157,10 @@
 				return;
 			}
 
+			// Stefan 01.01.2027 («sollte gelb sein, Warnung»): a warning stood blue like a note — it keeps its own tone.
 			var tone = notice.classList.contains( 'notice-error' ) || notice.classList.contains( 'taxmod-toast-bad' ) ? 'bad'
-				: ( notice.classList.contains( 'notice-success' ) || notice.classList.contains( 'taxmod-toast-ok' ) ? 'ok' : 'info' );
+				: ( notice.classList.contains( 'notice-warning' ) || notice.classList.contains( 'taxmod-toast-warn' ) ? 'warn'
+				: ( notice.classList.contains( 'notice-success' ) || notice.classList.contains( 'taxmod-toast-ok' ) ? 'ok' : 'info' ) );
 
 			say( notice.textContent, tone );
 			notice.remove();

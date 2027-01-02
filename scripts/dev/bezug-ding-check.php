@@ -47,7 +47,7 @@ $pruefe = static function (bool $gut, string $was) use (&$fehler): void {
     $fehler += $gut ? 0 : 1;
 };
 
-$geruest = $apply->execute(['changes' => [
+$geruest = $apply->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_node', 'ref' => 'mat', 'name' => '__bd Material', 'parent' => $model],
     ['op' => 'add_field', 'ref' => 'ding', 'node' => '@mat', 'target' => $model, 'name' => '__bd Bezug Ding', 'kind' => 'aggregation', 'multiplicity' => '0..1'],
     ['op' => 'create_node', 'ref' => 'tr', 'name' => '__bd Transistorzwerg', 'parent' => $model],
@@ -62,7 +62,7 @@ if (! is_array($geruest)) {
     exit(1);
 }
 
-$teil = $apply->execute(['changes' => [
+$teil = $apply->execute(['dry_run' => false, 'changes' => [
     ['op' => 'add_field', 'node' => $geruest['refs']['mat'], 'target' => $model, 'name' => '__bd Teil', 'kind' => 'composition', 'multiplicity' => '0..1'],
 ]]);
 $pruefe(is_wp_error($teil), 'a composition onto Model is refused');
@@ -147,7 +147,7 @@ echo "\nAb der Schwelle suchen statt laden (D-1587)\n";
 $schwelle = \Taxmod\Core\Service\Rendering::SUCHEN_AB;
 // *Eine Sendung trägt höchstens 500 Änderungen, also kommen die Sätze in zweien.*
 $saetze   = static fn (int|string $knoten, int $von, int $bis): array => array_map(static fn (int $i): array => ['op' => 'create_record', 'ref' => 'l' . $i, 'node' => $knoten], range($von, $bis));
-$lager    = $apply->execute(['changes' => [
+$lager    = $apply->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_node', 'ref' => 'lager', 'name' => '__bd Lager', 'parent' => $model],
     ['op' => 'add_field', 'ref' => 'lname', 'node' => '@lager', 'target' => $text->id, 'name' => '__bd Lagername', 'multiplicity' => '0..1'],
     ['op' => 'create_node', 'ref' => 'unter', 'name' => '__bd Regal', 'parent' => '@lager'],
@@ -159,7 +159,7 @@ $lager    = $apply->execute(['changes' => [
     ['op' => 'set_values', 'record' => '@satz', 'values' => ['@wahl' => '@gewaehlt']],
     ...$saetze('@unter', 1, 300),
 ]]);
-$rest     = is_wp_error($lager) ? $lager : $apply->execute(['changes' => $saetze((int) $lager['refs']['unter'], 301, $schwelle - 2)]);
+$rest     = is_wp_error($lager) ? $lager : $apply->execute(['dry_run' => false, 'changes' => $saetze((int) $lager['refs']['unter'], 301, $schwelle - 2)]);
 
 if (is_wp_error($rest)) {
     $pruefe(false, 'sandbox __bd Lager — ' . $rest->get_error_message());
@@ -186,7 +186,7 @@ if (is_wp_error($rest)) {
     $darunter = $seite();
     $pruefe(! str_contains($darunter, 'data-under=') && $dialoge($darunter) > 0, ($schwelle - 1) . ' records under the target: the offer stands in the page as before');
 
-    $einer = $apply->execute(['changes' => [['op' => 'create_record', 'ref' => 'voll', 'node' => $lager['refs']['unter']]]]);
+    $einer = $apply->execute(['dry_run' => false, 'changes' => [['op' => 'create_record', 'ref' => 'voll', 'node' => $lager['refs']['unter']]]]);
     $ab    = is_wp_error($einer) ? '' : $seite();
 
     // *Fails only in a full run on the gate's track 3 (2026-12-04, #568): say why the record at the threshold was refused.*
@@ -220,7 +220,7 @@ if (is_wp_error($rest)) {
     // ⚠️ *Sein Ja galt dem Vorschlag, und der sagt: «Die Vorbelegung („passende zuerst“) wirkt in großen Listen nur noch auf die Treffer der
     // Suche». Ein Feld mit Vorbelegung sucht also ebenfalls; der Rand urteilt über die Treffer. Und «Mehrere hinzufügen» (D-806) trägt ab
     // der Schwelle keinen Satz in der Seite — gemessen live am 2026-11-29: das Feld «Revisionen» blieb sonst bei 2,8 s und 1126 KB.*
-    $mehr = $apply->execute(['changes' => [
+    $mehr = $apply->execute(['dry_run' => false, 'changes' => [
         ['op' => 'add_field', 'ref' => 'hname', 'node' => $lager['refs']['halter'], 'target' => $text->id, 'name' => '__bd Gesucht', 'multiplicity' => '0..1'],
         ['op' => 'set_values', 'record' => $lager['refs']['satz'], 'values' => ['@hname' => 'Fach QX77']],
         ['op' => 'create_record', 'ref' => 'anderer', 'node' => $lager['refs']['unter']],
@@ -253,7 +253,7 @@ if (is_wp_error($rest)) {
         $ast = $reihe($frageAn(NodesScreen::RECORD_BRANCH_ACTION, ['node' => (string) $lager['refs']['unter'], 'under' => $unter, 'for' => $feld, '_ajax_nonce' => $astNonce]));
         $pruefe(($ast[0] ?? null) === [(int) $lager['refs']['gewaehlt'], true], 'the tree for the field: the matching record stands first');
 
-        $filter = $apply->execute(['changes' => [['op' => 'set_addons', 'node' => $lager['refs']['lager'], 'field' => $lager['refs']['wahl'], 'addons' => [['name' => 'preset', 'fields' => ['source_field' => (string) $mehr['refs']['hname'], 'offered_field' => (string) $lager['refs']['lname'], 'mode' => 'filter']]]]]]);
+        $filter = $apply->execute(['dry_run' => false, 'changes' => [['op' => 'set_addons', 'node' => $lager['refs']['lager'], 'field' => $lager['refs']['wahl'], 'addons' => [['name' => 'preset', 'fields' => ['source_field' => (string) $mehr['refs']['hname'], 'offered_field' => (string) $lager['refs']['lname'], 'mode' => 'filter']]]]]]);
         $nur    = is_wp_error($filter) ? [] : $reihe($frage(['term' => 'fach qx7', 'under' => $unter, 'for' => $feld, '_taxmod_nonce' => $nonce]));
         $pruefe(array_column($nur, 0) === [(int) $lager['refs']['gewaehlt']], 'a filtering preset leaves only the matching hit');
 

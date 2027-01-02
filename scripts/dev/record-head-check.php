@@ -92,6 +92,16 @@ $refs = taxmodBeispiel([
         '@images' => ['values' => array_map(static fn (int $id): string => 'media:' . $id, array_reverse($pictures))]]],
     ['op' => 'create_record', 'ref' => 'bare', 'node' => '@thing'],
     ['op' => 'set_values', 'record' => '@bare', 'values' => ['@name' => '__rh Ohne Bild']],
+    // Stefan 28.12. (supplier logo): «Organisation» got «Bilder» as a relation of its own, with the role relation's element; another
+    // picture field (a schematic, a sheet) of another element never stands in the head.
+    ['op' => 'create_node', 'ref' => 'planpic', 'name' => '__rh Schaltplanbild', 'parent' => $media->id],
+    ['op' => 'add_field', 'ref' => 'plan', 'node' => '@group', 'target' => '@planpic', 'name' => '__rh Schaltplan', 'kind' => 'aggregation', 'multiplicity' => '0..*'],
+    ['op' => 'create_record', 'ref' => 'planonly', 'node' => '@thing'],
+    ['op' => 'set_values', 'record' => '@planonly', 'values' => ['@name' => '__rh Nur Plan', '@plan' => ['values' => ['media:' . $pictures[1]]]]],
+    ['op' => 'create_node', 'ref' => 'org', 'name' => '__rh Organisation', 'parent' => 402],
+    ['op' => 'add_field', 'ref' => 'orgimages', 'node' => '@org', 'target' => $media->id, 'name' => '__rh Bilder', 'kind' => 'composition', 'multiplicity' => '0..*'],
+    ['op' => 'create_record', 'ref' => 'firm', 'node' => '@org'],
+    ['op' => 'set_values', 'record' => '@firm', 'values' => ['@orgimages' => ['values' => ['media:' . $pictures[0]]]]],
 ]);
 
 // The head finds the pictures by the role «images», as every module names it. Point the role at this run's field for the run,
@@ -102,6 +112,11 @@ $rolesRun['fields']['images'] = $refs['images'];
 update_option(\Taxmod\WordPress\Roles::OPTION, $rolesRun, true);
 $resetRoles = static fn () => (new ReflectionProperty(\Taxmod\WordPress\Roles::class, 'current'))->setValue(null, null);
 $resetRoles();
+
+// The checks below are about the head's own strip — what it draws without WP Usefull Blocks; the gallery has its own check further down.
+global $wp_filter;
+$galleryBefore = isset($wp_filter[\Taxmod\WordPress\Admin\NodesScreen::HEAD_GALLERY_FILTER]) ? clone $wp_filter[\Taxmod\WordPress\Admin\NodesScreen::HEAD_GALLERY_FILTER] : null;
+remove_all_filters(\Taxmod\WordPress\Admin\NodesScreen::HEAD_GALLERY_FILTER);
 
 $_GET['taxmod_locale'] = 'fr_FR'; // a language other than the neutral one, where the node's own name would show
 $head = (string) apply_filters(Plugin::RECORD_HEAD_FILTER, '', $refs['one'], []);
@@ -119,9 +134,20 @@ check('it shows every picture in the stored order, size «medium», each a link 
 $bare = (string) apply_filters(Plugin::RECORD_HEAD_FILTER, '', $refs['bare'], []);
 check('a record without pictures has no picture box', $bare !== '' && ! str_contains($bare, 'taxmod-record-head-images'));
 
+$firmHead = (string) apply_filters(Plugin::RECORD_HEAD_FILTER, '', $refs['firm'], []);
+check('an Organisation with its own «Bilder» (same element as the role) shows its logo', substr_count($firmHead, 'class="taxmod-record-head-image"') === 1
+    && str_contains($firmHead, (string) wp_get_attachment_url($pictures[0])), strip_tags($firmHead));
+$planHead = (string) apply_filters(Plugin::RECORD_HEAD_FILTER, '', $refs['planonly'], []);
+check('a material without «Bilder» but with another picture field shows no picture', $planHead !== '' && ! str_contains($planHead, 'taxmod-record-head-images'));
+
 $standIn = (string) apply_filters(Plugin::RECORD_HEAD_FILTER, '', $refs['bare'], ['pictures' => [$refs['one']], 'facts' => [['__rh Menge', '<em>3</em>']]]);
 check('without pictures of its own it shows those of what it refers to', substr_count($standIn, 'class="taxmod-record-head-image"') === 2);
 check('a module\'s facts stand beside the fields, their value as given', str_contains($standIn, '__rh Menge: <strong><em>3</em></strong>'));
+
+// R9 2.0 (Earth 26.12.): a fact the module computes for a head field (third entry: its relation id) stands in its place, once —
+// a finished order said «Status: In Bau» from the stored step while the page said «Fertig».
+$taken = (string) apply_filters(Plugin::RECORD_HEAD_FILTER, '', $refs['one'], ['facts' => [['__rh Farbe', '__rh rot', (int) $refs['colour']]]]);
+check('a fact naming a head field replaces it: once, with the module\'s value', substr_count($taken, '__rh Farbe:') === 1 && str_contains($taken, '__rh Farbe: <strong>__rh rot</strong>') && ! str_contains($taken, '__rh blau'), strip_tags($taken));
 
 $node = (string) apply_filters(Plugin::RECORD_HEAD_FILTER, '', 0, ['line' => 'Nr. 7 · __rh Liste', 'facts' => [['__rh Werte', '4']]]);
 check('a node page gets the head from its line and facts alone', str_contains($node, 'Nr. 7 · __rh Liste') && str_contains($node, '__rh Werte: <strong>4</strong>') && ! str_contains($node, 'taxmod-record-head-images'));
@@ -129,6 +155,30 @@ check('a node page gets the head from its line and facts alone', str_contains($n
 $page = Screen::record('__rh', ['kind' => '__rh Ding', 'name' => '__rh Eins', 'back' => '', 'head' => ['record' => $refs['one']], 'summary' => '<p id="__rh-summary"></p>', 'details' => '']);
 check('the record page draws the head above its summary and bar', strpos($page, 'class="taxmod-record-head"') !== false
     && strpos($page, 'class="taxmod-record-head"') < strpos($page, 'id="__rh-summary"'));
+
+// Stefan 2026-12-31: where WP Usefull Blocks answers, its gallery draws the pictures — the same ones, in the same order, opening in a
+// new tab; an answer left empty (plugin missing or too old) keeps the strip.
+$asked = [];
+add_filter(\Taxmod\WordPress\Admin\NodesScreen::HEAD_GALLERY_FILTER, static function (string $html, array $ids, array $options) use (&$asked): string {
+    $asked = [$ids, $options];
+
+    return '<div class="__rh-gallery">' . count($ids) . '</div>';
+}, 10, 3);
+$withGallery = (string) apply_filters(Plugin::RECORD_HEAD_FILTER, '', $refs['one'], []);
+check('with WP Usefull Blocks the head shows its gallery in place of the strip, text left', str_contains($withGallery, '<div class="taxmod-record-head-images taxmod-record-head-gallery"><div class="__rh-gallery">2</div></div>')
+    && ! str_contains($withGallery, 'class="taxmod-record-head-image"')
+    && strpos($withGallery, 'class="taxmod-record-head-text"') < strpos($withGallery, '__rh-gallery'), strip_tags($withGallery));
+check('the gallery gets the pictures in the stored order, a click opening the picture in a new tab, «Bild öffnen» on',
+    ($asked[0] ?? []) === array_reverse($pictures) && ($asked[1]['link_target'] ?? '') === '_blank' && ($asked[1]['link_to'] ?? '') === 'media' && ! empty($asked[1]['open_button']));
+remove_all_filters(\Taxmod\WordPress\Admin\NodesScreen::HEAD_GALLERY_FILTER);
+add_filter(\Taxmod\WordPress\Admin\NodesScreen::HEAD_GALLERY_FILTER, static fn (string $html): string => $html, 10, 1);
+$emptyAnswer = (string) apply_filters(Plugin::RECORD_HEAD_FILTER, '', $refs['one'], []);
+check('an empty answer (plugin too old) keeps the strip', substr_count($emptyAnswer, 'class="taxmod-record-head-image"') === 2 && ! str_contains($emptyAnswer, 'taxmod-record-head-gallery'));
+remove_all_filters(\Taxmod\WordPress\Admin\NodesScreen::HEAD_GALLERY_FILTER);
+
+if ($galleryBefore !== null) {
+    $wp_filter[\Taxmod\WordPress\Admin\NodesScreen::HEAD_GALLERY_FILTER] = $galleryBefore;
+}
 
 array_map(static fn (int $id) => wp_delete_attachment($id, true), $pictures);
 $rolesBefore === null ? delete_option(\Taxmod\WordPress\Roles::OPTION) : update_option(\Taxmod\WordPress\Roles::OPTION, $rolesBefore, true);

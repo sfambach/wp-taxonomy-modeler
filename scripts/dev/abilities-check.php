@@ -105,7 +105,7 @@ check('der Typknoten Text ist da', $text !== null);
 
 $vorher = (int) $wpdb->get_var('SELECT MAX(id) FROM ' . Schema::table('changelog'));
 
-$ergebnis = $apply->execute(['changes' => [
+$ergebnis = $apply->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_node', 'ref' => 'i', 'name' => '__ab Initiative', 'parent' => $baum['root']],
     ['op' => 'create_node', 'ref' => 'k', 'name' => '__ab Kind', 'parent' => '@i'],
     ['op' => 'add_field', 'ref' => 'f', 'node' => '@i', 'target' => $text?->id ?? 0, 'name' => '__ab Titel'],
@@ -176,19 +176,19 @@ $knoten = static function (string $name) use ($tree): int {
     return is_array($zeilen) ? count(array_keys(array_column($zeilen['rows'], 'name'), $name, true)) : -1;
 };
 
-$fehler = $apply->execute(['changes' => [
+$fehler = $apply->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_node', 'ref' => 'x', 'name' => '__ab Bleibt nicht', 'parent' => $baum['root']],
     ['op' => 'create_node', 'name' => '__ab Ins Leere', 'parent' => 999999999],
 ]]);
 
 check('ein scheiternder Schritt wird gemeldet', is_wp_error($fehler) && str_contains($fehler->get_error_message(), 'Change 1'), is_wp_error($fehler) ? $fehler->get_error_message() : 'kein Fehler');
 check('der Schritt davor ist zurückgerollt', $knoten('__ab Bleibt nicht') === 0);
-check('ein unbekannter Verweis wird abgewiesen', is_wp_error($apply->execute(['changes' => [['op' => 'rename_node', 'node' => '@nichts', 'name' => 'x']]])));
+check('ein unbekannter Verweis wird abgewiesen', is_wp_error($apply->execute(['dry_run' => false, 'changes' => [['op' => 'rename_node', 'node' => '@nichts', 'name' => 'x']]])));
 check('die erste Liste steht noch', $knoten('__ab Initiative') === 1);
 
 echo "Werte mit Verweis\n";
 
-$verweis = $apply->execute(['changes' => [
+$verweis = $apply->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_record', 'ref' => 'z', 'node' => $ergebnis['refs']['i']],
     ['op' => 'set_values', 'record' => '@z', 'values' => [(string) $ergebnis['refs']['f'] => '@z']],
 ]]);
@@ -199,7 +199,7 @@ check('ein Wert «@ref» wird die Id des Angelegten', ($zWerte[$ergebnis['refs']
 
 echo "Listeneinstellung (D-923)\n";
 
-$liste0 = $apply->execute(['changes' => [
+$liste0 = $apply->execute(['dry_run' => false, 'changes' => [
     ['op' => 'set_list', 'node' => $ergebnis['refs']['i'], 'attribute' => 'summary_fields', 'members' => [$ergebnis['refs']['f']]],
 ]]);
 $gewaehlt = (int) $wpdb->get_var($wpdb->prepare(
@@ -209,10 +209,10 @@ $gewaehlt = (int) $wpdb->get_var($wpdb->prepare(
 ));
 
 check('set_list setzt die Feldwahl des Knotens', is_array($liste0) && $gewaehlt === 1, is_wp_error($liste0) ? $liste0->get_error_message() : (string) $gewaehlt);
-check('eine unbekannte Einstellung wird abgewiesen', is_wp_error($apply->execute(['changes' => [['op' => 'set_list', 'node' => $ergebnis['refs']['i'], 'attribute' => 'gibt_es_nicht', 'members' => []]]])));
+check('eine unbekannte Einstellung wird abgewiesen', is_wp_error($apply->execute(['dry_run' => false, 'changes' => [['op' => 'set_list', 'node' => $ergebnis['refs']['i'], 'attribute' => 'gibt_es_nicht', 'members' => []]]])));
 
 // D-1391: a summary list set by an agent rewrites the names of the records at once, not only at their next save.
-$name1391 = $apply->execute(['changes' => [
+$name1391 = $apply->execute(['dry_run' => false, 'changes' => [
     ['op' => 'add_field', 'ref' => 'n', 'node' => $ergebnis['refs']['i'], 'target' => $text?->id ?? 0, 'name' => '__ab Name'],
     ['op' => 'set_list', 'node' => $ergebnis['refs']['i'], 'field' => '@n', 'attribute' => 'summary_fields', 'members' => ['@n', $ergebnis['refs']['f']]],
 ]]);
@@ -226,7 +226,7 @@ check('set_list einer Zusammensetzung schreibt die Namen gleich neu (D-1391)', s
 
 echo "Feld mit Multiplizität (D-914)\n";
 
-$liste = $apply->execute(['changes' => [
+$liste = $apply->execute(['dry_run' => false, 'changes' => [
     ['op' => 'add_field', 'ref' => 'l', 'node' => $ergebnis['refs']['i'], 'target' => $text?->id ?? 0, 'name' => '__ab Liste', 'multiplicity' => '0..*'],
 ]]);
 $dritter = is_array($liste) ? $node->execute(['node' => $ergebnis['refs']['i']]) : null;
@@ -242,7 +242,7 @@ $kompositionen = (int) $wpdb->get_var($wpdb->prepare(
     \Taxmod\WordPress\Persistence\UnitScaffold::unitValueId() ?? 0
 ));
 
-$kombi = $apply->execute(['changes' => [
+$kombi = $apply->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_node', 'ref' => 't', 'name' => '__ab Teil', 'parent' => $kompositionen],
     ['op' => 'add_field', 'ref' => 'innen', 'node' => '@t', 'target' => $text?->id ?? 0, 'name' => '__ab Innen'],
     ['op' => 'add_field', 'ref' => 'kombi', 'node' => $ergebnis['refs']['i'], 'target' => '@t', 'name' => '__ab Kombi'],
@@ -266,7 +266,7 @@ $vierter = is_array($kombi) ? $node->execute(['node' => $ergebnis['refs']['i']])
 $kFeld   = is_array($vierter) ? array_column($vierter['fields'], null, 'relation_id')[$kombi['refs']['kombi']] ?? null : null;
 check('rename_field gibt dem Feld den neuen Namen', ($kFeld['name'] ?? '') === '__ab Kombi neu', wp_json_encode($kFeld));
 
-$weg      = is_array($kombi) ? $apply->execute(['changes' => [['op' => 'remove_field', 'node' => $ergebnis['refs']['i'], 'field' => $kombi['refs']['kombi']]]]) : null;
+$weg      = is_array($kombi) ? $apply->execute(['dry_run' => false, 'changes' => [['op' => 'remove_field', 'node' => $ergebnis['refs']['i'], 'field' => $kombi['refs']['kombi']]]]) : null;
 $fuenfter = is_array($weg) ? $node->execute(['node' => $ergebnis['refs']['i']]) : null;
 check('remove_field nimmt das Feld vom Knoten', is_array($fuenfter) && ! in_array($kombi['refs']['kombi'] ?? -1, array_column($fuenfter['fields'], 'relation_id'), true), is_wp_error($weg) ? $weg->get_error_message() : '');
 
@@ -278,7 +278,7 @@ $konstante = (int) $wpdb->get_var($wpdb->prepare('SELECT parent_node_id FROM ' .
 $einheiten = $node->execute(['node' => \Taxmod\WordPress\Persistence\UnitScaffold::unitValueId() ?? 0]);
 $teile     = is_array($einheiten) ? array_column($einheiten['fields'], null, 'name') : [];
 
-$geld = $apply->execute(['changes' => [
+$geld = $apply->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_node', 'ref' => 'geld', 'name' => '__ab Geld', 'parent' => $konstante, 'class' => 'Choice'],
     ['op' => 'create_node', 'ref' => 'taler', 'name' => '__ab Taler', 'parent' => '@geld', 'class' => 'Unit'],
     ['op' => 'move_node', 'node' => '@geld', 'parent' => $basis],
@@ -291,8 +291,42 @@ $geld = $apply->execute(['changes' => [
 $gezogen = is_array($geld) ? $node->execute(['node' => $geld['refs']['geld']]) : null;
 check('move_node hängt den Knoten unter den neuen Vater', ($gezogen['node']['parent'] ?? null) === $basis, is_wp_error($geld) ? $geld->get_error_message() : wp_json_encode($gezogen['node'] ?? null));
 
-$zurueck = is_array($geld) ? $apply->execute(['changes' => [['op' => 'move_node', 'node' => $geld['refs']['geld'], 'parent' => $geld['refs']['taler']]]]) : null;
+$zurueck = is_array($geld) ? $apply->execute(['dry_run' => false, 'changes' => [['op' => 'move_node', 'node' => $geld['refs']['geld'], 'parent' => $geld['refs']['taler']]]]) : null;
 check('move_node unter das eigene Kind wird abgewiesen', is_wp_error($zurueck));
+
+echo "Reihenfolge der Kinder (reorder_nodes)\n";
+
+// *A choice list stands in the order its constants were made (DIP-18 behind «radial RM 2 mm», Stefan 2026-12-30).*
+$liste = $apply->execute(['dry_run' => false, 'changes' => [
+    ['op' => 'create_node', 'ref' => 'wahl', 'name' => '__ab Bauformen', 'parent' => $konstante, 'class' => 'Choice'],
+    ['op' => 'create_node', 'ref' => 'd16', 'name' => '__ab DIP-16', 'parent' => '@wahl', 'class' => 'Constant'],
+    ['op' => 'create_node', 'ref' => 'rm', 'name' => '__ab radial', 'parent' => '@wahl', 'class' => 'Constant'],
+    ['op' => 'create_node', 'ref' => 'd18', 'name' => '__ab DIP-18', 'parent' => '@wahl', 'class' => 'Constant'],
+]]);
+$kinder = static fn (): array => array_column(($node->execute(['node' => $liste['refs']['wahl'], 'records' => false, 'used_by' => false]))['children'] ?? [], 'name');
+$sortiert = is_array($liste) ? $apply->execute(['dry_run' => false, 'changes' => [['op' => 'reorder_nodes', 'node' => $liste['refs']['wahl'], 'members' => [$liste['refs']['d16'], $liste['refs']['d18'], $liste['refs']['rm']]]]]) : null;
+check('reorder_nodes stellt die Kinder in die genannte Reihenfolge', is_array($sortiert) && $kinder() === ['__ab DIP-16', '__ab DIP-18', '__ab radial'], is_wp_error($sortiert) ? $sortiert->get_error_message() : wp_json_encode($kinder()));
+$halb = is_array($liste) ? $apply->execute(['dry_run' => true, 'changes' => [['op' => 'reorder_nodes', 'node' => $liste['refs']['wahl'], 'members' => [$liste['refs']['d18'], $liste['refs']['d16']]]]]) : null;
+check('reorder_nodes ohne alle Kinder wird abgewiesen', is_wp_error($halb) || ! empty($halb['refused']));
+$rueck = is_array($sortiert) ? $apply->execute(['dry_run' => false, 'changes' => [['op' => 'undo_act', 'act' => (int) $sortiert['act']]]]) : null;
+check('undo_act stellt die alte Reihenfolge wieder her', is_array($rueck) && $kinder() === ['__ab DIP-16', '__ab radial', '__ab DIP-18'], wp_json_encode($kinder()));
+
+echo "Reihenfolge der Felder (reorder_fields)\n";
+
+// Stefan 2027-01-01 (Revision umsortieren): the whole order of a node's fields in one act, the rest behind as it stood.
+$felder = $apply->execute(['dry_run' => false, 'changes' => [
+    ['op' => 'create_node', 'ref' => 'fo', 'name' => '__ab Feldfolge', 'parent' => $ergebnis['refs']['i']],
+    ['op' => 'add_field', 'ref' => 'fa', 'node' => '@fo', 'target' => $text?->id ?? 0, 'name' => '__ab A'],
+    ['op' => 'add_field', 'ref' => 'fb', 'node' => '@fo', 'target' => $text?->id ?? 0, 'name' => '__ab B'],
+    ['op' => 'add_field', 'ref' => 'fc', 'node' => '@fo', 'target' => $text?->id ?? 0, 'name' => '__ab C'],
+]]);
+$folge = static fn (): array => array_values(array_filter(array_column(($node->execute(['node' => $felder['refs']['fo'], 'records' => false, 'used_by' => false]))['fields'] ?? [], 'name'), static fn (string $n): bool => str_starts_with($n, '__ab ') && strlen($n) === 6));
+$gestellt = is_array($felder) ? $apply->execute(['dry_run' => false, 'changes' => [['op' => 'reorder_fields', 'node' => $felder['refs']['fo'], 'members' => [$felder['refs']['fc'], $felder['refs']['fa']]]]]) : null;
+check('reorder_fields stellt die genannten Felder vorn, den Rest dahinter', is_array($gestellt) && $folge() === ['__ab C', '__ab A', '__ab B'], is_wp_error($gestellt) ? $gestellt->get_error_message() : wp_json_encode($folge()));
+$fremd = is_array($felder) ? $apply->execute(['dry_run' => true, 'changes' => [['op' => 'reorder_fields', 'node' => $felder['refs']['fo'], 'members' => [$felder['refs']['fc'], $felder['refs']['fc']]]]]) : null;
+check('reorder_fields mit doppeltem Feld wird abgewiesen', is_wp_error($fremd) || ! empty($fremd['refused']));
+$zurueckF = is_array($gestellt) ? $apply->execute(['dry_run' => false, 'changes' => [['op' => 'undo_act', 'act' => (int) $gestellt['act']]]]) : null;
+check('undo_act stellt die alte Feldfolge wieder her', is_array($zurueckF) && $folge() === ['__ab A', '__ab B', '__ab C'], wp_json_encode($folge()));
 
 wp_set_current_user(0);
 $preis = is_array($geld) ? wp_strip_all_tags(do_blocks('<!-- wp:taxmod/record {"record":' . $ergebnis['refs']['r'] . ',"field":' . $geld['refs']['preis'] . '} /-->')) : '';
@@ -300,7 +334,7 @@ wp_set_current_user((int) ($admin[0] ?? 1));
 // ⚠️ *Der Betrag steht in der Schreibweise der Seite: auf einer deutschen «29,28» (Grenzlauf 2026-11-17, D-1427 — vorher nur auf englischen grün).*
 check('ein Preis als Einheitenwert zeigt Betrag und Währung', str_contains($preis, number_format_i18n(29.28, 2)) && str_contains($preis, '__ab Taler'), trim($preis));
 
-$nur = is_array($geld) ? $apply->execute(['changes' => [[
+$nur = is_array($geld) ? $apply->execute(['dry_run' => false, 'changes' => [[
     'op'        => 'set_list',
     'node'      => \Taxmod\WordPress\Persistence\UnitScaffold::unitValueId() ?? 0,
     'field'     => $geld['refs']['preis'],
@@ -314,7 +348,7 @@ $erlaubt = is_array($nur) ? $wpdb->get_col($wpdb->prepare(
 )) : [];
 check('set_list mit Feld setzt die erlaubten Einheiten nur an dieser Verwendungsstelle (D-930)', array_map('intval', $erlaubt) === [$geld['refs']['taler']], is_wp_error($nur) ? $nur->get_error_message() : wp_json_encode($erlaubt));
 
-$leer = is_array($geld) ? $apply->execute(['changes' => [
+$leer = is_array($geld) ? $apply->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_record', 'ref' => 'ohne', 'node' => $ergebnis['refs']['i']],
     ['op' => 'set_values', 'record' => '@ohne', 'values' => [(string) $geld['refs']['preis'] => ['n' => [
         (string) ($teile['wert']['relation_id'] ?? 0)    => '',
@@ -328,7 +362,7 @@ $ohneTeil = is_array($leer) ? (int) $wpdb->get_var($wpdb->prepare(
 )) : -1;
 check('ein Preis ohne Betrag legt keinen Teil an, auch wenn die Währung mitkommt (D-931)', $ohneTeil === 0, is_wp_error($leer) ? $leer->get_error_message() : (string) $ohneTeil);
 
-$zwei = is_array($geld) ? $apply->execute(['changes' => [
+$zwei = is_array($geld) ? $apply->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_node', 'ref' => 'kreuzer', 'name' => '__ab Kreuzer', 'parent' => $geld['refs']['geld'], 'class' => 'Unit'],
     ['op' => 'set_list', 'node' => \Taxmod\WordPress\Persistence\UnitScaffold::unitValueId() ?? 0, 'field' => $geld['refs']['preis'], 'attribute' => 'erlaubte_einheiten', 'members' => [$geld['refs']['taler'], '@kreuzer']],
 ]]) : null;
@@ -343,7 +377,7 @@ check('die Pflicht-Einheit eines Preises bietet kein leeres «—» an (D-931)',
 
 // *Ein Feld mit mehreren Einheitenwerten nennt im Vergleich jeden mit Einheit — gemessen am 2026-10-17: der Takt eines Mainboards
 // stand als «#33615, #33616, #33617» (D-925).*
-$takte = is_array($zwei) ? $apply->execute(['changes' => [
+$takte = is_array($zwei) ? $apply->execute(['dry_run' => false, 'changes' => [
     ['op' => 'add_field', 'ref' => 'takte', 'node' => $ergebnis['refs']['i'], 'target' => \Taxmod\WordPress\Persistence\UnitScaffold::unitValueId() ?? 0, 'name' => '__ab Takte', 'multiplicity' => '0..*'],
     ['op' => 'set_values', 'record' => $ergebnis['refs']['r'], 'values' => ['@takte' => [
         'a' => [(string) ($teile['wert']['relation_id'] ?? 0) => '50', (string) ($teile['einheit']['relation_id'] ?? 0) => (string) $geld['refs']['taler']],
@@ -362,7 +396,7 @@ check('mehrere Einheitenwerte im Vergleich heissen «50 Taler, 60 Taler», nicht
 
 echo "Satz verschieben (D-1057)\n";
 
-$umzug = $apply->execute(['changes' => [
+$umzug = $apply->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_node', 'ref' => 'kind', 'name' => '__ab Kind', 'parent' => $ergebnis['refs']['i']],
     ['op' => 'create_record', 'ref' => 'wandert', 'node' => $ergebnis['refs']['i']],
     ['op' => 'set_values', 'record' => '@wandert', 'values' => [(string) $ergebnis['refs']['f'] => 'wandert mit']],
@@ -372,7 +406,7 @@ $imKind = is_array($umzug) ? array_column($node->execute(['node' => $umzug['refs
 $gewandert = $imKind[$umzug['refs']['wandert'] ?? 0] ?? null;
 check('move_record hängt den Satz ins Kind, der Wert bleibt', $gewandert !== null && in_array('wandert mit', array_column($gewandert['values'], 'value'), true), is_wp_error($umzug) ? $umzug->get_error_message() : wp_json_encode($gewandert));
 
-$fallen = is_array($umzug) ? $apply->execute(['changes' => [
+$fallen = is_array($umzug) ? $apply->execute(['dry_run' => false, 'changes' => [
     ['op' => 'add_field', 'ref' => 'nurkind', 'node' => $umzug['refs']['kind'], 'target' => $text?->id ?? 0, 'name' => '__ab nur im Kind', 'multiplicity' => '0..1'],
     ['op' => 'set_values', 'record' => $umzug['refs']['wandert'], 'values' => ['@nurkind' => 'fiele weg']],
     ['op' => 'move_record', 'record' => $umzug['refs']['wandert'], 'node' => $ergebnis['refs']['i']],
@@ -381,7 +415,7 @@ check('move_record weist ab, wenn ein Wert fiele', is_wp_error($fallen) && str_c
 
 echo "Positionen als Komposition (D-1097, D-1098, D-1099)\n";
 
-$kopf = $apply->execute(['changes' => [
+$kopf = $apply->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_node', 'ref' => 'kopf', 'name' => '__ab Kopf', 'parent' => $baum['root']],
     ['op' => 'create_node', 'ref' => 'pos', 'name' => '__ab Pos', 'parent' => $baum['root']],
     ['op' => 'add_field', 'ref' => 'pt', 'node' => '@pos', 'target' => $text?->id ?? 0, 'name' => '__ab Pos Text', 'multiplicity' => '0..1'],
@@ -419,29 +453,29 @@ $feldArt = static function () use ($node, $k): string {
 };
 $gibt = static fn (int $satz): bool => (int) $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM ' . Schema::table('node_records') . ' WHERE id = %d', $satz)) === 1;
 
-$art = $apply->execute(['changes' => [['op' => 'set_kind', 'node' => $k['kopf'] ?? 0, 'field' => $k['liste'] ?? 0, 'kind' => 'composition']]]);
+$art = $apply->execute(['dry_run' => false, 'changes' => [['op' => 'set_kind', 'node' => $k['kopf'] ?? 0, 'field' => $k['liste'] ?? 0, 'kind' => 'composition']]]);
 check('set_kind stellt das Feld auf Komposition, die Werte bleiben', is_array($art) && $feldArt() === 'composition' && $liste((int) ($k['a'] ?? 0)) === [(int) ($k['p1'] ?? 0), (int) ($k['p2'] ?? 0)], is_wp_error($art) ? $art->get_error_message() : $feldArt());
 
-$keine = $apply->execute(['changes' => [['op' => 'set_kind', 'node' => $k['kopf'] ?? 0, 'field' => $k['liste'] ?? 0, 'kind' => 'setting']]]);
+$keine = $apply->execute(['dry_run' => false, 'changes' => [['op' => 'set_kind', 'node' => $k['kopf'] ?? 0, 'field' => $k['liste'] ?? 0, 'kind' => 'setting']]]);
 check('set_kind nimmt «setting» nicht an', is_wp_error($keine) && $feldArt() === 'composition', is_wp_error($keine) ? '' : 'kein Fehler');
 
-$haengt = $apply->execute(['changes' => [['op' => 'move_part', 'part' => $k['p1'] ?? 0, 'to' => $k['b'] ?? 0, 'field' => $k['liste'] ?? 0]]]);
+$haengt = $apply->execute(['dry_run' => false, 'changes' => [['op' => 'move_part', 'part' => $k['p1'] ?? 0, 'to' => $k['b'] ?? 0, 'field' => $k['liste'] ?? 0]]]);
 check('move_part hängt die Position an den anderen Kopf, die Id bleibt', is_array($haengt) && $liste((int) ($k['a'] ?? 0)) === [(int) ($k['p2'] ?? 0)] && $liste((int) ($k['b'] ?? 0)) === [(int) ($k['p1'] ?? 0)], is_wp_error($haengt) ? $haengt->get_error_message() : wp_json_encode([$liste((int) ($k['a'] ?? 0)), $liste((int) ($k['b'] ?? 0))]));
 
-$verweigert = $apply->execute(['changes' => [['op' => 'remove_record', 'record' => $k['a'] ?? 0]]]);
+$verweigert = $apply->execute(['dry_run' => false, 'changes' => [['op' => 'remove_record', 'record' => $k['a'] ?? 0]]]);
 check('remove_record verweigert einen Kopf, auf dessen Position ein Bestandsposten zeigt, und nennt ihn', is_wp_error($verweigert) && str_contains($verweigert->get_error_message(), sprintf('record #%d', (int) ($k['s'] ?? 0))) && $gibt((int) ($k['a'] ?? 0)) && $gibt((int) ($k['p2'] ?? 0)), is_wp_error($verweigert) ? $verweigert->get_error_message() : 'kein Fehler');
 
-$weg = $apply->execute(['changes' => [['op' => 'remove_record', 'record' => $k['b'] ?? 0]]]);
+$weg = $apply->execute(['dry_run' => false, 'changes' => [['op' => 'remove_record', 'record' => $k['b'] ?? 0]]]);
 check('remove_record nimmt die Positionen des Kopfes mit', is_array($weg) && ! $gibt((int) ($k['b'] ?? 0)) && ! $gibt((int) ($k['p1'] ?? 0)), is_wp_error($weg) ? $weg->get_error_message() : '');
 
 // D-1110: dieselbe Sperre für die einzelne Position, dieselbe Meldung.
-$einzeln = $apply->execute(['changes' => [['op' => 'remove_record', 'record' => $k['p2'] ?? 0]]]);
+$einzeln = $apply->execute(['dry_run' => false, 'changes' => [['op' => 'remove_record', 'record' => $k['p2'] ?? 0]]]);
 check('remove_record verweigert eine einzelne Position, auf die ein Bestandsposten zeigt, und nennt ihn (D-1110)', is_wp_error($einzeln) && str_contains($einzeln->get_error_message(), sprintf('part #%d ← record #%d («__ab Kauf»)', (int) ($k['p2'] ?? 0), (int) ($k['s'] ?? 0))) && $gibt((int) ($k['p2'] ?? 0)) && $liste((int) ($k['a'] ?? 0)) === [(int) ($k['p2'] ?? 0)], is_wp_error($einzeln) ? $einzeln->get_error_message() : 'kein Fehler');
 
-$frei = $apply->execute(['changes' => [['op' => 'remove_record', 'record' => $k['s'] ?? 0], ['op' => 'remove_record', 'record' => $k['p2'] ?? 0]]]);
+$frei = $apply->execute(['dry_run' => false, 'changes' => [['op' => 'remove_record', 'record' => $k['s'] ?? 0], ['op' => 'remove_record', 'record' => $k['p2'] ?? 0]]]);
 check('ohne den Bestandsposten geht die einzelne Position, und ihr Kopf führt sie nicht mehr (D-1110)', is_array($frei) && ! $gibt((int) ($k['p2'] ?? 0)) && $liste((int) ($k['a'] ?? 0)) === [], is_wp_error($frei) ? $frei->get_error_message() : wp_json_encode($liste((int) ($k['a'] ?? 0))));
 
-$zurueck = $apply->execute(['changes' => [['op' => 'set_kind', 'node' => $k['kopf'] ?? 0, 'field' => $k['liste'] ?? 0, 'kind' => 'aggregation']]]);
+$zurueck = $apply->execute(['dry_run' => false, 'changes' => [['op' => 'set_kind', 'node' => $k['kopf'] ?? 0, 'field' => $k['liste'] ?? 0, 'kind' => 'aggregation']]]);
 check('set_kind stellt zurück auf Aggregation', is_array($zurueck) && $feldArt() === 'aggregation', is_wp_error($zurueck) ? $zurueck->get_error_message() : $feldArt());
 
 echo "Nur Daten (D-936)\n";
@@ -460,21 +494,21 @@ $importerId = is_wp_error($importer) ? 0 : (int) $importer;
 (new WP_User($importerId))->add_role(\Taxmod\WordPress\ModelAbilities::DATA_ROLE);
 wp_set_current_user($importerId);
 
-$neu = $daten?->execute(['changes' => [
+$neu = $daten?->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_record', 'ref' => 'd', 'node' => $ergebnis['refs']['i']],
     ['op' => 'set_values', 'record' => '@d', 'values' => [(string) $ergebnis['refs']['f'] => 'vom Importer']],
 ]]);
 check('der Importer legt einen Satz an und füllt ihn', is_array($neu) && ($neu['refs']['d'] ?? 0) > 0, is_wp_error($neu) ? $neu->get_error_message() : '');
 check('der Importer liest den Knoten', is_array($node->execute(['node' => $ergebnis['refs']['i']])));
-check('apply bleibt ihm verschlossen', is_wp_error($apply->execute(['changes' => [['op' => 'rename_node', 'node' => $ergebnis['refs']['i'], 'name' => '__ab nicht']]])));
-check('write-data nimmt keine Modelländerung an', is_wp_error($daten?->execute(['changes' => [['op' => 'rename_node', 'node' => $ergebnis['refs']['i'], 'name' => '__ab nicht']]])));
+check('apply bleibt ihm verschlossen', is_wp_error($apply->execute(['dry_run' => false, 'changes' => [['op' => 'rename_node', 'node' => $ergebnis['refs']['i'], 'name' => '__ab nicht']]])));
+check('write-data nimmt keine Modelländerung an', is_wp_error($daten?->execute(['dry_run' => false, 'changes' => [['op' => 'rename_node', 'node' => $ergebnis['refs']['i'], 'name' => '__ab nicht']]])));
 
 $einstellung = (int) $wpdb->get_var("SELECT id FROM " . Schema::table('node_records') . " WHERE record_type <> 'user' LIMIT 1");
-$fremd = $daten?->execute(['changes' => [['op' => 'set_values', 'record' => $einstellung, 'values' => []]]]);
+$fremd = $daten?->execute(['dry_run' => false, 'changes' => [['op' => 'set_values', 'record' => $einstellung, 'values' => []]]]);
 check('ein Einstellungssatz wird über write-data nicht beschrieben', $einstellung > 0 && is_wp_error($fremd) && str_contains($fremd->get_error_message(), 'only user records'), is_wp_error($fremd) ? $fremd->get_error_message() : 'kein Fehler');
 
 $saetzeVorher = count($node->execute(['node' => $ergebnis['refs']['i']])['records'] ?? []);
-$abgewiesen   = $daten?->execute(['changes' => [
+$abgewiesen   = $daten?->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_record', 'ref' => 'x', 'node' => $ergebnis['refs']['i']],
     ['op' => 'remove_record', 'record' => $einstellung],
 ]]);
@@ -485,18 +519,20 @@ foreach ([
     'make_variants' => ['op' => 'make_variants', 'records' => [$einstellung, $einstellung]],
     'add_variant'   => ['op' => 'add_variant', 'record' => $einstellung, 'values' => []],
     'merge_record'  => ['op' => 'merge_record', 'from' => $einstellung, 'into' => $einstellung],
+    // Stefan 01.01.2027: Fertigung › Bestückfolge — «order ist keine gültige Eigenschaft».
+    'reorder_values' => ['op' => 'reorder_values', 'record' => $einstellung, 'field' => $einstellung, 'order' => [$einstellung]],
 ] as $op => $change) {
-    $antwort = $daten?->execute(['changes' => [$change]]);
+    $antwort = $daten?->execute(['dry_run' => false, 'changes' => [$change]]);
     check("write-data nimmt {$op} an (Schema) und weist nur den Einstellungssatz ab", is_wp_error($antwort) && str_contains($antwort->get_error_message(), 'only user records'), is_wp_error($antwort) ? $antwort->get_error_message() : 'kein Fehler');
 }
 
 wp_set_current_user(0);
-check('ein Gast darf keine Sätze schreiben', is_wp_error($daten?->execute(['changes' => [['op' => 'create_record', 'node' => $ergebnis['refs']['i']]]])));
+check('ein Gast darf keine Sätze schreiben', is_wp_error($daten?->execute(['dry_run' => false, 'changes' => [['op' => 'create_record', 'node' => $ergebnis['refs']['i']]]])));
 wp_set_current_user((int) ($admin[0] ?? 1));
-check('der Administrator darf write-data auch', is_array($daten?->execute(['changes' => [['op' => 'create_record', 'node' => $ergebnis['refs']['i']]]])));
+check('der Administrator darf write-data auch', is_array($daten?->execute(['dry_run' => false, 'changes' => [['op' => 'create_record', 'node' => $ergebnis['refs']['i']]]])));
 
 // D-1135: «Kopieren» im Lager — dieselbe Kopie wie der Knopf am Satz (D-1012), über write-data, mit «ref» für die nächste Änderung.
-$kopiert = $daten?->execute(['changes' => [
+$kopiert = $daten?->execute(['dry_run' => false, 'changes' => [
     ['op' => 'duplicate_record', 'ref' => 'k', 'record' => $ergebnis['refs']['r']],
     ['op' => 'set_values', 'record' => '@k', 'values' => []],
 ]]);
@@ -515,14 +551,14 @@ $wertVon = static function (int $satz) use ($node, $ergebnis): ?string {
     return null;
 };
 check('duplicate_record legt über write-data eine Kopie mit dem Wert des Originals an (D-1135)', $kopie > 0 && $kopie !== (int) $ergebnis['refs']['r'] && $wertVon($kopie) !== null && $wertVon($kopie) === $wertVon((int) $ergebnis['refs']['r']), is_wp_error($kopiert) ? $kopiert->get_error_message() : wp_json_encode([$kopie, $wertVon($kopie)]));
-check('duplicate_record kopiert keinen Einstellungssatz (D-1135)', is_wp_error($daten?->execute(['changes' => [['op' => 'duplicate_record', 'record' => $einstellung]]])));
+check('duplicate_record kopiert keinen Einstellungssatz (D-1135)', is_wp_error($daten?->execute(['dry_run' => false, 'changes' => [['op' => 'duplicate_record', 'record' => $einstellung]]])));
 
 echo "Abfragen statt ganzer Knoten (D-1209)\n";
 
 $query = wp_get_ability('taxmod/query');
 check('query ist registriert und nur lesend', $query !== null && ($query->get_meta()['annotations']['readonly'] ?? false) === true);
 
-$orte = $query === null ? null : $apply->execute(['changes' => [
+$orte = $query === null ? null : $apply->execute(['dry_run' => false, 'changes' => [
     ['op' => 'add_field', 'ref' => 'oben', 'node' => $ergebnis['refs']['i'], 'target' => $ergebnis['refs']['i'], 'name' => '__ab Übergeordnet', 'kind' => 'aggregation'],
     ['op' => 'add_field', 'ref' => 'ort', 'node' => $ergebnis['refs']['i'], 'target' => $ergebnis['refs']['i'], 'name' => '__ab Lagerort', 'kind' => 'aggregation'],
     ['op' => 'create_record', 'ref' => 'haus', 'node' => $ergebnis['refs']['i']],

@@ -30,6 +30,17 @@ final class EcbRates implements ExchangeRates
 
     public function quoteOn(string $isoCode, string $date): ?string
     {
+        return $this->quoteWithDayOn($isoCode, $date)['quote'] ?? null;
+    }
+
+    /**
+     * The quote of `quoteOn()` together with the day it was published on (Y-m-d) — that day can lie before `$date` (a weekend,
+     * a holiday, or an unreachable ECB answering from what the table has).
+     *
+     * @return array{quote: string, day: string}|null
+     */
+    public function quoteWithDayOn(string $isoCode, string $date): ?array
+    {
         $isoCode = strtoupper($isoCode);
 
         if (! preg_match('/^[A-Z]{3}$/', $isoCode) || ! preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
@@ -38,12 +49,27 @@ final class EcbRates implements ExchangeRates
 
         $row = $this->stored($isoCode, $date);
 
-        if ($row === null || $this->daysBetween($row['day'], $date) > self::LONGEST_GAP_DAYS) {
+        if (! self::nearEnough($row, $date)) {
             $this->fetch($isoCode, $date);
             $row = $this->stored($isoCode, $date);
         }
 
-        return $row === null ? null : self::trimmed($row['quote']);
+        return self::answer($row);
+    }
+
+    /** @param array{day: string, quote: string}|null $row whether a stored row lies close enough before `$date` to answer without fetching */
+    public static function nearEnough(?array $row, string $date): bool
+    {
+        return $row !== null && self::daysBetween($row['day'], $date) <= self::LONGEST_GAP_DAYS;
+    }
+
+    /**
+     * @param array{day: string, quote: string}|null $row
+     * @return array{quote: string, day: string}|null
+     */
+    public static function answer(?array $row): ?array
+    {
+        return $row === null ? null : ['quote' => self::trimmed($row['quote']), 'day' => $row['day']];
     }
 
     /** @return array{day: string, quote: string}|null */
@@ -128,7 +154,7 @@ final class EcbRates implements ExchangeRates
         return $rows;
     }
 
-    private function daysBetween(string $from, string $to): int
+    private static function daysBetween(string $from, string $to): int
     {
         return (int) round(((int) strtotime($to) - (int) strtotime($from)) / 86400);
     }

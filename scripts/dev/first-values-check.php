@@ -46,7 +46,7 @@ $text  = (int) ((new WpdbNodeRepository())->byImplementations([TextType::class])
 $root  = (int) (wp_get_ability('taxmod/read-tree')->execute(['depth' => 1])['root'] ?? 0);
 $why   = static fn (mixed $a): string => is_wp_error($a) ? $a->get_error_message() : 'accepted';
 $many  = ModelDoor::KEPT_FROM + 10;
-$built = $apply->execute(['changes' => [
+$built = $apply->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_node', 'ref' => 'e', 'name' => '__fv Kabelenden', 'parent' => $root],
     ['op' => 'add_field', 'ref' => 'ename', 'node' => '@e', 'target' => $text, 'name' => '__fv Ende', 'kind' => 'composition', 'multiplicity' => '0..1'],
     ['op' => 'set_list', 'node' => '@e', 'attribute' => 'summary_fields', 'members' => ['@ename']],
@@ -75,7 +75,7 @@ foreach (range(1, $many) as $n) {
     $changes[] = ['op' => 'create_record', 'ref' => 'r' . $n, 'node' => (string) $ref['g'], 'values' => [(string) $ref['len'] => $n . ' cm', (string) $ref['end'] => (string) $ref['e1']]];
 }
 
-$rows = $apply->execute(['changes' => $changes]);
+$rows = $apply->execute(['dry_run' => false, 'changes' => $changes]);
 $say(is_array($rows), "{$many} cables", $why($rows));
 $records = array_values(array_map('intval', array_filter($rows['refs'] ?? [], static fn (string $k): bool => str_starts_with($k, 'r'), ARRAY_FILTER_USE_KEY)));
 $fields  = [(int) $ref['name'], (int) $ref['about']];
@@ -127,7 +127,7 @@ $case = static function (string $what, callable $change, callable $expect) use (
     $say($warm && $answer === $now && $expect($now), $what . ': the next request has the fresh names («' . $one($answer, (int) $ref['name']) . '», «' . $one($answer, (int) $ref['about']) . '»)', 'warm ' . var_export($warm, true) . ', same ' . var_export($answer === $now, true));
 };
 $act = static function (array $change) use ($apply, $say, $why): void {
-    $done = $apply->execute(['changes' => [$change]]);
+    $done = $apply->execute(['dry_run' => false, 'changes' => [$change]]);
     $say(is_array($done), '  the act ' . $change['op'] . ' ran', $why($done));
 };
 
@@ -151,7 +151,7 @@ restore_previous_locale();
 echo "== the quantities' parts (unit values) ==\n";
 [$zahl, $einheit] = (new ModelDoor())->unitValueFields();
 $units = (int) get_option(\Taxmod\WordPress\Persistence\UnitScaffold::NODE_OPTION_PREFIX . 'base_units', 0);
-$geld  = $apply->execute(['changes' => [
+$geld  = $apply->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_node', 'ref' => 'eur', 'name' => '__fv Euro', 'parent' => $units, 'class' => 'Unit'],
     ['op' => 'create_node', 'ref' => 'wert', 'name' => '__fv Wert', 'parent' => \Taxmod\WordPress\Persistence\UnitScaffold::unitValueId(), 'class' => 'UnitValue'],
     ['op' => 'set_list', 'node' => '@wert', 'attribute' => 'erlaubte_einheiten', 'members' => ['@eur']],
@@ -166,7 +166,7 @@ foreach ($records as $n => $record) {
     $changes[] = ['op' => 'set_values', 'record' => (string) $record, 'values' => [(string) $preis => ['0' => [(string) $zahl => (string) ($n + 1) . ',5', (string) $einheit => $eur]]]];
 }
 
-$say(is_array($priced = $apply->execute(['changes' => $changes])), count($records) . ' prices', $why($priced));
+$say(is_array($priced = $apply->execute(['dry_run' => false, 'changes' => $changes])), count($records) . ' prices', $why($priced));
 $partsOf = static function () use ($records, $preis): array {
     $out = [];
 
@@ -190,7 +190,7 @@ update_option(ShapeSnapshots::SWITCH, '1');
 $say($kept === $anew && ($kept[$parts[0]]['number'] ?? '') === '1.5', 'and they are the ones read anew (first: ' . ($kept[$parts[0]]['number'] ?? '?') . ')');
 $next();
 $held();
-$apply->execute(['changes' => [['op' => 'set_values', 'record' => (string) $records[0], 'values' => [(string) $preis => ['0' => [(string) $zahl => '99', (string) $einheit => $eur]]]]]]);
+$apply->execute(['dry_run' => false, 'changes' => [['op' => 'set_values', 'record' => (string) $records[0], 'values' => [(string) $preis => ['0' => [(string) $zahl => '99', (string) $einheit => $eur]]]]]]);
 $next();
 $after = $held();
 $say(($after[$parts[0]]['number'] ?? '') === '99', 'a price changed: the next request reads the new number (' . ($after[$parts[0]]['number'] ?? '?') . ')');

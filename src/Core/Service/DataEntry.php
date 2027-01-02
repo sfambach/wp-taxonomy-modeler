@@ -225,10 +225,50 @@ final class DataEntry
     /** ⚠️ *Der Nachlauf schreibt selbst, und sein Schreiben darf ihn nicht wieder auslösen.* */
     private bool $imNachlauf = false;
 
+    /**
+     * Records touched while {@see self::followUpOnce()} runs, waiting for the one follow-up at its end; null outside it.
+     *
+     * @var array<int, true>|null
+     */
+    private ?array $gesammelt = null;
+
     /** @param (\Closure(list<int>): void)|null $was */
     public function afterWrite(?\Closure $was): void
     {
         $this->nachSchreiben = $was;
+    }
+
+    /**
+     * Run `$was` and give the records it touched to the follow-up once at its end, all together, instead of once per value.
+     *
+     * ⚠️ *Measured 24.12.2026 (slow pages tile, «Manufacturing finish» 10 s live, 2 729 statements): one change list writes dozens of
+     * values, and each woke the follow-up for its record — the holders three steps up and the calculated fields read and written anew
+     * for every value, a quarter of all statements. The values a change list writes are one change; their derived fields follow it
+     * once, from the stand after the last value. Nested calls join the outermost; nothing follows when `$was` throws, since its
+     * writes are rolled back.*
+     *
+     * @template T
+     * @param  \Closure(): T $was
+     * @return T
+     */
+    public function followUpOnce(\Closure $was): mixed
+    {
+        if ($this->gesammelt !== null || $this->nachSchreiben === null || $this->imNachlauf) {
+            return $was();
+        }
+
+        $this->gesammelt = [];
+
+        try {
+            $ergebnis = $was();
+            $saetze   = array_keys($this->gesammelt);
+        } finally {
+            $this->gesammelt = null;
+        }
+
+        $this->rewriteDerivedOf(array_map('intval', $saetze));
+
+        return $ergebnis;
     }
 
     /**
@@ -284,6 +324,12 @@ final class DataEntry
     private function angefasst(int $recordId): void
     {
         if ($this->nachSchreiben === null || $this->imNachlauf || $recordId <= 0) {
+            return;
+        }
+
+        if ($this->gesammelt !== null) {
+            $this->gesammelt[$recordId] = true;
+
             return;
         }
 
@@ -692,6 +738,19 @@ final class DataEntry
         // D-1794: the value the node presets live is no difference — nothing is stored, and a difference stored before goes, so the
         // record follows the node again (rule 3 of the build brief, «gleicher Wert wie Knoten = nichts speichern»).
         $preset = $this->derived || $value->isNothing() ? [] : ($this->records->livePresetsOf([$recordId])[$recordId][$relation->id] ?? []);
+
+        // D-1909 (Polzahl aus der Bauform): what the chosen node fixes or allows is the only thing this field can hold.
+        if (! $this->derived && ! $value->isNothing()) {
+            if ($preset !== [] && $preset[0]->fixed && ! \Taxmod\Core\Model\LivePresets::says($preset, $value, $locale)) {
+                throw NotYetStorable::thatChoiceSaysOtherwise($relation->name, $this->wordsOfAllowed([$preset[0]->value]));
+            }
+
+            $allowed = $preset === [] ? $this->records->allowedByChoiceOf($recordId, $relation->id) : [];
+
+            if ($allowed !== [] && ! \Taxmod\Core\Model\LivePresets::allows($allowed, $value)) {
+                throw NotYetStorable::thatChoiceSaysOtherwise($relation->name, $this->wordsOfAllowed($allowed));
+            }
+        }
 
         if ($preset !== [] && \Taxmod\Core\Model\LivePresets::says($preset, $value, $locale)) {
             if ($vorhanden !== [] && $this->wertLeeren($recordId, $relation->id, $locale)) {
@@ -1798,11 +1857,7 @@ final class DataEntry
             return;
         }
 
-        foreach ($this->records->ofNode($knoten->id) as $vorgabe) {
-            if ($vorgabe->recordType !== RecordType::Default) {
-                continue;
-            }
-
+        foreach ($this->records->defaultsOfNode($knoten->id) as $vorgabe) {
             $werte = $this->records->valuesOf($vorgabe->id);
 
             if ($werte === []) {
@@ -2973,6 +3028,50 @@ final class DataEntry
             return false;
         }
 
+        $this->writePositionsAt($nodeId, $liste, $kante);
+
+        return true;
+    }
+
+    /**
+     * Stefan 2027-01-01 (Revision umsortieren): the whole order of a node's fields in one act — the fields named first, as named,
+     * then every other field in the order it stands now. Written like the arrows write it ({@see self::moveFieldAt()}), the
+     * owner's `sort_order` stays.
+     *
+     * @param list<Relation> $relations the node's rows
+     * @param list<int>      $order     field ids, each a field of the node
+     */
+    public function arrangeFieldsAt(int $nodeId, array $relations, array $order): bool
+    {
+        $ordnung = new FieldOrder($this->records, $this->relations, $this->nodes, $this->framework);
+        $kante   = $ordnung->positionRelation();
+
+        if ($kante === null) {
+            return false;
+        }
+
+        $jetzt = $ordnung->fieldRowsOf($ordnung->orderedAt($nodeId, $relations));
+        $nach  = [];
+
+        foreach ($jetzt as $zeile) {
+            $nach[$zeile->id] = $zeile;
+        }
+
+        $fremd = array_diff($order, array_keys($nach));
+
+        if ($fremd !== [] || count($order) !== count(array_unique($order))) {
+            throw new \InvalidArgumentException('reorder_fields: ' . ($fremd !== [] ? 'the node has no field ' . implode(', ', $fremd) : 'a field is named twice') . '.');
+        }
+
+        $liste = array_merge(array_map(static fn (int $id): Relation => $nach[$id], $order), array_values(array_diff_key($nach, array_flip($order))));
+        $this->writePositionsAt($nodeId, $liste, $kante);
+
+        return true;
+    }
+
+    /** @param list<Relation> $liste the rows in their new order, each written with its place (D-698) */
+    private function writePositionsAt(int $nodeId, array $liste, Relation $kante): void
+    {
         $traeger = $this->nodes->byId($nodeId);
 
         $this->changelog?->beginAct();
@@ -3011,7 +3110,26 @@ final class DataEntry
         } finally {
             $this->changelog?->endAct();
         }
+    }
 
-        return true;
+    /**
+     * D-1909: what the chosen node allows, in words — a node by its name (Earth r84: «only (a reference) is possible here»).
+     *
+     * @param list<TypedValue> $values
+     */
+    private function wordsOfAllowed(array $values): string
+    {
+        $nodes = array_values(array_filter(array_map(
+            static fn (TypedValue $one): ?int => $one->referenceSpace === \Taxmod\Core\Model\ReferenceSpace::Node ? $one->reference : null,
+            $values
+        )));
+        $named = $nodes === [] ? [] : $this->nodes->byIds($nodes);
+
+        return implode(' / ', array_map(
+            static fn (TypedValue $one): string => $one->referenceSpace === \Taxmod\Core\Model\ReferenceSpace::Node && isset($named[$one->reference])
+                ? '«' . $named[$one->reference]->name . '»'
+                : $one->describe(),
+            $values
+        ));
     }
 }

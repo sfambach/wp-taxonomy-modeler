@@ -75,7 +75,7 @@ final class StopwatchRest
             $acts[] = $door->putDuration($record, $field, (string) $request->get_param('typed'));
             $acts[] = $start ? $door->startStopwatch($record, $field, $now) : $door->stopStopwatch($record, $field, $now);
         } catch (NotADuration) {
-            return new \WP_Error('taxmod_not_a_duration', sprintf(__('«%s» is not a time this field understands. Examples: 1:30:00, 90 min, 1,5 h.', 'taxmod'), (string) $request->get_param('typed')), ['status' => 400]);
+            return new \WP_Error('taxmod_not_a_duration', sprintf(__('«%s» is not a time this field understands. Examples: 1:30:00, 013000, 90 min, 1,5 h.', 'taxmod'), (string) $request->get_param('typed')), ['status' => 400]);
         } catch (DomainError $refused) {
             return new \WP_Error('taxmod_stopwatch_refused', $refused->getMessage(), ['status' => 409]);
         }

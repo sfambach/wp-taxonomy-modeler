@@ -69,7 +69,8 @@ final class PageTimesLog
         add_action('admin_init', static function (): void { self::$at['b'] = self::sinceStart(); }, PHP_INT_MIN);
         add_action('in_admin_footer', static function (): void { self::$at['r'] = self::sinceStart(); }, PHP_INT_MAX);
         add_filter('pre_http_request', static function (mixed $answer): mixed {
-            self::$calling = microtime(true);
+            // A call after the answer was handed over (the cron's loopback) kept nobody waiting.
+            self::$calling = AnswerBeforeCron::handedOver() === null ? microtime(true) : 0.0;
 
             return $answer;
         }, PHP_INT_MIN);
@@ -132,11 +133,13 @@ final class PageTimesLog
     {
         $started = isset($_SERVER['REQUEST_TIME_FLOAT']) ? (float) $_SERVER['REQUEST_TIME_FLOAT'] : microtime(true);
         $before  = get_option(self::OPTION, []);
+        // The person's wait ends where the answer was handed over, not after the cron spawned behind it.
+        $ended   = AnswerBeforeCron::handedOver() ?? microtime(true);
 
         update_option(self::OPTION, PageTimes::with(is_array($before) ? array_values($before) : [], [
             't'  => time(),
             'p'  => $page,
-            'ms' => (int) round((microtime(true) - $started) * 1000),
+            'ms' => (int) round(($ended - $started) * 1000),
             'q'  => Query::asked(),
             'mb' => (int) round(memory_get_peak_usage(true) / 1048576),
             'o'  => self::opcache() ? 1 : 0,
@@ -149,7 +152,7 @@ final class PageTimesLog
             's'  => Query::waited()[1],
         ] + ($switches === '' ? [] : ['a' => $switches])), false);
 
-        $ms = (int) round((microtime(true) - $started) * 1000);
+        $ms = (int) round(($ended - $started) * 1000);
 
         self::countDay($page, $switches, $ms - (int) self::$at['b']);
 

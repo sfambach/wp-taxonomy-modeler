@@ -62,7 +62,7 @@ if ($int === null) {
 }
 
 $apply = static function (array $changes): array {
-    $antwort = wp_get_ability('taxmod/apply')->execute(['changes' => $changes]);
+    $antwort = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => $changes]);
 
     if (is_wp_error($antwort)) {
         echo '  FAIL setup refused: ' . $antwort->get_error_message() . "\n";
@@ -123,7 +123,7 @@ $say(is_array($anderer) && ! in_array((int) $refs['a'], array_column($anderer['m
 echo "\n== write-data saves a range error and reports it ==\n";
 
 $vorher = count((new WpdbRecordRepository())->valuesOf((int) $refs['s']));
-$antwort = wp_get_ability('taxmod/write-data')->execute(['changes' => [
+$antwort = wp_get_ability('taxmod/write-data')->execute(['dry_run' => false, 'changes' => [
     ['op' => 'set_values', 'record' => (int) $refs['s'], 'values' => [(string) $refs['b'] => ['values' => ['5', '1']]]],
 ]]);
 
@@ -133,12 +133,12 @@ $gemeldet = is_array($antwort) ? ($antwort['reported'] ?? []) : [];
 $say(count($gemeldet) === 1 && ($gemeldet[0]['key'] ?? '') === 'below_min' && ($gemeldet[0]['field'] ?? 0) === (int) $refs['b'] && ($gemeldet[0]['record'] ?? 0) === (int) $refs['s'] && ($gemeldet[0]['text'] ?? '') !== '', 'the answer reports validator key, field, record and words', wp_json_encode($gemeldet));
 $say(count((new WpdbRecordRepository())->valuesOf((int) $refs['s'])) === $vorher + 2, 'both rows were written');
 
-$einfach = wp_get_ability('taxmod/write-data')->execute(['changes' => [
+$einfach = wp_get_ability('taxmod/write-data')->execute(['dry_run' => false, 'changes' => [
     ['op' => 'set_values', 'record' => (int) $refs['s'], 'values' => [(string) $refs['a'] => '2']],
 ]]);
 $say(is_array($einfach) && count($einfach['reported'] ?? []) === 1, 'a plain value below min is saved and reported the same way');
 
-$passend = wp_get_ability('taxmod/write-data')->execute(['changes' => [
+$passend = wp_get_ability('taxmod/write-data')->execute(['dry_run' => false, 'changes' => [
     ['op' => 'set_values', 'record' => (int) $refs['s'], 'values' => [(string) $refs['a'] => '7']],
 ]]);
 $say(is_array($passend) && ! isset($passend['reported']), 'a fitting value reports nothing');

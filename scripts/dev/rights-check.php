@@ -251,6 +251,13 @@ check('read only: no manage_options', ! user_can($reader, 'manage_options'));
 add_filter(Rights::FILTER, static fn (array $rights): array => $rights + ['taxmod_probe_right' => 'Probe']);
 (new ReflectionProperty(Rights::class, 'all'))->setValue(null, null);
 check('a module adds its right through the filter, and the administrator holds it', isset(Rights::all()['taxmod_probe_right']) && user_can($admin, 'taxmod_probe_right'));
+// Slot 4, 23.12. (#961 first form): a module's right may share its slug with its role («taxmod_purchase», «taxmod_manufacture»).
+add_filter(Rights::FILTER, static fn (array $rights): array => $rights + ['taxmod_probe_role' => 'Probe role']);
+(new ReflectionProperty(Rights::class, 'all'))->setValue(null, null);
+check('a right named like its role: the administrator holds it', user_can($admin, 'taxmod_probe_role'));
+$missingAll = array_filter(array_keys(Rights::all()), static fn (string $r): bool => $r !== Rights::APP_ONLY && ! user_can($admin, $r));
+check('the administrator holds every right of the modules too', $missingAll === [], implode(', ', $missingAll));
+check('the modeller\'s own role slugs are no rights of the administrator', ! user_can($admin, Rights::BULK_ROLE) && ! user_can($admin, Rights::DATA_WRITER_ROLE) && ! user_can($admin, 'taxmod_read_only'));
 check('a filtered right without the prefix is ignored', ! isset((static function (): array {
     add_filter(Rights::FILTER, static fn (array $r): array => $r + ['edit_users' => 'no']);
     (new ReflectionProperty(Rights::class, 'all'))->setValue(null, null);

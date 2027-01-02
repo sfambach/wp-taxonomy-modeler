@@ -51,7 +51,7 @@ use Taxmod\WordPress\Persistence\WpdbRelationRepository;
  */
 final class Plugin
 {
-    public const VERSION     = '1.0.1';
+    public const VERSION     = '1.9.48';
 
     /**
      * `apply_filters(UNDO_VETO_FILTER, null, $act, $removed, $restored)`: a module refuses to take back change `$act` — `$removed` the
@@ -62,6 +62,9 @@ final class Plugin
 
     /** `apply_filters(RECORD_EDITOR_FILTER, '', $recordId, $returnTo, $toolbar, $roots)`: the record's edit form for a module's page (D-1025); `$toolbar` = the module's own button groups (escaped HTML), placed after «Save» in the one toolbar (D-1308); `$roots` = relation id → the roots its choice offers, from the module's structure setting (D-1546). */
     public const RECORD_EDITOR_FILTER = 'taxmod_record_editor';
+
+    /** `apply_filters(RECORD_SOURCES_FILTER, [], $recordId)`: rows a module adds to «Quellen» in the record view, after the own posts — `[['label' => string, 'address' => string, 'category' => int (a node of the source categories, 0 none)], …]` (Stefan 2026-12-30). */
+    public const RECORD_SOURCES_FILTER = 'taxmod_record_view_sources';
 
     /** `apply_filters(RECORD_VIEW_FILTER, '', $recordId, $hostUrl, $part)`: the record as a reader sees it (`$part` 'record'), or which records point at it ('referrers'), for a module's page; a referenced record links to the module that keeps it, else to `$hostUrl` with `taxmod_open_record` (D-1666). */
     public const RECORD_VIEW_FILTER = 'taxmod_record_view';
@@ -88,10 +91,13 @@ final class Plugin
      */
     public const SCOPED_TABS_FILTER = 'taxmod_scoped_tabs';
 
-    /** `apply_filters(CLAIMED_FIELDS_FILTER, [], $recordId, $nodeId)`: relation id → ['label' => button text, 'url' => the module's dialog] — fields a module changes only through its own dialog; the record editor shows them read-only with that button — none when 'url' is empty — and its save leaves them alone (D-1334). */
+    /** `apply_filters(CLAIMED_FIELDS_FILTER, [], $recordId, $nodeId)`: relation id → ['label' => button text, 'url' => the module's dialog] — fields a module changes only through its own dialog; the record editor shows them read-only with that button — none when 'url' is empty — and its save leaves them alone (D-1334); `'head' => true` the module shows the field in the page's head, so the form does not draw it at all (Stefan 2027-01-01). */
     public const CLAIMED_FIELDS_FILTER = 'taxmod_claimed_fields';
 
-    /** `apply_filters(FIELD_CONTROLS_FILTER, [], $node, $relations, $prefix, $formId, $record, $values, $roots)`: the modeller's controls for some fields (D-1250). */
+    /**
+     * `apply_filters(FIELD_CONTROLS_FILTER, [], $node, $relations, $prefix, $formId, $record, $values, $roots, $required)`: the modeller's
+     * controls for some fields (D-1250); `$required` lists the relations whose choice the form demands an answer for.
+     */
     public const FIELD_CONTROLS_FILTER = 'taxmod_field_controls';
 
     /** `apply_filters(TYPED_VALUES_FILTER, [], $node, $submitted)`: what was typed into those controls, as raw values for write-data (D-1250). */
@@ -175,6 +181,9 @@ final class Plugin
     /** The live building block (D-1340): a form marked `data-taxmod-live` swaps one area instead of loading the page. */
     /** The camera scan beside a scannable input (assets/scan.js, Stefan 2026-12-18). */
     public const SCAN_SCRIPT = 'taxmod-scan';
+
+    /** The scan field in the head (assets/head-scan.js, Stefan 2026-12-28). */
+    public const HEAD_SCAN_SCRIPT = 'taxmod-head-scan';
 
     public const LIVE_SCRIPT = 'taxmod-live';
 
@@ -266,6 +275,9 @@ final class Plugin
         // Every selection list alphabetical unless switched off under Configuration; the locale is known from `init` on.
         add_action('init', static fn () => \Taxmod\WordPress\Draw\SelectMarkup::sortAlphabetically(\Taxmod\WordPress\Admin\SettingsScreen::sortsChoices(), determine_locale()), 0);
 
+        // D-1909: a node chosen on the screen and not saved yet, as `assets/live.js` asks for a follower anew (D-1551) — drawn, never written.
+        add_action('init', static fn () => Persistence\LivePresetReads::chooseUnsaved(Admin\ChosenValue::nodesByField()), 0);
+
         // ⚠️ *Der Eingang der Import-Module (D-952, D-953): Tabelle, Seite «Inbox», Reiter «Import», Takt.*
         ImportWiring::boot($file);
         // D-1623: what wakes the scheduled jobs — page views, a server cron, or both.
@@ -289,6 +301,10 @@ final class Plugin
         // D-1206: the scanner's test page, a tab of the Configuration.
         \Taxmod\WordPress\Printing\ScannerTab::boot($plugin->screen(...));
         \Taxmod\WordPress\Printing\ScanLookup::boot();
+        // Stefan 2026-12-28: pictures uploaded to a record come with title, alt text, caption and licence filled in.
+        \Taxmod\WordPress\Media\PictureUpload::boot($plugin->screen(...), $plugin);
+        // Plan 2.0 item 48: further Awin shops by name, each through the feed building block.
+        \Taxmod\WordPress\Import\AwinShops::boot();
         // D-1705: the list of number ranges under Logistik › Stammdaten.
         \Taxmod\WordPress\Printing\NumberRangesPage::boot();
         // D-1160: the label reads the fields its layout names from the record itself.
@@ -389,7 +405,9 @@ final class Plugin
                 is_array($head['pictures'] ?? null) ? array_values(array_map('intval', $head['pictures'])) : [],
                 $facts,
                 is_string($head['line'] ?? null) ? $head['line'] : '',
-                is_string($head['text'] ?? null) ? $head['text'] : ''
+                is_string($head['text'] ?? null) ? $head['text'] : '',
+                // D-1860: the phone page itself needs no code that leads to it.
+                ($head['code'] ?? true) !== false
             );
         }, 10, 3);
 
@@ -406,7 +424,7 @@ final class Plugin
         }, 10, 3);
 
         // D-1250: a module's form uses the modeller's own field controls and reads them back the same way.
-        add_filter(self::FIELD_CONTROLS_FILTER, static function (mixed $controls, int $node = 0, array $relations = [], string $prefix = '', string $formId = '', int $record = 0, array $values = [], array $roots = []) use ($plugin): array {
+        add_filter(self::FIELD_CONTROLS_FILTER, static function (mixed $controls, int $node = 0, array $relations = [], string $prefix = '', string $formId = '', int $record = 0, array $values = [], array $roots = [], array $required = []) use ($plugin): array {
             if ($node <= 0 || $prefix === '' || ! current_user_can(Rights::WRITE_DATA)) {
                 return is_array($controls) ? $controls : [];
             }
@@ -415,8 +433,8 @@ final class Plugin
 
             // D-1656: one screen for every form of a request, like the choosers — a unit value draws its part, and a fresh screen
             // per form read the part's units and their names again.
-            return $plugin->chooserScreen()->fieldControls($node, array_map('absint', $relations), $prefix, $formId, $record, $values, $roots);
-        }, 10, 8);
+            return $plugin->chooserScreen()->fieldControls($node, array_map('absint', $relations), $prefix, $formId, $record, $values, $roots, array_map('absint', $required));
+        }, 10, 9);
         add_filter(self::TYPED_VALUES_FILTER, static fn (mixed $values, int $node = 0, array $submitted = []): array => $node <= 0
             ? (is_array($values) ? $values : [])
             : $plugin->screen()->typedValues($node, $submitted), 10, 3);
@@ -505,7 +523,7 @@ final class Plugin
         // two renders made the second one miss its buffer). After the text domain (priority 1), before the blocks draw.*
         add_action('init', $plugin->ensureUpToDate(...), 5);
         // D-1585: the administrator holds every taxmod right; a filter and not stored capabilities, so a new right needs no migration.
-        add_filter('user_has_cap', [Rights::class, 'grant']);
+        add_filter('user_has_cap', [Rights::class, 'grant'], 10, 2);
         // D-1632: the roles follow the modeller and the modules; a module's role needs no modeller release. One stored option when nothing changed.
         add_action('admin_init', [Rights::class, 'ensureRoles']);
         // D-1693 (2): a bulk action that changes records needs the right to change many — one check for every module's handler.
@@ -558,6 +576,7 @@ final class Plugin
 
         // D-1476: what every Taxmod page took, written down after the page is sent.
         Admin\PageTimesLog::register();
+        Admin\AnswerBeforeCron::register();
 
         // D-1488: the chooser's words in German where the site speaks it — the plugin's own translations (AR-2: through the text domain).
         add_action('init', static fn () => load_plugin_textdomain('taxmod', false, dirname(plugin_basename($plugin->file)) . '/languages'), 1);
@@ -596,6 +615,7 @@ final class Plugin
         add_action('admin_post_' . ListPage::COLUMNS_ACTION, [ListPage::class, 'saveColumns']);
         add_action('wp_ajax_' . ListPage::DETAILS_ACTION, [ListPage::class, 'details']);
         add_action('wp_ajax_' . ListPage::TREE_STATE_ACTION, [ListPage::class, 'saveTreeState']);
+        add_action('wp_ajax_' . ListPage::LIST_HEAD_ACTION, [ListPage::class, 'saveListHead']);
         // D-1545 F1: the size chosen on a list is kept for that list and user.
         add_action('wp_ajax_' . ListPage::PER_PAGE_ACTION, [ListPage::class, 'saveChosenSize']);
         // D-1550: a field choice asks for the fields of the node just chosen.
@@ -1063,6 +1083,41 @@ final class Plugin
             (string) (@filemtime($this->path('assets/messages.js')) ?: self::VERSION),
             true
         );
+        // Stefan 28.12.2026: a long text field is as high as its words (EdgeDrawer LongText, `data-taxmod-grow`).
+        wp_enqueue_script(
+            'taxmod-grow',
+            plugins_url('assets/grow.js', WP_PLUGIN_DIR . '/' . basename(dirname($this->file)) . '/' . basename($this->file)),
+            [],
+            (string) (@filemtime($this->path('assets/grow.js')) ?: self::VERSION),
+            true
+        );
+        // Stefan 01.01.2027 (revision «Freigegeben am»): a date and time is picked in one dialog with «OK» once day and time are
+        // both chosen, preset with today and now, read as TT.MM.JJJJ HH:MM; a half entry blocks the save (assets/moment-picker.js).
+        wp_enqueue_script(
+            'taxmod-moment-picker',
+            plugins_url('assets/moment-picker.js', WP_PLUGIN_DIR . '/' . basename(dirname($this->file)) . '/' . basename($this->file)),
+            [],
+            (string) (@filemtime($this->path('assets/moment-picker.js')) ?: self::VERSION),
+            true
+        );
+        wp_add_inline_script('taxmod-moment-picker', 'window.taxmodMomentWords=' . wp_json_encode([
+            'choose'        => __('Choose date and time', 'taxmod'),
+            'chooseDay'     => __('Choose date', 'taxmod'),
+            'time'          => __('Time', 'taxmod'),
+            'now'           => __('Now', 'taxmod'),
+            'today'         => __('Today', 'taxmod'),
+            'clear'         => __('Clear', 'taxmod'),
+            'ok'            => __('OK', 'taxmod'),
+            'cancel'        => __('Cancel', 'taxmod'),
+            'previous'      => __('Previous month', 'taxmod'),
+            'next'          => __('Next month', 'taxmod'),
+            'incomplete'    => __('Enter date and time completely (DD.MM.YYYY HH:MM).', 'taxmod'),
+            'incompleteDay' => __('Enter the date completely (DD.MM.YYYY).', 'taxmod'),
+            /* translators: %s: the earliest date allowed */
+            'early'         => __('Not before %s.', 'taxmod'),
+            /* translators: %s: the latest date allowed */
+            'late'          => __('Not after %s.', 'taxmod'),
+        ]) . ';', 'before');
         // D-1668 (5), D-1671: «Speichern» is grey until its form changed. Small, and wherever the stylesheet is, as the two above.
         wp_enqueue_script(
             'taxmod-save-state',
@@ -1078,6 +1133,10 @@ final class Plugin
             'save'    => __('Save', 'taxmod'),
             'discard' => __('Discard', 'taxmod'),
             'several' => __('Several forms on this page have changes that are not saved yet. Save each with its own «Save», or discard them.', 'taxmod'),
+            // F62: before a status step (`data-taxmod-leaves`).
+            'stepText' => __('This page has changes that are not saved yet. Save them before going on?', 'taxmod'),
+            'saveGo'   => __('Save and go on', 'taxmod'),
+            'goOn'     => __('Go on without saving', 'taxmod'),
         ]) . ';', 'before');
         // The live building block (D-1340): a search answers without loading the page, and what is typed stays.
         wp_enqueue_script(
@@ -1105,6 +1164,10 @@ final class Plugin
                 'wrong'    => __('Not a code for this field: %s', 'taxmod'),
             ],
         ]) . ';', 'before');
+        // Stefan 2026-12-28: the scan field in the head — hand scanner without a click, process fields first ({@see HeadScan}).
+        wp_enqueue_script(self::HEAD_SCAN_SCRIPT, plugins_url('assets/head-scan.js', $base), ['taxmod-messages'],
+            (string) (@filemtime($this->path('assets/head-scan.js')) ?: self::VERSION), true);
+        wp_add_inline_script(self::HEAD_SCAN_SCRIPT, 'window.taxmodHeadScan=' . wp_json_encode(['words' => \Taxmod\WordPress\Admin\HeadScan::words()]) . ';', 'before');
         wp_add_inline_script(self::LIVE_SCRIPT, 'window.taxmodLiveWords=' . wp_json_encode([
             'loading' => __('Loading …', 'taxmod'),
             'saving'  => __('Saving …', 'taxmod'),
@@ -1163,6 +1226,12 @@ final class Plugin
             'title' => __('Make title picture', 'taxmod'),
             'is'    => __('Title picture', 'taxmod'),
         ]) . ';', 'before');
+
+        // Stefan 2026-12-28: «+ media library» at a picture list asks view and origin first and fills the picture's texts.
+        \Taxmod\WordPress\Media\PictureUpload::enqueue(
+            plugins_url('assets/picture-upload.js', WP_PLUGIN_DIR . '/' . basename(dirname($this->file)) . '/' . basename($this->file)),
+            (string) (@filemtime($this->path('assets/picture-upload.js')) ?: self::VERSION)
+        );
 
         // Stefan 15.12.2026: an address with its caption in a record's form is a list of links, its fields in a dialog with a search of
         // the posts (assets/link-list.js); the table stays in the form and sends as before.
@@ -1260,6 +1329,17 @@ final class Plugin
             'filterColumn' => __('Filter %s', 'taxmod'),
             /* translators: 1: rows shown, 2: rows in the list */
             'count'        => __('%1$d of %2$d', 'taxmod'),
+            /* translators: 1: rows shown, 2: rows on this page (the list has more pages) */
+            'countPage'    => __('%1$d of %2$d on this page', 'taxmod'),
+            // Plan 2.0: the column chooser of every list, its choice kept per user.
+            'columns'      => __('Columns', 'taxmod'),
+            'startingSet'  => __('Starting set', 'taxmod'),
+            'csv'          => __('Export CSV', 'taxmod'),
+            'user'         => (string) get_current_user_id(),
+            // Stefan 23.12.: the heads this user left, kept on the server, the same on every device.
+            'heads'        => (object) ListPage::listHeads(),
+            'ajax'         => admin_url('admin-ajax.php'),
+            'nonce'        => wp_create_nonce(ListPage::LIST_HEAD_ACTION),
         ]) . ';', 'before');
     }
 
@@ -1514,7 +1594,7 @@ final class Plugin
         // Exemplar**, damit nicht zwei Auflösungen nebeneinander stehen.*
         // ⚠️ *Jeder Dialog bekommt «OK» und «Abbrechen» — die Worte kommen von hier, weil der Kern keine macht (D-804, `AR-2`).*
         // ⚠️ *Und ganze Knotenbäume öffnen den einen Auswahlbaum, den diese Seite zeichnet (D-815) — nur hier, weil nur hier einer steht.*
-        $rendering = $this->rendering($labels)->withDialogWords(__('OK', 'taxmod'), __('Cancel', 'taxmod'), __('Show the tree', 'taxmod'), __('Choose a file from the media library', 'taxmod'), __('Remove this choice', 'taxmod'), __('Choose a link — also to your own pages and posts', 'taxmod'), __('Search all records — type at least two letters', 'taxmod'), __('Open the chosen record in a new tab to complete it', 'taxmod'), /* translators: %s: what the dialog chooses, e.g. a field (D-1436) */ __('Choose: %s', 'taxmod'))->withSharedPicker()
+        $rendering = $this->rendering($labels)->withDialogWords(__('OK', 'taxmod'), __('Cancel', 'taxmod'), __('Show the tree', 'taxmod'), __('Choose a file from the media library', 'taxmod'), __('Remove this choice', 'taxmod'), __('Choose a link — also to your own pages and posts', 'taxmod'), __('Search (2+ letters)', 'taxmod'), __('Open the chosen record in a new tab to complete it', 'taxmod'), /* translators: %s: what the dialog chooses, e.g. a field (D-1436) */ __('Choose: %s', 'taxmod'))->withSharedPicker()
             // D-1552: the rule book's operators are code; their words are the software's.
             ->withOperatorWords(self::operatorWords())
             // D-1642: the substitute rules are code; their short words are the software's.
@@ -1641,7 +1721,9 @@ final class Plugin
             $data,
             UnitScaffold::rateFieldId(),
             static fn (): array => \Taxmod\WordPress\Persistence\CalculationViaTargets::nodeIds(),
-            static fn (): array => \Taxmod\WordPress\Persistence\CalculationViaTargets::fromEdges()
+            static fn (): array => \Taxmod\WordPress\Persistence\CalculationViaTargets::fromEdges(),
+            // Stage 2.0 item B17 (D-1770): summands in units of one quantity meet over its reference unit.
+            static fn (array $ids): array => (new ModelDoor())->unitConversions($ids)
         );
     }
 
@@ -1706,7 +1788,7 @@ final class Plugin
 
     private function rendering(Labels $labels): Rendering
     {
-        return new Rendering(
+        return (new Rendering(
             new WpdbNodeRepository(),
             $this->frameworkNodes(),
             ShippedRenderers::registry(),
@@ -1743,6 +1825,34 @@ final class Plugin
             // Renderer zeichnen aus `settings_value` und dem Vertrag; `ModelValues` bleibt für das,
             // was noch nicht umgezogen ist — die erlaubten Kinder und die Vorgaben der Datensätze.*
             resolver: $this->settingsResolver()
-        );
+        ))->withOfferWords(self::offerWords(...));
+    }
+
+    /**
+     * `apply_filters(OFFER_WORDS_FILTER, [], $node, $records)`: a module's words for records a choice offers (Stefan 2026-12-28) —
+     * record id → words, shown after the record's own word in the list and the record dialog. Asked once per field and form.
+     */
+    public const OFFER_WORDS_FILTER = 'taxmod_offer_words';
+
+    /**
+     * @param list<int> $records
+     * @return array<int, string>
+     */
+    private static function offerWords(int $node, array $records): array
+    {
+        if (! has_filter(self::OFFER_WORDS_FILTER)) {
+            return [];
+        }
+
+        $words = apply_filters(self::OFFER_WORDS_FILTER, [], $node, $records);
+        $out   = [];
+
+        foreach (is_array($words) ? $words : [] as $id => $word) {
+            if (is_int($id) && is_string($word)) {
+                $out[$id] = $word;
+            }
+        }
+
+        return $out;
     }
 }

@@ -4,7 +4,8 @@
  * it with its duration, a typed time is its own entry, totals per kind come from one read for many records, a settlement marks
  * instead of setting to 0, and each of these is one act its undo takes back. Stefan 2026-12-18 («Zeit je Prozessschritt»): every
  * step of the module is a row, an info goes with each entry and is offered again, a change of step takes the running clock along,
- * 🗑 takes an open entry away.
+ * 🗑 takes an open entry away. Stefan 2026-12-30: ✓ sets an entry's duration, a settled one too where the module allows it, and
+ * the module hears of it in the act of the change.
  *
  *     php scripts/dev/timelog-check.php [path/to/wordpress]
  *
@@ -82,7 +83,7 @@ check('a stale activation failure is cleared by the next clean load', get_option
     json_encode([get_option(Plugin::ACTIVATION_FAILURE, ''), get_option(Plugin::UP_TO_DATE_OPTION)]));
 check('… and the abilities answer again', ! is_wp_error(wp_get_ability('taxmod/read-tree')?->execute(['depth' => 1]) ?? null));
 
-$built = wp_get_ability('taxmod/apply')->execute(['changes' => [
+$built = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_node', 'ref' => 'a', 'name' => '__tl Auftrag', 'parent' => $model->id],
     ['op' => 'create_record', 'ref' => 'r', 'node' => '@a'],
     ['op' => 'create_record', 'ref' => 'q', 'node' => '@a'],
@@ -183,7 +184,7 @@ check('without a step nothing may start (409)', $none instanceof WP_Error && ($n
 
 echo "\n== 7. Steps, info, follow, remove (Stefan 18.12.) ==\n";
 $step  = 'bau';
-$fresh = wp_get_ability('taxmod/apply')->execute(['changes' => [['op' => 'create_record', 'ref' => 'z', 'node' => $node]]]);
+$fresh = wp_get_ability('taxmod/apply')->execute(['dry_run' => false, 'changes' => [['op' => 'create_record', 'ref' => 'z', 'node' => $node]]]);
 $z     = (int) ($fresh['refs']['z'] ?? 0);
 add_filter(TimeEntries::STATUS_FILTER, static function (mixed $given, mixed $record) use (&$step, $z): mixed {
     return (int) $record === $z ? $step : $given;
@@ -234,6 +235,61 @@ $closed = ModelDoor::inAct(static function () use ($door, $times, $node, $z): ar
 });
 $taken  = $event2(['record' => $z, 'action' => 'remove', 'entry' => $closed['result'][0] ?? 0]);
 check('a settled entry is not removed (409)', $taken instanceof WP_Error && ($taken->get_error_data()['status'] ?? 0) === 409);
+$door->undo((int) $closed['act']);
+
+echo "\n== 8. Change a duration, settled entries where the module allows (Stefan 30.12.) ==\n";
+$step   = 'bau';
+$one    = (int) $times->logsOf([$z])[$z]->entriesOf('bau')[0]['id'];
+$before = $times->logsOf([$z])[$z]->entry($one)['seconds'];
+$typed  = $event2(['record' => $z, 'action' => 'change', 'entry' => $one, 'typed' => '0:03:00']);
+check('✓ as an event sets the duration', $typed instanceof WP_REST_Response && $times->logsOf([$z])[$z]->entry($one)['seconds'] === 180.0, json_encode($times->logsOf([$z])[$z]->entry($one)));
+check('… the line offers the new duration with ✓', $typed instanceof WP_REST_Response && str_contains($typed->get_data()['html'], 'class="taxmod-timelog-change" size="8" value="0:03:00"') && str_contains($typed->get_data()['html'], 'value="change"'));
+$door->undo((int) $typed->get_data()['act']);
+check('… and its undo brings the old duration back', $times->logsOf([$z])[$z]->entry($one)['seconds'] === $before);
+$times->start($z, $me, '2026-12-01 12:00:00');
+$runner  = (int) $times->logsOf([$z])[$z]->runningOf($me)['id'];
+$running = $event2(['record' => $z, 'action' => 'change', 'entry' => $runner, 'typed' => '0:01:00']);
+check('a running entry is refused (409)', $running instanceof WP_Error && ($running->get_error_data()['status'] ?? 0) === 409);
+$times->stop($z, $me, '2026-12-01 12:10:00');
+$zero = $times->change($z, $runner, 0.0);
+check('0 removes the entry', $times->logsOf([$z])[$z]->entry($runner) === null);
+$door->undo($zero);
+check('… and its undo brings it back', $times->logsOf([$z])[$z]->entry($runner) !== null);
+$closed  = ModelDoor::inAct(static function () use ($door, $times, $node, $z): array {
+    $door->write([['op' => 'create_record', 'node' => $node]]);
+
+    return $times->settle($z);
+});
+$settled = (int) ($closed['result'][0] ?? 0);
+$length  = $times->logsOf([$z])[$z]->entry($settled)['seconds'];
+$locked  = $event2(['record' => $z, 'action' => 'change', 'entry' => $settled, 'typed' => '0:01:00']);
+check('without the filter a settled entry is not changed (409)', $locked instanceof WP_Error && ($locked->get_error_data()['status'] ?? 0) === 409);
+check('… and the block offers neither ✓ nor 🗑 at it', ! str_contains(TimeLogRest::block($z), 'data-taxmod-timelog-entry="' . $settled . '"'));
+$heard = [];
+$allow = static fn (mixed $given, mixed $record): mixed => (int) $record === $z ? true : $given;
+$hear  = static function (mixed $record, mixed $kind) use (&$heard): void {
+    $heard[] = [(int) $record, (string) $kind, ModelDoor::actNow()];
+};
+add_filter(TimeEntries::EDITABLE_FILTER, $allow, 10, 2);
+add_action(TimeEntries::CHANGED_ACTION, $hear, 10, 2);
+check('with the filter the block offers ✓ and 🗑 at it', substr_count(TimeLogRest::block($z), 'data-taxmod-timelog-entry="' . $settled . '"') === 2);
+$changed = $times->change($z, $settled, 60.0);
+check('… a settled entry is changed', $times->logsOf([$z])[$z]->entry($settled)['seconds'] === 60.0 && $times->logsOf([$z])[$z]->entry($settled)['settled'] !== 0);
+check('… the change hook ran once, in the act of the change', count($heard) === 1 && $heard[0][0] === $z && $heard[0][2] === $changed, json_encode([$heard, $changed]));
+$door->undo($changed);
+check('… its undo brings the old duration back', $times->logsOf([$z])[$z]->entry($settled)['seconds'] === $length);
+$heard   = [];
+$dropped = $times->remove($z, $settled);
+check('… a settled entry is removed, the hook in its act', $times->logsOf([$z])[$z]->entry($settled) === null && count($heard) === 1 && $heard[0][2] === $dropped, json_encode($heard));
+$door->undo($dropped);
+check('… its undo brings it back, still settled', ($times->logsOf([$z])[$z]->entry($settled)['settled'] ?? 0) !== 0);
+$heard = [];
+$open  = $times->add($z, $me, 120.0);
+$fresh = (int) array_values(array_filter($times->logsOf([$z])[$z]->entriesOf('bau'), static fn (array $e): bool => $e['settled'] === 0))[0]['id'];
+$times->change($z, $fresh, 90.0);
+check('an open entry changes without the hook', $heard === []);
+remove_filter(TimeEntries::EDITABLE_FILTER, $allow, 10);
+remove_action(TimeEntries::CHANGED_ACTION, $hear, 10);
 $door->undo((int) $closed['act']);
 
 echo $bad === 0 ? "\nAll checks passed.\n" : "\n$bad check(s) FAILED.\n";

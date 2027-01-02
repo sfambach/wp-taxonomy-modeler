@@ -94,6 +94,8 @@ final class ModelAbilities
         'set_values' => '{record, values: {relation_id or @ref: text or @ref, or {values: [text, ...]} or a plain list for a field taking several (a list of exactly one for a field taking one; any other list is refused), or {part key: {inner relation_id: text}} for parts — key \"0\" fills the part the record already holds there, any other non-numeric key adds a new part; a list of record ids is refused there, an existing part joins with move_part}, own_value?, record_type?, locale?}',
         'undo_act' => '{act} — takes back change number act (the "act" of an earlier answer) as a new change: what it created is removed, what it changed or deleted gets its state from before, labels their text. Refused, naming the change, if another change wrote the same data since — take that back first; nothing is undone in part. Through write-data only a change that wrote records alone (D-1410)',
         'remove_record' => '{record} — removes the record with its own parts, nested ones included; refused while a record outside it references one of its parts, naming who',
+        'reorder_fields' => '{node, members: [field ids]} — the order of the node\'s fields in its forms, the named first as listed, every other after them as it stands (as the up/down arrows of the node would write it); the owner\'s order stays',
+        'reorder_nodes'  => '{node, members: [child node ids]} — stores the order of a node\'s children as listed (as the up/down arrows would, e.g. «DIP-6 … DIP-48» in a list of package forms); members must name exactly the node\'s children, each once',
         'reorder_values' => '{record, field, order: [record or node ids]} — stores the references the field holds in this order (e.g. pin rows by pin number); order must name exactly what the field holds, each once (D-1404)',
         'move_part' => '{part, to, field} — hangs a part held through field onto another record\'s list of the same field, keeping its id',
         'set_kind' => '{node, field, kind} — switches a field the node owns between aggregation and composition, the values stay',
@@ -131,6 +133,12 @@ final class ModelAbilities
     // D-1098: a part changing its head is data too — the stock moves a purchase between a requirement and a supplier draft.
     // D-1135: copying a record is data too — the stock copies a material and a storage place.
     // D-1482: making variants changes records only — the stock asks it of its own material list.
+    /**
+     * D-1884: the ops that remove or fold data. A change list holding one of them must say dry_run (true or false) — a forgotten
+     * dry_run wrote a merge live on 29.12.2026 (88150 into 88212), because apply writes when the key is missing.
+     */
+    private const HARD_OPS = ['merge_record', 'remove_record', 'trash_node', 'remove_field', 'merge_field', 'merge_constant', 'dissolve_group', 'drop_unfit_values'];
+
     private const DATA_OPS = ['create_record', 'set_values', 'remove_record', 'make_variants', 'add_variant', 'join_variants', 'release_variants', 'make_group', 'dissolve_group', 'merge_record', 'move_record', 'move_part', 'reorder_values', 'duplicate_record', 'undo_act'];
 
     /** Whether the running change list came through `write-data` — an undo there may only take back record rows (D-1410). */
@@ -250,7 +258,7 @@ final class ModelAbilities
         wp_register_ability('taxmod/apply', [
             'label'               => __('Change the model', 'taxmod'),
             'description'         => __(
-                'Applies a list of changes as one act (one change number, all or nothing). The answer names its change number as "act"; undo_act {act} takes a change back. Ops: create_node, rename_node, trash_node, trash_unused_constant, move_node, add_field, rename_field, remove_field, move_field, retarget_field, convert_to_unit_value, merge_field, create_record, set_values, remove_record, make_variants, add_variant, join_variants, release_variants, merge_record, move_part, reorder_values, duplicate_record, set_kind, set_multiplicity, move_record, set_list, set_label, set_addons, set_setting, hide_field, set_confidential. Fields and rules of one op: taxmod/help {op}. Any op may carry "ref"; later ops use "@ref" in place of an id. Values are typed as on the admin screen. brief: true answers with the count and the refs only. dry_run: true writes nothing: a list of only merge_field answers what each would move (records, both, duplicates); any other list is run whole and rolled back, answering fits, not_asked (module vetoes are not asked), applied, refs, reported, altered (text values stored other than sent: record, field, sent and stored length), not_written (parts a set_values left out, e.g. a unit alone into an empty part: record, field, part, reason; also without dry_run) and the first refusal.',
+                'Applies a list of changes as one act (one change number, all or nothing). The answer names its change number as "act"; undo_act {act} takes a change back. Ops: create_node, rename_node, trash_node, trash_unused_constant, move_node, reorder_nodes, reorder_fields, add_field, rename_field, remove_field, move_field, retarget_field, convert_to_unit_value, merge_field, create_record, set_values, remove_record, make_variants, add_variant, join_variants, release_variants, merge_record, move_part, reorder_values, duplicate_record, set_kind, set_multiplicity, move_record, set_list, set_label, set_addons, set_setting, hide_field, set_confidential. Fields and rules of one op: taxmod/help {op}. Any op may carry "ref"; later ops use "@ref" in place of an id. Values are typed as on the admin screen. brief: true answers with the count and the refs only. dry_run: true writes nothing: a list of only merge_field answers what each would move (records, both, duplicates); any other list is run whole and rolled back, answering fits, not_asked (module vetoes are not asked), applied, refs, reported, altered (text values stored other than sent: record, field, sent and stored length), not_written (parts a set_values left out, e.g. a unit alone into an empty part: record, field, part, reason; also without dry_run) and the first refusal. A list holding merge_record, remove_record, trash_node, remove_field, merge_field, merge_constant, dissolve_group or drop_unfit_values must state dry_run (true or false), else it is refused and nothing is written (D-1884).',
                 'taxmod'
             ),
             'category'            => self::CATEGORY,
@@ -264,7 +272,7 @@ final class ModelAbilities
                         'items'    => [
                             'type'       => 'object',
                             'properties' => [
-                                'op'          => ['type' => 'string', 'enum' => ['create_node', 'rename_node', 'set_class', 'trash_node', 'trash_unused_constant', 'move_node', 'add_field', 'rename_field', 'remove_field', 'move_field', 'merge_field', 'merge_constant', 'retarget_field', 'convert_to_unit_value', 'drop_unfit_values', 'create_record', 'set_values', 'remove_record', 'make_variants', 'add_variant', 'join_variants', 'release_variants', 'make_group', 'dissolve_group', 'merge_record', 'move_record', 'move_part', 'reorder_values', 'duplicate_record', 'set_kind', 'set_multiplicity', 'set_list', 'set_setting', 'hide_field', 'set_confidential', 'set_label', 'set_addons', 'undo_act']],
+                                'op'          => ['type' => 'string', 'enum' => ['create_node', 'rename_node', 'set_class', 'trash_node', 'trash_unused_constant', 'move_node', 'reorder_nodes', 'reorder_fields', 'add_field', 'rename_field', 'remove_field', 'move_field', 'merge_field', 'merge_constant', 'retarget_field', 'convert_to_unit_value', 'drop_unfit_values', 'create_record', 'set_values', 'remove_record', 'make_variants', 'add_variant', 'join_variants', 'release_variants', 'make_group', 'dissolve_group', 'merge_record', 'move_record', 'move_part', 'reorder_values', 'duplicate_record', 'set_kind', 'set_multiplicity', 'set_list', 'set_setting', 'hide_field', 'set_confidential', 'set_label', 'set_addons', 'undo_act']],
                                 'act'         => ['type' => 'integer', 'minimum' => 1],
                                 'ref'         => ['type' => 'string', 'pattern' => '^[A-Za-z0-9_-]+$'],
                                 'name'        => ['type' => 'string'],
@@ -292,6 +300,8 @@ final class ModelAbilities
                                 'locale'      => ['type' => 'string'],
                                 'attribute'   => ['type' => 'string', 'pattern' => '^[a-z_]+$'],
                                 'members'     => ['type' => 'array', 'items' => $ziel],
+                                // reorder_values {record, field, order} (D-1404): missing here, the schema refused the op it lists.
+                                'order'       => ['type' => 'array', 'items' => $ziel],
                                 'value'       => ['type' => 'string'],
                                 'role'        => ['type' => 'string', 'enum' => array_map(static fn (SeededRole $r): string => $r->value, SeededRole::cases())],
                                 'text'        => ['type' => 'string'],
@@ -302,12 +312,13 @@ final class ModelAbilities
                     ],
                     'backup'  => ['type' => 'boolean', 'default' => false, 'description' => __('No copy is made per change list; the answer names the nightly full copy (uploads/taxmod-backups, the newest seven kept) and when it was made.', 'taxmod')],
                     'brief'   => ['type' => 'boolean', 'default' => false],
-                    'dry_run' => ['type' => 'boolean', 'default' => false],
+                    // D-1884: no default — a client that fills defaults would send false for a forgotten dry_run.
+                    'dry_run' => ['type' => 'boolean', 'description' => 'Required (true or false) when the list holds merge_record, remove_record, trash_node, remove_field, merge_field, merge_constant, dissolve_group or drop_unfit_values.'],
                 ],
                 'required'   => ['changes'],
                 'additionalProperties' => false,
             ],
-            'execute_callback'    => fn (mixed $input = null) => $this->guarded(fn (): array => $this->apply(is_array($input) ? $input : [])),
+            'execute_callback'    => fn (mixed $input = null) => $this->guarded(fn (): array => $this->apply(self::statedDryRun(is_array($input) ? $input : []))),
             'permission_callback' => $this->allowed(...),
             'meta'                => ['public' => true, 'annotations' => ['readonly' => false, 'destructive' => false, 'idempotent' => false]],
         ]);
@@ -368,7 +379,7 @@ final class ModelAbilities
         wp_register_ability('taxmod/write-data', [
             'label'               => __('Write records', 'taxmod'),
             'description'         => __(
-                'Like taxmod/apply, but only for data: create_record, set_values, remove_record, make_variants, add_variant, join_variants, release_variants, merge_record, move_record, move_part, reorder_values, duplicate_record on user records, and undo_act {act} for a change that wrote records only. Nodes, fields and settings cannot be changed here. One change number, all or nothing; "ref" and "@ref" work as in apply. A value a form validator (shape, syntax) refuses — also a row of a field taking several or a field of a part — refuses the whole list with error taxmod_invalid, its data listing every complaint (validator, key, values, node, field, record). A value outside its range is saved and listed under reported, with the same places (D-1554).',
+                'Like taxmod/apply, but only for data: create_record, set_values, remove_record, make_variants, add_variant, join_variants, release_variants, merge_record, move_record, move_part, reorder_values, duplicate_record on user records, and undo_act {act} for a change that wrote records only. Nodes, fields and settings cannot be changed here. One change number, all or nothing; "ref" and "@ref" work as in apply. A value a form validator (shape, syntax) refuses — also a row of a field taking several or a field of a part — refuses the whole list with error taxmod_invalid, its data listing every complaint (validator, key, values, node, field, record). A value outside its range is saved and listed under reported, with the same places (D-1554). dry_run: true runs the list whole and rolls it back, as in apply; a list holding merge_record, remove_record or dissolve_group must state dry_run (true or false), else it is refused and nothing is written (D-1884).',
                 'taxmod'
             ),
             'category'            => self::CATEGORY,
@@ -403,6 +414,8 @@ final class ModelAbilities
                                 'parent'    => $ziel,
                                 'name'      => ['type' => 'string'],
                                 'presets'   => ['type' => 'object'],
+                                // D-1404 reorder_values — Fertigung › Bestückfolge saves through here (Stefan 01.01.2027: «order ist keine gültige Eigenschaft»).
+                                'order'     => ['type' => 'array', 'items' => $ziel],
                             ],
                             'required'   => ['op'],
                             'additionalProperties' => false,
@@ -418,11 +431,14 @@ final class ModelAbilities
                             'additionalProperties' => false,
                         ],
                     ],
+                    // D-1884: the same dry run as apply — run whole, rolled back, nothing written.
+                    'dry_run' => ['type' => 'boolean', 'description' => 'true writes nothing: the list is run whole and rolled back, answering fits, applied, refs and the first refusal. Required (true or false) when the list holds merge_record, remove_record or dissolve_group.'],
                 ],
                 'required'   => ['changes'],
                 'additionalProperties' => false,
             ],
-            'execute_callback'    => fn (mixed $input = null) => $this->guarded(fn (): array => $this->apply(is_array($input) ? ['changes' => $input['changes'] ?? null, 'expect' => $input['expect'] ?? null] : [], true)),
+            // D-1884: write-data has its own dry run now; a dry_run sent here was dropped before and the list was written.
+            'execute_callback'    => fn (mixed $input = null) => $this->guarded(fn (): array => $this->apply(self::statedDryRun(is_array($input) ? ['changes' => $input['changes'] ?? null, 'expect' => $input['expect'] ?? null] + (array_key_exists('dry_run', $input) ? ['dry_run' => $input['dry_run']] : []) : []), true)),
             'permission_callback' => $this->allowedToWriteData(...),
             'meta'                => ['public' => true, 'annotations' => ['readonly' => false, 'destructive' => false, 'idempotent' => false]],
         ]);
@@ -1336,6 +1352,36 @@ final class ModelAbilities
     }
 
     /**
+     * D-1884: a change list that removes or folds data must say whether it is a dry run. A missing dry_run used to mean «write»,
+     * and a probe that forgot it merged two records live (29.12.2026). Only the abilities ask this; a file upload is its own act.
+     *
+     * @param array<string, mixed> $input
+     * @return array<string, mixed>
+     */
+    private static function statedDryRun(array $input): array
+    {
+        if (array_key_exists('dry_run', $input) && is_bool($input['dry_run'])) {
+            return $input;
+        }
+
+        $hart = [];
+
+        foreach (is_array($input['changes'] ?? null) ? $input['changes'] : [] as $change) {
+            $op = is_array($change) ? (string) ($change['op'] ?? '') : '';
+
+            if (in_array($op, self::HARD_OPS, true)) {
+                $hart[$op] = true;
+            }
+        }
+
+        if ($hart !== []) {
+            throw new \InvalidArgumentException(sprintf('dry_run must be stated (true or false) for a list holding %s — nothing was written.', implode(', ', array_keys($hart))));
+        }
+
+        return $input;
+    }
+
+    /**
      * Eine Änderungsliste aus einer hochgeladenen Datei ([D-973](../../docs/NewConcept/90-decision-log.md)) — derselbe Weg wie
      * `apply`, eine Handlung je Datei.
      *
@@ -1398,6 +1444,8 @@ final class ModelAbilities
                 // ⚠️ *First, inside the transaction, so the rows stay held to the commit (D-1148).*
                 $this->screen()->entries()->claim($erwartet);
 
+                // *The derived fields follow the whole list once, not each value of it (slow pages 24.12.2026).*
+                $this->screen()->entries()->followUpOnce(function () use ($changes, $onlyData, &$refs, &$ergebnis): void {
                 foreach ($changes as $stelle => $change) {
                     try {
                         if ($onlyData) {
@@ -1417,6 +1465,7 @@ final class ModelAbilities
                     $this->merged = null;
                     $this->released = null;
                 }
+                });
 
                 // ⚠️ *Der Probelauf jeder Op (Prüftor 21.11. 11:37, Pflicht vor einem grossen Umzug): dieselbe Liste, dieselben Prüfungen,
                 // derselbe Akt — und am Ende zurückgerollt, also auch das Journal. Ein Umzug ohne Kopie der Nachtsicherung wird so prüfbar.*
@@ -1485,9 +1534,17 @@ final class ModelAbilities
     {
         $text = [];
 
+        // Stage 2.0 item B16: a field of several values (0..*) sends a list — each text of it is compared by its place.
         foreach ($this->screen()->fieldsWithTypes($nodeId) as ['relation' => $feld, 'type' => $typ]) {
-            if (in_array($typ, [\Taxmod\Core\Model\SimpleType::Text, \Taxmod\Core\Model\SimpleType::Media], true) && isset($values[$feld->id]) && is_string($values[$feld->id]) && trim($values[$feld->id]) !== '') {
-                $text[$feld->id] = trim($values[$feld->id]);
+            if (! in_array($typ, [\Taxmod\Core\Model\SimpleType::Text, \Taxmod\Core\Model\SimpleType::Media], true) || ! isset($values[$feld->id])) {
+                continue;
+            }
+
+            $liste = is_array($values[$feld->id]) ? array_values(is_array($values[$feld->id]['values'] ?? null) ? $values[$feld->id]['values'] : $values[$feld->id]) : [$values[$feld->id]];
+            $liste = array_values(array_map(static fn (string $one): string => trim($one), array_filter($liste, static fn (mixed $one): bool => is_string($one) && trim($one) !== '')));
+
+            if ($liste !== []) {
+                $text[$feld->id] = ['many' => is_array($values[$feld->id]), 'sent' => $liste];
             }
         }
 
@@ -1498,16 +1555,18 @@ final class ModelAbilities
         $gespeichert = [];
 
         foreach ($this->screen()->entries()->valuesOf($recordId) as $zeile) {
-            if (isset($text[$zeile->relationId]) && ! isset($gespeichert[$zeile->relationId])) {
-                $gespeichert[$zeile->relationId] = (string) $zeile->value->rawValue();
+            if (isset($text[$zeile->relationId]) && $zeile->locale === '') {
+                $gespeichert[$zeile->relationId][] = (string) $zeile->value->rawValue();
             }
         }
 
-        foreach ($text as $feld => $gesendet) {
-            $da = $gespeichert[$feld] ?? '';
+        foreach ($text as $feld => ['many' => $many, 'sent' => $liste]) {
+            foreach ($liste as $i => $gesendet) {
+                $da = $gespeichert[$feld][$i] ?? '';
 
-            if ($da !== $gesendet) {
-                $this->altered[] = ['record' => $recordId, 'field' => $feld, 'sent' => strlen($gesendet), 'stored' => strlen($da)];
+                if ($da !== $gesendet) {
+                    $this->altered[] = ['record' => $recordId, 'field' => $feld, 'sent' => strlen($gesendet), 'stored' => strlen($da)] + ($many ? ['index' => $i] : []);
+                }
             }
         }
     }
@@ -1613,6 +1672,46 @@ final class ModelAbilities
                 // ⚠️ *Built so a currency can hang under «Base units» without a hand in the admin (D-928).*
                 // D-155, F47: inherited fields with values in the branch come along as the node's own fields — nothing disappears.
                 return $screen->moveKeepingFields($at('node'), $this->node($at('parent'))->id)->id;
+
+            case 'reorder_fields':
+                // Stefan 2027-01-01 («Felder … umsortieren» at the revision): the arrows of the node page, for a whole list at once.
+                $nodeId = $this->node($at('node'))->id;
+                $order  = array_map(fn (mixed $m): int => $this->resolve($m, $refs, 'members'), is_array($change['members'] ?? null) ? $change['members'] : []);
+
+                if ($order === []) {
+                    throw new \InvalidArgumentException('reorder_fields needs members: the field ids in their new order.');
+                }
+
+                if (! $screen->entries()->arrangeFieldsAt($nodeId, $editor->fieldsOf($nodeId), $order)) {
+                    throw new \InvalidArgumentException('reorder_fields: this model has no setting «position» yet (Fassung 45).');
+                }
+
+                return $nodeId;
+
+            case 'reorder_nodes':
+                // The order a choice list shows is the children's sort_order (D-581); a list grown over time stands in the order
+                // it was made (DIP-18 after «radial RM 2 mm»). Same write as the arrows, one per child whose place changes.
+                $parentId = $at('node');
+                $kinder   = $editor->childrenOf($parentId);
+                $children = array_map(static fn ($n): int => $n->id, $kinder);
+                $order    = array_map(fn (mixed $m): int => $this->resolve($m, $refs, 'members'), is_array($change['members'] ?? null) ? $change['members'] : []);
+
+                if (count($order) !== count(array_unique($order)) || array_diff($children, $order) !== [] || array_diff($order, $children) !== []) {
+                    throw new \InvalidArgumentException('reorder_nodes needs members naming exactly the children of the node, each once.');
+                }
+
+                // ⚠️ *One place per parent (key `one_place`): first every child to a free place behind the list, then to its own.*
+                $frei = max(array_map(static fn ($n): int => $n->sortOrder, $kinder) ?: [0]) + 1;
+
+                foreach ($order as $place => $child) {
+                    $editor->reorder($child, $frei + $place);
+                }
+
+                foreach ($order as $place => $child) {
+                    $editor->reorder($child, $place);
+                }
+
+                return $parentId;
 
             case 'add_field':
                 $target = $this->node($at('target'));

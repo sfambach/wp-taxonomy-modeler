@@ -80,6 +80,11 @@ final class InMemoryRecords implements RecordRepository
         ));
     }
 
+    public function defaultsOfNode(int $nodeId): array
+    {
+        return array_values(array_filter($this->ofNode($nodeId), static fn (NodeRecord $r): bool => $r->recordType === \Taxmod\Core\Model\RecordType::Default));
+    }
+
     /**
      * @param  list<int>              $relationIds
      * @return array<int, NodeRecord>
@@ -166,6 +171,14 @@ final class InMemoryRecords implements RecordRepository
     public function livePresetsOf(array $recordIds): array
     {
         return array_intersect_key($this->livePresets, array_flip($recordIds));
+    }
+
+    /** @var array<int, array<int, list<TypedValue>>> record → field → allowed values (D-1909), set by a test */
+    public array $allowedByChoice = [];
+
+    public function allowedByChoiceOf(int $recordId, int $relationId): array
+    {
+        return $this->allowedByChoice[$recordId][$relationId] ?? [];
     }
 
     /**

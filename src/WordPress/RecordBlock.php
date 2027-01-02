@@ -77,6 +77,16 @@ final class RecordBlock
 
         wp_register_style(self::SCRIPT, plugins_url('assets/record-block.css', $this->pluginFile), [Stylesheets::DISPLAY], Plugin::VERSION);
 
+        // Stefan 23.12.: the block chooses its records in the one tree dialog (D-1747), as the modeller's forms do. Its script and
+        // the carrier of its addresses come along in the block editor only; the inspector sits in the editor's own document.
+        add_action('enqueue_block_editor_assets', static function (): void {
+            $carrier = \Taxmod\WordPress\Admin\RecordPick::words();
+
+            add_action('admin_footer', static function () use ($carrier): void {
+                echo $carrier; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- RecordPick::words() escapes its attributes.
+            });
+        });
+
         add_filter('the_content', static function (string $content): string {
             self::$headingAround = 1;
 

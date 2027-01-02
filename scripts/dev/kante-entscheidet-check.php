@@ -45,7 +45,7 @@ if ($apply === null || $text === null || $model === 0 || $teile === 0) {
 
 $fehler = 0;
 
-$geruest = $apply->execute(['changes' => [
+$geruest = $apply->execute(['dry_run' => false, 'changes' => [
     ['op' => 'create_node', 'ref' => 'h', 'name' => '__ke Halter', 'parent' => $model],
     ['op' => 'create_node', 'ref' => 'm', 'name' => '__ke Im Modell', 'parent' => $model],
     ['op' => 'add_field', 'ref' => 'mt', 'node' => '@m', 'target' => $text->id, 'name' => '__ke Wert'],
@@ -82,7 +82,7 @@ $anzahl = $zaehle((int) $ref['c']);
 printf("  %s eine Aggregation auf einen Knoten unter Compositions hält keinen (%d)\n", $anzahl === 0 ? 'ok  ' : 'FAIL', $anzahl);
 $fehler += $anzahl === 0 ? 0 : 1;
 
-$komposition = $apply->execute(['changes' => [
+$komposition = $apply->execute(['dry_run' => false, 'changes' => [
     ['op' => 'set_values', 'record' => $ref['r'], 'values' => [(string) $ref['komp'] => ['0' => [(string) $ref['mt'] => 'eins']]]],
 ]]);
 $gut = is_array($komposition);
