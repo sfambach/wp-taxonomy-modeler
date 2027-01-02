@@ -110,4 +110,15 @@ final class RecordQueryTest extends TestCase
         $q = RecordQuery::from(['node' => 5, 'where' => [['field' => 7, 'op' => 'fits', 'value' => '21']]]);
         self::assertSame([['field' => 7, 'op' => 'in', 'values' => ['21', '20']]], $q->forTable([0 => ['21', '20']]));
     }
+
+    #[Test]
+    public function referencedNeedsNoValueAndGoesToTheTableAsItIs(): void
+    {
+        $q = RecordQuery::from(['node' => 5, 'where' => [['field' => 7, 'op' => 'referenced'], ['field' => 8, 'op' => 'not_referenced']]]);
+
+        self::assertSame([
+            ['field' => 7, 'op' => 'referenced', 'values' => []],
+            ['field' => 8, 'op' => 'not_referenced', 'values' => []],
+        ], $q->forTable());
+    }
 }

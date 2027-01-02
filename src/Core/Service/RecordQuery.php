@@ -27,7 +27,10 @@ use Taxmod\Core\Model\RecordInTree;
  */
 final class RecordQuery
 {
-    public const OPS = ['eq', 'in', 'contains', 'empty', 'not_empty', 'within', 'fits'];
+    public const OPS = ['eq', 'in', 'contains', 'empty', 'not_empty', 'within', 'fits', 'referenced', 'not_referenced'];
+
+    /** Ops that take no value: they ask whether a value (or a reference from elsewhere) is there at all. */
+    public const WITHOUT_VALUE = ['empty', 'not_empty', 'referenced', 'not_referenced'];
 
     public const DEFAULT_LIMIT = 50;
 
@@ -73,7 +76,7 @@ final class RecordQuery
                 : (array_key_exists('value', $where) && is_scalar($where['value']) ? [(string) $where['value']] : []);
             $values = array_values(array_filter(array_map('trim', $values), static fn (string $v): bool => $v !== ''));
 
-            if ($values === [] && ! in_array($op, ['empty', 'not_empty'], true)) {
+            if ($values === [] && ! in_array($op, self::WITHOUT_VALUE, true)) {
                 throw new \InvalidArgumentException(sprintf('where[%d]: %s needs a value.', $i, $op));
             }
 

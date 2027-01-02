@@ -1293,6 +1293,16 @@ final class WpdbRecordRepository implements RecordRepository
                 continue;
             }
 
+            // Night run 02.01.2027: «materials some stock article points at» without reading the stock — a reference from any record
+            // through this field to the record asked.
+            if ($bedingung['op'] === 'referenced' || $bedingung['op'] === 'not_referenced') {
+                $where .= ($bedingung['op'] === 'not_referenced' ? ' AND NOT ' : ' AND ') . 'EXISTS (SELECT 1 FROM ' . $werte
+                    . " v WHERE v.relation_id = %d AND v.value_ref_kind = 'record' AND v.value_ref = r.id)";
+                $params = [...$params, $feld];
+
+                continue;
+            }
+
             if ($bedingung['op'] === 'contains') {
                 [$woerter, $mehr] = $this->everyWord($ids, $feld > 0 ? $feld : null, (string) ($values[0] ?? ''));
                 $where .= ' AND ' . $woerter;
@@ -1347,6 +1357,41 @@ final class WpdbRecordRepository implements RecordRepository
         ));
 
         return ['total' => $total, 'ids' => array_map(intval(...), $seite ?: [])];
+    }
+
+    /**
+     * Which of these fields hold a value at which of these records — ids only, one statement (night run 02.01.2027: the gaps of
+     * 300 materials without reading their values).
+     *
+     * @param list<int> $recordIds
+     * @param list<int> $relationIds
+     * @return array<int, list<int>> record id => the relation ids among those asked that hold a value there
+     */
+    public function filledFields(array $recordIds, array $relationIds): array
+    {
+        global $wpdb;
+
+        $ids    = array_values(array_unique(array_filter(array_map('intval', $recordIds))));
+        $felder = array_values(array_unique(array_filter(array_map('intval', $relationIds))));
+
+        if ($ids === [] || $felder === []) {
+            return [];
+        }
+
+        $rows = Query::rows('Belegte Felder mehrerer Saetze lesen', $wpdb->prepare(
+            'SELECT DISTINCT node_record_id, relation_id FROM ' . Schema::table('relation_records') . '
+             WHERE node_record_id IN (' . implode(',', array_fill(0, count($ids), '%d')) . ')
+               AND relation_id IN (' . implode(',', array_fill(0, count($felder), '%d')) . ')',
+            ...[...$ids, ...$felder]
+        ));
+
+        $aus = [];
+
+        foreach ($rows as $row) {
+            $aus[(int) $row['node_record_id']][] = (int) $row['relation_id'];
+        }
+
+        return $aus;
     }
 
     public function recordRefsHeldAt(int $relationId): array
