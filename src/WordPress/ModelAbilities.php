@@ -1635,7 +1635,7 @@ final class ModelAbilities
                 throw new \InvalidArgumentException(sprintf('Field %d chooses among %d records; use taxmod/query with search instead.', $feld->id, $anzahl));
             }
 
-            // Prüftor D-1947: each record's word at its own node, as record-profile does — a node below may name its records otherwise.
+            // Prüftor 02.01.2027: each record's word at its own node, as record-profile does — a node below may name its records otherwise.
             $kandidaten = [];
 
             foreach ($jeKnoten as $knotenId => $drin) {
