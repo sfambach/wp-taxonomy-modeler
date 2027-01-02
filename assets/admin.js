@@ -3104,8 +3104,14 @@ function taxmodSayBad( text ) {
 	// *Earth #835 (28.12.): a form sent while the tree dialog stands over the page — its own dialog's button, not the tree's choice — changes
 	// the page beneath it (live.js places the answer in place, D-1417); the dialog belonged to the page before and would stay over it,
 	// catching every click. Inline, the tree belongs to its dialog's form and stays.*
+	// Stefan 02.01.2027 («Mehrfachaktion umbuchen nach … Dialog öffnet sich nicht»): *a bar's «Anwenden» opens its dialog in its own
+	// submit and stops it (`return false`) — that one-chooser dialog is this tree; a stopped submit sends nothing, the tree stays.*
 	document.addEventListener( 'submit', function ( ereignis ) {
 		var dialog = document.querySelector( '.taxmod-browse' );
+
+		if ( ereignis.defaultPrevented ) {
+			return;
+		}
 
 		if ( dialog && ! dialog.hidden && ! dialog.classList.contains( 'is-inline' ) && ! ( ereignis.target instanceof Node && dialog.contains( ereignis.target ) ) ) {
 			baumZu();
